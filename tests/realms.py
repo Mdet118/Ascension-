@@ -12,6 +12,7 @@ with sync_playwright() as w:
    p.set_default_timeout(3500)
    errors=[]
    p.on('pageerror',lambda e:errors.append(str(e)))
+   p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
    import subprocess
    html=Path('old.html').read_text() if Path('old.html').exists() else subprocess.check_output(['git','show','0575201e6f0452199048ecfac790e8f6289078ff:index.html']).decode()
    p.route('**/*',lambda r:r.fulfill(content_type='text/html',body=html))
@@ -69,19 +70,23 @@ with sync_playwright() as w:
     y=start['y']+start['height']/2
     x=start['x']+start['width']/2
     dest=end['x']+end['width']/2
+    ev("Object.assign(s.tiles[10],{building:'House',remaining:1})")
+    def construction_tick():
+     assert ev("()=>{const old=document.getElementById('map').firstChild;step();return !old.isConnected && s.tiles[10].remaining===0}")
     if mobile:
-     touch('Start',x);touch('Move',dest);touch('End')
+     touch('Start',x);construction_tick();touch('Move',dest);touch('End')
     else:
-     p.mouse.move(x,y);p.mouse.down();p.mouse.move(dest,y,steps=5);p.mouse.up()
-    assert ev('plan.length')==4,ev('plan')
+     p.mouse.move(x,y);p.mouse.down();construction_tick();p.mouse.move(dest,y,steps=5);p.mouse.up()
+    assert ev('plan')==list(range(row*12+1,row*12+5)),ev('plan')
     stone=ev('s.r.stone')
-    click('#reject')
-    assert ev('plan.length===0') and ev('s.r.stone')==stone
-    ev('extend('+str(row*12+1)+');extend('+str(row*12+4)+')')
+    if tool=='Road':
+     click('#reject')
+     assert ev('plan.length===0') and ev('s.r.stone')==stone
+     ev('extend('+str(row*12+1)+');extend('+str(row*12+4)+')')
     click('#accept')
     assert ev('count(selected)===4')
     assert ev('s.r.stone')==stone-(4*ev('defs[selected].cost.stone') if normal else 0)
-   ev("selected='Gate';place(26);selected='Watchtower';place(27)")
+   ev("s.tick=0;selected='Gate';place(26);selected='Watchtower';place(27)")
    assert ev("count('Gate')===1 && s.tiles[27].remaining===4")
    ev("selected='Wall';extend(66);extend(90);confirmPlan()")
    assert ev("$('accept').disabled && s.tiles[78].building==='Hall'")
@@ -126,5 +131,13 @@ with sync_playwright() as w:
    ev("document.querySelectorAll('#controls button')[0].click()")
    assert ev("$('battleoverlay').getAnimations({subtree:true}).every(a=>a.playbackRate===0)")
    assert not errors,errors
+   if not mobile:
+    ev("s=fresh();Object.assign(world()[0],{land:1,power:20,wealth:10});s.tick=23;step()")
+    assert ev("world()[0].wealth===8 && world()[0].power===22")
+    print(ev("""()=>{const start=performance.now();
+     for(let i=0;i<2400;i++)step();
+     return [performance.now()-start,performance.memory.usedJSHeapSize,world().length]}"""))
+    assert ev("world().every(a=>Number.isFinite(a.wealth)&&a.wealth>=0)")
+    assert not errors,errors
    print('pass',mobile,normal)
    p.close()
