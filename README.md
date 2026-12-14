@@ -51,3 +51,13 @@ A raid report below the settlement shows the round, remaining enemy strength and
 The recruitment panel and map share the same class symbols. Each symbol represents all troops of its class. The red mask marks the raiders. Pale lines show ranged attacks, and purple arcs show magic. Reduced motion keeps the positions and attack paths visible without animation.
 
 Run `python tests/raids.py` for raid navigation, class markers, playback and outcome checks.
+
+## Building search, placement and inventory
+
+In **Build**, search by name across all categories. Select a category to clear the search. Exact matches appear first. In normal economy mode, the menu shows any materials you lack.
+
+Enable **Preview first** to inspect a proposed building before committing. Tap a tile to see placement, cost and work ticks. Tap another tile to move the preview, **Build here** to confirm or **Cancel** to discard. Previews are never saved. Direct placement stays on by default. Roads and walls retain their existing route confirmation controls. Demolition and upgrades keep their existing controls.
+
+Open **Economy** to search the inventory. Each resource shows capital stock, capacity and net production per tick before storage limits. Town totals are separate. In test mode the panel shows underlying stocks even though spending is free.
+
+Run `python tests/catalog.py` to exercise these controls in both economy modes.
