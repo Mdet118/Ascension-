@@ -103,7 +103,7 @@ function marchPath(goal,force=selectedArmy()){
   return null;
 }
 
-const travelHours={infantry:4,cavalry:2,scout:1};
+const travelHours={infantry:2,cavalry:1,scout:.5};
 function armyComposition(force){
   const roster=troops(),detached=s.frontier?.second;
   const second={Guard:0,Archer:0,Cavalry:0,Mage:0};
@@ -124,7 +124,11 @@ function marchETA(goal,force=selectedArmy()){
   const path=marchPath(goal,force);if(!path)return null;
   return Math.max(0,path.length*marchHours(force)-(force?.goal===goal?(force.travel||0):0))
 }
-function journeyLabel(hours){return hours==null?'No route':hours>=24?Math.floor(hours/24)+'d '+hours%24+'h':hours+'h'}
+function journeyLabel(hours){
+  if(hours==null)return 'No route';
+  const minutes=Math.max(0,Math.round(hours*60)),days=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;
+  return [days?days+'d':'',h?h+'h':'',m?m+'m':''].filter(Boolean).join(' ')||'0m'
+}
 function armyTravelPosition(force){
   const at=forcePosition(force),path=force?.goal!=null?marchPath(force.goal,force):null;
   const next=path?.[0],n=worldWidth(),t=next==null?0:Math.min(.95,(force.travel||0)/marchHours(force));
@@ -145,7 +149,8 @@ function scoutPath(start,goal){
   }
   return null
 }
-function scoutETA(goal){const path=scoutPath(capitalIndex(),goal);return path?.length??null}
+function scoutTravelETA(start,goal){const path=scoutPath(start,goal);return path?path.length*travelHours.scout:null}
+function scoutETA(goal){return scoutTravelETA(capitalIndex(),goal)}
 function sendScout(goal){
   const f=frontier(),eta=scoutETA(goal);
   if(!scoutCapacity()||(f.scouts?.length||0)>=scoutCapacity()||!eta||!spend({food:5,gold:5}))return false;
@@ -175,7 +180,7 @@ function scoutOrders(id){
   button.hidden=id===capitalIndex();button.disabled=!cap||active.length>=cap||!eta||(!TEST_UNLIMITED&&(s.r.food<5||s.r.gold<5));
   button.textContent=!cap?'Build Scout Post':active.length>=cap?'Scouts busy':!eta?'No scout route':'Scout · ~'+journeyLabel(eta);
   if(!active.length)return '';
-  return ' · Scouts '+active.length+'/'+cap+' · '+active.map(a=>(a.returning?'Returning':'Outbound')+' ~'+journeyLabel(scoutPath(a.at,a.returning?capitalIndex():a.goal)?.length??null)).join(', ')
+  return ' · Scouts '+active.length+'/'+cap+' · '+active.map(a=>(a.returning?'Returning':'Outbound')+' ~'+journeyLabel(scoutTravelETA(a.at,a.returning?capitalIndex():a.goal))).join(', ')
 }
 
 function marchBusy(){
