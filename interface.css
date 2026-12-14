@@ -92,3 +92,22 @@ html:has(body.map-first){overflow:hidden;overscroll-behavior:none}
   .map-first #resources b{font-size:12px}
   .map-first #timeLabel{display:none}
 }
+
+/* Keep the city sized underneath the world so camera coordinates stay stable. */
+#viewSwitch{background:#79562f;border-color:#e1b46a}
+#worldLayer{position:absolute;inset:0;background:#11272e;z-index:8}
+#strategicMap{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#strategicMap:active{cursor:grabbing}
+#worldInfo{position:absolute;left:5px;right:5px;bottom:5px;margin:auto;max-width:500px;
+  display:flex;align-items:center;gap:5px;padding:4px 6px;background:#11251ff0;
+  border:1px solid #bd975a;border-radius:9px;font-size:13px}
+#regionSummary{flex:1;overflow-wrap:anywhere}
+#regionAction{min-width:64px;min-height:44px;margin:0;touch-action:manipulation}
+body:not(.world-view) .worldControl,.world-view #mapbar button:not(#viewSwitch,.worldControl),
+.world-view #proposal,.world-view #sitePlan,.world-view #raidView,.world-view #status{display:none!important}
+.world-view #mapbar #viewSwitch{background:#80572d}
+.world-view #mapbar .worldControl{font-size:16px}
+.world-view #viewport{visibility:hidden}
+@media(max-height:500px) and (orientation:landscape){
+  .map-first #worldInfo{bottom:calc(var(--nav) + 3px)}
+}

@@ -42,7 +42,7 @@
 #raidView{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin:4px 0;min-height:44px;background:#482730;color:#fff2cc;border-color:#bc795b;font-size:14px;touch-action:manipulation}
 #raidDamage{color:#ffac92}
 #muster svg{vertical-align:middle;margin-right:5px}
-</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
+</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
 <legend>Settlement archives</legend>
 <p id="originWorld" style="overflow-wrap:anywhere"></p>
 <details><summary>New world settings</summary>
@@ -650,14 +650,8 @@ function atlas(){
       for(let col=left;col<left+7;col++){
         const j=row*n+col;
         const symbol=cells?landscapes[cells[j]][0]:'◆';
-        const b=button(el,j===capital?'♜':town(j)?'🏘':known.has(j)?symbol:'?',()=>{
-          if(!known.has(j)){
-            if(!spend({food:2}))return;
-            f.known.push(j);realm().explored++;
-          }
-          f.position=j;stats();
-        });
-        b.disabled=![j,j-n,j+n,j-1,j+1].some(k=>known.has(k)&&distance(j,k)<=1);
+        const b=button(el,j===capital?'♜':town(j)?'🏘':known.has(j)?symbol:'?',()=>visitRegion(j));
+        b.disabled=!regionReachable(j,known,n);
         b.classList.toggle('active',i===j);
         b.setAttribute('aria-label','Region '+j);
       }
@@ -725,6 +719,7 @@ function extras(){
   military.lastChild.textContent='Orders · '+(realm().order||'Intercept');
   $('policy').value=s.policy||'';
   atlas();
+  updateWorldView();
 }
 function bindTap(button,action,{followTarget=false}={}){
   // Rapid touch sequences can suppress the synthesized click after a drag.
@@ -1134,6 +1129,7 @@ function setupRaid(){
   bindTap($('raidView'),()=>{
     const b=realm().battle;
     if(!b||b.at<0)return;
+    setWorldView(false);
     const v=$('viewport'),m=$('map');
     camera.z=Math.max(2,camera.z);
     camera.x=v.clientWidth/2-(b.at%12+.5)*m.offsetWidth*camera.z/12;
@@ -1326,7 +1322,7 @@ function replaceSettlement(next,initial=false){
   try{if(!initial)localStorage.setItem(recoveryKey,JSON.stringify(previous))}
   catch{return notice('Recovery copy failed. Settlement unchanged. Check browser storage.')}
   try{
-    speed=0;s=next;worldPage=0;disarmTool();applyKingdom();draw();
+    setWorldView(false);speed=0;s=next;worldPage=0;disarmTool();applyKingdom();draw();
     confirmManualSave=false;archiveInfo();notice('Settlement loaded and paused.');return true;
   }catch{
     s=previous;speed=oldSpeed;applyKingdom();draw();notice('Could not open settlement. Previous game restored.');
@@ -1661,8 +1657,9 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <link rel="stylesheet" href="./interface.css">
 <script src="./interface.js"></script>
 <script src="./title.js"></script>
+<script src="./world-view.js"></script>
 <script>
-tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupTitle();
+tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTitle();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
 let phase=0;
 setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
