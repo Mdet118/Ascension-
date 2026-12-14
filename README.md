@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep interface.css and interface.js beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep factions.js, interface.css and interface.js beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -86,3 +86,11 @@ Enable **Preview first** to inspect a proposed building before committing. Tap a
 Open **Economy** to search the inventory. Each resource shows capital stock, capacity and net production per tick before storage limits. Town totals are separate. In test mode the panel shows underlying stocks even though spending is free.
 
 Run `python tests/catalog.py` to exercise these controls in both economy modes.
+
+## Kingdoms in a new world
+
+Choose **Settings → New world settings → Kingdoms**, then **New game**. The choices of 10 (default), 25, 50 and 100 include your own kingdom. Changing the selector leaves the current world untouched. See **Kingdom → World factions & expeditions** for the current roster.
+
+New saves record the total in `generation.kingdoms`. The player remains separate from the AI array. Older saves with 100 AI kingdoms have 101 kingdoms in all. Their records and region assignments stay intact. Only an older save without a roster or count receives the original 100 AI kingdoms. A mismatched list fails validation. Keep a separate backup when trying this preview as older builds require exactly 100 AI records.
+
+Run `python tests/kingdoms.py` with the history of draft #34 available to test a previous-build save, both economies, every kingdom count and 2,400 ticks per configuration.

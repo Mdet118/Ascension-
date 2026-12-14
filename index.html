@@ -1575,28 +1575,11 @@ $('guideStop').onclick=endGuide;
 </script>
 <script id="world-simulation">
 'use strict';
-let worldPage=0;
 function livingTick(){for(const [i,p] of people().entries()){let a=s.people[i];a.health=Math.max(1,Math.min(100,a.health+(supplied()?.15+count('Clinic')*.1:-2)));a.mood=Math.max(0,Math.min(100,a.mood+(supplied()?.1+count('Well')*.05:-1)));a.xp+=1+count('School')*.1;if(p.job==='Gatherer')a.wealth+=.03;
 else if(p.service||p.job==='Builder')a.wealth+=.1;
 else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*count('School')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(a.wealth>=100){a.wealth-=70;a.land++;}if(a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2}
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}if(a==='Martial stance'){if(q.style!=='Martial'||!count('Training Yard'))return say('Choose Martial and build a Training Yard.');if(q.stance)return say('Stance already prepared.');if(!spend({food:10}))return;q.stance=12;q.last='Martial defense prepared for next raid.'}}
-function worldRender(){
-  const f=world(),el=$('worldlist'),pages=factionPages();
-  worldPage=Math.min(worldPage,pages-1);
-  $('worldprev').disabled=worldPage===0;
-  $('worldnext').disabled=worldPage===pages-1;
-  $('worldsummary').textContent=kingdomLabel()+' · '+f.reduce((n,a)=>n+a.land,0)+
-    ' AI territories · Page '+(worldPage+1)+'/'+pages;
-  if(!$('worldpanel').open)return;
-  if(el.page!==worldPage||el.world!==f){
-  el.replaceChildren();el.page=worldPage;el.world=f;
-}
-for(let [i,a] of f.slice(worldPage*factionsPerPage,(worldPage+1)*factionsPerPage).entries()){
-  let row=el.children[i];
-  const label=a.name+' · '+a.alignment+' · Land '+a.land+' · Power '+a.power+' · Relations '+a.relation+(a.relation>=60?' · Ally (daily trade with Trade Post) ':' ');if(row){row.firstChild.nodeValue=label;continue}
-  row=document.createElement('div');row.className='person';row.textContent=label;
-  let b=document.createElement('button');b.textContent='Send envoy (5 gold)';b.onclick=()=>{if(!spend({gold:5}))return;a.relation=Math.min(100,a.relation+10);stats()};row.append(b);let trade=document.createElement('button');trade.textContent='Trade (10 food)';trade.onclick=()=>{if(a.relation<20)return say('Need 20 relations.');if(!count('Trade Post'))return say('Build a Trade Post.');if(a.wealth<8)return say('Faction lacks funds.');if(!spend({food:10}))return;a.wealth-=8;s.r.gold+=8;say('Trade completed with '+a.name);stats()};row.append(trade);el.append(row)}}
 </script>
 <link rel="stylesheet" href="./interface.css">
 <script src="./interface.js"></script>
