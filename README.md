@@ -1,5 +1,13 @@
 # Ascension-
 
+## Field guide
+
+Open **Field guide** below the event log. **Start tutorial** checks for a completed house, a completed farm, two adjacent road tiles and a successful manual save. It uses your current world and never saves or spends on your behalf. Choose a slot carefully because saving replaces its contents. You can end the tutorial at any time. Loading another world ends the session. Starting again recognizes existing construction.
+
+Use **Building help** to compare effects, normal material costs and work time without changing your selected tool. Selecting a tool in Build updates its help entry.
+
+Run `python tests/guide.py` to exercise the tutorial in Chromium with both economy settings.
+
 ## Saving a settlement
 
 Open **Game** and choose a slot before using Save or Load. Slot 1 reads the original local save. Slots 2 and 3 are independent. Saving replaces the selected slot. The selector starts at slot 1 after a refresh.

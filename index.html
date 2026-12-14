@@ -354,7 +354,7 @@ let plan=[];
 function clearPlan(){
   cancelSite();
   plan=[];
-  $('proposal').hidden=true;
+  $('proposal').hidden=true;updateGuide();
   for(const el of document.querySelectorAll('.planned'))el.classList.remove('planned','blocked');
 }
 function extend(i){
@@ -391,6 +391,7 @@ function preview(){
   $('estimate').textContent=blocked?'Blocked route · use grass or forest':
     selected+' × '+fresh.length+' · '+(TEST_UNLIMITED?'Free':stone+' stone')+
     (trees?' · Clears '+trees+' forest '+(trees===1?'tile':'tiles'):'');
+  updateGuide();
   return {fresh,stone};
 }
 function confirmPlan(){
@@ -634,6 +635,7 @@ function atlas(){
   }
 }
 function extras(){
+  updateGuide();
   const military=$('muster');military.replaceChildren();
   for(const type of classes){
     const row=document.createElement('div');
@@ -1195,6 +1197,9 @@ function writeSave(key){
     const raw=JSON.stringify(s);
     decodeSave(raw);
     localStorage.setItem(key,raw);
+    if(key!==autoKey&&guideWorld===s&&$('guideProgress').value===3){
+      guideSaved=true;updateGuide();
+    }
     archiveInfo();
     notice(key===autoKey?'Autosaved.':'Saved to '+$('slot').selectedOptions[0].text+'.');
   }catch{notice('Could not save. Export a file and check browser storage.')}
@@ -1246,7 +1251,7 @@ function setupArchives(){
 <script id="control-handlers">
 'use strict';
 function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Train','Explore','Outpost','Diplomacy','Style','Ward','Difficulty','Expedition','Trade convoy','Martial stance']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
-function controls(){realmControls();$('worldpanel').ontoggle=()=>worldRender();$('worldprev').onclick=()=>{worldPage=Math.max(0,worldPage-1);worldRender()};$('worldnext').onclick=()=>{worldPage=Math.min(9,worldPage+1);worldRender()}; $('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>speed=0],['1×',()=>speed=1],['3×',()=>speed=3],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))replaceSettlement(fresh($('seed').value,Number($('worldSize').value)))}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();if(['Pause','1×','3×'].includes(label)){crewSpeed();$('map').classList.toggle('still',!speed);for(const a of $('battleoverlay').getAnimations({subtree:true}))a.playbackRate=speed;say('Speed: '+speed+'×');}};$('controls').append(b);}}
+function controls(){realmControls();$('worldpanel').ontoggle=()=>worldRender();$('worldprev').onclick=()=>{worldPage=Math.max(0,worldPage-1);worldRender()};$('worldnext').onclick=()=>{worldPage=Math.min(9,worldPage+1);worldRender()}; $('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>speed=0],['1×',()=>speed=1],['3×',()=>speed=3],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))replaceSettlement(fresh($('seed').value,Number($('worldSize').value)))}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();if(['Pause','1×','3×'].includes(label)){updateGuide();crewSpeed();$('map').classList.toggle('still',!speed);for(const a of $('battleoverlay').getAnimations({subtree:true}))a.playbackRate=speed;say('Speed: '+speed+'×');}};$('controls').append(b);}}
 
 </script>
 <script id="map-input">
@@ -1367,6 +1372,155 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
   for(const event of ['pointerup','pointercancel','lostpointercapture'])v.addEventListener(event,finish);
   window.addEventListener('resize',cameraApply)}
 
+</script>
+<style>
+#fieldGuide{background:#1a3029;border:1px solid #52634d;border-radius:10px;margin:7px 0;color:#f1e7cc}
+#fieldGuide summary{cursor:pointer;padding:12px;font-weight:600;line-height:20px}
+#fieldGuide summary small{float:right;color:#eac47a}
+#fieldGuide section{padding:0 12px 12px}
+#fieldGuide h3{font: bold 19px Georgia,serif;color:#f5d899;margin:6px 0}
+#fieldGuide p{margin:6px 0;font-size:14px;line-height:1.45}
+#fieldGuide button,#fieldGuide select{min-height:44px;font-size:16px}
+#fieldGuide select{color:inherit;background:#293e32;border:1px solid #69806b;border-radius:7px;padding:7px;max-width:100%}
+#fieldGuide progress{accent-color:#e4bc68;width:100%;height:12px}
+#guideFacts{border-top:1px solid #495f50;padding-top:10px}
+#guideFacts label{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#guideAction{background:#84602e;border-color:#bd9856}
+#guideCost{color:#bed8bb}
+</style>
+<details id="fieldGuide">
+  <summary>Field guide <small id="guideBadge">First settlement</small></summary>
+  <section>
+    <div id="guideIntro">
+      <h3>Build your first settlement</h3>
+      <p>Learn housing, food, roads and saving in your current world. Existing buildings count. You can stop at any time.</p>
+      <button id="guideStart">Start tutorial</button>
+    </div>
+    <div id="guideRun" hidden>
+      <progress id="guideProgress" max="4" value="0" aria-label="Tutorial progress"></progress>
+      <div aria-live="polite"><h3 id="guideTitle"></h3><p id="guideTip"></p></div>
+      <button id="guideAction"></button><button id="guideStop">End tutorial</button>
+    </div>
+    <div id="guideFacts">
+      <label>Building help <select id="guideSelect"></select></label>
+      <p id="guideEffect"></p><p id="guideCost"></p>
+      <p>Drag to pan and pinch to zoom. With Road or Wall selected, use Pan only to move without drawing. Building on forest clears trees.</p>
+    </div>
+  </section>
+</details>
+<script>
+'use strict';
+$('journal').after($('fieldGuide'));
+const guideEffects={
+  House:'Adds four beds. New settlers need room and food.',
+  Inn:'Adds two beds.',
+  Warehouse:'Adds 250 storage each for food, wood, stone and gold.',
+  Granary:'Adds 300 food storage.',
+  Clinic:'Adds 0.1 health per citizen per tick while supplied.',
+  Well:'Adds 0.05 mood per citizen per tick while supplied.',
+  Temple:'Generates 0.25 mana per tick.',
+  'Alchemy Lab':'Generates 0.25 mana per tick.',
+  'Mage Tower':'Generates 0.5 mana per tick, stores 20 extra mana and unlocks Ward in Magic style.',
+  Barracks:'Provides four recruitment slots in normal play and unlocks training.',
+  School:'Unlocks training and increases citizen experience and job skill growth.',
+  Library:'Adds 2 army XP to each training session.',
+  Academy:'Adds 3 army XP to each training session.',
+  'Guild Hall':'Decorative for now. No simulation bonus yet.',
+  'Trade Post':'Unlocks faction trade and trade convoys.',
+  'Training Yard':'Adds 2 defense and 2 XP per training session. Unlocks Martial stance.',
+  Armory:'Adds 2 defense.',Stable:'Adds 2 defense.',Fort:'Adds 6 defense.',
+  Watchtower:'Adds 4 defense and ranged support. Can replace a wall.',
+  Wall:'Adds 1 defense per section. Blocks movement. Drag a route, then confirm.',
+  Gate:'Adds 1 defense and lets friendly units pass. Can replace a wall.',
+  Road:'Drag or tap connected tiles and confirm the route. Local roads are separate from frontier trade roads.',
+  Upgrade:'Upgrades a completed tier I producer. Adds 25% of base output when staffed.',
+  Demolish:'Removes an eligible building after confirmation. Returns half its material cost, rounded down.'
+};
+function buildingHelp(name){
+  const role=production.find(row=>row[0]===name);
+  const effect=role?'Employs a '+role[3]+'. Base output is '+role[2]+' '+role[1]+' per tick when staffed. ':'';
+  return (effect+(guideEffects[name]||'')).trim();
+}
+function describeTool(name){
+  $('guideSelect').value=name;
+  $('guideEffect').textContent=buildingHelp(name);
+  const cost=defs[name]?.cost||(name==='Upgrade'?{wood:10,stone:5}:null);
+  const duration=defs[name]?constructionDuration(name):0;
+  $('guideCost').textContent=cost?
+    (TEST_UNLIMITED?'Free in test mode. Normal cost · ':'Cost · ')+
+    Object.entries(cost).map(([k,v])=>v+' '+k).join(', ')+
+    (lines.includes(name)?' per section':'')+' · '+(duration?duration+' work ticks':'Instant'):'';
+}
+for(const name of [...Object.keys(defs).sort(),'Upgrade','Demolish']){
+  $('guideSelect').add(new Option(name,name));
+}
+$('guideSelect').onchange=e=>describeTool(e.target.value);
+$('tools').addEventListener('click',()=>describeTool(selected));
+describeTool(selected);
+
+// Only the game actions persist. Re-evaluate milestones from the current map.
+let guideWorld=null,guideSaved=false;
+function endGuide(){
+  guideWorld=null;guideSaved=false;
+  $('guideRun').hidden=true;$('guideIntro').hidden=false;
+  $('guideBadge').textContent='First settlement';
+}
+function updateGuide(){
+  if(!guideWorld)return;
+  if(guideWorld!==s){endGuide();return}
+  const connected=s.tiles.some((t,i)=>t.building==='Road'&&neighbors(i).some(j=>s.tiles[j].building==='Road'));
+  const next=!count('House')?'House':!count('Farm')?'Farm':!connected?'Road':!guideSaved?'Save':'Done';
+  const stage=['House','Farm','Road','Save','Done'].indexOf(next);
+  if(stage<3)guideSaved=false;
+  const queued=s.tiles.find(t=>t.building===next&&t.remaining>0);
+  const preview=$('previewMode')?.checked&&stage<2;
+  const activePlan=next==='Road'&&selected==='Road'&&plan.length>0;
+  const tips={
+    House:'Select House, then tap empty grass or forest. A finished house adds four beds.',
+    Farm:'Select Farm, then tap grass or forest. A farmer produces food once construction finishes.',
+    Road:'Select Road and drag across at least two adjacent open tiles. Tap Confirm to build.',
+    Save:'Open Game, choose a slot and tap Save. Saving replaces that slot. Export first if you need a backup.',
+    Done:'Your settlement has housing, food production, a connected road and a manual save. Visit Economy to check supplies.'
+  };
+  const titles=['Make room for settlers','Grow food','Connect two road tiles','Save your settlement','Settlement established'];
+  const action=$('guideAction');
+  $('guideProgress').value=stage;
+  $('guideBadge').textContent=stage===4?'Complete':'Step '+(stage+1)+' of 4';
+  let tip=queued?(speed?'Builders are working. ':'Open Game and choose 1× or 3×. ')+
+    queued.remaining+' work ticks remaining. A waiting site needs an available builder.':tips[next];
+  if(!queued&&preview)tip+=' Confirm the preview with Build here.';
+  if(activePlan)tip=$('accept').disabled?'Adjust the highlighted route, or cancel and try again.':
+    'Connect at least two neighboring road tiles, then tap Confirm.';
+  if(!queued&&stage<3&&!TEST_UNLIMITED){
+    const missing=Object.entries(defs[next].cost).filter(([k,n])=>s.r[k]<n);
+    if(missing.length)tip+=' Low on '+missing.map(([k])=>k).join(' and ')+'. Check Economy for production.';
+  }
+  if($('guideTitle').textContent!==titles[stage])$('guideTitle').textContent=titles[stage];
+  if($('guideTip').textContent!==tip)$('guideTip').textContent=tip;
+  const settings=queued||next==='Save';
+  const label=next==='Done'?'Open Economy':settings?'Open Game':activePlan?'View route':'Select '+next;
+  if(action.textContent!==label)action.textContent=label;
+  $('guideStop').textContent=next==='Done'?'Finish':'End tutorial';
+  action.onclick=()=>{
+    const panel=next==='Done'?'economy':settings?'settings':'build';
+    document.querySelector('[data-panel="'+panel+'"]').click();
+    if(panel==='build'){
+      if(plan.length&&selected!==next)return say('Confirm or cancel your current route first.');
+      if(selected!==next)clearPlan();
+      setPan(false);selected=next;
+      buildTab=Object.keys(groups).find(k=>groups[k].includes(next));
+      if($('buildingQuery'))$('buildingQuery').value='';
+      tools();describeTool(next);say(tips[next]);
+      $('viewport').scrollIntoView({block:'center'});
+    }else $('panel-'+panel).scrollIntoView({block:'start'});
+  };
+}
+$('guideStart').onclick=()=>{
+  guideWorld=s;guideSaved=false;
+  $('guideIntro').hidden=true;$('guideRun').hidden=false;
+  updateGuide();
+};
+$('guideStop').onclick=endGuide;
 </script>
 <script id="world-simulation">
 'use strict';
