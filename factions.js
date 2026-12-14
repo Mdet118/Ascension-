@@ -23,7 +23,7 @@ function newRoster(total){
 // list by replacing it with freshly generated kingdoms.
 function validateRoster(save,check){
   const total=save.generation?.kingdoms;
-  if(total===undefined && save.factions===undefined){
+  if(total===undefined && save.factions==null){
     save.factions=createFactions(legacyAiCount);
     return;
   }
