@@ -117,7 +117,9 @@ The original terrain stamps in world-view.js are drawn locally. Run `python test
 
 ## Southern districts
 
-Choose **Kingdom → Expand south** to add two rows (24 tiles) to the capital. Each expansion costs 40 wood and 20 stone in normal play and is free with player testing enabled. The confirmation replaces the recovery copy with your pre-expansion kingdom. Use **Settings → Restore recovery copy** to undo before another load, import or expansion. Save manually to keep the larger capital. Older game versions cannot open an expanded save, so keep a separate original slot or export.
+Choose **Kingdom → Expand south** to add two rows (24 tiles) to the capital. Each expansion costs 40 wood and 20 stone in normal play and is free with player testing enabled. The confirmation replaces the recovery copy with your pre-expansion kingdom. Use **Settings → Restore recovery copy** to undo before another load, import or expansion. Enabled Autosave writes the enlarged capital at its next interval during play. With Autosave off, use a manual save or export to keep the expansion.
+
+Older builds cannot open expanded capitals. Export the original or keep its manual slot before expanding. **Settings → Pre-expansion backups** also keeps a separate browser-local copy of each distinct original 12 × 12 kingdom. Restore it to play paused, or choose **Export original** to download the original JSON. Later loads, expansions and autosaves do not overwrite these copies. They use browser storage and are lost if site data is cleared.
 
 This first expansion supports four districts, up to 12 × 20. The 12-column stride keeps the Hall at index 78 and preserves all existing building, crew and raid coordinates. Only expanded saves contain version 1 capitalGrid metadata. The game checks the original and proposed saves and backs up the original before applying changes. A failed backup cancels expansion. The frontier seed, territory and independent towns are unchanged.
 
