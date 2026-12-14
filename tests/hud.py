@@ -127,4 +127,3 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
     for w,h in [(390,844),(844,390),(1280,720),(1920,1080)]:
         check(browser,w,h)
-

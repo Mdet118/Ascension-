@@ -100,4 +100,3 @@ function roadGrain(i){
     '<path d="'+gravel.join('')+'" stroke="#684f3c72"/>'+
     '<path d="'+dust.join('')+'" stroke="#f1d7a769"/></g>';
 }
-

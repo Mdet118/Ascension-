@@ -31,6 +31,11 @@ with sync_playwright() as pw:
         p.wait_for_timeout(250)
         p.screenshot(path=str(out/f'city-{w}.jpg'),quality=88)
         if w==390:
+            # Real current-schema save for interactive review. The fixture
+            # adds no branch to new-world generation or the game runtime.
+            raw=ev('JSON.stringify(s)')
+            assert ev('raw=>JSON.stringify(decodeSave(raw))===raw',raw)
+            (out/'juniper.json').write_text(raw)
             print(ev("""()=>[Object.keys(defs),Object.keys(s),Object.keys(realm()),Object.keys(frontier()),Array.from(document.querySelectorAll('.gamepanel button')).map(b=>b.textContent.slice(0,24)).slice(0,65)]"""))
         print(w,ev("""async()=>{
           const frames=[],latencies=[];let prev;
