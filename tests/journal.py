@@ -1,6 +1,7 @@
 """Journal, navigation and save-isolation checks in Chromium."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from hosting import serve
 
 with sync_playwright() as w:
     browser = w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -11,7 +12,7 @@ with sync_playwright() as w:
         errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
-        p.route('**/*',lambda r:r.fulfill(content_type='text/html',body=Path('index.html').read_text()))
+        serve(p,lambda:Path('index.html').read_text())
         p.goto('http://localhost/')
         ev=p.evaluate
         click=p.tap if mobile else p.click
@@ -41,15 +42,29 @@ with sync_playwright() as w:
         if mobile:
             client=p.context.new_cdp_session(p)
             r=view.bounding_box()
-            client.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[
-                dict(x=r['x']+r['width']/2,y=r['y']+r['height']/2)]))
+            def touch(kind,dx=0):
+                points=[] if kind in ('End','Cancel') else [
+                    dict(x=r['x']+r['width']/2+dx,y=r['y']+r['height']/2)]
+                client.send('Input.dispatchTouchEvent',dict(type='touch'+kind,touchPoints=points))
+            touch('Start')
+            touch('Move',-40)
+            touch('End')
+            touch('Start')
+            touch('Cancel')
+            assert ev("$('journal').open && frontier().position===210")
+            # Removing the raid banner shifts the target while the finger stays still.
+            ev("$('raidView').hidden=false")
+            r=view.bounding_box()
+            touch('Start')
         else:
             view.focus()
         ev("window.beforeView=$('events').querySelector('button');step()")
         assert ev("beforeView===$('events').querySelector('button')")
         assert ev("speed===3 && s.tick>=72")
         if mobile:
-            client.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+            ev("$('raidView').hidden=true")
+            assert abs(view.bounding_box()['y']-r['y'])>r['height']/2
+            touch('End')
         else:
             assert ev("document.activeElement===$('events').querySelector('button')")
             p.keyboard.press('Enter')

@@ -1,6 +1,7 @@
 """Seed, frontier and persistence checks. Run with python tests/worlds.py."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from hosting import serve
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -10,7 +11,7 @@ with sync_playwright() as pw:
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-        p.route('**/*', lambda r: r.fulfill(content_type='text/html', body=Path('index.html').read_text()))
+        serve(p,lambda:Path('index.html').read_text())
         p.on('dialog', lambda d: d.accept())
         p.goto('http://localhost/')
         ev = p.evaluate

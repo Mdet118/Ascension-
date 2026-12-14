@@ -1,6 +1,7 @@
 """Check the construction catalog and resource ledger in Chromium."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from hosting import serve
 
 with sync_playwright() as w:
     browser=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -14,7 +15,7 @@ with sync_playwright() as w:
             p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
             html=Path('index.html').read_text()
             if normal:html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
-            p.route('**/*',lambda r:r.fulfill(content_type='text/html',body=html))
+            serve(p,lambda:html)
             p.goto('http://localhost/')
             def click(selector):
                 p.locator(selector).evaluate("e=>e.scrollIntoView({block:'center'})")

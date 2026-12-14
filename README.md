@@ -1,8 +1,33 @@
 # Ascension-
+## Living Kingdom · map-first preview
+
+Classic opens by default. Choose **Map-first preview** beside the speed controls. Tap a navigation item again or tap the map to dismiss its panel. Use **Settings → Use Classic layout** to return. Layout is session-only. Loading a world pauses play.
+
+Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to inspect. Choose a tool in **Build**. Tap to preview a structure or drag to draw a road or wall. Confirm or cancel the preview. **Pan only** lets you move without editing a route. **Done** returns to inspection. Leaving preview mode for Classic with instant placement enabled cancels an unconfirmed building preview without spending resources.
+
+Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
+
+Serve the repository root with a static server and keep interface.css and interface.js beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+
+Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
+
+```sh
+for f in tests/*.py; do python -u "$f" || exit 1; done
+```
+
+The mobile test prints viewport bounds, DOM counters before and after 20 layout cycles, then world width, AI count, population, army size and median/p95 frame intervals in milliseconds during a short scripted camera pan. Verify safe areas, browser toolbar resizing, gestures and sustained performance on physical iOS devices before making this layout the default.
+
+## Field guide
+
+Open **Field guide** below the event log. **Start tutorial** checks for a completed house, a completed farm, two adjacent road tiles and a successful manual save. It uses your current world and never saves or spends on your behalf. Choose a slot carefully because saving replaces its contents. You can end the tutorial at any time. Loading another world ends the session. Starting again recognizes existing construction.
+
+Use **Building help** to compare effects, normal material costs and work time without changing your selected tool. Selecting a tool in Build updates its help entry.
+
+Run `python tests/guide.py` to exercise the tutorial in Chromium with both economy settings.
 
 ## Saving a settlement
 
-Open **Game** and choose a slot before using Save or Load. Slot 1 reads the original local save. Slots 2 and 3 are independent. Saving replaces the selected slot. The selector starts at slot 1 after a refresh.
+Open **Settings** and choose a slot before using Save or Load. Slot 1 reads the original local save. Slots 2 and 3 are independent. Saving replaces the selected slot. The selector starts at slot 1 after a refresh.
 
 Autosave is off by default. Select 1, 5 or 15 minutes to update a separate shared autosave while the simulation is running. Browser background throttling can delay saves.
 
@@ -22,7 +47,7 @@ Run `python tests/journal.py` for filtering, town navigation, history limits and
 
 ## Creating a world
 
-Open **Game → New world settings**, enter a seed or leave it blank for a random one, choose a frontier size, then press **New game** and confirm. The Game panel shows the current seed. Use the same seed and size to reproduce the starting terrain and deposits. Capital construction remains on a 12 × 12 grid.
+Open **Settings → New world settings**, enter a seed or leave it blank for a random one, choose a frontier size, then press **New game** and confirm. The Game panel shows the current seed. Use the same seed and size to reproduce the starting terrain and deposits. Capital construction remains on a 12 × 12 grid.
 
 The frontier can be 14 × 14, 20 × 20 or 30 × 30. Scout adjacent regions to reveal their terrain. Forest towns gain wood, mountainous and tundra towns gain stone, desert towns gain gold and plains, river and lake towns gain food. This adds one unit each day. A settlement on a deposit extracts another unit of gold or stone daily until the deposit runs out. Open ocean can be scouted but cannot host towns.
 
