@@ -48,9 +48,36 @@ def check(browser,width,height,touch,normal):
     assert ev('realm().explored===1')
     tap('#regionAction')
     assert ev("$('atlas').open && activePanel==='realm'")
+    def rejected(action,reason):
+        snapshot=ev('JSON.stringify([s.r,realm().mana,frontier()])')
+        choice=p.locator('#regionInfo button').filter(has_text=action)
+        (choice.tap if touch else choice.click)()
+        assert ev('JSON.stringify([s.r,realm().mana,frontier()])')==snapshot,action
+        assert reason in p.inner_text('#regionNotice'),action
+        assert ev("""()=>{
+          const msg=$('regionNotice'),r=msg.getBoundingClientRect();
+          return r.height>0 && r.y>=0 && r.bottom<=innerHeight &&
+            document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===msg
+        }"""),(action,width,height)
+    if normal:
+        ev("s.r.wood=5")
+        rejected('Found town','35 wood')
+        rejected('Scout by magic','5 mana')
+        ev("s.r.wood=80")
     tap('#regionInfo button:first-of-type')
     assert ev('frontier().towns[0].id===211 && s.r.wood===(TEST_UNLIMITED?80:40)')
+    assert not p.inner_text('#regionNotice')
+    if normal:
+        ev("s.r.stone=1")
+        rejected('Trade road','11 stone')
+        rejected('Send 5 stone','4 stone')
+        ev("s.r.stone=25")
+    rejected('Farm','6 wood')
+    rejected('Receive 5 wood','5 wood')
+    ev("stats()")
+    assert '5 wood' in p.inner_text('#regionNotice')
     tap('#regionInfo button:nth-of-type(2)')
+    assert not p.inner_text('#regionNotice')
     assert ev('frontier().towns[0].road && s.r.stone===(TEST_UNLIMITED?45:13)')
     if touch:
         tap('[data-panel=realm]')
@@ -105,5 +132,5 @@ def check(browser,width,height,touch,normal):
 
 with sync_playwright() as w:
     browser=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
-    for args in [(390,664,True,True),(844,320,True,False),(1280,820,False,True),(1280,820,False,False)]:
+    for args in [(390,664,True,True),(844,320,True,True),(844,320,True,False),(1280,820,False,True),(1280,820,False,False)]:
         check(browser,*args)

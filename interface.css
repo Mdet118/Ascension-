@@ -111,3 +111,8 @@ body:not(.world-view) .worldControl,.world-view #mapbar button:not(#viewSwitch,.
 @media(max-height:500px) and (orientation:landscape){
   .map-first #worldInfo{bottom:calc(var(--nav) + 3px)}
 }
+#regionNotice:not(:empty){
+  margin-top:6px;padding:8px 10px;border-left:3px solid #efb75a;
+  background:#3c2f20;color:#ffe2ae;font-size:14px;line-height:1.35;
+  scroll-margin-block:8px;
+}

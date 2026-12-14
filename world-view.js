@@ -9,10 +9,11 @@ function visitRegion(id){
   const f=frontier(),n=worldWidth(),known=new Set(f.known);
   if(!Number.isInteger(id)||id<0||id>=n*n||!regionReachable(id,known,n))return false;
   if(!known.has(id)){
-    if(!spend({food:2}))return false;
+    if(!spend({food:2},regionNotice))return false;
     f.known.push(id);
     realm().explored++;
   }
+  regionNotice();
   f.position=id;
   stats();
   return true;

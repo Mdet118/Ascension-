@@ -42,7 +42,7 @@
 #raidView{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin:4px 0;min-height:44px;background:#482730;color:#fff2cc;border-color:#bc795b;font-size:14px;touch-action:manipulation}
 #raidDamage{color:#ffac92}
 #muster svg{vertical-align:middle;margin-right:5px}
-</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
+</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div><div id="regionNotice" role="status" aria-atomic="true"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
 <legend>Settlement archives</legend>
 <p id="originWorld" style="overflow-wrap:anywhere"></p>
 <details><summary>New world settings</summary>
@@ -633,9 +633,23 @@ function townDay(){
     if(t.road&&t.stock.wood>=4){t.stock.wood-=4;t.stock.gold+=3;s.r.gold++}
   }
 }
+// The city status bar is hidden in World View. Keep feedback in the atlas
+// outside the region details that are refreshed on production ticks.
+function regionNotice(message=''){
+  const notice=$('regionNotice');
+  notice.textContent=message;
+  if(message){
+    say(message);
+    if($('atlas').open)notice.scrollIntoView({block:'nearest'});
+  }
+}
 function atlas(){
   if(!$('atlas').open)return;
   const f=frontier(),el=$('regions'),info=$('regionInfo'),i=f.position;
+  if(info.frontier!==f||info.position!==i){
+    regionNotice();
+    info.position=i;
+  }
   const town=j=>f.towns.find(t=>t.id===j);
   const n=worldWidth(),capital=capitalIndex(),cells=s.generation?.cells;
   const known=new Set(f.known);
@@ -662,7 +676,13 @@ function atlas(){
   if(info.frontier===f&&info.detail===detail)return;
   info.frontier=f;info.detail=detail;
   info.textContent='Region '+i+' · '+(i===capital?'Capital':a.name+' · relations '+a.relation)+' · Scout adjacent fog for 2 food. ';
-  function act(label,fn){button(info,label,()=>{fn();stats()})}
+  function act(label,fn){
+    button(info,label,()=>{
+      regionNotice();
+      fn();
+      stats();
+    });
+  }
   if(i===capital)return;
   if(cells){
     const biome=cells[i],bonus=landscapes[biome][1];
@@ -673,27 +693,27 @@ function atlas(){
   }
   if(!t){
     act('Found town · 40 wood, 20 stone',()=>{
-      if(spend({wood:40,stone:20})){
+      if(spend({wood:40,stone:20},regionNotice)){
         f.towns.push({id:i,pop:2,farms:1,stock:{food:5,wood:0,gold:0,stone:0}});
         note('Towns','Founded a town in region '+i+'.');
       }
     });
     act('Scout by magic · 5 mana',()=>{
-      if(!TEST_UNLIMITED&&realm().mana<5)return say('Need 5 mana.');
+      if(!TEST_UNLIMITED&&realm().mana<5)return regionNotice('Scouting requires 5 mana.');
       if(!TEST_UNLIMITED)realm().mana-=5;
       for(let j=0;j<n*n;j++)if(distance(i,j)<=2&&!known.has(j)){f.known.push(j);realm().explored++}
     });
     return;
   }
   info.append(document.createElement('br'),'Town · '+t.pop+' people · '+t.farms+' farms · '+Object.entries(t.stock).map(([k,n])=>n+' '+k).join(' · '));
-  act('Farm · 6 local wood',()=>{if(t.stock.wood>=6){t.stock.wood-=6;t.farms++;note('Towns','Region '+i+' built a farm.')}else say('Need 6 local wood.')});
-  if(!t.road)act('Trade road · 12 stone',()=>{if(spend({stone:12})){t.road=true;note('Towns','Trade road opened to region '+i+'.')}});
+  act('Farm · 6 local wood',()=>{if(t.stock.wood>=6){t.stock.wood-=6;t.farms++;note('Towns','Region '+i+' built a farm.')}else regionNotice('A farm requires 6 wood in this town.')});
+  if(!t.road)act('Trade road · 12 stone',()=>{if(spend({stone:12},regionNotice)){t.road=true;note('Towns','Trade road opened to region '+i+'.')}});
   else info.append(' · Trading daily');
   for(const k of Object.keys(t.stock)){
     const n=t.road?10:5;
-    act('Send '+n+' '+k,()=>{if(spend({[k]:n}))t.stock[k]+=n});
+    act('Send '+n+' '+k,()=>{if(spend({[k]:n},regionNotice))t.stock[k]+=n});
     act('Receive '+n+' '+k,()=>{
-      if(t.stock[k]<n)return say('Insufficient local stock.');
+      if(t.stock[k]<n)return regionNotice('Insufficient local stock. This town needs '+n+' '+k+' for the transfer.');
       t.stock[k]-=n;s.r[k]+=n;
     });
   }
@@ -743,7 +763,7 @@ function setup(){
   setupRaid();
   bindTap($('accept'),confirmPlan);
   bindTap($('reject'),clearPlan);
-  $('atlas').ontoggle=atlas;
+  $('atlas').ontoggle=()=>{if($('atlas').open)atlas();else regionNotice()};
   for(const [b] of production)$('policy').add(new Option(b,b));
   $('policy').onchange=e=>{s.policy=e.target.value;stats()};
   button($('controls'),'Export save',()=>{
@@ -1049,7 +1069,16 @@ function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Martial',explored:0,rel
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
 function defense(){return Math.max(0,realm().army-(realm().expedition?1:0))*(4+Math.floor(realm().xp/50))+count('Wall')+count('Gate')+count('Watchtower')*4+count('Fort')*6+count('Armory')*2+count('Training Yard')*2+count('Stable')*2+realm().ward+(realm().stance||0)}
 function realmStats(){let q=realm();$('realm').textContent='Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+' strength, round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
-function spend(cost){if(TEST_UNLIMITED)return true;if(Object.entries(cost).some(([k,v])=>s.r[k]<v)){say('Not enough supplies.');return false}for(let [k,v] of Object.entries(cost))s.r[k]-=v;return true}
+function spend(cost,report=say){
+  if(TEST_UNLIMITED)return true;
+  const missing=shortage(cost);
+  if(missing){
+    report('Not enough supplies. Capital short by '+missing+'.');
+    return false;
+  }
+  for(const [k,v] of Object.entries(cost))s.r[k]-=v;
+  return true;
+}
 function action(a){let q=realm();if(['Expedition','Trade convoy','Martial stance'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'){if(!count('Barracks')&&!count('School'))return say('Build a barracks or school first.');if(!spend({food:5,gold:5}))return;q.xp+=10+count('Library')*2+count('Academy')*3+count('Training Yard')*2;q.last='Training complete.'}else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if(q.outposts>=q.explored)return say('Explore another region first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(q.style!=='Magic'||!count('Mage Tower'))return say('Choose Magic and build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style=q.style==='Martial'?'Magic':'Martial'}else if(a==='Difficulty'){const level=raidDifficulty(q);
   q.hard=level==='Normal';
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
