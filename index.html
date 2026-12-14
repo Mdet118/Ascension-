@@ -960,6 +960,7 @@ function tools(){
     setPan(false);clearPlan();selected=n;armTool();tools();if(mapFirst())closePanel();
     if(n==='Upgrade')return say('Upgrade a producer for 10 wood and 5 stone (+25% base yield).');
     if(n==='Demolish')return say('Select a building to remove.');
+    if(n==='Clear Terrain')return say('Tap a tree or rock, then confirm clearing. Water and buildings are protected.');
     say(lines.includes(n)?'Drag to draw. Use Pan only to move. Confirm to build.':
       $('previewMode').checked?'Tap a tile to preview '+n+'.':'Place '+n+' on grass or forest.');
   }
@@ -977,7 +978,7 @@ function tools(){
     const hint=document.createElement('small');
     hint.className='missing';hint.style.display='block';b.append(hint);
   }
-  for(const n of ['Demolish','Upgrade']){
+  for(const n of ['Clear Terrain','Demolish','Upgrade']){
     if(term&&!n.toLowerCase().includes(term))continue;
     button(el,n,()=>choose(n)).classList.toggle('active',n===selected);
   }
@@ -1070,6 +1071,14 @@ function place(i,confirmed=false){
     return;
   }
   const t=s.tiles[i],d=defs[selected];
+  if(selected==='Clear Terrain'){
+    if(!t||t.building||!['forest','rock'].includes(t.terrain))return say('Choose an unoccupied tree or rock tile.');
+    const feature=t.terrain==='forest'?'trees':'rocks';
+    if(!confirm('Clear '+feature+' from this tile?'))return;
+    t.terrain='grass';
+    note('Building','Cleared '+feature+' at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');
+    draw();return say('Terrain cleared. Ready to build.');
+  }
   if(lines.includes(selected))return extend(i);
   if(d&&!confirmed&&$('previewMode').checked){
     cancelSite();pendingSite=i;showSite();return;
@@ -1626,7 +1635,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     <div id="guideFacts">
       <label>Building help <select id="guideSelect"></select></label>
       <p id="guideEffect"></p><p id="guideCost"></p>
-      <p>Drag to pan and pinch to zoom. With Road or Wall selected, use Pan only to move without drawing. Building on forest clears trees.</p>
+      <p>Drag to pan and pinch to zoom. With Road or Wall selected, use Pan only to move without drawing. Building on forest clears trees. Use Clear Terrain in Build to remove trees or rocks without constructing a building.</p>
     </div>
   </section>
 </details>
@@ -1656,6 +1665,7 @@ const guideEffects={
   Gate:'Adds 1 defense and lets friendly units pass. Can replace a wall.',
   Road:'Drag or tap connected tiles and confirm the route. Local roads are separate from frontier trade roads.',
   Upgrade:'Upgrades a completed tier I producer. Adds 25% of base output when staffed.',
+  'Clear Terrain':'Clears trees or rocks from an empty capital tile after confirmation. Free; no resource reward. Water and buildings are protected.',
   Demolish:'Removes an eligible building after confirmation. Returns half its material cost, rounded down.'
 };
 function buildingHelp(name){
@@ -1673,7 +1683,7 @@ function describeTool(name){
     Object.entries(cost).map(([k,v])=>v+' '+k).join(', ')+
     (lines.includes(name)?' per section':'')+' · '+(duration?duration+' work ticks':'Instant'):'';
 }
-for(const name of [...Object.keys(defs).sort(),'Upgrade','Demolish']){
+for(const name of [...Object.keys(defs).sort(),'Clear Terrain','Upgrade','Demolish']){
   $('guideSelect').add(new Option(name,name));
 }
 $('guideSelect').onchange=e=>describeTool(e.target.value);
