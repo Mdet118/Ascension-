@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -104,3 +104,13 @@ Choose **Settings → New world settings → Kingdoms**, then **New game**. The 
 New saves record the total in `generation.kingdoms`. The player remains separate from the AI array. Older saves with 100 AI kingdoms have 101 kingdoms in all. Their records and region assignments stay intact. Only an older save without a roster or count receives the original 100 AI kingdoms. A mismatched list fails validation. Keep a separate backup when trying this preview as older builds require exactly 100 AI records.
 
 Run `python tests/kingdoms.py` with the history of draft #34 available to test a previous-build save, both economies, every kingdom count and 2,400 ticks per configuration.
+
+## World and City
+
+Choose **World** on the map toolbar. Drag to pan, pinch or use the wheel to zoom, and choose **Capital** to recenter. **City** returns to your capital with its camera and construction plan intact. Each camera is session-only. Time, stocks, discoveries and towns stay in the same save. Switching maps does not pause the simulation.
+
+Question marks identify regions adjacent to explored land. Select one to preview the cost, then choose **Scout** to discover it. Scouting costs two food in normal play and is free in testing. Select a discovered region and choose **Inspect** to open its existing Frontier controls. Eligible land supports a town for 40 wood and 20 stone. Select a town and choose **Manage** for local production, stock transfers and roads. Keyboard users can use **Kingdom → Frontier** for the same actions.
+
+The banner color outlines capital and town regions. Dashed gold lines show which towns trade with the capital. Fog hides undiscovered terrain. Older worlds without generated biomes retain generic land. The strategic view does not invent AI borders or army positions. Frontier towns still use their existing local management panel. Only the capital has a construction grid.
+
+The original terrain stamps in world-view.js are drawn locally. Run `python tests/strategic.py` to check map input, camera isolation, spending, construction previews and save continuity.
