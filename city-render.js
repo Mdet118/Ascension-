@@ -85,7 +85,7 @@ function cityLimits(offset,span,viewport,origin,n){
 
 function refreshCountry(){
   const f=s.frontier,known=f?.known||[capitalIndex()],towns=f?.towns||[];
-  const signature=[known.length,towns.length,...towns.map(t=>t.layout?.plots.join(',')||'')].join('/');
+  const signature=known.length+'/'+towns.length;
   if(countryside.source===s&&signature===countryside.signature){
     if(!$('countryLabel').hidden&&countryside.afford!==(s.r.food>=2))paintCountry();
     return;
@@ -99,6 +99,18 @@ function refreshCountry(){
   paintCountry();
 }
 
+// Reuse the capital's original artwork without mounting hundreds of SVG paths.
+const landArt=new Map();
+function scenery(kind,variant){
+  const key=kind+variant;
+  if(!landArt.has(key)){
+    const shape=kind==='crag'?peaks(variant):kind==='pine'?woodland(variant):waterArt(variant);
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+shape+'</svg>';
+    landArt.set(key,'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+  }
+  return landArt.get(key);
+}
+
 function countryRegion(id){
   const node=document.createElement('div'),town=countryside.towns.get(id);
   node.className='countryRegion';
@@ -107,7 +119,8 @@ function countryRegion(id){
     return node;
   }
   const biome=s.generation?.cells[id]||'Plains';
-  node.style.setProperty('--land',regionColors[biome]||'#68824a');
+  const rocky=biome==='Mountains'||biome==='Tundra';
+  node.style.setProperty('--land',rocky?'#687559':regionColors[biome]||'#68824a');
   // Scatter scenery independently of building plots. Never sample hidden land.
   let seed=id+1;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -116,8 +129,9 @@ function countryRegion(id){
     if(town&&Math.abs(x-.5)<.24&&Math.abs(y-.5)<.24)continue;
     const prop=document.createElement('i');
     prop.style.left=x*100+'%';prop.style.top=y*100+'%';
-    prop.className=biome==='Mountains'||biome==='Tundra'?'crag':
+    prop.className=rocky&&i%4!==0?'crag':
       ['Lake','Ocean','River'].includes(biome)?'wave':biome==='Desert'?'dune':'pine';
+    if(prop.className!=='dune')prop.style.backgroundImage=scenery(prop.className,i%2);
     node.append(prop);
   }
   if(town){

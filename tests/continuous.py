@@ -50,7 +50,18 @@ def check(browser,width,height,touch,normal):
     assert ev("""[...$('townPlots').children].every(b=>{
         const c=getComputedStyle(b);return c.borderWidth==='0px' && c.backgroundColor==='rgba(0, 0, 0, 0)' && c.boxShadow==='none'
     })""")
+    ev('currentTown().stock.wood=6;stats()')
+    tap('#townPlots button:first-child')
+    tap('#townConfirm')
     tap('#townBack')
+    assert ev("countryside.nodes.get(211).querySelectorAll('svg').length===2")
+    if touch:
+        p.set_viewport_size(dict(width=height,height=width))
+        p.wait_for_timeout(200)
+        assert ev("Number($('countryLabel').dataset.region)===211")
+        tap('#countryLabel')
+        assert ev("$('townBoard').open")
+        tap('#townBack')
     saved=ev('JSON.stringify(s)')
     for region in [0,19,380,399,211]:
         ev(f"camera.x={10-region%20}*$('map').offsetWidth;camera.y={10-region//20}*$('map').offsetHeight;cameraApply()")
