@@ -206,7 +206,7 @@ function journalRows(){
       $('journal').open=false;
       openPanel('realm');
       $('atlas').open=true;atlas();$('atlas').scrollIntoView({block:'center'});
-    });
+    },{followTarget:true});
     li.append(head,description);items.append(li);
   }
   if(filter==='Settlements'){
@@ -664,7 +664,7 @@ function extras(){
   $('policy').value=s.policy||'';
   atlas();
 }
-function bindTap(button,action){
+function bindTap(button,action,{followTarget=false}={}){
   // Rapid touch sequences can suppress the synthesized click after a drag.
     button.onclick=action;
     let start;
@@ -675,8 +675,11 @@ function bindTap(button,action){
       start=null;
       if(!origin||e.touches.length||button.disabled||!e.cancelable)return;
       e.preventDefault();
-      if(Math.hypot(end.clientX-origin.clientX,end.clientY-origin.clientY)<10&&
-         button.contains(document.elementFromPoint(end.clientX,end.clientY)))action();
+      // A raid ending can move the journal between touchstart and touchend.
+      // Only the retained settlement link can follow its original touch.
+      if(Math.hypot(end.clientX-origin.clientX,end.clientY-origin.clientY)>=10)return;
+      if(button.contains(document.elementFromPoint(end.clientX,end.clientY))||
+         (followTarget&&button.getClientRects().length&&button.contains(origin.target)))action();
     },{passive:false});
 }
 function setup(){
