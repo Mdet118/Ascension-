@@ -1,16 +1,130 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ascension: The Shattered Realms</title><style>
-*{box-sizing:border-box}body{margin:0;background:#17241f;color:#f0ead7;font:16px system-ui}main{max-width:900px;margin:auto;padding:12px}h1{font-size:23px;margin:4px 0}small{color:#c3cbb9}button{background:#34483c;color:white;border:1px solid #788b6d;border-radius:7px;padding:10px;margin:3px;cursor:pointer}button.active{background:#a27c39;color:white}#map{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;background:#101b17;padding:5px;border-radius:8px;touch-action:manipulation}.tile{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(12px,4vw,28px);background:#496b3e;border-radius:3px;cursor:pointer}.forest{background:#294e35}.rock{background:#69766b}.water{background:#315d78}.built{background:#9a8155}#stats,#status{padding:10px;background:#26382d;border-radius:8px;margin:8px 0}#status{min-height:45px}footer{font-size:12px;color:#c3cbb9}#map{gap:0;padding:0;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 25% 20%,#789452,transparent 60%),radial-gradient(ellipse at 80% 80%,#385a37,transparent 65%),#587b43;box-shadow:inset 0 0 30px #203820,0 5px 20px #0005}.tile{position:relative;background:transparent;border-radius:0;outline:none;overflow:visible}.tile:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 23% 70%,#b6c67b35 0 3%,transparent 5%),radial-gradient(ellipse at 70% 30%,#253d2438 0 4%,transparent 6%);pointer-events:none}.tile:hover,.tile:focus-visible{outline:1px solid #f4db8d;outline-offset:-2px;z-index:3}.tile svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(1px 3px 2px #17241f55);pointer-events:none}.tile.water{background:transparent}.tile.built{background:transparent}.tile.forest,.tile.rock{background:transparent}.tile.forest svg{transform:translateY(-5%) scale(1.13);animation:sway 5s ease-in-out infinite alternate;transform-origin:50% 85%}.tile:nth-child(3n) svg{animation-delay:-2s}@keyframes sway{to{transform:translateY(-5%) scale(1.13) rotate(2deg)}}@media(prefers-reduced-motion:reduce){.tile svg{animation:none!important}}#citizens{background:#26382d;padding:10px;border-radius:8px;margin:8px 0}#citizens summary{cursor:pointer}#roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin-top:8px}.person{padding:6px;background:#34483c;border-radius:5px;font-size:13px}.walker{position:absolute;width:8%;height:15%;background:#e6bc79;border-radius:50% 50% 25% 25%;bottom:12%;left:20%;z-index:2;box-shadow:0 2px 2px #0008;animation:walk 5s infinite alternate ease-in-out;pointer-events:none}.walker:before{content:'';position:absolute;width:80%;aspect-ratio:1;background:#f0d2a0;border-radius:50%;top:-45%;left:10%}@keyframes walk{to{left:75%;bottom:25%}}@media(prefers-reduced-motion:reduce){.walker{animation:none}}#map.night{filter:brightness(.65) saturate(.8)}.construction{position:absolute;bottom:0;background:#2b211c;color:#ffe4a1;font-size:clamp(8px,2vw,13px);padding:1px 3px;border-radius:3px}#tools{max-height:150px;overflow:auto}#tools button{font-size:13px;padding:7px}#viewport{height:clamp(300px,65vh,650px);overflow:hidden;position:relative;background:#263b28;touch-action:none;border-radius:8px}#map{position:absolute;width:100%;transform-origin:0 0;touch-action:none}#minimap{position:relative;display:grid;grid-template-columns:repeat(12,1fr);width:132px;height:132px;margin:8px 0;border:2px solid #b6b899;touch-action:none;cursor:crosshair}#minimap span{pointer-events:none}#minimap .view{position:absolute;border:2px solid white;background:#ffffff15;pointer-events:none}#buildtabs{display:flex;overflow:auto;white-space:nowrap}#buildtabs button{flex-shrink:0}#mapbar button{padding:7px;font-size:13px}body{background:radial-gradient(ellipse at top,#263c31,#101a17 75%);color:#f4efdf}main{max-width:1100px;padding:clamp(8px,2vw,20px)}h1{font-family:Georgia,serif;letter-spacing:.035em;font-size:clamp(23px,4vw,34px);color:#f2d7a1}small{letter-spacing:.06em}button{background:linear-gradient(180deg,#354b40,#26382f);border:1px solid #536a56;border-radius:9px;box-shadow:0 2px 4px #0003;transition:background .15s,transform .15s}button:active{transform:scale(.96)}button.active{background:linear-gradient(#aa8648,#795c30);border-color:#d8b675}#stats,#status,#citizens,#adventure,#economy{background:#1c2c25;border:1px solid #405548;border-radius:12px;padding:12px;margin:8px 0}#stats{font-weight:600;line-height:1.8;color:#f1dba9}#buildtabs{gap:3px;border-bottom:1px solid #52634d;padding:4px 0}#buildtabs button{border-radius:8px 8px 3px 3px;margin:0;padding:9px 12px}#tools{padding:7px 0;max-height:130px}#gameframe{position:relative;border:1px solid #708065;border-radius:13px;overflow:hidden;box-shadow:0 8px 25px #0006}#viewport{border-radius:0;height:clamp(320px,65vh,680px)}#navigator{position:absolute;z-index:30;top:10px;left:10px;background:#14231eee;border:1px solid #b49a65;border-radius:10px;padding:7px;box-shadow:0 4px 15px #0008;width:clamp(104px,24vw,168px)}.navtitle{font-size:9px;letter-spacing:.12em;color:#f3d9a1;display:flex;justify-content:space-between}.navhint{font-size:9px;color:#b8c5b4;text-align:center}#minimap{width:100%;height:auto;aspect-ratio:1;margin:5px 0;border:1px solid #758b6c;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 8px #0008}#minimap .view{border:2px solid #fff1b0;background:#fff1b018;box-shadow:0 0 3px #000}#mapbar{display:flex;gap:4px;flex-wrap:wrap}#mapbar button{margin:2px 0;flex:1}#adventure h3{font-family:Georgia,serif;color:#e8c98f;margin:0 0 8px}#realm{line-height:1.6;font-size:14px}footer{padding:12px 0} @media(max-width:480px){#navigator{top:6px;left:6px;padding:5px}#tools button{padding:8px;font-size:12px}}[hidden]{display:none!important}#mainnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:sticky;bottom:0;z-index:40;background:#14231e;padding:6px 0 calc(6px + env(safe-area-inset-bottom));border-top:1px solid #52634d}#mainnav button{margin:0;padding:9px 2px;font-size:clamp(10px,2.8vw,14px);min-height:48px}#mainnav button span{display:block;font-size:20px}#viewport{height:clamp(260px,48vh,620px)}#status{min-height:0;font-size:13px;padding:8px;margin:5px 0}#stats{font-size:13px;padding:7px;line-height:1.6}#tools{max-height:170px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px}#tools button{margin:0;min-height:44px;text-align:left}#buildtabs button{min-height:40px}#navigator{width:clamp(90px,22vw,145px)}.gamepanel{padding:4px 0}#actions,#controls{display:flex;flex-wrap:wrap}#actions button,#controls button{min-height:44px}#mapbar button{min-height:40px}footer{font-size:10px} #worldlist{display:grid;gap:5px;margin:8px 0}#worldlist button{min-height:40px}#worldpanel{margin-top:12px} .tile.grass{background-image:radial-gradient(ellipse at 20% 30%,#a5b96a33,transparent 55%),radial-gradient(ellipse at 80% 80%,#263d2522,transparent 60%)}  #battleoverlay{position:absolute;inset:0;pointer-events:none;z-index:10}.raider,.guard{position:absolute;font-size:clamp(16px,4vw,28px);text-shadow:0 2px 3px #000;transition:top 1s;animation:bob .6s infinite alternate}.raider{color:#ff7864}.guard{color:#a9d8ff}@keyframes bob{to{transform:translateY(3px)}}@media(prefers-reduced-motion:reduce){.raider,.guard{animation:none}} 
+*{box-sizing:border-box}body{margin:0;background:#17241f;color:#f0ead7;font:16px system-ui}main{max-width:900px;margin:auto;padding:12px}h1{font-size:23px;margin:4px 0}small{color:#c3cbb9}button{background:#34483c;color:white;border:1px solid #788b6d;border-radius:7px;padding:10px;margin:3px;cursor:pointer}button.active{background:#a27c39;color:white}#map{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;background:#101b17;padding:5px;border-radius:8px;touch-action:manipulation}.tile{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(12px,4vw,28px);background:#496b3e;border-radius:3px;cursor:pointer}.forest{background:#294e35}.rock{background:#69766b}.water{background:#315d78}.built{background:#9a8155}#stats,#status{padding:10px;background:#26382d;border-radius:8px;margin:8px 0}#status{min-height:45px}footer{font-size:12px;color:#c3cbb9}#map{gap:0;padding:0;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 25% 20%,#789452,transparent 60%),radial-gradient(ellipse at 80% 80%,#385a37,transparent 65%),#587b43;box-shadow:inset 0 0 30px #203820,0 5px 20px #0005}.tile{position:relative;background:transparent;border-radius:0;outline:none;overflow:visible}.tile:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 23% 70%,#b6c67b35 0 3%,transparent 5%),radial-gradient(ellipse at 70% 30%,#253d2438 0 4%,transparent 6%);pointer-events:none}.tile:hover,.tile:focus-visible{outline:1px solid #f4db8d;outline-offset:-2px;z-index:3}.tile svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(1px 3px 2px #17241f55);pointer-events:none}.tile.water{background:transparent}.tile.built{background:transparent}.tile.forest,.tile.rock{background:transparent}.tile.forest svg{transform:translateY(-5%) scale(1.13);animation:sway 5s ease-in-out infinite alternate;transform-origin:50% 85%}.tile:nth-child(3n) svg{animation-delay:-2s}@keyframes sway{to{transform:translateY(-5%) scale(1.13) rotate(2deg)}}@media(prefers-reduced-motion:reduce){.tile svg{animation:none!important}}#citizens{background:#26382d;padding:10px;border-radius:8px;margin:8px 0}#citizens summary{cursor:pointer}#roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin-top:8px}.person{padding:6px;background:#34483c;border-radius:5px;font-size:13px}#map.night{filter:brightness(.65) saturate(.8)}.construction{position:absolute;bottom:0;background:#2b211c;color:#ffe4a1;font-size:clamp(8px,2vw,13px);padding:1px 3px;border-radius:3px}#tools{max-height:150px;overflow:auto}#tools button{font-size:13px;padding:7px}#viewport{height:clamp(300px,65vh,650px);overflow:hidden;position:relative;background:#263b28;touch-action:none;border-radius:8px}#map{position:absolute;width:100%;transform-origin:0 0;touch-action:none}#minimap{position:relative;display:grid;grid-template-columns:repeat(12,1fr);width:132px;height:132px;margin:8px 0;border:2px solid #b6b899;touch-action:none;cursor:crosshair}#minimap span{pointer-events:none}#minimap .view{position:absolute;border:2px solid white;background:#ffffff15;pointer-events:none}#buildtabs{display:flex;overflow:auto;white-space:nowrap}#buildtabs button{flex-shrink:0}#mapbar button{padding:7px;font-size:13px}body{background:radial-gradient(ellipse at top,#263c31,#101a17 75%);color:#f4efdf}main{max-width:1100px;padding:clamp(8px,2vw,20px)}h1{font-family:Georgia,serif;letter-spacing:.035em;font-size:clamp(23px,4vw,34px);color:#f2d7a1}small{letter-spacing:.06em}button{background:linear-gradient(180deg,#354b40,#26382f);border:1px solid #536a56;border-radius:9px;box-shadow:0 2px 4px #0003;transition:background .15s,transform .15s}button:active{transform:scale(.96)}button.active{background:linear-gradient(#aa8648,#795c30);border-color:#d8b675}#stats,#status,#citizens,#adventure,#economy{background:#1c2c25;border:1px solid #405548;border-radius:12px;padding:12px;margin:8px 0}#stats{font-weight:600;line-height:1.8;color:#f1dba9}#buildtabs{gap:3px;border-bottom:1px solid #52634d;padding:4px 0}#buildtabs button{border-radius:8px 8px 3px 3px;margin:0;padding:9px 12px}#tools{padding:7px 0;max-height:130px}#gameframe{position:relative;border:1px solid #708065;border-radius:13px;overflow:hidden;box-shadow:0 8px 25px #0006}#viewport{border-radius:0;height:clamp(320px,65vh,680px)}#navigator{position:absolute;z-index:30;top:10px;left:10px;background:#14231eee;border:1px solid #b49a65;border-radius:10px;padding:7px;box-shadow:0 4px 15px #0008;width:clamp(104px,24vw,168px)}.navtitle{font-size:9px;letter-spacing:.12em;color:#f3d9a1;display:flex;justify-content:space-between}.navhint{font-size:9px;color:#b8c5b4;text-align:center}#minimap{width:100%;height:auto;aspect-ratio:1;margin:5px 0;border:1px solid #758b6c;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 8px #0008}#minimap .view{border:2px solid #fff1b0;background:#fff1b018;box-shadow:0 0 3px #000}#mapbar{display:flex;gap:4px;flex-wrap:wrap}#mapbar button{margin:2px 0;flex:1}#adventure h3{font-family:Georgia,serif;color:#e8c98f;margin:0 0 8px}#realm{line-height:1.6;font-size:14px}footer{padding:12px 0} @media(max-width:480px){#navigator{top:6px;left:6px;padding:5px}#tools button{padding:8px;font-size:12px}}[hidden]{display:none!important}#mainnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:sticky;bottom:0;z-index:40;background:#14231e;padding:6px 0 calc(6px + env(safe-area-inset-bottom));border-top:1px solid #52634d}#mainnav button{margin:0;padding:9px 2px;font-size:clamp(10px,2.8vw,14px);min-height:48px}#mainnav button span{display:block;font-size:20px}#viewport{height:clamp(260px,48vh,620px)}#status{min-height:0;font-size:13px;padding:8px;margin:5px 0}#stats{font-size:13px;padding:7px;line-height:1.6}#tools{max-height:170px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px}#tools button{margin:0;min-height:44px;text-align:left}#buildtabs button{min-height:40px}#navigator{width:clamp(90px,22vw,145px)}.gamepanel{padding:4px 0}#actions,#controls{display:flex;flex-wrap:wrap}#actions button,#controls button{min-height:44px}#mapbar button{min-height:40px}footer{font-size:10px} #worldlist{display:grid;gap:5px;margin:8px 0}#worldlist button{min-height:40px}#worldpanel{margin-top:12px} .tile.grass{background-image:radial-gradient(ellipse at 20% 30%,#a5b96a33,transparent 55%),radial-gradient(ellipse at 80% 80%,#263d2522,transparent 60%)}  #battleoverlay{position:absolute;inset:0;pointer-events:none;z-index:10}.raider,.guard{position:absolute;font-size:clamp(16px,4vw,28px);text-shadow:0 2px 3px #000;transition:top 1s;animation:bob .6s infinite alternate}.raider{color:#ff7864}.guard{color:#a9d8ff}@keyframes bob{to{transform:translateY(3px)}}@media(prefers-reduced-motion:reduce){.raider,.guard{animation:none}}
 .planned{outline:3px solid #ffe488;outline-offset:-3px;background:#918144!important}
 .planned.blocked{outline-color:#ff6045;background:#92382e!important}
 #proposal,#muster,#atlas,#policy{padding:8px;background:#23372e;color:#fff1c5}
 #regions{display:grid;grid-template-columns:repeat(7,1fr);max-width:420px}
 #regions button{margin:1px;min-width:0;padding:3px;min-height:36px}
 #regions button:disabled{opacity:.35}
-</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.5.1 · Frontier battles</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode">Pan map</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div></div><footer>Single player · Saves stay in this browser · No paid services</footer></main><script>
+#proposal button{touch-action:manipulation;min-height:44px} #panel-settings select{font:inherit;min-height:44px} #panel-settings label{display:block;margin:6px 0} #panel-settings button{min-height:44px}.tile.grass:before{
+  background:linear-gradient(67deg,transparent 46%,#bbcd7a 48% 56%,transparent 58%) 25% 65%/9% 13% no-repeat,
+    linear-gradient(-65deg,transparent 46%,#bbcd7a 48% 56%,transparent 58%) 31% 65%/9% 14% no-repeat,
+    radial-gradient(ellipse at 70% 30%,#334f2c66 0 3%,transparent 4%);
+}
+.tile.grass:nth-child(3n):before{transform:rotate(120deg)}
+#map:before{content:'';position:absolute;inset:0;background:var(--riverbed,none) center/100% 100% no-repeat;pointer-events:none}
+.tile.water svg{overflow:hidden;filter:none}
+.tile.forest svg,.tile.rock svg{filter:none}
+.tile.planned svg{opacity:.65}
+.tile.planned:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 3px #ffe488;pointer-events:none}
+.tile.planned.blocked:after{box-shadow:inset 0 0 0 3px #ff6045}
+.current{opacity:.72}
+.plume{opacity:.4}
+@keyframes drift{from{transform:translateY(-5px);opacity:.3}to{transform:translateY(5px);opacity:.88}}
+@keyframes smoke{from{transform:translate(0,0);opacity:.7}to{transform:translate(7px,-14px);opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  .current{animation:drift 3s ease-in-out infinite alternate}
+  .plume{animation:smoke 3s ease-out infinite}
+}
+#map.still .current,#map.still .plume,#map.still .forest svg{animation-play-state:paused}
+#crew{position:absolute;top:0;left:0;width:100%;aspect-ratio:1;transform-origin:0 0;pointer-events:none;z-index:5}
+#crew>div{position:absolute;inset:0 auto auto 0;width:calc(100% / 12);height:calc(100% / 12)}
+#crew svg{display:block;width:100%;height:100%;overflow:visible}
+#crew .builder svg{transform:translate(25%,-18%)}
+#crew .tool{transform-origin:36px 39px}
+#map.night+#crew{filter:brightness(.82)}
+.tile.queued svg{opacity:.55}
+.tile .construction{bottom:0;left:0;line-height:1.05}
+#viewport{touch-action:none;overscroll-behavior:contain;-webkit-touch-callout:none;cursor:grab;
+  background:radial-gradient(ellipse at center,#314e40,#142923)}
+#viewport:active{cursor:grabbing}
+#mapbar button{touch-action:manipulation}
+</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.5.1 · Frontier battles</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
+<legend>Settlement archives</legend>
+<p id="originWorld" style="overflow-wrap:anywhere"></p>
+<details><summary>New world settings</summary>
+<label>Seed <input id="seed" maxlength="64" placeholder="Blank for random" style="max-width:100%;font:inherit"></label>
+<label>Frontier <select id="worldSize"><option value="14">Small · 14 × 14</option><option value="20" selected>Standard · 20 × 20</option><option value="30">Large · 30 × 30</option></select></label>
+<p>Choose New game above to apply. Your settlement grid stays 12 × 12.</p>
+</details>
+<label>Save and load <select id="slot"><option value="ascension-v01">Slot 1</option><option value="ascension-v01-2">Slot 2</option><option value="ascension-v01-3">Slot 3</option></select></label>
+<label>Autosave <select id="interval"><option value="0">Off</option><option value="1">Every minute</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option></select></label>
+<p id="archiveInfo"></p>
+<button id="resumeAuto">Load autosave</button>
+<button id="recover">Undo last load or import</button>
+<p>Loading pauses play. A recovery copy also protects your settlement when starting over. Export a file for safekeeping outside this browser.</p>
+<label>Import settlement JSON <input type="file" id="importFile" accept=".json,application/json" style="max-width:100%"></label>
+<p role="status" id="saveNotice"></p>
+</fieldset>
+</div><footer>Single player · Saves stay in this browser · No paid services</footer></main><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
-function fresh(){return {r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles:Array.from({length:144},(_,i)=>({terrain:i===78?'grass':Math.random()<.18?'forest':Math.random()<.12?'rock':Math.random()<.07?'water':'grass',building:i===78?'Hall':null}))}}
+const worldSizes=[14,20,30];
+const landscapes={
+  Plains:['🌾','food'],Forest:['🌲','wood'],Mountains:['⛰','stone'],
+  River:['≈','food'],Lake:['◉','food'],Ocean:['🌊',null],
+  Tundra:['❄','stone'],Desert:['☀','gold']
+};
+// Version 1 uses integer hashing and fixed draw order. Persist all generated cells.
+function randomStream(seed){
+  let state=2166136261;
+  for(const c of seed)state=Math.imul(state^c.codePointAt(0),16777619);
+  return ()=>{
+    state=(Math.imul(state,1664525)+1013904223)>>>0;
+    return state/4294967296;
+  };
+}
+function generateRegions(n,rand){
+  const mid=n/2,capital=mid*n+mid;
+  const cells=Array(n*n).fill('Ocean');
+  const islands=[[mid,mid,n*.30]];
+  for(let j=0;j<7;j++)islands.push([1+rand()*(n-2),1+rand()*(n-2),n*(.08+rand()*.12)]);
+  for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){
+    const edge=rand()-.5;
+    if(!islands.some(([a,b,r])=>(x-a)**2+(y-b)**2<(r+edge)**2))continue;
+    const roll=rand();
+    cells[y*n+x]=y<n*.24?'Tundra':y>n*.75?'Desert':
+      roll<.19?'Mountains':roll<.54?'Forest':'Plains';
+  }
+  // A lake feeds a winding river down to the coast.
+  let x=mid-2;
+  for(let y=mid-2;y<n-1&&cells[y*n+x]!=='Ocean';y++){
+    cells[y*n+x]=y===mid-2?'Lake':'River';
+    if(y>mid&&rand()<.4&&x>1&&cells[y*n+x-1]!=='Ocean'){x--;cells[y*n+x]='River'}
+  }
+  cells[capital]='Plains';
+  cells[capital-1]='Forest';cells[capital+1]='Mountains';
+  cells[capital-n]='Plains';cells[capital+n]='Plains';
+  return cells;
+}
+function fresh(seed='',size=20){
+  seed=seed.trim()||crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+  const rand=randomStream(seed);
+  const cells=generateRegions(size,rand);
+  const deposits={};
+  cells.forEach((biome,id)=>{
+    if(biome==='Ocean'||id===(size+1)*size/2||rand()>.18)return;
+    deposits[id]={kind:rand()<.35?'gold':'stone',remaining:8+Math.floor(rand()*17)};
+  });
+  const tiles=[];
+  let river=1+Math.floor(rand()*2);
+  const mirror=rand()<.5;
+  for(let y=0;y<12;y++){
+    river=Math.max(1,Math.min(2,river+(rand()<.5?-1:1)));
+    for(let x=0;x<12;x++){
+      const i=y*12+x,roll=rand();
+      const near=tiles[i-12]?.terrain==='forest'||(x>0&&tiles[i-1].terrain==='forest');
+      const terrain=Math.max(Math.abs(x-6),Math.abs(y-6))<=2?'grass':
+        x===(mirror?11-river:river)?'water':roll<.12?'rock':roll<(near ? .44 : .24)?'forest':'grass';
+      tiles.push({terrain,building:i===78?'Hall':null});
+    }
+  }
+  tiles[39].terrain='forest';tiles[45].terrain='rock';
+  return {generation:{version:1,seed,size,cells,deposits},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles};
+}
+function worldWidth(){return s.generation?.size??20}
+function capitalIndex(){return (worldWidth()+1)*worldWidth()/2}
 let s=fresh(),selected='House',speed=0;
 // Temporary development-only resource bypass. Remove before release.
 const TEST_UNLIMITED=true;
@@ -140,13 +254,16 @@ function extend(i){
   }
   preview();
 }
+function buildable(t){
+  return !t.building&&(t.terrain==='grass'||t.terrain==='forest');
+}
 function preview(){
   const fresh=[];
   let blocked=false;
   for(const i of plan){
     const t=s.tiles[i],el=$('map').children[i];
     const connected=selected==='Wall'?walls.includes(t.building):['Gate','Road'].includes(t.building);
-    const bad=!connected&&(!!t.building||t.terrain!=='grass');
+    const bad=!connected&&!buildable(t);
     if(!connected&&!bad)fresh.push(i);
     blocked||=bad;
     el.classList.add('planned');
@@ -155,19 +272,121 @@ function preview(){
   $('proposal').hidden=false;
   $('accept').disabled=blocked||!fresh.length;
   const stone=fresh.length*defs[selected].cost.stone;
-  $('estimate').textContent=blocked?'Blocked route · redraw on grass':selected+' × '+fresh.length+' · '+(TEST_UNLIMITED?'Free':stone+' stone');
+  const trees=fresh.filter(i=>s.tiles[i].terrain==='forest').length;
+  $('estimate').textContent=blocked?'Blocked route · use grass or forest':
+    selected+' × '+fresh.length+' · '+(TEST_UNLIMITED?'Free':stone+' stone')+
+    (trees?' · Clears '+trees+' forest '+(trees===1?'tile':'tiles'):'');
   return {fresh,stone};
 }
 function confirmPlan(){
   if(!plan.length)return;
   const {fresh,stone}=preview();
   if($('accept').disabled||!spend({stone}))return;
-  for(const i of fresh)s.tiles[i].building=selected;
+  for(const i of fresh){
+    s.tiles[i].terrain='grass';
+    s.tiles[i].building=selected;
+  }
   clearPlan();draw();say(selected+' route completed.');
 }
+// Keep the same tile order for work allocation, visible crews and progress.
+function constructionSites(){
+  const sites=[];
+  for(let i=0;i<s.tiles.length;i++)if(s.tiles[i].remaining>0)sites.push(i);
+  return sites;
+}
+function constructionDuration(b){
+  if(['Road','Wall','Gate'].includes(b))return 0;
+  return Math.max(2,Math.ceil(Object.values(defs[b].cost).reduce((sum,n)=>sum+n,0)/10));
+}
+function scaffold(t){
+  const total=constructionDuration(t.building);
+  const late=t.remaining===1,mid=t.remaining<=Math.ceil(total*2/3);
+  return '<path fill="#82623d" stroke="#47382a" stroke-width="2" d="M6 46L18 36H55L60 50L48 57H9Z"/>'+
+    '<path fill="#c7bf9e" stroke="#746853" stroke-width="2" d="M12 40H54V49H12Z"/>'+
+    (mid?'<path fill="#d5ae78" stroke="#694325" stroke-width="2" d="M14 23H50V44H14Z"/><path fill="#544436" d="M26 31H36V44H26Z"/>':'')+
+    (late?'<path fill="#bc5b36" stroke="#50372e" stroke-width="2" d="M8 24L30 6L55 24Z"/>':'')+
+    '<path d="M9 49V15M54 49V15M8 18H55M8 33H55M10 33L27 18M53 33L36 18" stroke="#573a24" stroke-width="5" fill="none"/>'+
+    '<path d="M9 49V15M54 49V15M8 18H55M8 33H55M10 33L27 18M53 33L36 18" stroke="#efbb71" stroke-width="2.8" fill="none"/>';
+}
+const quietMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let crewKey='',crewMap=null,crewWorld=null;
+function crewSpeed(){
+  for(const a of $('crew').getAnimations({subtree:true})){
+    a.playbackRate=speed||1;
+    if(speed)a.play();else a.pause();
+  }
+}
+function citizenFigure(builder,id){
+  const el=document.createElement('div');
+  el.className=builder?'builder':'traveler';
+  el.dataset.person=id;
+  const coat=builder?'#ffb737':['#8dc7ea','#e98b67','#efe1a3','#a6d39a'][id%4];
+  el.innerHTML='<svg viewBox="0 0 64 64"><ellipse cx="32" cy="54" rx="11" ry="3" fill="#16261b88"/>'+
+    '<path d="M29 46L28 54M35 46L36 54" stroke="#372923" stroke-width="4"/>'+
+    '<path fill="'+coat+'" stroke="#43332b" stroke-width="2" d="M24 47L27 34H37L40 47Z"/>'+
+    '<circle cx="32" cy="30" r="6" fill="#f3c092" stroke="#52352c" stroke-width="1.5"/>'+
+    '<path fill="'+(builder?'#f4a836':'#60402c')+'" stroke="#49332a" d="M24 30Q26 17 38 25L42 30Z"/>'+
+    (builder?'<g class="tool"><path d="M36 39L45 33L45 20" fill="none" stroke="#653820" stroke-width="3"/><path fill="#bcc9cb" stroke="#303438" d="M39 19H51V25H39Z"/></g>':
+    '<path fill="#bd8552" stroke="#482f26" d="M21 35H28V44H21Z"/>')+'</svg>';
+  return el;
+}
+function crewPosition(i){
+  return 'translate('+i%12*100+'%,'+Math.floor(i/12)*100+'%)';
+}
+function renderCrew(){
+  const map=$('map'),layer=$('crew'),sites=constructionSites();
+  const staff=s.people.filter(p=>!p.service);
+  const key=JSON.stringify([quietMotion.matches,sites,staff.slice(0,Math.max(16,sites.length)).map(p=>[p.id,p.job,p.post])]);
+  if(crewMap===map.firstChild&&crewKey===key)return;
+  crewMap=map.firstChild;
+  const builders=staff.filter(p=>p.job==='Builder');
+  sites.forEach((i,k)=>{
+    const tile=map.children[i],p=builders[k],t=s.tiles[i];
+    tile.classList.toggle('queued',!p);
+    const label=t.building+' · '+(p?p.name:'Waiting for a builder')+' · '+t.remaining+' ticks left';
+    tile.title=label;tile.setAttribute('aria-label',label);
+    tile.querySelector('.construction').textContent=(p?'⚒ ':'⌛ ')+t.remaining;
+  });
+  // Updating the countdown rebuilds tile nodes. Keep the travel animations
+  // alive unless assignments, obstacles or the underlying settlement changed.
+  const layout=s.tiles.map(t=>t.building||t.terrain).join('|');
+  if(crewWorld===s&&crewKey===key&&layer.dataset.layout===layout)return;
+  crewWorld=s;crewKey=key;layer.dataset.layout=layout;
+  layer.replaceChildren();
+  const available=new Map(),outdoors=[];
+  s.tiles.forEach((t,i)=>{
+    if(t.remaining)return;
+    if(t.building){
+      if(!available.has(t.building))available.set(t.building,[]);
+      available.get(t.building).push(i);
+    }else if(t.terrain==='grass'&&Math.abs(i%12-6)+Math.abs(Math.floor(i/12)-6)<=4)outdoors.push(i);
+  });
+  // Limit the animated layer independently of population and simulation.
+  let nextSite=0,nextField=0;
+  for(const p of staff.slice(0,16)){
+    const builder=p.job==='Builder';
+    const target=builder?sites[nextSite++]:p.job==='Gatherer'?outdoors[nextField++]:available.get(p.post)?.shift();
+    if(target===undefined)continue;
+    const path=builder?[target]:route(78,target,true);
+    if(path.at(-1)!==target)continue;
+    const figure=citizenFigure(builder,p.id);
+    figure.style.transform=crewPosition(target);
+    layer.append(figure);
+    if(quietMotion.matches)continue;
+    if(builder){
+      figure.querySelector('.tool').animate([{transform:'rotate(-35deg)'},{transform:'rotate(55deg)'}],
+        {duration:470,iterations:Infinity,direction:'alternate',easing:'ease-in',delay:-(p.id%5)*120});
+    }else if(path.length>1){
+      const frames=path.map(i=>({transform:crewPosition(i)}));
+      figure.animate(frames,{duration:950*(path.length-1),iterations:Infinity,direction:'alternate',delay:-(p.id%7)*610});
+    }
+  }
+  crewSpeed();
+}
+quietMotion.addEventListener('change',renderCrew);
 function sprite(t,i){
   const b=t.building;
-  if(t.remaining)return '<path d="M9 54V19H55V54M10 51L54 20M10 20L54 51M4 34H60" stroke="#e2b881" fill="none" stroke-width="5"/>';
+  if(t.remaining)return scaffold(t);
   let shape='';
   if(walls.includes(b)||b==='Road'){
     const road=b==='Road';
@@ -181,6 +400,15 @@ function sprite(t,i){
     if(road||b==='Wall')return shape+'<rect x="24" y="24" width="16" height="16" rx="3" fill="'+(road?'#dec89c':'#9ca6aa')+'"/>';
     if(b==='Gate')return shape+'<path d="M15 49V26Q32 3 49 26V49" fill="#483523" stroke="#cab797" stroke-width="8"/><path d="M22 25h20" stroke="#e7bb64" stroke-width="4"/>';
   }
+  if(b==='Hall')return '<ellipse cx="32" cy="53" rx="31" ry="8" fill="#24372a" opacity=".6"/>'+
+    '<path fill="#e9d5aa" stroke="#463f37" stroke-width="2" d="M16 52V20H48V52Z"/>'+
+    '<path fill="#b54737" stroke="#59332c" stroke-width="2" d="M11 24L31 6L54 24Z"/>'+
+    '<path fill="#81352f" d="M31 7L52 23H34Z"/>'+
+    '<path fill="#baa57d" stroke="#564e44" stroke-width="2" d="M4 52V23H19V52ZM45 52V23H60V52Z"/>'+
+    '<path fill="#375468" stroke="#293844" stroke-width="2" d="M1 24L12 6L22 24ZM42 24L53 6L63 24Z"/>'+
+    '<path fill="#50342b" d="M25 54V40Q32 30 39 40V54ZM10 31H14V40H10ZM50 31H54V40H50Z"/>'+
+    '<path stroke="#f5c457" stroke-width="2" fill="#ad3832" d="M31 13V-5L44-2L31 2"/>'+
+    '<path stroke="#866439" stroke-width="2" fill="#ffdb6c" d="M27 25H37V30L32 34L27 30Z"/>';
   if(b==='Farm')return '<path d="M9 16H55V53H9Z" fill="#785439"/><path d="M16 18V51M27 18V51M38 18V51M49 18V51" stroke="#edd366" stroke-width="7" stroke-dasharray="5 2"/>';
   const id=Object.keys(defs).indexOf(b)+1;
   const tower=/Tower|tower|Temple|Well/.test(b),fort=/Fort|Barracks|Hall|Armory/.test(b);
@@ -195,18 +423,27 @@ function sprite(t,i){
   if(/Market|Trade Post|Inn/.test(b))shape+='<path d="M10 28H54" stroke="#ffefb3" stroke-width="10" stroke-dasharray="6 5"/>';
   const signs=['⚑','⚒','▤','✦','☽','⚔','⛨','♞','🍺','🍞','✣','🌿','⚗','⚖','⛵','♧','❀','♜','✎'];
   shape+='<text x="32" y="40" text-anchor="middle" font-size="17" fill="#30231d">'+(signs[id]||defs[b].icon)+'</text>';
-  if(t.level===2)shape+='<path d="M9 49V5L26 11 9 17" stroke="#ffe092" stroke-width="3" fill="#b33131"/>';
   return shape;
+}
+function upgradeMark(){
+  return '<path d="M39 52V38L48 31L57 38V52Z" fill="#e1c38a" stroke="#664930" stroke-width="2"/>'+
+    '<path d="M35 39L48 28L61 39Z" fill="#476779" stroke="#43372e" stroke-width="2"/>'+
+    '<path fill="#604536" d="M45 42H51V50H45Z"/>'+
+    '<path d="M9 49V5L26 11 9 17" stroke="#ffe092" stroke-width="3" fill="#b33131"/>';
 }
 
 </script>
 <script id="towns-and-frontier">
 'use strict';
 function frontier(){
-  return s.frontier??={known:[210],position:210,towns:[]};
+  return s.frontier??={known:[capitalIndex()],position:capitalIndex(),towns:[]};
 }
 function townDay(){
   for(const t of frontier().towns){
+    const biome=s.generation?.cells[t.id];
+    if(biome)t.stock[landscapes[biome][1]]++;
+    const vein=s.generation?.deposits[t.id];
+    if(vein?.remaining>0){t.stock[vein.kind]++;vein.remaining--}
     t.stock.food+=t.farms*3-t.pop;
     if(t.stock.food<0){t.pop=Math.max(1,t.pop-1);t.stock.food=0}
     else if(t.stock.food>=10&&t.pop<12){t.pop++;t.stock.food-=5}
@@ -219,27 +456,38 @@ function atlas(){
   const f=frontier(),el=$('regions'),info=$('regionInfo'),i=f.position;
   el.replaceChildren();info.replaceChildren();
   const town=j=>f.towns.find(t=>t.id===j);
-  const distance=(a,b)=>Math.abs(a%20-b%20)+Math.abs(Math.floor(a/20)-Math.floor(b/20));
-  for(let row=Math.min(13,Math.max(0,Math.floor(i/20)-3));row<Math.min(20,Math.max(7,Math.floor(i/20)+4));row++){
-    const left=Math.min(13,Math.max(0,i%20-3));
+  const n=worldWidth(),capital=capitalIndex(),cells=s.generation?.cells;
+  const known=new Set(f.known);
+  const distance=(a,b)=>Math.abs(a%n-b%n)+Math.abs(Math.floor(a/n)-Math.floor(b/n));
+  const top=Math.min(n-7,Math.max(0,Math.floor(i/n)-3));
+  const left=Math.min(n-7,Math.max(0,i%n-3));
+  for(let row=top;row<top+7;row++){
     for(let col=left;col<left+7;col++){
-      const j=row*20+col;
-      const b=button(el,j===210?'♜':town(j)?'🏘':f.known.includes(j)?'◆':'?',()=>{
-        if(!f.known.includes(j)){
+      const j=row*n+col;
+      const symbol=cells?landscapes[cells[j]][0]:'◆';
+      const b=button(el,j===capital?'♜':town(j)?'🏘':known.has(j)?symbol:'?',()=>{
+        if(!known.has(j)){
           if(!spend({food:2}))return;
           f.known.push(j);realm().explored++;
         }
         f.position=j;stats();
       });
-      b.disabled=!f.known.some(k=>distance(j,k)<=1);
+      b.disabled=![j,j-n,j+n,j-1,j+1].some(k=>known.has(k)&&distance(j,k)<=1);
       b.classList.toggle('active',i===j);
       b.setAttribute('aria-label','Region '+j);
     }
   }
   const t=town(i),a=world()[i%100];
-  info.textContent='Region '+i+' · '+(i===210?'Capital':a.name+' · relations '+a.relation)+' · Scout adjacent fog for 2 food. ';
+  info.textContent='Region '+i+' · '+(i===capital?'Capital':a.name+' · relations '+a.relation)+' · Scout adjacent fog for 2 food. ';
   function act(label,fn){button(info,label,()=>{fn();stats()})}
-  if(i===210)return;
+  if(i===capital)return;
+  if(cells){
+    const biome=cells[i],bonus=landscapes[biome][1];
+    info.append(biome+(bonus?' · Town gains +1 '+bonus+' daily. ':' · Cannot settle open water. '));
+    const vein=s.generation.deposits[i];
+    if(vein)info.append(' Deposit · '+vein.remaining+' '+vein.kind+' left. Towns mine one daily. ');
+    if(!bonus)return;
+  }
   if(!t){
     act('Found town · 40 wood, 20 stone',()=>{
       if(spend({wood:40,stone:20}))f.towns.push({id:i,pop:2,farms:1,stock:{food:5,wood:0,gold:0,stone:0}});
@@ -247,7 +495,7 @@ function atlas(){
     act('Scout by magic · 5 mana',()=>{
       if(!TEST_UNLIMITED&&realm().mana<5)return say('Need 5 mana.');
       if(!TEST_UNLIMITED)realm().mana-=5;
-      for(let j=0;j<400;j++)if(distance(i,j)<=2&&!f.known.includes(j)){f.known.push(j);realm().explored++}
+      for(let j=0;j<n*n;j++)if(distance(i,j)<=2&&!known.has(j)){f.known.push(j);realm().explored++}
     });
     return;
   }
@@ -278,8 +526,24 @@ function extras(){
   $('policy').value=s.policy||'';
   atlas();
 }
+function bindTap(button,action){
+  // Rapid touch sequences can suppress the synthesized click after a drag.
+    button.onclick=action;
+    let start;
+    button.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
+    button.ontouchcancel=()=>{start=null};
+    button.addEventListener('touchend',e=>{
+      const end=e.changedTouches[0],origin=start;
+      start=null;
+      if(!origin||e.touches.length||button.disabled||!e.cancelable)return;
+      e.preventDefault();
+      if(Math.hypot(end.clientX-origin.clientX,end.clientY-origin.clientY)<10&&
+         button.contains(document.elementFromPoint(end.clientX,end.clientY)))action();
+    },{passive:false});
+}
 function setup(){
-  $('accept').onclick=confirmPlan;$('reject').onclick=clearPlan;
+  bindTap($('accept'),confirmPlan);
+  bindTap($('reject'),clearPlan);
   $('atlas').ontoggle=atlas;
   for(const [b] of production)$('policy').add(new Option(b,b));
   $('policy').onchange=e=>{s.policy=e.target.value;stats()};
@@ -292,16 +556,81 @@ function setup(){
 </script>
 <script id="settlement-interface">
 'use strict';
-function stats(){people();realmStats();extras(); $('map').className=(s.tick%24<6||s.tick%24>=19)?'night':'';let roster=$('roster');roster.replaceChildren();for(let p of people()){let el=document.createElement('div');el.className='person';el.textContent=p.name+' · '+p.job+' · '+p.trait+' | Age '+p.age+' · Health '+Math.round(p.health)+' · Mood '+Math.round(p.mood)+' · Skill '+Math.floor(p.xp/24)+' · Gold '+Math.floor(p.wealth)+' · Goal: '+p.goal;el.append(' · Interest '+p.interest+' · Aptitude '+p.aptitude.toFixed(1)+' · Wage '+(p.job==='Gatherer'?.03:p.service||p.job==='Builder'?.1:wage(p.post)).toFixed(2));
+function stats(){people();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);let roster=$('roster');roster.replaceChildren();for(let p of people()){let el=document.createElement('div');el.className='person';el.textContent=p.name+' · '+p.job+' · '+p.trait+' | Age '+p.age+' · Health '+Math.round(p.health)+' · Mood '+Math.round(p.mood)+' · Skill '+Math.floor(p.xp/24)+' · Gold '+Math.floor(p.wealth)+' · Goal: '+p.goal;el.append(' · Interest '+p.interest+' · Aptitude '+p.aptitude.toFixed(1)+' · Wage '+(p.job==='Gatherer'?.03:p.service||p.job==='Builder'?.1:wage(p.post)).toFixed(2));
 if(!p.service){
   const willing=p.age>=18&&p.health>=60&&p.mood>=50;
   const offer=button(el,willing?'Offer guard post':'Unavailable',()=>enlist('Guard',1,p));
   offer.disabled=!willing;
 }roster.append(el);}let e=economy();$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
-let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm','Orchard','Fishery','Hunter','Bakery','Mill','Granary'],Industry:['Lumbermill','Quarry','Sawmill','Stoneworks','Mine','Workshop','Warehouse','Forge','Herbalist','Alchemy Lab'],Military:['Barracks','Wall','Gate','Watchtower','Training Yard','Armory','Stable','Fort','Mage Tower'],Education:['School','Library','Academy','Guild Hall'],Trade:['Market','Trade Post','Lodge'],Other:['Road']};function tabs(){let el=$('buildtabs');el.replaceChildren();for(let n of [...Object.keys(groups),'All']){let b=document.createElement('button');b.textContent=n;b.className=n===buildTab?'active':'';b.onclick=()=>{buildTab=n;tools()};el.append(b)}}function tools(){tabs(); $('tools').replaceChildren();Object.entries(defs).filter(([n])=>buildTab==='All'||groups[buildTab].includes(n)).forEach(([n,d])=>{let b=document.createElement('button');b.textContent=d.icon+' '+n+' ('+(TEST_UNLIMITED?'Free':Object.entries(d.cost).map(([k,v])=>v+' '+k).join(', '))+')';b.className=n===selected?'active':'';b.onclick=()=>{clearPlan();selected=n;tools();say(lines.includes(n)?'Drag or tap to plan. Confirm to build.':'Place '+n+' on grass.');};$('tools').append(b);});let b=document.createElement('button');b.textContent='🔨 Demolish';b.className=selected==='Demolish'?'active':'';b.onclick=()=>{clearPlan();selected='Demolish';tools();say('Select a building to remove.');};$('tools').append(b);
-button($('tools'),'Upgrade',()=>{clearPlan();selected='Upgrade';say('Upgrade a production building for 10 wood and 5 stone (+25% base yield).')})}
-function art(t,i){let b=t.building,shape='';const shadow='<ellipse cx="32" cy="49" rx="22" ry="8" fill="#243c28" opacity=".35"/>';if(b)shape=sprite(t,i);else if(t.terrain==='forest'){shape=shadow+[[-9,4],[9,7],[0,-4]].map(([x,y])=>'<g transform="translate('+x+' '+y+')"><path d="M29 34h5v19h-5Z" fill="#745437"/><path d="M32 4L12 39 51 39Z" fill="#244b32"/><path d="M32 11L17 35 32 32Z" fill="#50804a"/></g>').join('');}else if(t.terrain==='rock'){shape=shadow+'<path d="M8 46L15 26 30 17 48 26 57 45 38 54 19 53Z" fill="#858d80"/><path d="M15 26L30 17 48 26 33 35Z" fill="#b2b6a5"/><path d="M33 35L48 26 57 45 38 54Z" fill="#606c64"/>';}else if(t.terrain==='water'){shape='<path d="M0 25Q4 4 31 4T64 25V40Q56 61 30 60T0 40Z" fill="#355d65"/><path d="M4 29Q14 14 33 15T60 30V40Q47 53 30 52T4 39Z" fill="#568e91"/><path d="M12 32q10-5 20 0t20 0M19 43q10-4 21 0" fill="none" stroke="#a1c4b5" opacity=".7"/>';}else{shape='<path d="M'+(10+i%13)+' 44l-3-5m3 5 3-7m28-20 3-5m-3 5-3-3" stroke="#a4b36d" stroke-width="1.4" opacity=".65"/>';}return '<svg viewBox="0 0 64 64" aria-hidden="true">'+shape+'</svg>';}
-function draw(){ $('map').replaceChildren();s.tiles.forEach((t,i)=>{let el=document.createElement('div');el.className='tile '+(t.building?'built':t.terrain);el.innerHTML=art(t,i);if(t.remaining){let tag=document.createElement('span');tag.className='construction';tag.textContent='⚒ '+t.remaining;el.append(tag);}if(t.building==='Hall'||(t.terrain==='grass'&&!t.building&&i%11===0)){let w=document.createElement('span');w.className='walker';w.style.animationDelay=(-i%5)+'s';el.append(w);}el.title=t.building||t.terrain;el.setAttribute('role','button');el.setAttribute('aria-label',t.building||t.terrain);el.tabIndex=0;el.onclick=e=>{if(!e.detail)place(i)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();place(i)}};$('map').append(el);});stats();miniDraw();if(plan.length)preview();}
+let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm','Orchard','Fishery','Hunter','Bakery','Mill','Granary'],Industry:['Lumbermill','Quarry','Sawmill','Stoneworks','Mine','Workshop','Warehouse','Forge','Herbalist','Alchemy Lab'],Military:['Barracks','Wall','Gate','Watchtower','Training Yard','Armory','Stable','Fort','Mage Tower'],Education:['School','Library','Academy','Guild Hall'],Trade:['Market','Trade Post','Lodge'],Other:['Road']};function tabs(){let el=$('buildtabs');el.replaceChildren();for(let n of [...Object.keys(groups),'All']){let b=document.createElement('button');b.textContent=n;b.className=n===buildTab?'active':'';b.onclick=()=>{buildTab=n;tools()};el.append(b)}}function tools(){tabs(); $('tools').replaceChildren();Object.entries(defs).filter(([n])=>buildTab==='All'||groups[buildTab].includes(n)).forEach(([n,d])=>{let b=document.createElement('button');b.textContent=d.icon+' '+n+' ('+(TEST_UNLIMITED?'Free':Object.entries(d.cost).map(([k,v])=>v+' '+k).join(', '))+')';b.className=n===selected?'active':'';b.onclick=()=>{setPan(false);clearPlan();selected=n;tools();say(lines.includes(n)?'Drag to draw. Use Pan only to move. Confirm to build.':'Place '+n+' on grass or forest.');};$('tools').append(b);});let b=document.createElement('button');b.textContent='🔨 Demolish';b.className=selected==='Demolish'?'active':'';b.onclick=()=>{setPan(false);clearPlan();selected='Demolish';tools();say('Select a building to remove.');};$('tools').append(b);
+button($('tools'),'Upgrade',()=>{setPan(false);clearPlan();selected='Upgrade';say('Upgrade a production building for 10 wood and 5 stone (+25% base yield).')})}
+// A single riverbed under the grid keeps banks continuous through diagonal
+// bends. Paint all outer strokes first so tributaries never cross a bank.
+let lastWater;
+function riverbed(){
+  const mask=s.tiles.map(t=>t.terrain==='water'&&!t.building?'1':'0').join('');
+  if(mask===lastWater)return;
+  lastWater=mask;
+  const wet=i=>mask[i]==='1';
+  let streams='',lakes='';
+  for(let i=0;i<144;i++){
+    if(!wet(i))continue;
+    const col=i%12,x=col*64+32,y=Math.floor(i/12)*64+32;
+    const start='M'+x+' '+y;
+    streams+=start+'h.1';
+    if(col<11&&wet(i+1))streams+=start+'h64';
+    if(wet(i+12))streams+=start+'v64';
+    if(col<11&&wet(i+1)&&wet(i+12)&&wet(i+13))lakes+=start+'h64v64h-64Z';
+    for(const dx of [-1,1]){
+      if(col+dx<0||col+dx>11||!wet(i+12+dx)||wet(i+dx)||wet(i+12))continue;
+      streams+=start+'l'+64*dx+' 64';
+    }
+  }
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 768">'+
+    [[60,'#455636'],[56,'#ae8953'],[52,'#e3ca86'],[46,'#6bb6a0'],[38,'#348696'],[26,'#23667c']]
+      .map(([width,color])=>'<path d="'+streams+'" fill="none" stroke-linecap="round" stroke="'+color+'" stroke-width="'+width+'"/>').join('')+
+    '<path d="'+lakes+'" fill="#23667c"/></svg>';
+  $('map').style.setProperty('--riverbed',streams?'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")':'none');
+}
+function waterArt(i){
+  return '<path class="current" style="animation-delay:-'+i%4+'s" d="M21 21q5-3 11 0t10 0M27 34q4-2 8 0t7 0M22 41h5" fill="none" stroke="#b7f2de" stroke-linecap="round" stroke-width="2"/>';
+}
+function woodland(i){
+  const grove=i%3===0;
+  const trees=grove?[[20,44,.85],[44,49,1],[27,57,.78]]:[[42,45,.8],[18,51,.9],[37,59,1.1]];
+  return '<ellipse cx="33" cy="47" rx="31" ry="12" fill="#203e29" opacity=".55"/>'+
+    trees.map(([x,y,k])=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+
+      '<path d="M-2 0v-13h5V0" fill="#624632"/>'+
+      (grove?'<path fill="#214d38" d="M-16-22Q-20-36-7-36Q2-50 12-36Q23-30 15-19Q15-7 2-8Q-16-5-16-22"/><path fill="#77a64f" d="M-16-22Q-20-36-7-36Q2-50 12-36L4-33L6-26L-6-28L-8-20Z"/>':
+      '<path fill="#143f37" d="M0-49L-11-29L-6-30L-15-16L-9-18L-17-7Q2-2 17-8L9-19L14-17L6-31L10-29Z"/><path fill="#479055" d="M0-49L-11-29L-3-32L-14-17L-3-21L-15-8L1-13L-2-17L5-17L-1-27L3-27Z"/><path fill="#a3be60" d="M0-49L-9-32L-3-37Z"/>')+
+      '</g>').join('');
+}
+function peaks(i){
+  return '<g transform="'+(i%2?'translate(64 0) scale(-1 1)':'')+'">'+
+    '<path fill="#35434a" d="M2 48L16 18L26 28L38 4L61 49L39 57L16 55Z"/>'+
+    '<path fill="#8e9a96" d="M2 48L16 18L13 36L19 33L11 48ZM14 51L38 4L32 32L36 29L29 53Z"/>'+
+    '<path fill="#606f79" d="M38 4L61 49L49 43L45 33L43 38Z"/>'+
+    '<path fill="#e2ece6" d="M27 26L38 4L48 24L40 19L37 26L34 20ZM10 30L16 18L22 25L17 24Z"/>'+
+    '<path fill="#afa994" d="M3 52L15 44L25 49L20 56H9ZM38 56L44 48L55 51L52 57Z"/></g>';
+}
+function art(t,i){
+  let shape;
+  if(t.building){
+    shape=sprite(t,i);
+    if(t.level===2&&!t.remaining)shape+=upgradeMark();
+    if(!t.remaining&&['Forge','Workshop','Bakery','Alchemy Lab'].includes(t.building))
+      shape+='<path class="plume" style="animation-delay:-'+i%3+'s" d="M47 6q-6-3 0-7t0-9" stroke="#f4e6cd" fill="none" stroke-width="5" stroke-linecap="round"/>';
+  }else if(t.terrain==='forest')shape=woodland(i);
+  else if(t.terrain==='rock')shape=peaks(i);
+  else if(t.terrain==='water')shape=waterArt(i);
+  else return '';
+  return '<svg viewBox="0 0 64 64" aria-hidden="true">'+shape+'</svg>';
+}
+function draw(){
+  riverbed();
+  const g=s.generation;
+  $('originWorld').textContent=g?'Seed '+g.seed+' · '+g.size+' × '+g.size+' frontier':'Original world · 20 × 20 frontier';
+ $('map').replaceChildren();s.tiles.forEach((t,i)=>{let el=document.createElement('div');el.className='tile '+(t.building?'built':t.terrain);el.innerHTML=art(t,i);if(t.remaining){let tag=document.createElement('span');tag.className='construction';tag.textContent='⚒ '+t.remaining;el.append(tag);}el.title=t.building||t.terrain;el.setAttribute('role','button');el.setAttribute('aria-label',t.building||t.terrain);el.tabIndex=0;el.onclick=e=>{if(!e.detail)place(i)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();place(i)}};$('map').append(el);});stats();miniDraw();if(plan.length)preview();}
 function place(i){if(camera.pan)return;let t=s.tiles[i],d=defs[selected];if(lines.includes(selected))return extend(i);
 if(selected==='Upgrade'){
  if(t.remaining||t.level===2||!production.some(x=>x[0]===t.building))return say('Select a completed tier I producer.');
@@ -310,8 +639,10 @@ if(selected==='Upgrade'){
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;t.remaining=selected==='Gate'?0:4;draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-(t.building==='House'?4:2))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(t.building||t.terrain!=='grass')return say('Choose an empty grass tile.');if(!spend(d.cost))return;t.building=selected;t.remaining=['Road','Wall','Gate'].includes(selected)?0:Math.max(2,Math.ceil(Object.values(d.cost).reduce((a,b)=>a+b,0)/10));draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
-function step(){s.tick++;realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));let n=builders(),changed=false;for(let t of s.tiles){if(t.remaining>0&&n>0){t.remaining--;n--;changed=true;}}if(changed)draw();if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;say('A settler left because of hunger.');}stats();}
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-(t.building==='House'?4:2))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!buildable(t))return say('Choose unoccupied grass or forest.');
+if(!spend(d.cost))return;
+t.terrain='grass';t.building=selected;t.remaining=constructionDuration(selected);draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
+function step(){s.tick++;realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active)s.tiles[i].remaining--;if(active.length)draw();if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;say('A settler left because of hunger.');}stats();}
 
 function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Martial',explored:0,relations:0,outposts:0,hard:false,last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
@@ -415,18 +746,186 @@ function battleRender(){
   animate(el.querySelector('.effect'),[{opacity:0},{opacity:1},{transform:'translateY(-14px)',opacity:0}]);
 }
 </script>
-<script id="controls">
+<script id="archives">
+'use strict';
+const autoKey='ascension-auto', recoveryKey='ascension-recovery', intervalKey='ascension-minutes';
+function decodeSave(raw){
+  const v=JSON.parse(raw);
+  const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  const natural=x=>Number.isSafeInteger(x)&&x>=0;
+  const numbers=(o,keys)=>record(o)&&keys.every(k=>Number.isFinite(o[k]));
+  const stock=o=>numbers(o,['food','gold','wood','stone']);
+  const g=v?.generation;
+  if(g!==undefined){
+    check(record(g)&&g.version===1&&worldSizes.includes(g.size));
+    check(typeof g.seed==='string'&&g.seed.length>0&&g.seed.length<=64);
+    check(Array.isArray(g.cells)&&g.cells.length===g.size*g.size&&
+      g.cells.every(k=>typeof k==='string'&&Object.hasOwn(landscapes,k)));
+  }
+  const region=i=>natural(i)&&i<(g?.size??20)**2;
+  function check(ok){if(!ok)throw Error('Invalid settlement')}
+  check(record(v)&&natural(v.tick)&&natural(v.pop)&&v.pop<=10000&&stock(v.r));
+  check(Array.isArray(v.tiles)&&v.tiles.length===144&&v.tiles[78]?.building==='Hall');
+  for(const t of v.tiles){
+    check(record(t)&&['grass','forest','rock','water'].includes(t.terrain));
+    check(t.building==null||t.building==='Hall'||(typeof t.building==='string'&&Object.hasOwn(defs,t.building)));
+    check(t.remaining==null||natural(t.remaining));
+  }
+  if(v.people!=null){
+    check(Array.isArray(v.people)&&v.people.length<=10000);
+    for(const p of v.people){
+      check(record(p)&&natural(p.id)&&typeof p.name==='string');
+      check(!p.service||classes.includes(p.service));
+      check(p.skills==null||record(p.skills)&&Object.values(p.skills).every(Number.isFinite));
+      for(const k of ['age','health','mood','xp','wealth','aptitude'])check(p[k]==null||Number.isFinite(p[k]));
+    }
+  }
+  const q=v.realm;
+  if(q!=null){
+    check(record(q)&&natural(q.army)&&Number.isFinite(q.xp));
+    for(const k of ['mana','ward','raids','wins','relations','explored','outposts'])check(q[k]==null||Number.isFinite(q[k]));
+    if(q.units!=null)check(record(q.units)&&classes.every(k=>natural(q.units[k])));
+    if(q.battle!=null){
+      const b=q.battle;
+      // Pre-frontier raids stored only hp and round. Match battleTick defaults.
+      if(record(b)&&!("at" in b)&&!("home" in b)){b.at=0;b.home=78}
+      check(numbers(b,['hp','round','at','home'])&&natural(b.home)&&b.home<144&&
+        (b.at===-1||natural(b.at)&&b.at<144));
+      check(b.hit==null||Number.isFinite(b.hit));
+    }
+  }
+  if(v.factions!=null)check(Array.isArray(v.factions)&&v.factions.length===100&&
+    v.factions.every((a,i)=>numbers(a,['power','wealth','land','relation'])&&a.id===i));
+  if(g){
+    check(record(g.deposits));
+    for(const [id,d] of Object.entries(g.deposits)){
+      check(String(Number(id))===id&&region(Number(id))&&g.cells[id]!=='Ocean');
+      check(record(d)&&['gold','stone'].includes(d.kind)&&natural(d.remaining)&&d.remaining<=24);
+    }
+  }
+  const f=v.frontier;
+  if(f!=null){
+    check(record(f)&&region(f.position)&&Array.isArray(f.known)&&f.known.every(region));
+    check(Array.isArray(f.towns)&&f.towns.every(t=>numbers(t,['pop','farms'])&&region(t.id)&&g?.cells[t.id]!=='Ocean'&&stock(t.stock)));
+  }
+  return v;
+}
+function notice(message){$('saveNotice').textContent=message;say(message)}
+function archiveInfo(){
+  function summary(key){
+    const raw=localStorage.getItem(key);
+    if(!raw)return 'empty';
+    try{return 'day '+(1+Math.floor(decodeSave(raw).tick/24))}
+    catch{return 'unreadable'}
+  }
+  try{
+    $('archiveInfo').textContent='Selected slot · '+summary($('slot').value)+' | Autosave · '+summary(autoKey)+' | Recovery · '+summary(recoveryKey);
+  }catch{$('archiveInfo').textContent='Local storage unavailable. Export a file to keep your progress.'}
+}
+function writeSave(key){
+  try{
+    const raw=JSON.stringify(s);
+    decodeSave(raw);
+    localStorage.setItem(key,raw);
+    archiveInfo();
+    notice(key===autoKey?'Autosaved.':'Saved to '+$('slot').selectedOptions[0].text+'.');
+  }catch{notice('Could not save. Export a file and check browser storage.')}
+}
+function replaceSettlement(next){
+  const previous=s,oldSpeed=speed;
+  try{localStorage.setItem(recoveryKey,JSON.stringify(previous))}
+  catch{return notice('Recovery copy failed. Settlement unchanged. Check browser storage.')}
+  try{
+    speed=0;s=next;draw();clearPlan();
+    archiveInfo();notice('Settlement loaded and paused.');
+  }catch{
+    s=previous;speed=oldSpeed;draw();notice('Could not open settlement. Previous game restored.');
+  }
+}
+function readSave(key){
+  try{
+    const raw=localStorage.getItem(key);
+    if(!raw)return notice('No save here yet.');
+    replaceSettlement(decodeSave(raw));
+  }catch{notice('Cannot read this save. Check storage or try another copy.')}
+}
+let archiveTimer;
+function scheduleArchive(){
+  clearInterval(archiveTimer);
+  const minutes=Number($('interval').value);
+  if(minutes)archiveTimer=setInterval(()=>{if(speed)writeSave(autoKey)},minutes*60000);
+}
+function setupArchives(){
+  $('slot').onchange=archiveInfo;
+  $('recover').onclick=()=>readSave(recoveryKey);
+  $('resumeAuto').onclick=()=>readSave(autoKey);
+  $('importFile').onchange=async e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(!file)return;
+    if(file.size>5000000)return notice('File exceeds the 5 MB import limit.');
+    try{replaceSettlement(decodeSave(await file.text()))}
+    catch{notice('Invalid settlement file. Current game unchanged.')}
+  };
+  try{$('interval').value=localStorage.getItem(intervalKey)||'0'}catch{}
+  $('interval').onchange=()=>{
+    scheduleArchive();
+    try{localStorage.setItem(intervalKey,$('interval').value)}
+    catch{notice('Autosave preference applies only to this session.')}
+  };
+  scheduleArchive();archiveInfo();
+}
+</script>
+<script id="control-handlers">
 'use strict';
 function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Train','Explore','Outpost','Diplomacy','Style','Ward','Difficulty','Expedition','Trade convoy','Martial stance']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
-function controls(){realmControls();$('worldpanel').ontoggle=()=>worldRender();$('worldprev').onclick=()=>{worldPage=Math.max(0,worldPage-1);worldRender()};$('worldnext').onclick=()=>{worldPage=Math.min(9,worldPage+1);worldRender()}; $('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>speed=0],['1×',()=>speed=1],['3×',()=>speed=3],['Save',()=>{try{localStorage.setItem('ascension-v01',JSON.stringify(s));say('Saved locally.')}catch(e){say('Browser storage unavailable.')}}],['Load',()=>{try{let v=JSON.parse(localStorage.getItem('ascension-v01'));if(v&&v.tiles.length===144){clearPlan();s=v;draw();say('Loaded settlement.')}else say('No saved game.')}catch(e){say('Unable to load save.')}}],['New game',()=>{if(confirm('Start a new settlement?')){clearPlan();s=fresh();draw();say('A new realm awaits.')}}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();if(['Pause','1×','3×'].includes(label)){for(const a of $('battleoverlay').getAnimations({subtree:true}))a.playbackRate=speed;say('Speed: '+speed+'×');}};$('controls').append(b);}}
+function controls(){realmControls();$('worldpanel').ontoggle=()=>worldRender();$('worldprev').onclick=()=>{worldPage=Math.max(0,worldPage-1);worldRender()};$('worldnext').onclick=()=>{worldPage=Math.min(9,worldPage+1);worldRender()}; $('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>speed=0],['1×',()=>speed=1],['3×',()=>speed=3],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))replaceSettlement(fresh($('seed').value,Number($('worldSize').value)))}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();if(['Pause','1×','3×'].includes(label)){crewSpeed();$('map').classList.toggle('still',!speed);for(const a of $('battleoverlay').getAnimations({subtree:true}))a.playbackRate=speed;say('Speed: '+speed+'×');}};$('controls').append(b);}}
 
 </script>
 <script id="map-input">
 'use strict';
 let camera={x:0,y:0,z:1,pan:false},gesture=null;
-function cameraApply(){let v=$('viewport'),m=$('map');let w=m.offsetWidth*camera.z,h=m.offsetHeight*camera.z;camera.x=Math.min(0,Math.max(Math.min(0,v.clientWidth-w),camera.x));camera.y=Math.min(0,Math.max(Math.min(0,v.clientHeight-h),camera.y));m.style.transform='translate('+camera.x+'px,'+camera.y+'px) scale('+camera.z+')';battleRender();let box=$('minimap').querySelector('.view');if(box&&w&&h){box.style.left=(-camera.x/w*100)+'%';box.style.top=(-camera.y/h*100)+'%';box.style.width=Math.min(100,v.clientWidth/w*100)+'%';box.style.height=Math.min(100,v.clientHeight/h*100)+'%'}}
+function cameraApply(){
+  const v=$('viewport'),m=$('map'),w=m.offsetWidth*camera.z,h=m.offsetHeight*camera.z;
+  // Let either edge tile reach the center, even when the entire grid fits.
+  function limit(offset,size,view){
+    const margin=Math.min(view/2,size*11/24);
+    return Math.max(Math.min(0,view-size)-margin,Math.min(Math.max(0,view-size)+margin,offset));
+  }
+  camera.x=limit(camera.x,w,v.clientWidth);
+  camera.y=limit(camera.y,h,v.clientHeight);
+  m.style.transform='translate('+camera.x+'px,'+camera.y+'px) scale('+camera.z+')';
+  $('crew').style.transform=m.style.transform;
+  battleRender();
+  const box=$('minimap').querySelector('.view');
+  if(box&&w&&h){
+    const left=Math.max(0,-camera.x),top=Math.max(0,-camera.y);
+    box.style.left=left/w*100+'%';
+    box.style.top=top/h*100+'%';
+    box.style.width=(Math.min(w,v.clientWidth-camera.x)-left)/w*100+'%';
+    box.style.height=(Math.min(h,v.clientHeight-camera.y)-top)/h*100+'%';
+  }
+}
+function setPan(on){
+  camera.pan=on;
+  $('panmode').classList.toggle('active',on);
+  $('panmode').setAttribute('aria-pressed',String(on));
+  $('panmode').textContent=on?'Pan only ✓':'Pan only';
+}
 function miniDraw(){let m=$('minimap');m.replaceChildren();for(let t of s.tiles){let e=document.createElement('span');e.style.background=t.building==='Hall'?'#fff1a3':t.building==='Road'?'#c0ad8a':t.building==='Wall'||t.building==='Gate'?'#a9b0b5':t.building?'#d5a35d':({grass:'#65834b',forest:'#294b32',rock:'#8b9288',water:'#427e9a'}[t.terrain]||'#65834b');m.append(e)}let b=document.createElement('div');b.className='view';m.append(b);cameraApply()}
-function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=!camera.pan;$('panmode').className=camera.pan?'active':'';say(camera.pan?'Drag to move the map.':'Build mode: tap a tile.')};$('zin').onclick=()=>{camera.z=Math.min(3,camera.z+.5);cameraApply()};$('zout').onclick=()=>{camera.z=Math.max(1,camera.z-.5);cameraApply()};$('resetview').onclick=()=>{camera.x=0;camera.y=0;camera.z=1;cameraApply()};
+function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
+    setPan(!camera.pan);
+    say(camera.pan?'Drag anywhere. Tap Pan only again to resume building.':
+      lines.includes(selected)?'Drag to draw '+selected+'.':'Drag to move. Tap to build.');
+  };
+  function zoom(delta){
+    const z=Math.min(3,Math.max(1,camera.z+delta));
+    camera.x=v.clientWidth/2+(camera.x-v.clientWidth/2)*z/camera.z;
+    camera.y=v.clientHeight/2+(camera.y-v.clientHeight/2)*z/camera.z;
+    camera.z=z;cameraApply();
+  }
+  $('zin').onclick=()=>zoom(.5);
+  $('zout').onclick=()=>zoom(-.5);
+  $('resetview').onclick=()=>{camera.x=0;camera.y=0;camera.z=1;cameraApply()};
   const points=new Map();
   const overview=$('overview');
   function showOverview(open){
@@ -435,6 +934,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=
     if(open) cameraApply();
   }
   overview.onclick=()=>showOverview($('navigator').hidden);
+  for(const b of document.querySelectorAll('#mapbar button'))bindTap(b,b.onclick);
   $('minimap').onclick=e=>{
     const mini=$('minimap'), b=mini.getBoundingClientRect(), m=$('map');
     camera.x=v.clientWidth/2-(e.clientX-b.left-mini.clientLeft)/mini.clientWidth*m.offsetWidth*camera.z;
@@ -476,7 +976,10 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=
     camera.z=Math.max(1,Math.min(3,g.z*p.distance/g.distance));
     camera.x=p.x-(g.x-g.ox)*camera.z/g.z;
     camera.y=p.y-(g.y-g.oy)*camera.z/g.z;
+    const x=camera.x,y=camera.y;
     cameraApply();
+    // Consume overshoot so reversing a finger at the edge moves immediately.
+    if(points.size===1&&(camera.x!==x||camera.y!==y))anchor();
   }
   v.addEventListener('pointermove',move);
   function finish(e){
@@ -505,5 +1008,5 @@ else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}if(a==='Martial stance'){if(q.style!=='Martial'||!count('Training Yard'))return say('Choose Martial and build a Training Yard.');if(q.stance)return say('Stance already prepared.');if(!spend({food:10}))return;q.stance=12;q.last='Martial defense prepared for next raid.'}}
 function worldRender(){let f=world(),el=$('worldlist');$('worldsummary').textContent='100 factions · '+f.reduce((n,a)=>n+a.land,0)+' territories · Page '+(worldPage+1)+'/10';if(!$('worldpanel').open)return;el.replaceChildren();for(let a of f.slice(worldPage*10,worldPage*10+10)){let row=document.createElement('div');row.className='person';row.textContent=a.name+' · '+a.alignment+' · Land '+a.land+' · Power '+a.power+' · Relations '+a.relation+(a.relation>=60?' · Ally (daily trade with Trade Post) ':' ');let b=document.createElement('button');b.textContent='Send envoy (5 gold)';b.onclick=()=>{if(!spend({gold:5}))return;a.relation=Math.min(100,a.relation+10);stats()};row.append(b);let trade=document.createElement('button');trade.textContent='Trade (10 food)';trade.onclick=()=>{if(a.relation<20)return say('Need 20 relations.');if(!count('Trade Post'))return say('Build a Trade Post.');if(a.wealth<8)return say('Faction lacks funds.');if(!spend({food:10}))return;a.wealth-=8;s.r.gold+=8;say('Trade completed with '+a.name);stats()};row.append(trade);el.append(row)}}
-function mainNav(){let nav=$('mainnav');let items=[['build','🏗','Build'],['realm','⚔','Realm'],['people','👥','People'],['economy','📊','Economy'],['settings','⚙','Game']];function show(key){for(let [id] of items){$('panel-'+id).hidden=id!==key;}for(let b of nav.children)b.className=b.dataset.panel===key?'active':'';if(key==='people')$('citizens').open=true;}for(let [id,icon,label] of items){let b=document.createElement('button');b.dataset.panel=id;b.innerHTML='<span>'+icon+'</span>'+label;b.onclick=()=>show(id);nav.append(b)}show('build')}tools();controls();setup();draw();cameraSetup();mainNav();say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');let phase=0;setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
+function mainNav(){let nav=$('mainnav');let items=[['build','🏗','Build'],['realm','⚔','Realm'],['people','👥','People'],['economy','📊','Economy'],['settings','⚙','Game']];function show(key){for(let [id] of items){$('panel-'+id).hidden=id!==key;}for(let b of nav.children)b.className=b.dataset.panel===key?'active':'';if(key==='people')$('citizens').open=true;}for(let [id,icon,label] of items){let b=document.createElement('button');b.dataset.panel=id;b.innerHTML='<span>'+icon+'</span>'+label;b.onclick=()=>show(id);nav.append(b)}show('build')}tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');let phase=0;setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
 </script></html>
