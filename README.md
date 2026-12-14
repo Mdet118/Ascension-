@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -57,7 +57,7 @@ Run `python tests/journal.py` for filtering, town navigation, history limits and
 
 ## Creating a world
 
-Open **Settings → New world settings**, enter a seed or leave it blank for a random one, choose a frontier size, then press **New game** and confirm. The Game panel shows the current seed. Use the same seed and size to reproduce the starting terrain and deposits. Capital construction remains on a 12 × 12 grid.
+Open **Settings → New world settings**, enter a seed or leave it blank for a random one, choose a frontier size, then press **New game** and confirm. The Settings panel shows the current seed. Use the same seed and size to reproduce the starting terrain and deposits. Capitals start on a 12 × 12 grid.
 
 The frontier can be 14 × 14, 20 × 20 or 30 × 30. Scout adjacent regions to reveal their terrain. Forest towns gain wood, mountainous and tundra towns gain stone, desert towns gain gold and plains, river and lake towns gain food. This adds one unit each day. A settlement on a deposit extracts another unit of gold or stone daily until the deposit runs out. Open ocean can be scouted but cannot host towns.
 
@@ -104,3 +104,21 @@ Choose **Settings → New world settings → Kingdoms**, then **New game**. The 
 New saves record the total in `generation.kingdoms`. The player remains separate from the AI array. Older saves with 100 AI kingdoms have 101 kingdoms in all. Their records and region assignments stay intact. Only an older save without a roster or count receives the original 100 AI kingdoms. A mismatched list fails validation. Keep a separate backup when trying this preview as older builds require exactly 100 AI records.
 
 Run `python tests/kingdoms.py` with the history of draft #34 available to test a previous-build save, both economies, every kingdom count and 2,400 ticks per configuration.
+
+## World and City
+
+Choose **World** on the map toolbar. Drag to pan, pinch or use the wheel to zoom, and choose **Capital** to recenter. **City** returns to your capital with its camera and construction plan intact. Each camera is session-only. Time, stocks, discoveries and towns stay in the same save. Switching maps does not pause the simulation.
+
+Question marks identify regions adjacent to explored land. Select one to preview the cost, then choose **Scout** to discover it. Scouting costs two food in normal play and is free in testing. Select a discovered region and choose **Inspect** to open its existing Frontier controls. Eligible land supports a town for 40 wood and 20 stone. Select a town and choose **Manage** for local production, stock transfers and roads. Keyboard users can use **Kingdom → Frontier** for the same actions.
+
+The banner color outlines capital and town regions. Dashed gold lines show which towns trade with the capital. Fog hides undiscovered terrain. Older worlds without generated biomes retain generic land. The strategic view does not invent AI borders or army positions. Frontier towns still use their existing local management panel. Only the capital has a construction grid.
+
+The original terrain stamps in world-view.js are drawn locally. Run `python tests/strategic.py` to check map input, camera isolation, spending, construction previews and save continuity.
+
+## Southern districts
+
+Choose **Kingdom → Expand south** to add two rows (24 tiles) to the capital. Each expansion costs 40 wood and 20 stone in normal play and is free with player testing enabled. The confirmation replaces the recovery copy with your pre-expansion kingdom. Use **Settings → Restore recovery copy** to undo before another load, import or expansion. Save manually to keep the larger capital. Older game versions cannot open an expanded save, so keep a separate original slot or export.
+
+This first expansion supports four districts, up to 12 × 20. The 12-column stride keeps the Hall at index 78 and preserves all existing building, crew and raid coordinates. Only expanded saves contain version 1 capitalGrid metadata. The game checks the original and proposed saves and backs up the original before applying changes. A failed backup cancels expansion. The frontier seed, territory and independent towns are unchanged.
+
+Run `python tests/districts.py` for the boundary, recovery, raid and construction regressions.
