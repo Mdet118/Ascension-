@@ -352,6 +352,7 @@ const walls=['Wall','Gate','Watchtower'], lines=['Road','Wall'];
 const neighbors=i=>[i-12,i+12,i%12?i-1:-1,i%12<11?i+1:-1].filter(j=>j>=0&&j<144);
 let plan=[];
 function clearPlan(){
+  cancelSite();
   plan=[];
   $('proposal').hidden=true;
   for(const el of document.querySelectorAll('.planned'))el.classList.remove('planned','blocked');
@@ -676,6 +677,129 @@ function setup(){
   });
 }
 </script>
+<style>
+.catalog{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.catalog input[type=search]{flex:1 1 140px;min-width:0;width:100%;padding:9px;background:#15271f;color:#fff;border:1px solid #748569;border-radius:8px;font:inherit;min-height:44px}
+.catalog input::placeholder{color:#c2cbb8}
+.catalog label{display:flex;align-items:center;min-height:44px;gap:6px}
+.catalog input[type=checkbox]{width:20px;height:20px;accent-color:#cc974c}
+#tools .missing,#siteText.missing{color:#ffbd98}
+#tools .empty{grid-column:1/-1;padding:10px}
+#sitePlan{background:#23372e;padding:8px}
+#sitePlan button{min-height:44px;touch-action:manipulation}
+.tile .ghost{position:absolute;inset:0;pointer-events:none;background:#bdd86a77;box-shadow:inset 0 0 0 3px #e4df79}
+.tile .ghost.invalid{background:#9f414888;box-shadow:inset 0 0 0 3px #ff9b78}
+.tile .ghost svg{animation:none!important;transform:none;opacity:.88}
+#stockList{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px}
+#stockList article{background:#22392f;padding:12px;border:1px solid #496353;border-radius:9px}
+#stockList strong,#stockList small{display:block;margin-bottom:5px}
+#stockList strong{color:#f4d896}
+#stockList .loss{color:#ffb88c}
+</style>
+<div class="catalog" id="buildFinder">
+  <input type="search" id="buildingQuery" aria-label="Search all buildings" placeholder="Search all buildings">
+  <label><input id="previewMode" type="checkbox"> Preview first</label>
+</div>
+<div id="sitePlan" hidden>
+  <div id="siteText" role="status"></div>
+  <button id="placeSite">Build here</button><button id="dropSite">Cancel</button>
+</div>
+<section id="stock">
+  <div class="catalog"><input type="search" id="stockQuery" aria-label="Search resources" placeholder="Search resources"></div>
+  <div id="stockList"></div>
+  <p id="stockHint"></p>
+</section>
+<script>
+'use strict';
+$('buildtabs').before($('buildFinder'));
+$('proposal').after($('sitePlan'));
+$('panel-economy').append($('stock'));
+let pendingSite=null,netRates={};
+function price(cost){
+  return Object.entries(cost).map(([name,n])=>n+' '+name).join(', ');
+}
+function shortage(cost){
+  if(TEST_UNLIMITED)return '';
+  return Object.entries(cost).filter(([name,n])=>n>s.r[name])
+    .map(([name,n])=>Math.ceil(n-s.r[name])+' '+name).join(', ');
+}
+function cancelSite(){
+  pendingSite=null;
+  $('sitePlan').hidden=true;
+  $('map').querySelector('.ghost')?.remove();
+}
+function showSite(){
+  if(pendingSite===null)return;
+  const i=pendingSite,t=s.tiles[i],tile=$('map').children[i],cost=defs[selected].cost;
+  const replace=t.building==='Wall'&&['Watchtower','Gate'].includes(selected);
+  const allowed=replace||buildable(t);
+  const need=shortage(cost);
+  const duration=replace&&selected==='Watchtower'?4:constructionDuration(selected);
+  let ghost=tile.querySelector('.ghost');
+  if(!ghost){
+    ghost=document.createElement('div');
+    ghost.className='ghost';ghost.setAttribute('aria-hidden','true');
+    if(allowed)ghost.innerHTML=art({building:selected},i);
+    tile.append(ghost);
+  }
+  const blocked=!allowed||!!need;
+  ghost.classList.toggle('invalid',blocked);
+  $('placeSite').disabled=blocked||camera.pan;
+  $('sitePlan').hidden=false;
+  $('siteText').classList.toggle('missing',blocked);
+  const terrain=replace?'Replaces wall':t.terrain==='forest'?'Clears forest':'Grass';
+  const result=!allowed?'Blocked by '+(t.building||t.terrain):need?'Short '+need:
+    camera.pan?'Turn off Pan only to build':terrain;
+  $('siteText').textContent=selected+' · '+result+' · '+(TEST_UNLIMITED?'Free in test mode':price(cost))+
+    ' · '+(duration?duration+' work ticks':'Instant');
+}
+function inventory(){
+  if($('panel-economy').hidden)return;
+  const q=$('stockQuery').value.trim().toLowerCase(),out=$('stockList');
+  const towns=s.frontier?.towns||[];
+  out.replaceChildren();
+  for(const name of ['wood','stone','food','gold','mana']){
+    if(!name.includes(q))continue;
+    const mana=name==='mana',amount=mana?realm().mana:s.r[name];
+    const limit=mana?30+count('Mage Tower')*20:capacity(name);
+    const rate=mana?manaRate():netRates[name];
+    const card=document.createElement('article'),title=document.createElement('strong');
+    const delta=document.createElement('small');
+    title.textContent=name[0].toUpperCase()+name.slice(1)+' · '+Math.floor(amount)+' / '+limit;
+    delta.textContent=(rate>=0?'+':'')+rate.toFixed(2)+' per tick'+(amount>=limit?' · Full':'');
+    delta.classList.toggle('loss',rate<0);
+    card.append(title,delta);
+    if(!mana)card.append('Towns · '+Math.floor(towns.reduce((a,t)=>a+t.stock[name],0)));
+    out.append(card);
+  }
+  if(!out.childElementCount)out.textContent='No matching resources.';
+  $('stockHint').textContent=(TEST_UNLIMITED?'Test mode · Free spending. ':'')+
+    'Capital stock and capacity. Rates exclude storage limits and one-time transfers. Town stocks are separate.';
+}
+function refreshCatalog(net){
+  netRates=net;
+  inventory();
+  if(!$('panel-build').hidden){
+    for(const b of $('tools').querySelectorAll('[data-building]')){
+      const need=shortage(defs[b.dataset.building].cost);
+      const hint=need?'Short '+need:'';
+      if(b.lastChild.textContent!==hint)b.lastChild.textContent=hint;
+    }
+  }
+  showSite();
+}
+$('buildingQuery').oninput=()=>{tools();$('tools').scrollTop=0};
+$('stockQuery').oninput=inventory;
+$('previewMode').onchange=cancelSite;
+bindTap($('dropSite'),cancelSite);
+bindTap($('placeSite'),()=>{
+  if(pendingSite===null)return;
+  showSite();
+  if($('placeSite').disabled)return;
+  const i=pendingSite;
+  cancelSite();place(i,true);
+});
+</script>
 <script id="settlement-interface">
 'use strict';
 function stats(){people();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);let roster=$('roster');roster.replaceChildren();for(let p of people()){let el=document.createElement('div');el.className='person';el.textContent=p.name+' · '+p.job+' · '+p.trait+' | Age '+p.age+' · Health '+Math.round(p.health)+' · Mood '+Math.round(p.mood)+' · Skill '+Math.floor(p.xp/24)+' · Gold '+Math.floor(p.wealth)+' · Goal: '+p.goal;el.append(' · Interest '+p.interest+' · Aptitude '+p.aptitude.toFixed(1)+' · Wage '+(p.job==='Gatherer'?.03:p.service||p.job==='Builder'?.1:wage(p.post)).toFixed(2));
@@ -683,9 +807,53 @@ if(!p.service){
   const willing=p.age>=18&&p.health>=60&&p.mood>=50;
   const offer=button(el,willing?'Offer guard post':'Unavailable',()=>enlist('Guard',1,p));
   offer.disabled=!willing;
-}roster.append(el);}let e=economy();$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
-let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm','Orchard','Fishery','Hunter','Bakery','Mill','Granary'],Industry:['Lumbermill','Quarry','Sawmill','Stoneworks','Mine','Workshop','Warehouse','Forge','Herbalist','Alchemy Lab'],Military:['Barracks','Wall','Gate','Watchtower','Training Yard','Armory','Stable','Fort','Mage Tower'],Education:['School','Library','Academy','Guild Hall'],Trade:['Market','Trade Post','Lodge'],Other:['Road']};function tabs(){let el=$('buildtabs');el.replaceChildren();for(let n of [...Object.keys(groups),'All']){let b=document.createElement('button');b.textContent=n;b.className=n===buildTab?'active':'';b.onclick=()=>{buildTab=n;tools()};el.append(b)}}function tools(){tabs(); $('tools').replaceChildren();Object.entries(defs).filter(([n])=>buildTab==='All'||groups[buildTab].includes(n)).forEach(([n,d])=>{let b=document.createElement('button');b.textContent=d.icon+' '+n+' ('+(TEST_UNLIMITED?'Free':Object.entries(d.cost).map(([k,v])=>v+' '+k).join(', '))+')';b.className=n===selected?'active':'';b.onclick=()=>{setPan(false);clearPlan();selected=n;tools();say(lines.includes(n)?'Drag to draw. Use Pan only to move. Confirm to build.':'Place '+n+' on grass or forest.');};$('tools').append(b);});let b=document.createElement('button');b.textContent='🔨 Demolish';b.className=selected==='Demolish'?'active':'';b.onclick=()=>{setPan(false);clearPlan();selected='Demolish';tools();say('Select a building to remove.');};$('tools').append(b);
-button($('tools'),'Upgrade',()=>{setPan(false);clearPlan();selected='Upgrade';say('Upgrade a production building for 10 wood and 5 stone (+25% base yield).')})}
+}roster.append(el);}let e=economy();refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
+let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm','Orchard','Fishery','Hunter','Bakery','Mill','Granary'],Industry:['Lumbermill','Quarry','Sawmill','Stoneworks','Mine','Workshop','Warehouse','Forge','Herbalist','Alchemy Lab'],Military:['Barracks','Wall','Gate','Watchtower','Training Yard','Armory','Stable','Fort','Mage Tower'],Education:['School','Library','Academy','Guild Hall'],Trade:['Market','Trade Post','Lodge'],Other:['Road']};
+function tabs(){
+  const el=$('buildtabs');
+  el.replaceChildren();
+  for(const n of [...Object.keys(groups),'All']){
+    const b=button(el,n,()=>{
+      $('buildingQuery').value='';buildTab=n;tools();$('tools').scrollTop=0;
+    });
+    b.classList.toggle('active',n===($('buildingQuery').value.trim()?'All':buildTab));
+  }
+}
+function tools(){
+  tabs();
+  const el=$('tools'),term=$('buildingQuery').value.trim().toLowerCase();
+  el.replaceChildren();
+  function choose(n){
+    setPan(false);clearPlan();selected=n;tools();
+    if(n==='Upgrade')return say('Upgrade a producer for 10 wood and 5 stone (+25% base yield).');
+    if(n==='Demolish')return say('Select a building to remove.');
+    say(lines.includes(n)?'Drag to draw. Use Pan only to move. Confirm to build.':
+      $('previewMode').checked?'Tap a tile to preview '+n+'.':'Place '+n+' on grass or forest.');
+  }
+  const matches=Object.keys(defs).filter(n=>term?n.toLowerCase().includes(term):
+    buildTab==='All'||groups[buildTab].includes(n));
+  if(term){
+    const rank=n=>n.toLowerCase()===term?-1:n.toLowerCase().indexOf(term);
+    matches.sort((a,b)=>rank(a)-rank(b));
+  }
+  for(const n of matches){
+    const d=defs[n];
+    const b=button(el,d.icon+' '+n+' · '+(TEST_UNLIMITED?'Free':price(d.cost)),()=>choose(n));
+    b.dataset.building=n;
+    b.classList.toggle('active',n===selected);
+    const hint=document.createElement('small');
+    hint.className='missing';hint.style.display='block';b.append(hint);
+  }
+  for(const n of ['Demolish','Upgrade']){
+    if(term&&!n.toLowerCase().includes(term))continue;
+    button(el,n,()=>choose(n)).classList.toggle('active',n===selected);
+  }
+  if(!el.children.length){
+    const empty=document.createElement('span');
+    empty.className='empty';empty.textContent='No matches. Try a different building name.';el.append(empty);
+  }
+  refreshCatalog(netRates);
+}
 // A single riverbed under the grid keeps banks continuous through diagonal
 // bends. Paint all outer strokes first so tributaries never cross a bank.
 let lastWater;
@@ -753,7 +921,13 @@ function draw(){
   const g=s.generation;
   $('originWorld').textContent=g?'Seed '+g.seed+' · '+g.size+' × '+g.size+' frontier':'Original world · 20 × 20 frontier';
  $('map').replaceChildren();s.tiles.forEach((t,i)=>{let el=document.createElement('div');el.className='tile '+(t.building?'built':t.terrain);el.innerHTML=art(t,i);if(t.remaining){let tag=document.createElement('span');tag.className='construction';tag.textContent='⚒ '+t.remaining;el.append(tag);}el.title=t.building||t.terrain;el.setAttribute('role','button');el.setAttribute('aria-label',t.building||t.terrain);el.tabIndex=0;el.onclick=e=>{if(!e.detail)place(i)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();place(i)}};$('map').append(el);});stats();miniDraw();if(plan.length)preview();}
-function place(i){if(camera.pan)return;let t=s.tiles[i],d=defs[selected];if(lines.includes(selected))return extend(i);
+function place(i,confirmed=false){
+  if(camera.pan)return;
+  const t=s.tiles[i],d=defs[selected];
+  if(lines.includes(selected))return extend(i);
+  if(d&&!confirmed&&$('previewMode').checked){
+    cancelSite();pendingSite=i;showSite();return;
+  }
 if(selected==='Upgrade'){
  if(t.remaining||t.level===2||!production.some(x=>x[0]===t.building))return say('Select a completed tier I producer.');
  if(spend({wood:10,stone:5})){t.level=2;note('Building',t.building+' upgraded to tier II.');draw();say('Upgraded to tier II.')}return;
@@ -776,7 +950,8 @@ function defense(){return Math.max(0,realm().army-(realm().expedition?1:0))*(4+M
 function realmStats(){let q=realm();$('realm').textContent='Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(q.hard?'Nightmare':'Normal')+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+' strength, round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
 function spend(cost){if(TEST_UNLIMITED)return true;if(Object.entries(cost).some(([k,v])=>s.r[k]<v)){say('Not enough supplies.');return false}for(let [k,v] of Object.entries(cost))s.r[k]-=v;return true}
 function action(a){let q=realm();if(['Expedition','Trade convoy','Martial stance'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'){if(!count('Barracks')&&!count('School'))return say('Build a barracks or school first.');if(!spend({food:5,gold:5}))return;q.xp+=10+count('Library')*2+count('Academy')*3+count('Training Yard')*2;q.last='Training complete.'}else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if(q.outposts>=q.explored)return say('Explore another region first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(q.style!=='Magic'||!count('Mage Tower'))return say('Choose Magic and build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style=q.style==='Martial'?'Magic':'Martial'}else if(a==='Difficulty'){q.hard=!q.hard}stats()}
-function realmTick(){let q=realm();q.mana=Math.min(30+count('Mage Tower')*20,q.mana+count('Mage Tower')*.5+count('Temple')*.25+count('Alchemy Lab')*.25);if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();}
+function manaRate(){return count('Mage Tower')*.5+count('Temple')*.25+count('Alchemy Lab')*.25}
+function realmTick(){let q=realm();q.mana=Math.min(30+count('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();}
 
 </script>
 <script id="battle">
@@ -1099,7 +1274,7 @@ function cameraApply(){
   }
 }
 function setPan(on){
-  camera.pan=on;
+  camera.pan=on;showSite();
   $('panmode').classList.toggle('active',on);
   $('panmode').setAttribute('aria-pressed',String(on));
   $('panmode').textContent=on?'Pan only ✓':'Pan only';
@@ -1203,5 +1378,5 @@ else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}if(a==='Martial stance'){if(q.style!=='Martial'||!count('Training Yard'))return say('Choose Martial and build a Training Yard.');if(q.stance)return say('Stance already prepared.');if(!spend({food:10}))return;q.stance=12;q.last='Martial defense prepared for next raid.'}}
 function worldRender(){let f=world(),el=$('worldlist');$('worldsummary').textContent='100 factions · '+f.reduce((n,a)=>n+a.land,0)+' territories · Page '+(worldPage+1)+'/10';if(!$('worldpanel').open)return;el.replaceChildren();for(let a of f.slice(worldPage*10,worldPage*10+10)){let row=document.createElement('div');row.className='person';row.textContent=a.name+' · '+a.alignment+' · Land '+a.land+' · Power '+a.power+' · Relations '+a.relation+(a.relation>=60?' · Ally (daily trade with Trade Post) ':' ');let b=document.createElement('button');b.textContent='Send envoy (5 gold)';b.onclick=()=>{if(!spend({gold:5}))return;a.relation=Math.min(100,a.relation+10);stats()};row.append(b);let trade=document.createElement('button');trade.textContent='Trade (10 food)';trade.onclick=()=>{if(a.relation<20)return say('Need 20 relations.');if(!count('Trade Post'))return say('Build a Trade Post.');if(a.wealth<8)return say('Faction lacks funds.');if(!spend({food:10}))return;a.wealth-=8;s.r.gold+=8;say('Trade completed with '+a.name);stats()};row.append(trade);el.append(row)}}
-function mainNav(){let nav=$('mainnav');let items=[['build','🏗','Build'],['realm','⚔','Realm'],['people','👥','People'],['economy','📊','Economy'],['settings','⚙','Game']];function show(key){for(let [id] of items){$('panel-'+id).hidden=id!==key;}for(let b of nav.children)b.className=b.dataset.panel===key?'active':'';if(key==='people')$('citizens').open=true;}for(let [id,icon,label] of items){let b=document.createElement('button');b.dataset.panel=id;b.innerHTML='<span>'+icon+'</span>'+label;b.onclick=()=>show(id);nav.append(b)}show('build')}tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');let phase=0;setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
+function mainNav(){let nav=$('mainnav');let items=[['build','🏗','Build'],['realm','⚔','Realm'],['people','👥','People'],['economy','📊','Economy'],['settings','⚙','Game']];function show(key){for(let [id] of items){$('panel-'+id).hidden=id!==key;}for(let b of nav.children)b.className=b.dataset.panel===key?'active':'';if(key==='people')$('citizens').open=true;refreshCatalog(netRates);}for(let [id,icon,label] of items){let b=document.createElement('button');b.dataset.panel=id;b.innerHTML='<span>'+icon+'</span>'+label;b.onclick=()=>show(id);nav.append(b)}show('build')}tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');let phase=0;setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
 </script></html>
