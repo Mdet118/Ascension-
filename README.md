@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep city-render.js, orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -134,3 +134,8 @@ In City, press and hold a tile for half a second, then lift and choose an order.
 In World, explore connected land and run the clock. One red hood can appear at hour 6 each day. It moves every six ticks if there is adjacent explored land outside settlements. Tap or hold the hood, then Attack for 3 food (free in testing). An encounter lasts up to three ticks and deals two damage per soldier, capped at eight per tick. Withdraw ends pursuit without a refund. Capital raids take priority. Defeating a band gives 8 gold and 10 XP once. See the Raids journal for outcomes.
 
 Run `python tests/commands.py` for touch and encounter checks. Saves optionally store the Move destination and one frontier encounter. Older saves require no conversion.
+## Construction rendering
+
+The city keeps tile controls and the minimap in place as construction advances. Only changes to scaffold stages and finished buildings require new artwork. Expanded capitals draw terrain and buildings within the camera bounds plus one tile on each side. Unexpanded cities retain their original artwork behavior. The tile grid remains available for focus, previews, pointer gestures and worker coordinates.
+
+Run `python tests/rendering.py` to check focus, live counters, building completion outside the viewport, and previews during camera movement. Run `PYTHONPATH=tests python benchmarks/construction.py` from the repository root to time three 20-tick construction runs on a 240-tile capital. The output shows elapsed milliseconds, retained tile and minimap nodes, population, tile count and remaining sites. This synchronous test forces layout at each tick and does not measure display FPS.
