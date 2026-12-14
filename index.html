@@ -484,8 +484,8 @@ function buildingFootprint(i,p,width=cityWidth){
  return {left:x-h,right:x+h,top:y-h,bottom:y+h}
 }
 function overlaps(a,b){return a.left<b.right-1e-7&&a.right>b.left+1e-7&&a.top<b.bottom-1e-7&&a.bottom>b.top+1e-7}
-function placementAllowed(tiles,i,p=null,width=cityWidth){
- const t=tiles[i];if(!t||t.building||t.terrain==='water'||p&&!validPlacement(p))return false;
+function placementAllowed(tiles,i,p=null,width=cityWidth,existing=false){
+ const t=tiles[i];if(!t||t.building&&!existing||t.terrain==='water'||p&&!validPlacement(p))return false;
  const a=buildingFootprint(i,p,width);
  if(a.left<0||a.top<0||a.right>width||a.bottom>tiles.length/width)return false;
  for(let y=Math.max(0,Math.floor(a.top)-1);y<Math.min(tiles.length/width,Math.ceil(a.bottom)+1);y++){
@@ -1175,7 +1175,7 @@ function tools(){
     setPan(false);clearPlan();selected=n;armTool();tools();if(mapFirst())closePanel();
     if(n==='Upgrade')return say('Select a completed building. Tier II: 10 wood/5 stone; Tier III: 20 wood/10 stone.');
     if(n==='Demolish')return say('Select a building to remove.');
-    say(n+' · '+buildingPurpose(n)+' '+(lines.includes(n)?'Drag to draw, then confirm.':'Tap a tile to place.'));
+    say(n+' · '+buildingPurpose(n)+' '+(lines.includes(n)?'Drag to draw, then confirm.':'Tap or drag to preview, rotate if needed, then confirm.'));
   }
   const matches=activeBuildings.filter(n=>term?n.toLowerCase().includes(term):
     buildTab==='All'||groups[buildTab].includes(n));
@@ -1300,14 +1300,18 @@ function showBuilding(i,quick=false){
  const cost=buildingUpgradeCost(t);if(cost)add('Upgrade · '+(TEST_UNLIMITED?'Free':price(cost)),()=>upgradeFromOverview(i,world,name));
  if(!quick&&!t.remaining){
  if(name==='Academy')add('Research',()=>{d.close();showResearch()});
- if(['Barracks','Stable','Scout Post','Mage Tower','Watchtower','Hall','Trade Post'].includes(name))add('Kingdom and military controls',()=>{d.close();openPanel('realm')});
+ if(['Barracks','Stable','Watchtower'].includes(name))add('Military management',()=>{d.close();openPanel('military')});
+ if(name==='Scout Post')add('Dispatch scouts on World map',()=>{d.close();setWorldView(true)});
+ if(name==='Trade Post')add('Trade with factions',()=>{d.close();openPanel('realm');$('worldpanel').open=true;worldRender()});
+ if(name==='Mage Tower')add('Activate defensive Ward',()=>{if(confirm('Activate Ward? '+(TEST_UNLIMITED?'Free in test mode':'Costs 10 mana'))){action('Ward');showBuilding(i)}});
+ if(name==='Hall')add('Kingdom management',()=>{d.close();openPanel('realm')});
  if(role||['Warehouse','House','Inn','Trade Post'].includes(name))add('Economy overview',()=>{d.close();openPanel('economy')});
  }
  add('Close',()=>d.close());if(!d.open)d.showModal()
 }
 function place(i,confirmed=false,position=null){
   if(camera.pan)return;
-  if(mapFirst()&&!placing){
+  if(!placing){
     const t=s.tiles[i];
     if(t.building)return showBuilding(i);
     say(t.building?t.building+' · Tier '+tier(t)+' · '+(t.remaining?t.remaining+' work ticks left. ':'')+buildingPurpose(t.building):t.terrain+' · Tile '+(tileColumn(i)+1)+', '+(tileRow(i)+1));
@@ -1318,7 +1322,7 @@ function place(i,confirmed=false,position=null){
   const t=s.tiles[i],d=defs[selected];
   if(d&&!activeBuildings.includes(selected))return say('This structure is no longer available for new construction.');
   if(lines.includes(selected))return extend(i);
-  if(d&&!confirmed&&($('previewMode').checked||movableBuilding(selected))){
+  if(d&&!confirmed){
     moveSite(i,movableBuilding(selected)?position||{x:0,y:0,angle:0}:null);return;
   }
 if(selected==='Upgrade'){
@@ -1582,7 +1586,7 @@ function decodeSave(raw){
     check(t.remaining==null||natural(t.remaining));
     check(t.level==null||Number.isInteger(t.level)&&t.level>=1&&t.level<=3);
     check(t.workFraction==null||Number.isFinite(t.workFraction)&&t.workFraction>=0&&t.workFraction<1);
-    check(t.placement==null||movableBuilding(t.building)&&validPlacement(t.placement));
+    check(t.placement==null||movableBuilding(t.building)&&validPlacement(t.placement)&&placementAllowed(v.tiles,v.tiles.indexOf(t),t.placement,cityWidth,true));
     check(t.wallPoint==null||t.building==='Wall'&&validWallPoint(t.wallPoint));
   }
   if(v.people!=null){
@@ -1796,7 +1800,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     gesture={...measure(),ox:camera.x,oy:camera.y,z:camera.z,start,moving:start<0};
   }
   v.style.userSelect='none';
-  v.addEventListener('contextmenu',e=>{e.preventDefault();if(mapFirst()&&!placing){const i=Array.prototype.indexOf.call($('map').children,e.target.closest('.tile'));if(i>=0&&s.tiles[i]?.building)showBuilding(i,true)}});
+  v.addEventListener('contextmenu',e=>{e.preventDefault();if(!placing){const i=Array.prototype.indexOf.call($('map').children,e.target.closest('.tile'));if(i>=0&&s.tiles[i]?.building)showBuilding(i,true)}});
   v.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){const i=Array.prototype.indexOf.call($('map').children,e.target.closest('.tile'));if(i>=0&&s.tiles[i]?.building){e.preventDefault();showBuilding(i,true)}}});
   v.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
@@ -1807,9 +1811,9 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(points.size&&gesture?.siteDrag)cancelSite();
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     v.setPointerCapture(e.pointerId);
-    const buildMode=(!mapFirst()||placing)&&movableBuilding(selected)&&defs[selected];
+    const buildMode=placing&&movableBuilding(selected)&&defs[selected];
     anchor(points.size===1&&!camera.pan?(buildMode?$('map').children[placementTileAt(e.clientX,e.clientY)]:e.target.closest('.tile')):null);
-    if(mapFirst()&&!placing&&gesture.start>=0&&s.tiles[gesture.start]?.building){
+    if(!placing&&gesture.start>=0&&s.tiles[gesture.start]?.building){
       const g=gesture,world=s;g.hold=setTimeout(()=>{if(gesture===g&&points.size===1&&!g.moving&&s===world){g.command=true;showBuilding(g.start,true)}},500);
     }else holdForOrders(gesture,v);
   });
@@ -1820,12 +1824,12 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(g.command)return;
     if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<8)return;
     clearTimeout(g.hold);
-    if(g.start>=0&&points.size===1&&(!mapFirst()||placing)&&movableBuilding(selected)&&defs[selected]&&!camera.pan){
+    if(g.start>=0&&points.size===1&&placing&&movableBuilding(selected)&&defs[selected]&&!camera.pan){
       const i=placementTileAt(e.clientX,e.clientY);
       if(i>=0){const angle=pendingPlacement?.angle||0;moveSite(i,pointPlacement(i,e.clientX,e.clientY,angle));g.siteDrag=true;g.moving=true;return}
       if(g.siteDrag)return;
     }
-    if(g.start>=0&&points.size===1&&(!mapFirst()||placing)&&lines.includes(selected)&&!camera.pan){
+    if(g.start>=0&&points.size===1&&placing&&lines.includes(selected)&&!camera.pan){
       if(!g.drawing){clearPlan();extend(g.start);g.drawing=true}
       const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');
       if(tile)extend(Array.prototype.indexOf.call($('map').children,tile));
@@ -1852,7 +1856,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(points.size){anchor();return}
     gesture=null;
     if(e.type==='pointerup'&&!g.command&&!g.moving && g.start>=0&&(placementTileAt(e.clientX,e.clientY)===g.start||$('map').children[g.start]?.contains(document.elementFromPoint(e.clientX,e.clientY)))){
-      const p=(!mapFirst()||placing)&&movableBuilding(selected)&&defs[selected]?pointPlacement(g.start,e.clientX,e.clientY,pendingPlacement?.angle||0):null;
+      const p=placing&&movableBuilding(selected)&&defs[selected]?pointPlacement(g.start,e.clientX,e.clientY,pendingPlacement?.angle||0):null;
       place(g.start,false,p);
     }
   }
@@ -1996,7 +2000,7 @@ function updateGuide(){
   const stage=['House','Farm','Road','Save','Done'].indexOf(next);
   if(stage<3)guideSaved=false;
   const queued=s.tiles.find(t=>t.building===next&&t.remaining>0);
-  const preview=$('previewMode')?.checked&&stage<2;
+  const preview=stage<2;
   const activePlan=next==='Road'&&selected==='Road'&&plan.length>0;
   const tips={
     House:'Select House, then tap empty grass or forest. A finished house adds four beds.',
