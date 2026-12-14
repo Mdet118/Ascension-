@@ -178,10 +178,24 @@ function eventTime(tick){
 }
 function journalRows(){
   const list=$('events'),filter=$('eventKind').value,term=$('eventSearch').value.trim().toLowerCase();
-  const items=document.createDocumentFragment();
+  const settlements=filter==='Settlements';
+  const items=settlements?list:document.createDocumentFragment();
+  const retained=new Set();
+  const existing=new Map(Array.from(list.children,li=>[li.dataset.region,li]));
   function row(title,description,kind,id){
     if(!(title+' '+description).toLowerCase().includes(term))return;
+    const key=String(id??'capital');
+    if(settlements){
+      retained.add(key);
+      const old=existing.get(key);
+      if(old){
+        old.querySelector('small').textContent=title;
+        old.lastChild.nodeValue=description;
+        return;
+      }
+    }
     const li=document.createElement('li'),head=document.createElement('small');
+    if(settlements)li.dataset.region=key;
     li.dataset.kind=kind;
     head.textContent=title;
     if(id!==undefined)button(li,'View',()=>{
@@ -205,8 +219,10 @@ function journalRows(){
       if(!filter||filter===e.kind)row(eventTime(e.tick)+' · '+e.kind,e.message,e.kind);
     }
   }
-  const n=items.childElementCount;
-  list.replaceChildren(items);
+  if(settlements){
+    for(const li of Array.from(list.children))if(!retained.has(li.dataset.region))li.remove();
+  }else list.replaceChildren(items);
+  const n=list.childElementCount;
   $('eventCount').textContent=filter==='Settlements'?n+(n===1?' settlement':' settlements'):
     n+(n===1?' match':' matches')+' · Keeps the latest '+journalLimit+' events';
 }
