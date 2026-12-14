@@ -1,7 +1,7 @@
 """Exercise the opt-in shell with real browser inputs at a Pages subpath."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 
 def check(browser,width,height,touch,normal):
     p=browser.new_page(viewport=dict(width=width,height=height),has_touch=touch,is_mobile=touch)
@@ -14,6 +14,7 @@ def check(browser,width,height,touch,normal):
         html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
     serve(p,lambda:html)
     p.goto('http://localhost/Ascension-/')
+    enter_classic(p)
     ev=p.evaluate
     tap=p.tap if touch else p.click
     c=p.context.new_cdp_session(p)

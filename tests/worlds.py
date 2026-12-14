@@ -1,7 +1,7 @@
 """Seed, frontier and persistence checks. Run with python tests/worlds.py."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -14,6 +14,7 @@ with sync_playwright() as pw:
         serve(p,lambda:Path('index.html').read_text())
         p.on('dialog', lambda d: d.accept())
         p.goto('http://localhost/')
+        enter_classic(p)
         ev = p.evaluate
         click = p.tap if touch else p.click
         assert ev("""()=>{
@@ -60,6 +61,7 @@ with sync_playwright() as pw:
             click('#controls button:nth-child(4)')
             before=ev("JSON.stringify(s)")
             p.reload()
+            enter_classic(p)
             click('[data-panel=settings]')
             click('#controls button:nth-child(5)')
             assert ev('JSON.stringify(s)')==before

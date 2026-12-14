@@ -3,7 +3,7 @@ at /usr/bin/chromium and git history containing the navigation baseline.
 An optional old.html at the root overrides that baseline for compatibility tests.
 """
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 from pathlib import Path
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -18,6 +18,7 @@ with sync_playwright() as w:
    html=Path('old.html').read_text() if Path('old.html').exists() else subprocess.check_output(['git','show','0575201e6f0452199048ecfac790e8f6289078ff:index.html']).decode()
    serve(p,lambda:html)
    p.goto('http://localhost/')
+   enter_classic(p)
    ev=p.evaluate
    ev("s.tiles[0].terrain='grass';s.r.wood=75;document.querySelectorAll('#controls button')[3].click()")
    quiet=ev("localStorage['ascension-v01']")
@@ -27,6 +28,7 @@ with sync_playwright() as w:
    html=Path('index.html').read_text()
    if normal:html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
    p.reload()
+   enter_classic(p)
    load="document.querySelectorAll('#controls button')[4].click()"
    ev("speed=1;"+load)
    assert ev("speed===0 && s.tick===48 && realm().battle.at===0 && realm().battle.home===78")
@@ -40,6 +42,7 @@ with sync_playwright() as w:
    assert ev("s.tiles[0].building==='House' && s.r.wood===75-(TEST_UNLIMITED?0:defs.House.cost.wood)")
    ev("document.querySelectorAll('#controls button')[3].click()")
    p.reload()
+   enter_classic(p)
    ev(load)
    assert ev("s.tiles[0].building==='House'")
    click('#zin')
@@ -111,6 +114,7 @@ with sync_playwright() as w:
    ev("document.querySelectorAll('#controls button')[3].click()")
    saved=ev('JSON.stringify(s)')
    p.reload()
+   enter_classic(p)
    ev(load)
    assert ev('JSON.stringify(s)')==saved
    ev("document.querySelector('[data-panel=settings]').click()")

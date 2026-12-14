@@ -4,8 +4,18 @@ from pathlib import Path
 def serve(page, document):
     def handle(route):
         path = route.request.url
-        for name, mime in [('factions.js','application/javascript'),('interface.js','application/javascript'),('interface.css','text/css')]:
+        for name, mime in [('title.js','application/javascript'),('title.css','text/css'),('vale.svg','image/svg+xml'),('factions.js','application/javascript'),('interface.js','application/javascript'),('interface.css','text/css')]:
             if path.endswith('/'+name):
                 return route.fulfill(content_type=mime,body=Path(name).read_text())
         return route.fulfill(content_type='text/html',body=document())
     page.route('**/*',handle)
+
+def enter_classic(page):
+    """Exercise the title form before running a Classic scenario on current builds."""
+    if page.locator('#titleScreen[open]').count():
+        page.evaluate("""()=>{
+            $('startMap').checked=false;
+            $('titleNew').click();
+            $('worldForm').requestSubmit();
+        }""")
+        assert not page.locator('#titleScreen[open]').count()

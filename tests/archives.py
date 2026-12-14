@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 
 with sync_playwright() as w:
     browser = w.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -15,6 +15,7 @@ with sync_playwright() as w:
         serve(page,lambda:Path('index.html').read_text())
         page.clock.install()
         page.goto('http://localhost/')
+        enter_classic(page)
         ev = page.evaluate
         def click(selector):
             page.locator(selector).evaluate("el=>el.scrollIntoView({block:'center'})")
@@ -54,6 +55,7 @@ with sync_playwright() as w:
         snapshot = ev('localStorage.getItem(autoKey)')
         assert snapshot and ev("JSON.parse(localStorage['ascension-v01']).r.gold") == 1
         page.reload()
+        enter_classic(page)
         click('[data-panel=settings]')
         assert ev("$('interval').value") == '1'
         click('#resumeAuto')
