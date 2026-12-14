@@ -1,0 +1,103 @@
+'use strict';
+
+// Append whole rows to preserve all existing flat tile references. The original
+// 12-column stride is a storage contract, independent of frontier world size.
+const cityWidth=12,initialRows=12,cityHall=78,districtRows=2,maxRows=20;
+const districtPrice={wood:40,stone:20};
+const cityRows=(state=s)=>state.capitalGrid?.height??initialRows;
+const tileColumn=i=>i%cityWidth;
+const tileRow=i=>Math.floor(i/cityWidth);
+function onBoundary(i){
+  return i<cityWidth||i>=s.tiles.length-cityWidth||tileColumn(i)===0||tileColumn(i)===cityWidth-1;
+}
+function neighbors(i){
+  if(!Number.isInteger(i)||i<0||i>=s.tiles.length)return [];
+  const adjacent=[];
+  if(i>=cityWidth)adjacent.push(i-cityWidth);
+  if(i+cityWidth<s.tiles.length)adjacent.push(i+cityWidth);
+  if(tileColumn(i)>0)adjacent.push(i-1);
+  if(tileColumn(i)<cityWidth-1)adjacent.push(i+1);
+  return adjacent;
+}
+
+function validateCapital(state,check){
+  const grid=state.capitalGrid;
+  if(grid!==undefined){
+    check(grid?.version===1&&grid.id==='capital'&&grid.width===cityWidth&&grid.hall===cityHall);
+    check(Number.isInteger(grid.height)&&grid.height>initialRows&&grid.height<=maxRows&&
+      (grid.height-initialRows)%districtRows===0);
+  }
+  check(Array.isArray(state.tiles)&&state.tiles.length===cityWidth*cityRows(state));
+  check(state.tiles[cityHall]?.building==='Hall');
+}
+
+function districtTiles(state){
+  const tiles=[],rows=cityRows(state);
+  const rand=randomStream((state.generation?.seed??'legacy')+'/south/'+rows);
+  // Continue one river from the old edge. Leave the central avenue passable.
+  const previous=state.tiles.slice(-cityWidth);
+  const river=previous.findIndex((t,x)=>t.terrain==='water'&&Math.abs(x-6)>1);
+  for(let y=0;y<districtRows;y++){
+    for(let x=0;x<cityWidth;x++){
+      const roll=rand();
+      const terrain=x===river?'water':Math.abs(x-6)<=1?'grass':
+        roll<.1?'rock':roll<.38?'forest':'grass';
+      tiles.push({terrain,building:null});
+    }
+  }
+  return tiles;
+}
+
+function districtControls(){
+  const rows=cityRows(),expand=$('expandCity');
+  if(expand.world===s&&expand.rows===rows)return;
+  expand.world=s;
+  expand.rows=rows;
+  $('gameframe').style.setProperty('--city-rows',rows);
+  $('districtSize').textContent='Capital · '+cityWidth+' × '+rows;
+  expand.disabled=rows>=maxRows;
+  expand.textContent=expand.disabled?'Southern limit reached':
+    'Expand south · +24 tiles · '+(TEST_UNLIMITED?'Free':price(districtPrice));
+  $('districtNotice').textContent='';
+}
+
+function expandCapital(){
+  const rows=cityRows(),message=$('districtNotice');
+  if(rows>=maxRows)return;
+  const missing=shortage(districtPrice);
+  if(missing){
+    message.textContent='Capital short by '+missing+'.';
+    return;
+  }
+  if(!confirm('Add two rows south of the capital for '+(TEST_UNLIMITED?'free':price(districtPrice))+
+    '? This replaces the recovery copy. Manual saves stay unchanged.'))return;
+  let next;
+  try{
+    const original=JSON.stringify(s);
+    next=decodeSave(original);
+    next.tiles.push(...districtTiles(next));
+    next.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:cityHall};
+    if(!TEST_UNLIMITED)for(const [key,n] of Object.entries(districtPrice))next.r[key]-=n;
+    decodeSave(JSON.stringify(next));
+    localStorage.setItem(recoveryKey,original);
+  }catch{
+    message.textContent='Could not validate or back up the capital. No land or resources changed.';
+    return;
+  }
+  // Keep the running world and active guide, raid and construction references.
+  s.tiles.push(...next.tiles.slice(s.tiles.length));
+  s.capitalGrid=next.capitalGrid;
+  Object.assign(s.r,next.r);
+  note('Building','Capital expanded south to '+cityRows()+' rows.');
+  setWorldView(false);
+  if(mapFirst())closePanel();
+  $('battleoverlay').frame=null;
+  draw();
+  archiveInfo();
+  const v=$('viewport'),m=$('map');
+  camera.x=(v.clientWidth-m.offsetWidth*camera.z)/2;
+  camera.y=v.clientHeight/2-(rows+districtRows/2)*m.offsetHeight*camera.z/cityRows();
+  cameraApply();
+  if(!mapFirst())v.scrollIntoView({block:'center'});
+  say('Southern district opened · 24 new tiles.');
+}

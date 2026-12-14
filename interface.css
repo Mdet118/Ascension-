@@ -116,3 +116,19 @@ body:not(.world-view) .worldControl,.world-view #mapbar button:not(#viewSwitch,.
   background:#3c2f20;color:#ffe2ae;font-size:14px;line-height:1.35;
   scroll-margin-block:8px;
 }
+
+/* The map itself grows through implicit square rows. Align its overlay layers. */
+#gameframe #crew,#gameframe #minimap{aspect-ratio:12 / var(--city-rows,12)}
+#gameframe #crew>div{height:calc(100% / var(--city-rows,12))}
+#gameframe #minimap{grid-template-rows:repeat(var(--city-rows,12),1fr)}
+#district{padding:6px 0}
+#districtNotice:not(:empty){padding:6px;color:#ffda90}
+#gameframe #navigator{max-width:calc(192px * 12 / var(--city-rows,12))}
+.map-first #gameframe #navigator{top:calc(var(--bar-height,44px) + 9px)}
+@media(orientation:landscape) and (max-height:500px){
+  .map-first #navigator .navhint,.map-first #navigator .navtitle{display:none}
+  .map-first #gameframe #navigator{
+    padding:2px;
+    max-width:calc((100dvh - var(--top) - var(--bottom) - var(--hud) - var(--nav) - var(--bar-height,44px) - 30px) * 12 / var(--city-rows,12));
+  }
+}
