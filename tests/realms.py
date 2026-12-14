@@ -3,6 +3,7 @@ at /usr/bin/chromium and git history containing the navigation baseline.
 An optional old.html at the root overrides that baseline for compatibility tests.
 """
 from playwright.sync_api import sync_playwright
+from hosting import serve
 from pathlib import Path
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -15,7 +16,7 @@ with sync_playwright() as w:
    p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
    import subprocess
    html=Path('old.html').read_text() if Path('old.html').exists() else subprocess.check_output(['git','show','0575201e6f0452199048ecfac790e8f6289078ff:index.html']).decode()
-   p.route('**/*',lambda r:r.fulfill(content_type='text/html',body=html))
+   serve(p,lambda:html)
    p.goto('http://localhost/')
    ev=p.evaluate
    ev("s.tiles[0].terrain='grass';s.r.wood=75;document.querySelectorAll('#controls button')[3].click()")

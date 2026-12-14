@@ -1,0 +1,84 @@
+/* Classic keeps the page layout. The opt-in shell uses a single dynamic viewport. */
+#mainnav{grid-template-columns:repeat(6,minmax(0,1fr))}
+#mainnav button{min-width:0;padding-inline:0;font-size:clamp(10px,2.85vw,15px)}
+#layoutHud,#clockControls{display:flex;align-items:center;gap:4px}
+#layoutHud{position:sticky;top:0;z-index:45;background:#14231e;justify-content:space-between}
+#layoutHud button,#mapbar button,.gamepanel button{margin:0;min-width:44px;min-height:44px;padding:5px;font-size:13px;touch-action:manipulation}
+#layoutHud button.active,#mainnav button.active{background:#865e32;border-color:#e7bd70;color:#fff4d8}
+#timeLabel{font-size:12px;color:#ffda90}
+#resources,#classicLayout,#journalButton,#fieldGuideButton,#finishBuild{display:none}
+#map .inspected{box-shadow:inset 0 0 0 3px #ffdc81}
+body.map-first{overflow:hidden;overscroll-behavior:none;margin:0}
+.map-first main{
+  --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);
+  --left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px);
+  --nav:54px;--hud:56px;
+  height:100vh;height:100dvh;width:100%;max-width:none;position:fixed;inset:0;
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--hud) minmax(0,1fr) var(--nav);
+  overflow:hidden;padding:var(--top) var(--right) var(--bottom) var(--left);
+  background:#13241e;isolation:isolate
+}
+.map-first main>h1,.map-first main>small,.map-first footer,.map-first #stats,
+.map-first #layoutToggle,.map-first #timeLabel,.map-first #controls button:nth-child(-n+3),
+.map-first #journal:not([open]),.map-first #fieldGuide:not([open]){display:none}
+.map-first #layoutHud{grid-row:1;position:static;padding:2px 5px;gap:3px;border-bottom:1px solid #99774a}
+.map-first #clockControls{gap:2px}
+.map-first #clockControls button{font-weight:600;font-size:12px;padding:2px}
+.map-first #resources{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;font:600 12px system-ui;color:#fff2c8}
+#resources span{white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums}
+#resources b{font-size:12px;margin-right:3px;color:#d6c19b}
+#resources span:last-child{grid-column:span 2}
+.map-first #gameframe{grid-row:2;border:0;border-radius:0;min-height:0;min-width:0}
+.map-first #viewport{height:100%;overflow:clip}
+.map-first #map,.map-first #crew{width:max(100%,100dvh)}
+.map-first #map{background:radial-gradient(ellipse at 25% 20%,#82975b,transparent 60%),radial-gradient(ellipse at 80% 80%,#3c5937,transparent 65%),#617d49}
+.map-first .tile.grass:before{opacity:.65}
+.map-first .tile.built svg{filter:drop-shadow(1px 3px 2px #17241f88)}
+.map-first #mainnav{grid-row:3;grid-column:1;position:static;padding:3px;gap:2px;border-top:1px solid #a08050}
+.map-first #mainnav button{min-height:44px;padding:1px 0;line-height:1.1}
+.map-first #mainnav button span{font-size:17px;margin-bottom:3px}
+.map-first #mapbar{position:absolute;z-index:18;top:calc(var(--top) + var(--hud) + 5px);
+  left:calc(var(--left) + 5px);right:calc(var(--right) + 5px);gap:3px;pointer-events:none}
+.map-first #mapbar button{flex:0 1 auto;background:#14271eeb;pointer-events:auto;font-size:11px;padding:2px 4px}
+.map-first #mapbar button.active{background:#895b2c}
+.map-first #mapbar #journalButton,.map-first #mapbar #fieldGuideButton,
+.map-first #mapbar #finishBuild,.map-first #classicLayout{display:block}
+.map-first #navigator{top:56px;left:6px}
+.map-first #status,.map-first #proposal,.map-first #sitePlan,.map-first #raidView{
+  position:absolute;z-index:21;bottom:calc(var(--bottom) + var(--nav) + 5px);
+  left:calc(var(--left) + 6px);width:min(540px,100% - var(--left) - var(--right) - 12px);
+  border-radius:9px;margin:0;background:#13261ff2;color:#fff3d3}
+.map-first #status{font-size:12px;padding:6px;pointer-events:none;max-height:3.5em;overflow:hidden;z-index:12}
+.map-first #raidView{background:#55282bed;z-index:15}
+.map-first #proposal,.map-first #sitePlan{display:flex;align-items:center;gap:3px;padding:5px;font-size:12px}
+.map-first #estimate,.map-first #siteText{flex:1}
+.map-first #proposal button,.map-first #sitePlan button{padding:5px;min-height:44px;margin:0}
+.map-first .gamepanel,.map-first #journal[open],.map-first #fieldGuide[open]{
+  position:absolute;z-index:36;bottom:calc(var(--bottom) + var(--nav));
+  left:var(--left);right:var(--right);margin:0 auto;max-width:740px;
+  max-height:min(58dvh,100% - var(--top) - var(--hud) - var(--bottom) - var(--nav) - 4px);
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  background:#162820fa;border:1px solid #aa8956;border-radius:14px 14px 0 0;padding:9px;box-shadow:0 -8px 28px #0007}
+.map-first .gamepanel button{margin:2px}
+.map-first #tools{max-height:27dvh}
+.map-first #controls{gap:3px}
+.map-first #panel-settings fieldset{min-width:0}
+.map-first #regions button{min-width:0}
+.map-first #buildtabs{touch-action:pan-x}
+.map-first .gamepanel input,.map-first .gamepanel select{max-width:100%}
+@media(min-width:740px){
+ .map-first #resources{display:flex;justify-content:space-around;font-size:15px}
+ .map-first #resources b{font-size:15px}
+ .map-first #timeLabel{display:block}
+ .map-first #mapbar button{font-size:13px;padding:5px 9px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .map-first main{--hud:44px;--nav:46px}
+ .map-first #layoutHud{padding-block:0}
+ .map-first #mainnav{padding:1px}
+ .map-first #mainnav button span{display:inline;margin-right:6px}
+ .map-first #gameframe{grid-row:2/4;grid-column:1}
+ .map-first #mainnav{z-index:40;background:#10231ee8}
+ .map-first #mapbar button{padding:2px 4px}
+ .map-first #status{width:auto;max-width:65%}
+}

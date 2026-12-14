@@ -1,6 +1,7 @@
 """Run from the repository root with Playwright and Chromium."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from hosting import serve
 
 with sync_playwright() as w:
     browser=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -14,7 +15,7 @@ with sync_playwright() as w:
             p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
             html=Path('index.html').read_text()
             if normal:html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
-            p.route('**/*',lambda r:r.fulfill(content_type='text/html',body=html))
+            serve(p,lambda:html)
             p.goto('http://localhost/')
             def click(selector):
                 p.locator(selector).evaluate("el=>el.scrollIntoView({block:'center'})")
@@ -42,7 +43,7 @@ with sync_playwright() as w:
                 if ev("$('previewMode')?.checked"):
                     assert ev("$('guideProgress').value")==index
                     click('#placeSite')
-                assert 'Open Game' in p.inner_text('#guideAction')
+                assert 'Open Settings' in p.inner_text('#guideAction')
                 assert ev("$('guideProgress').value")==index
                 click('#guideAction')
                 click('#controls button:nth-child(2)')
