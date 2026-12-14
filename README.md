@@ -12,6 +12,14 @@ Use **Export save** for a portable JSON file. Import accepts a single settlement
 
 Run `python tests/realms.py` and `python tests/archives.py` with Playwright and Chromium installed at `/usr/bin/chromium`.
 
+## Event log and settlements
+
+Open **Event log** below the game menus to see the last 100 events for this world, newest first. Filter by Raids, Building, Population or Towns, or search by day, region or message. The collapsed panel shows the latest update without interrupting play.
+
+Choose **Settlements** in the filter to check capital housing and town stock levels. Select **View** to open a town in the frontier. The log travels with manual saves, autosaves and JSON exports. Older saves start with an empty history.
+
+Run `python tests/journal.py` for filtering, town navigation, history limits and save recovery checks.
+
 ## Creating a world
 
 Open **Game → New world settings**, enter a seed or leave it blank for a random one, choose a frontier size, then press **New game** and confirm. The Game panel shows the current seed. Use the same seed and size to reproduce the starting terrain and deposits. Capital construction remains on a 12 × 12 grid.

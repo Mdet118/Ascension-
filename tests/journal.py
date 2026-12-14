@@ -1,0 +1,59 @@
+"""Journal, navigation and save-isolation checks in Chromium."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as w:
+    browser = w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    for mobile in (False, True):
+        p = browser.new_page(has_touch=mobile,is_mobile=mobile,
+                             viewport={'width':390 if mobile else 1280,'height':820})
+        p.set_default_timeout(5000)
+        errors=[]
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+        p.route('**/*',lambda r:r.fulfill(content_type='text/html',body=Path('index.html').read_text()))
+        p.goto('http://localhost/')
+        ev=p.evaluate
+        click=p.tap if mobile else p.click
+        ev("""s=fresh('Willow');draw();selected='Road';extend(65);clearPlan();
+            selected='House';place(65);step()""")
+        assert ev("!s.events && $('recentEvent').textContent==='No events yet'")
+        ev("while(s.tick<12)step()")
+        assert ev("s.events.filter(e=>e.kind==='Building').length===1 && s.events.at(-1).kind==='Population'")
+        ev("""$('atlas').open=true;atlas();$('regions').children[25].click();
+            $('regionInfo').querySelector('button').click();$('atlas').open=false;
+            while(s.tick<48)step();realm().battle.hp=1;
+            realm().ward=6;step();stats();stats()""")
+        assert ev("s.events.filter(e=>e.kind==='Raids').length===2")
+        click('#journal summary')
+        p.wait_for_selector('#events li')
+        p.select_option('#eventKind','Raids')
+        assert p.locator('#events li').count()==2
+        p.fill('#eventSearch','REPELLED')
+        assert p.locator('#events li').count()==1
+        p.fill('#eventSearch','')
+        p.select_option('#eventKind','Settlements')
+        assert p.locator('#events li').count()==2
+        assert ev("document.body.scrollWidth<=document.documentElement.clientWidth")
+        click('#events button')
+        assert ev("$('atlas').open && frontier().position===211 && !$('journal').open")
+        ev("writeSave('ascension-v01')")
+        saved=ev('JSON.stringify(s.events)')
+        p.reload()
+        ev("readSave('ascension-v01')")
+        assert ev('JSON.stringify(s.events)')==saved
+        ev("""for(let i=1;i<=125;i++)note('Towns','Sample '+i);stats()""")
+        assert ev("s.events.length===100 && s.events[0].message==='Sample 26'")
+        assert ev("""()=>{
+          const v=JSON.parse(JSON.stringify(s));v.events.push(v.events[0]);
+          try{decodeSave(JSON.stringify(v));return false}catch{}
+          v.events=[{tick:0,kind:'Unknown',message:'Invalid'}];
+          try{decodeSave(JSON.stringify(v));return false}catch{}
+          delete v.events;replaceSettlement(decodeSave(JSON.stringify(v)));
+          return !s.events && $('recentEvent').textContent==='No events yet';
+        }""")
+        ev("readSave(recoveryKey)")
+        assert ev("s.events.length===100 && $('recentEvent').textContent.includes('Sample 125')")
+        assert not errors,errors
+        print('journal pass, touch =',mobile)
+        p.close()

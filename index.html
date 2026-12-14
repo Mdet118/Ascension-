@@ -137,6 +137,101 @@ const $=id=>document.getElementById(id),say=t=>$('status').textContent=t;
 function count(n){return s.tiles.filter(t=>t.building===n&&!t.remaining).length} const production=[['Farm','food',4,'Farmer'],['Orchard','food',3,'Gardener'],['Fishery','food',4,'Fisher'],['Hunter','food',3,'Hunter'],['Lumbermill','wood',3,'Woodcutter'],['Sawmill','wood',5,'Sawyer'],['Quarry','stone',3,'Miner'],['Stoneworks','stone',5,'Mason'],['Mine','gold',3,'Miner'],['Market','gold',2,'Merchant'],['Workshop','gold',2,'Artisan'],['Garden','food',2,'Gardener'],['Bakery','food',3,'Baker'],['Mill','food',2,'Miller'],['Trade Post','gold',4,'Trader'],['Inn','gold',2,'Innkeeper'],['Forge','gold',2,'Smith'],['Herbalist','food',2,'Herbalist'],['Lodge','wood',2,'Forester']];function housing(){return 4+count('House')*4+count('Inn')*2}function capacity(k){return 250+count('Warehouse')*250+(k==='food'?count('Granary')*300:0)}function builders(){return Math.min(Math.max(0,civilians()),s.tiles.filter(t=>t.remaining>0).length)}
 
 </script>
+<style>
+#journal{margin:7px 0;background:#1c2c25;border:1px solid #52634d;border-radius:10px;color:#f4e6c8}
+#journal summary{cursor:pointer;padding:12px;font-size:14px;line-height:20px}
+#recentEvent{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c1d5bb}
+#journal section{padding:0 10px 10px}
+#journal .filters{display:flex;flex-wrap:wrap;gap:6px}
+#journal select,#journal input{font:inherit;color:inherit;background:#263c31;border:1px solid #738461;border-radius:7px;padding:7px;min-height:44px;min-width:0;max-width:100%}
+#journal input{flex:1 1 115px}
+#journal input::placeholder{color:#bfceb9}
+#journal ol{list-style:none;margin:6px 0;padding:0;max-height:32vh;overflow:auto;overscroll-behavior:contain}
+#journal li{padding:8px 2px;border-top:1px solid #425345;overflow-wrap:anywhere;font-size:14px}
+#journal li small{display:block;color:#e7c37e;margin-bottom:3px}
+#journal li[data-kind="Raids"] small{color:#f7ae97}
+#journal li button{min-height:44px;float:right}
+#journal li{display:flow-root}
+</style>
+<details id="journal">
+  <summary><strong>Event log</strong><span id="recentEvent" role="status"></span></summary>
+  <section>
+    <div class="filters">
+      <select id="eventKind" aria-label="View events or settlements">
+        <option value="">All events</option><option>Raids</option><option>Building</option>
+        <option>Population</option><option>Towns</option><option>Settlements</option>
+      </select>
+      <input type="search" id="eventSearch" placeholder="Search" aria-label="Search the event log">
+    </div>
+    <ol id="events" aria-label="Event log results"></ol>
+    <small id="eventCount"></small>
+  </section>
+</details>
+<script>
+'use strict';
+const journalLimit=100, eventKinds=['Raids','Building','Population','Towns'];
+let journalWorld,latestEvent;
+function note(kind,message){
+  const log=s.events??=[];
+  log.push({tick:s.tick,kind,message});
+  if(log.length>journalLimit)log.shift();
+}
+function eventTime(tick){
+  return 'Day '+(1+Math.floor(tick/24))+' · '+String(tick%24).padStart(2,'0')+':00';
+}
+function journalRows(){
+  const list=$('events'),filter=$('eventKind').value,term=$('eventSearch').value.trim().toLowerCase();
+  const items=document.createDocumentFragment();
+  function row(title,description,kind,id){
+    if(!(title+' '+description).toLowerCase().includes(term))return;
+    const li=document.createElement('li'),head=document.createElement('small');
+    li.dataset.kind=kind;
+    head.textContent=title;
+    if(id!==undefined)button(li,'View',()=>{
+      frontier().position=id;
+      $('journal').open=false;
+      document.querySelector('[data-panel=realm]').click();
+      $('atlas').open=true;atlas();$('atlas').scrollIntoView({block:'center'});
+    });
+    li.append(head,description);items.append(li);
+  }
+  if(filter==='Settlements'){
+    row('Capital · '+s.pop+' residents',housing()+' beds · '+builders()+' builders · '+Math.floor(s.r.food)+' food','Capital');
+    for(const t of s.frontier?.towns||[]){
+      const stocks=['food','wood','stone','gold'].map(k=>Math.floor(t.stock[k])+' '+k);
+      row('Region '+t.id+' · '+t.pop+' residents',stocks.join(' · ')+(t.road?' · Trade road':''),'Towns',t.id);
+    }
+  }else{
+    const log=s.events||[];
+    for(let i=log.length-1;i>=0;i--){
+      const e=log[i];
+      if(!filter||filter===e.kind)row(eventTime(e.tick)+' · '+e.kind,e.message,e.kind);
+    }
+  }
+  const n=items.childElementCount;
+  list.replaceChildren(items);
+  $('eventCount').textContent=filter==='Settlements'?n+(n===1?' settlement':' settlements'):
+    n+(n===1?' match':' matches')+' · Keeps the latest '+journalLimit+' events';
+}
+function journalUpdate(){
+  const latest=s.events?.at(-1),switched=journalWorld!==s;
+  if(switched){
+    journalWorld=s;
+    $('eventKind').value='';$('eventSearch').value='';
+    $('events').replaceChildren();
+  }
+  const changed=switched||latest!==latestEvent;
+  if(changed){
+    latestEvent=latest;
+    $('recentEvent').textContent=latest?eventTime(latest.tick)+' · '+latest.message:'No events yet';
+  }
+  if($('journal').open&&(changed||$('eventKind').value==='Settlements'))journalRows();
+}
+$('mainnav').after($('journal'));
+$('journal').ontoggle=()=>{if($('journal').open)journalRows()};
+$('eventKind').onchange=journalRows;
+$('eventSearch').oninput=journalRows;
+</script>
 <script id="citizens-and-recruitment">
 'use strict';
 const classes=['Guard','Archer','Cavalry','Mage'];
@@ -289,6 +384,7 @@ function confirmPlan(){
     s.tiles[i].terrain='grass';
     s.tiles[i].building=selected;
   }
+  note('Building',selected+' completed · '+fresh.length+' new segments.');
   clearPlan();draw();say(selected+' route completed.');
 }
 // Keep the same tile order for work allocation, visible crews and progress.
@@ -443,13 +539,15 @@ function frontier(){
 }
 function townDay(){
   for(const t of frontier().towns){
+    const previousPop=t.pop;
     const biome=s.generation?.cells[t.id];
     if(biome)t.stock[landscapes[biome][1]]++;
     const vein=s.generation?.deposits[t.id];
-    if(vein?.remaining>0){t.stock[vein.kind]++;vein.remaining--}
+    if(vein?.remaining>0){t.stock[vein.kind]++;if(--vein.remaining===0)note('Towns','Region '+t.id+' exhausted its '+vein.kind+' deposit.')}
     t.stock.food+=t.farms*3-t.pop;
     if(t.stock.food<0){t.pop=Math.max(1,t.pop-1);t.stock.food=0}
     else if(t.stock.food>=10&&t.pop<12){t.pop++;t.stock.food-=5}
+    if(t.pop!==previousPop)note('Population','Region '+t.id+(t.pop>previousPop?' grew to ':' fell to ')+t.pop+' residents.');
     t.stock.wood+=t.pop;t.stock.stone+=Math.ceil(t.pop/2);
     if(t.road&&t.stock.wood>=4){t.stock.wood-=4;t.stock.gold+=3;s.r.gold++}
   }
@@ -493,7 +591,10 @@ function atlas(){
   }
   if(!t){
     act('Found town · 40 wood, 20 stone',()=>{
-      if(spend({wood:40,stone:20}))f.towns.push({id:i,pop:2,farms:1,stock:{food:5,wood:0,gold:0,stone:0}});
+      if(spend({wood:40,stone:20})){
+        f.towns.push({id:i,pop:2,farms:1,stock:{food:5,wood:0,gold:0,stone:0}});
+        note('Towns','Founded a town in region '+i+'.');
+      }
     });
     act('Scout by magic · 5 mana',()=>{
       if(!TEST_UNLIMITED&&realm().mana<5)return say('Need 5 mana.');
@@ -503,8 +604,8 @@ function atlas(){
     return;
   }
   info.append(document.createElement('br'),'Town · '+t.pop+' people · '+t.farms+' farms · '+Object.entries(t.stock).map(([k,n])=>n+' '+k).join(' · '));
-  act('Farm · 6 local wood',()=>{if(t.stock.wood>=6){t.stock.wood-=6;t.farms++}else say('Need 6 local wood.')});
-  if(!t.road)act('Trade road · 12 stone',()=>{if(spend({stone:12}))t.road=true});
+  act('Farm · 6 local wood',()=>{if(t.stock.wood>=6){t.stock.wood-=6;t.farms++;note('Towns','Region '+i+' built a farm.')}else say('Need 6 local wood.')});
+  if(!t.road)act('Trade road · 12 stone',()=>{if(spend({stone:12})){t.road=true;note('Towns','Trade road opened to region '+i+'.')}});
   else info.append(' · Trading daily');
   for(const k of Object.keys(t.stock)){
     const n=t.road?10:5;
@@ -561,7 +662,7 @@ function setup(){
 </script>
 <script id="settlement-interface">
 'use strict';
-function stats(){people();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);let roster=$('roster');roster.replaceChildren();for(let p of people()){let el=document.createElement('div');el.className='person';el.textContent=p.name+' · '+p.job+' · '+p.trait+' | Age '+p.age+' · Health '+Math.round(p.health)+' · Mood '+Math.round(p.mood)+' · Skill '+Math.floor(p.xp/24)+' · Gold '+Math.floor(p.wealth)+' · Goal: '+p.goal;el.append(' · Interest '+p.interest+' · Aptitude '+p.aptitude.toFixed(1)+' · Wage '+(p.job==='Gatherer'?.03:p.service||p.job==='Builder'?.1:wage(p.post)).toFixed(2));
+function stats(){people();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);let roster=$('roster');roster.replaceChildren();for(let p of people()){let el=document.createElement('div');el.className='person';el.textContent=p.name+' · '+p.job+' · '+p.trait+' | Age '+p.age+' · Health '+Math.round(p.health)+' · Mood '+Math.round(p.mood)+' · Skill '+Math.floor(p.xp/24)+' · Gold '+Math.floor(p.wealth)+' · Goal: '+p.goal;el.append(' · Interest '+p.interest+' · Aptitude '+p.aptitude.toFixed(1)+' · Wage '+(p.job==='Gatherer'?.03:p.service||p.job==='Builder'?.1:wage(p.post)).toFixed(2));
 if(!p.service){
   const willing=p.age>=18&&p.health>=60&&p.mood>=50;
   const offer=button(el,willing?'Offer guard post':'Unavailable',()=>enlist('Guard',1,p));
@@ -639,15 +740,19 @@ function draw(){
 function place(i){if(camera.pan)return;let t=s.tiles[i],d=defs[selected];if(lines.includes(selected))return extend(i);
 if(selected==='Upgrade'){
  if(t.remaining||t.level===2||!production.some(x=>x[0]===t.building))return say('Select a completed tier I producer.');
- if(spend({wood:10,stone:5})){t.level=2;draw();say('Upgraded to tier II.')}return;
+ if(spend({wood:10,stone:5})){t.level=2;note('Building',t.building+' upgraded to tier II.');draw();say('Upgraded to tier II.')}return;
 }
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
- if(spend(d.cost)){t.building=selected;t.remaining=selected==='Gate'?0:4;draw()}return;
+ if(spend(d.cost)){t.building=selected;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-(t.building==='House'?4:2))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!buildable(t))return say('Choose unoccupied grass or forest.');
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-(t.building==='House'?4:2))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!buildable(t))return say('Choose unoccupied grass or forest.');
 if(!spend(d.cost))return;
-t.terrain='grass';t.building=selected;t.remaining=constructionDuration(selected);draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
-function step(){s.tick++;realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active)s.tiles[i].remaining--;if(active.length)draw();if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;say('A settler left because of hunger.');}stats();}
+t.terrain='grass';t.building=selected;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
+function step(){s.tick++;realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
+  const t=s.tiles[i];
+  if(--t.remaining===0)note('Building',t.building+' completed at '+(i%12+1)+', '+(Math.floor(i/12)+1)+'.');
+}
+if(active.length)draw();if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;note('Population','New settler arrived · '+s.pop+' in the capital.');if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;note('Population','Hunger drove a settler away · '+s.pop+' in the capital.');say('A settler left because of hunger.');}stats();}
 
 function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Martial',explored:0,relations:0,outposts:0,hard:false,last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
@@ -681,7 +786,7 @@ function battleTick(){
   if(!q.battle&&s.tick%48===0){
     const entry=s.tiles.findIndex((t,i)=>(i<12||i>=132||i%12===0||i%12===11)&&!walls.includes(t.building)&&t.terrain!=='water');
     q.battle={hp:5+s.tick/48*(q.hard?5:2),at:entry,home:78,round:0};
-    q.raids++;q.last='Raid approaching!';return;
+    q.raids++;q.last='Raid approaching!';note('Raids','Raid '+q.raids+' approaching the capital.');return;
   }
   const b=q.battle;if(!b)return;
   if(b.done){q.battle=null;return}
@@ -705,6 +810,9 @@ function battleTick(){
       q.wins++;q.xp+=20;q.last='Raid repelled · '+b.done;
       if(b.done==='Retreat')b.at=path[0]??-1;
     }
+    const result=b.done==='Breach'?q.last:
+      b.done==='Retreat'?'Raiders retreated. Gained 20 XP.':'Raid repelled. Gained 20 XP.';
+    note('Raids','Raid '+q.raids+' · '+result);
     q.ward=0;q.stance=0;
   }
 }
@@ -829,6 +937,11 @@ function decodeSave(raw){
   const region=i=>natural(i)&&i<(g?.size??20)**2;
   function check(ok){if(!ok)throw Error('Invalid settlement')}
   check(record(v)&&natural(v.tick)&&natural(v.pop)&&v.pop<=10000&&stock(v.r));
+  if(v.events!==undefined){
+    check(Array.isArray(v.events)&&v.events.length<=journalLimit);
+    for(const e of v.events)check(record(e)&&natural(e.tick)&&eventKinds.includes(e.kind)&&
+      typeof e.message==='string'&&e.message.length<=240);
+  }
   check(Array.isArray(v.tiles)&&v.tiles.length===144&&v.tiles[78]?.building==='Hall');
   for(const t of v.tiles){
     check(record(t)&&['grass','forest','rock','water'].includes(t.terrain));
