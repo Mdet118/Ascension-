@@ -1,1 +1,13 @@
 # Ascension-
+
+## Saving a settlement
+
+Open **Game** and choose a slot before using Save or Load. Slot 1 reads the original local save. Slots 2 and 3 are independent. Saving replaces the selected slot. The selector starts at slot 1 after a refresh.
+
+Autosave is off by default. Select 1, 5 or 15 minutes to update a separate shared autosave while the simulation is running. Browser background throttling can delay saves.
+
+Load, import and New game pause play and keep one recovery copy of the previous settlement. Undo swaps the current settlement and that copy. These actions need enough browser storage for the backup. Overwriting a manual slot does not create a backup.
+
+Use **Export save** for a portable JSON file. Import accepts a single settlement up to 5 MB and leaves manual slots untouched until you save. Browser storage is local to this site and browser profile. Clearing site data removes local saves.
+
+Run `python tests/realms.py` and `python tests/archives.py` with Playwright and Chromium installed at `/usr/bin/chromium`.
