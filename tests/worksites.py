@@ -49,7 +49,7 @@ with sync_playwright() as w:
             click('#resetview')
             click('#panmode')
             for row,tool in [(1,'Road'),(2,'Wall')]:
-                ev('tool=>{selected=tool}',tool)
+                ev('tool=>{selected=tool;armTool()}',tool)
                 i=row*12+1
                 x,y,dx=ev("""i=>{let r=$('map').children[i].getBoundingClientRect();
                   return [r.x+r.width/2,r.y+r.height/2,3*r.width]}""",i)
@@ -69,6 +69,7 @@ with sync_playwright() as w:
                 start=ev('JSON.stringify(s)')
             ev("selected='House';s.r.stone=100")
             click('.tile:first-child')
+            click('#placeSite')
             assert ev("s.tiles[0].building==='House' && s.tiles[0].terrain==='grass'")
             assert ev("""()=>{s.tiles[2].terrain='rock';s.tiles[3].terrain='water';
                 place(2);place(3);selected='Road';extend(1);extend(4);confirmPlan();

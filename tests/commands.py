@@ -50,9 +50,12 @@ with sync_playwright() as w:
         assert ev('realm().battle.at===65')
         ev('step()')
         assert ev('realm().battle.at!==65')
-        ev('realm().battle=null;visitRegion(211);s.tick=5;step()')
+        ev("""realm().battle=null;createCommander();assignReserve(selectedArmy(),'Guard',3);
+          for(const i of [211,212])s.generation.cells[i]='Plains';
+          frontier().known=[210,211,...frontier().known.filter(id=>id!==210&&id!==211)];
+          visitRegion(211);s.tick=5;step()""")
         assert ev('s.frontier.band.id===211')
-        ev("s.generation.cells[212]='Plains';visitRegion(212);s.tick=11;step()")
+        ev("visitRegion(212);s.tick=11;step()")
         assert ev('s.frontier.band.id===212')
         tap('#viewSwitch')
         r=p.locator('#strategicMap').bounding_box()
@@ -67,7 +70,7 @@ with sync_playwright() as w:
         tap('#fightBand')
         ev("writeSave('ascension-v01');readSave('ascension-v01')")
         assert ev('s.frontier.band.round===1 && !speed')
-        ev('window.xp=realm().xp;window.gold=s.r.gold;s.tick++;advanceArmy();roamBandits();advanceArmy();roamBandits();roamBandits()')
+        ev('window.xp=realm().xp;window.gold=s.r.gold;s.tick++;for(let n=0;n<4;n++){advanceArmy();roamBandits()}')
         assert ev('!s.frontier.band && realm().xp===window.xp+10 && s.r.gold===window.gold+8')
         # Neither invalid encounter data nor an out-of-range march may load.
         for change in ["q.order='Move';q.destination=v.tiles.length",

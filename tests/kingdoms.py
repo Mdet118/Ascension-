@@ -43,7 +43,14 @@ with sync_playwright() as w:
         enter_classic(p)
         assert ev("world().length===9 && $('kingdoms').value==='10'"),errors
         ev("readSave('ascension-v01')")
-        assert ev('JSON.stringify(s)')==legacy
+        # The original predates commander rosters and automatic capital sight.
+        assert ev("""raw=>{
+            const old=JSON.parse(raw);
+            return ['tiles','generation','r','factions','tick','pop'].every(key=>
+                JSON.stringify(s[key])===JSON.stringify(old[key])) &&
+                localStorage.getItem('ascension-v01')===raw
+        }""",legacy)
+        loaded_legacy=ev('JSON.stringify(s)')
         assert ev("world().length===100 && world()[99].wealth===731 && s.tick===48")
         ev("$('worldpanel').open=true;worldPage=9;worldRender()")
         assert ev("$('worldlist').children.length===10 && $('worldnext').disabled")
@@ -88,7 +95,9 @@ with sync_playwright() as w:
             ev("""frontier().position=399;frontier().known.push(399);
                 $('atlas').open=true;atlas();$('atlas').open=false;
                 world().at(-1).wealth=347;writeSave('ascension-v01-2')""")
-            assert ev("$('regionInfo').textContent.includes(world()[399%world().length].name)")
+            assert ev("$('regionInfo').textContent.includes('Previously explored')")
+            ev("frontier().position=211;$('atlas').open=true;atlas();$('atlas').open=false;frontier().position=399")
+            assert ev("$('regionInfo').textContent.includes(world()[211%world().length].name)")
             saved=ev('JSON.stringify(s)')
             ev("world().at(-1).wealth=0;readSave('ascension-v01-2')")
             assert ev('JSON.stringify(s)')==saved
@@ -113,7 +122,7 @@ with sync_playwright() as w:
             assert ev('world().length')==total-1
         assert ev("localStorage['ascension-v01']")==legacy
         ev("readSave('ascension-v01')")
-        assert ev('JSON.stringify(s)')==legacy
+        assert ev('JSON.stringify(s)')==loaded_legacy
         assert not errors,errors
         print('kingdoms pass',touch)
         p.close()

@@ -21,7 +21,7 @@ def check(browser,width,height,touch,normal):
         tap('#devMode')
     p.fill('#seed','Tarn')
     tap('#beginWorld')
-    ev("""realm().army=2;troops().Guard=2;
+    ev("""realm().army=2;troops().Guard=2;createCommander();assignReserve(selectedArmy(),'Guard',2);
       s.generation.cells[212]='Plains';s.generation.deposits[212]={kind:'gold',remaining:2};
       s.r.wood=160;s.r.stone=100;stats()""")
     tap('#viewSwitch')
@@ -30,16 +30,15 @@ def check(browser,width,height,touch,normal):
     def pick(dx):
         r=p.locator('#strategicMap').bounding_box()
         (p.touchscreen.tap if touch else p.mouse.click)(r['x']+r['width']/2+dx,r['y']+r['height']/2)
-    for dx in [54,108]:
-        pick(dx)
-        tap('#regionAction')
+    pick(108)
+    assert ev("isRegionVisible(212) && marchETA(212,selectedArmy())===4")
     tap('#march')
-    assert ev("frontier().goal===212 && !speed")
-    ev("step();writeSave('ascension-v01');readSave('ascension-v01')")
-    assert ev("frontier().armyAt===211 && frontier().goal===212 && !speed")
+    assert ev("selectedArmy().goal===212 && !speed")
+    ev("step();step();writeSave('ascension-v01');readSave('ascension-v01')")
+    assert ev("selectedArmy().armyAt===211 && selectedArmy().goal===212 && !speed")
     tap('#viewSwitch')
-    ev("step()")
-    assert ev("frontier().armyAt===212 && frontier().goal==null")
+    ev("step();step()")
+    assert ev("selectedArmy().armyAt===212 && selectedArmy().goal==null")
     cost=ev('[s.r.wood,s.r.stone]')
     tap('#claimHub')
     ev("placeHub(212)")
@@ -52,7 +51,7 @@ def check(browser,width,height,touch,normal):
         frontier().known.push(foreign);frontier().position=foreign;stats()""")
     for _ in range(2):
         tap('[aria-label="Zoom world out"]')
-    assert ev("strategic.scale<=36 && $('regionSummary').textContent.includes(territory(foreign).name)")
+    assert ev("strategic.scale<=36 && !isRegionVisible(foreign) && !$('regionSummary').textContent.includes(territory(foreign).name)")
     ev("""visitRegion(211);$('regionAction').click();$('regionInfo').querySelector('button').click();
       closePanel();window.t=frontier().towns[0];Object.assign(t.stock,{wood:30,stone:20})""")
     p.get_by_role('button',name='Center capital').click()
@@ -64,7 +63,7 @@ def check(browser,width,height,touch,normal):
     tap('#townConfirm')
     tap('#townBack')
     assert ev("t.layout.plots[0]==='Watchtower' && t.stock.wood===22 && t.stock.stone===14")
-    ev("""frontier().armyAt=210;s.tick=24;frontier().band={id:212,hp:6,round:0};roamBandits()""")
+    ev("""selectedArmy().armyAt=210;s.tick=24;frontier().band={id:212,hp:6,round:0};roamBandits()""")
     assert ev("!frontier().band && t.stock.food===5")
     ev("""t.layout.plots[0]=null;frontier().band={id:212,hp:6,round:0};roamBandits()""")
     assert ev("t.stock.food===2")

@@ -41,7 +41,7 @@ with sync_playwright() as w:
                 click('#guideAction')
                 assert ev('selected')==name
                 click('.tile:nth-child('+str(53+index)+')')
-                if ev("$('previewMode')?.checked"):
+                if ev("pendingSite!==null"):
                     assert ev("$('guideProgress').value")==index
                     click('#placeSite')
                 assert 'Open Settings' in p.inner_text('#guideAction')

@@ -18,7 +18,7 @@ with sync_playwright() as w:
         ev=p.evaluate
         click=p.tap if mobile else p.click
         ev("""s=fresh('Willow');draw();selected='Road';extend(65);clearPlan();
-            selected='House';place(65);step()""")
+            selected='House';armTool();place(65);$('placeSite').click();step()""")
         assert ev("!s.events && $('recentEvent').textContent==='No events yet'")
         ev("while(s.tick<12)step()")
         assert ev("s.events.filter(e=>e.kind==='Building').length===1 && s.events.at(-1).kind==='Population'")
@@ -26,11 +26,11 @@ with sync_playwright() as w:
             $('regionInfo').querySelector('button').click();$('atlas').open=false;
             while(s.tick<48)step();realm().battle.hp=1;
             realm().ward=6;step();stats();stats()""")
-        assert ev("s.events.filter(e=>e.kind==='Raids').length===2")
+        assert ev("s.events.filter(e=>e.kind==='Raids'&&!/bandit/i.test(e.message)).length===2")
         click('#journal summary')
         p.wait_for_selector('#events li')
         p.select_option('#eventKind','Raids')
-        assert p.locator('#events li').count()==2
+        assert p.locator('#events li').count()==ev("s.events.filter(e=>e.kind==='Raids').length")
         p.fill('#eventSearch','REPELLED')
         assert p.locator('#events li').count()==1
         p.fill('#eventSearch','')
