@@ -73,6 +73,7 @@ function updateWorldView(force=false){
   }
   const summary=$('regionSummary'),action=$('regionAction');
   if(summary.textContent!==label)summary.textContent=label;
+  $('visitTown').hidden=!town||v.pending!==null;
   const text=v.pending!==null?'Scout':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null&&!TEST_UNLIMITED&&s.r.food<2;
@@ -211,7 +212,7 @@ function setupWorldView(){
   bar.prepend(toggle);
   $('gameframe').insertAdjacentHTML('beforeend',
     '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. Select a question mark to scout. Keyboard controls are in Kingdom, Frontier."></canvas>'+
-    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="regionAction"></button></div></section>');
+    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
   const canvas=$('strategicMap'),points=new Map();
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
   function cameraAt(x,y,scale){
