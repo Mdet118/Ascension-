@@ -144,3 +144,9 @@ Select a founded town in **World** and tap **Visit**, or use **Kingdom → Front
 Send materials through **Manage**. Local stock remains finite in development mode, as with the existing quick farm action. Each region ID owns one optional version 1 layout with 25 plots and a protected central Hall. First construction creates the layout. Older and quick-built farms stay off the board. The farm count includes placed farms, so the daily update counts each farm once. Towns share the capital clock and render only when visited.
 
 Run `python tests/towns.py` from the repository root with Playwright and Chromium installed. This first board covers local production. Town roads still represent trade links. Local streets, workforce assignments and garrisons remain future work.
+
+### Continuous City camera
+
+Drag past the capital to travel the entire frontier. The region under the center of the screen determines the available action. Tap **Scout** on adjacent fog to pay the displayed cost or **Visit town** to build there. Panning itself never reveals terrain or spends food. Reset view returns to the capital. The minimap remains a capital shortcut.
+
+City uses a viewport-sized set of neighboring regions and draws known towns from their saved layouts. The background has no permanent plot outlines. Construction previews and keyboard focus still indicate a specific location. The full camera range does not expand building rights into unclaimed regions. Run `python tests/continuous.py` for movement, scouting, town access and world boundaries.

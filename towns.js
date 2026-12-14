@@ -70,6 +70,7 @@ function confirmTownPlan(){
   }
   townView.site=null;
   drawTown();
+  countryside.signature=null;
   stats();
 }
 
