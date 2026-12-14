@@ -55,12 +55,12 @@ function worldRender(){
   $('worldnext').disabled=worldPage===pages-1;
   $('worldsummary').textContent=kingdomLabel()+' · '+f.reduce((n,a)=>n+a.land,0)+
     ' AI territories · Page '+(worldPage+1)+'/'+pages;
-  if(!$('worldpanel').open)return;
   if(el.page!==worldPage||el.world!==f){
     el.replaceChildren();
     el.page=worldPage;
     el.world=f;
   }
+  if(!$('worldpanel').open)return;
   const first=worldPage*factionsPerPage;
   for(const [i,a] of f.slice(first,first+factionsPerPage).entries()){
     const label=a.name+' · '+a.alignment+' · Land '+a.land+' · Power '+a.power+

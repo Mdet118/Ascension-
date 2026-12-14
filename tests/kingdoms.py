@@ -43,10 +43,12 @@ with sync_playwright() as w:
             p.fill('#seed','Harbor')
             tap('#controls button:nth-child(6)')
             assert ev('world().length')==total-1,errors
+            assert ev("$('worldpanel').open || !$('worldlist').childElementCount")
             assert ev('worldPage===0 && s.tick===0 && !speed')
             tap('[data-panel=realm]')
             if not ev("$('worldpanel').open"):
                 tap('#worldpanel summary')
+            p.wait_for_selector("#worldlist .person")
             assert str(total)+' kingdoms' in p.inner_text('#worldsummary')
             assert ev("$('worldprev').disabled")
             rows=0
