@@ -1236,12 +1236,11 @@ function showBuilding(i,quick=false){
  const t=s.tiles[i];if(!t?.building)return;
  let d=$('buildingOverview');
  if(!d){d=document.createElement('dialog');d.id='buildingOverview';d.setAttribute('aria-label','Building management');d.style.cssText='width:min(90vw,420px);max-height:80vh;overflow:auto;background:#20352b;color:#f3e6c9;border:1px solid #89906b;border-radius:12px;padding:16px';document.body.append(d)}
- const world=s,name=t.building;d.replaceChildren();
+ const world=s,name=t.building,role=production.find(x=>x[0]===name);d.replaceChildren();
  const heading=document.createElement('h2');heading.textContent=name+' · Tier '+tier(t);d.append(heading);
  const description=document.createElement('p');description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
  if(!quick){
  const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
- const role=production.find(x=>x[0]===name);
  if(role){const p=document.createElement('p');p.textContent='Kingdom workers in this profession: '+people().filter(p=>p.post===name&&!p.service&&p.job!=='Builder').length+' · Base output per worker: '+role[2]+' '+role[1]+' per tick. Workers are assigned by profession, not individual building.';d.append(p)}
  if(['House','Inn'].includes(name)){const p=document.createElement('p');p.textContent='Housing capacity: '+beds(t);d.append(p)}
  }
