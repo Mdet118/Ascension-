@@ -1305,11 +1305,15 @@ function archiveInfo(){
     $('archiveInfo').textContent='Selected slot · '+summary($('slot').value)+' | Autosave · '+summary(autoKey)+' | Recovery · '+summary(recoveryKey);
   }catch{$('archiveInfo').textContent='Local storage unavailable. Export a file to keep your progress.'}
 }
+let confirmManualSave=false;
 function writeSave(key){
   try{
+    if(confirmManualSave&&key!==autoKey&&localStorage.getItem(key)!==null&&
+       !confirm('Replace '+$('slot').selectedOptions[0].text+' with the recovered kingdom?'))return;
     const raw=JSON.stringify(s);
     decodeSave(raw);
     localStorage.setItem(key,raw);
+    if(key!==autoKey)confirmManualSave=false;
     if(key!==autoKey&&guideWorld===s&&$('guideProgress').value===3){
       guideSaved=true;updateGuide();
     }
@@ -1323,7 +1327,7 @@ function replaceSettlement(next,initial=false){
   catch{return notice('Recovery copy failed. Settlement unchanged. Check browser storage.')}
   try{
     speed=0;s=next;worldPage=0;disarmTool();applyKingdom();draw();
-    archiveInfo();notice('Settlement loaded and paused.');return true;
+    confirmManualSave=false;archiveInfo();notice('Settlement loaded and paused.');return true;
   }catch{
     s=previous;speed=oldSpeed;applyKingdom();draw();notice('Could not open settlement. Previous game restored.');
   }
@@ -1332,7 +1336,7 @@ function readSave(key){
   try{
     const raw=localStorage.getItem(key);
     if(!raw)return notice('No save here yet.');
-    replaceSettlement(decodeSave(raw));
+    if(replaceSettlement(decodeSave(raw)))confirmManualSave=key===autoKey||key===recoveryKey;
   }catch{notice('Cannot read this save. Check storage or try another copy.')}
 }
 let archiveTimer;
