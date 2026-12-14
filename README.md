@@ -21,3 +21,9 @@ The frontier can be 14 × 14, 20 × 20 or 30 × 30. Scout adjacent regions to re
 Saves include the generated map and remaining deposits. Legacy saves retain their existing tiles and original 20 × 20 frontier rules. Use a build with world generation to reopen seeded exports.
 
 Run `python tests/worlds.py` for reproducibility, frontier boundaries, town production and persistence checks.
+
+## Settlement terrain
+
+Water tiles share one riverbed, including diagonal bends. The terrain layer follows the map when zooming and panning. Ripples, chimney smoke, tree sway and walkers pause with the game and respect the browser's reduced-motion preference. Farm upgrades display the same banner as other upgraded producers.
+
+Run `python tests/terrain.py` to check river connections, motion states and rendering on desktop and touch-emulated Chromium. The test captures viewport images under `/tmp/terrain-False.png` (desktop) and `/tmp/terrain-True.png` (touch).
