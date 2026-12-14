@@ -184,3 +184,7 @@ body:has(#townBoard[open]){overflow:hidden}
 #worldInfo{flex-wrap:wrap}
 #regionSummary{min-width:72px}
 #townBoard #townTools button{padding:2px;font-size:11px;min-width:0}
+#armyControls{position:absolute;right:5px;top:5px;display:flex;gap:3px}
+#armyControls button{margin:0;min-height:44px;min-width:52px;background:#14271ef5;font-size:12px}
+#armyControls button:disabled{opacity:.72}
+@media(max-width:570px){.map-first #armyControls{top:54px}}

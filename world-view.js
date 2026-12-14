@@ -38,7 +38,7 @@ function setWorldView(open){
     $('overview').setAttribute('aria-expanded','false');
     if(strategic.source!==s){
       const n=worldWidth(),id=s.frontier?.position??capitalIndex();
-      Object.assign(strategic,{source:s,scale:54,x:id%n+.5,y:Math.floor(id/n)+.5,pending:null});
+      Object.assign(strategic,{source:s,second:false,scale:54,x:id%n+.5,y:Math.floor(id/n)+.5,pending:null});
     }
     updateWorldView(true);
   }else{
@@ -81,7 +81,7 @@ function updateWorldView(force=false){
   const text=v.pending!==null?'Scout':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null&&!TEST_UNLIMITED&&s.r.food<2;
-  const signature=[id,count,s.realm?.army,f?.armyAt,f?.goal,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
+  const signature=[id,count,s.realm?.army,f?.armyAt,f?.goal,f?.second?.armyAt,f?.second?.goal,f?.second?.size,v.second,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);
@@ -205,13 +205,15 @@ function paintWorld(){
     ctx.lineTo(centerX(t.id),centerY(t.id));ctx.stroke();
   }
   ctx.setLineDash([]);
-  if(s.realm?.army){
-    const at=s.frontier?.armyAt??capital;
-    ctx.save();ctx.translate(centerX(at)-k*.26,centerY(at)-k*.25);
-    ctx.fillStyle='#122523';ctx.strokeStyle='#ffedb3';ctx.lineWidth=1;
+  if(s.realm?.army)for(const army of fieldArmies()){
+    const at=forcePosition(army),split=!!s.frontier?.second;
+    const second=split&&army===s.frontier.second;
+    ctx.save();ctx.translate(centerX(at)+(second?1:-1)*k*.26,centerY(at)-k*.25);
+    ctx.fillStyle=second?'#53316b':'#122523';ctx.strokeStyle='#ffedb3';
+    ctx.lineWidth=split&&army===selectedArmy()?3:1;
     ctx.beginPath();ctx.arc(0,0,k*.22,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.fillStyle='#ffe3a4';ctx.font='bold '+Math.max(10,k*.32)+'px system-ui';
-    ctx.fillText('⚑',0,0);ctx.restore();
+    ctx.fillText(split?(second?'II':'I'):'⚑',0,0);ctx.restore();
   }
   const band=s.frontier?.band;
   if(band&&v.known.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
@@ -238,7 +240,13 @@ function setupWorldView(){
   bar.prepend(toggle);
   $('gameframe').insertAdjacentHTML('beforeend',
     '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. Select a question mark to scout. Keyboard controls are in Kingdom, Frontier."></canvas>'+
+    '<div id="armyControls"><button hidden id="selectArmy"></button><button hidden id="splitArmy"></button></div>'+
     '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Move</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
+  $('splitArmy').onclick=reorganize;
+  $('selectArmy').onclick=()=>{
+    v.second=!v.second;
+    updateWorldView(true);
+  };
   $('march').onclick=()=>orderMarch(s.frontier?.position??capitalIndex());
   $('claimHub').onclick=()=>placeHub(s.frontier?.position);
   const canvas=$('strategicMap'),points=new Map();

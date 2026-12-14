@@ -164,3 +164,11 @@ Diamonds mark deposits. Move onto an unowned deposit and choose **Hub** to claim
 At daybreak a neighboring roaming band can attack a town. The simulator compares residents plus five per Watchtower and two per stationed soldier against band strength. The town either repels the band or loses up to three local food. See **Raids** in the journal.
 
 Run `python tests/march.py` for world travel, save continuity, deposits, settlement entry and simulated defense.
+
+### Two field armies
+
+With two or more soldiers and no active march or encounter, tap **Split army** in World. Army II takes half the roster rounded down. Army I keeps the rest and receives new recruits. Tap **⇄** to change the selected army. The button shows its number and troop count. Each army can march independently. The army that starts a pursuit handles combat and withdrawal. Both armies contribute to town defense if stationed there.
+
+Move both armies to the same region and finish any pursuit to **Reunite**. A capital raid recalls both armies to the same defense. These are headcounts within one roster. Class-specific assignments remain shared. If troop losses leave fewer than two soldiers, the split ends automatically. Old saves start with a single army and retain any existing march.
+
+Run `python tests/armies.py` to exercise two deployments, switching, encounter saves, town access, reunion and troop losses.
