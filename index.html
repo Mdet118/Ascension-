@@ -128,7 +128,7 @@
     <button hidden id="titleBack">‹ Back</button>
   </div>
 </dialog>
-<script src="./city-render.js"></script><script src="./districts.js"></script><script src="./factions.js"></script><script>
+<script src="./city-render.js"></script><script src="./march.js"></script><script src="./districts.js"></script><script src="./factions.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -193,7 +193,7 @@ function fresh(seed='',size=20,kingdoms=kingdomTotals[0]){
     }
   }
   tiles[39].terrain='forest';tiles[45].terrain='rock';
-  return {factions:newRoster(kingdoms),generation:{version:1,seed,size,cells,deposits,kingdoms},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles};
+  return {factions:newRoster(kingdoms),generation:{version:1,seed,size,cells,deposits,kingdoms,homes:seedHomes(cells,size,kingdoms-1,rand)},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles};
 }
 function worldWidth(){return s.generation?.size??20}
 function capitalIndex(){return (worldWidth()+1)*worldWidth()/2}
@@ -626,6 +626,7 @@ function frontier(){
   return s.frontier??={known:[capitalIndex()],position:capitalIndex(),towns:[]};
 }
 function townDay(){
+  hubDay();
   for(const t of frontier().towns){
     const previousPop=t.pop;
     const biome=s.generation?.cells[t.id];
@@ -679,7 +680,7 @@ function atlas(){
       }
     }
   }
-  const t=town(i),a=world()[i%world().length];
+  const t=town(i),a=world()[s.generation?.homes?.[i]??i%world().length];
   const detail=JSON.stringify([key,a.relation,t,s.generation?.deposits[i]]);
   if(info.frontier===f&&info.detail===detail)return;
   info.frontier=f;info.detail=detail;
@@ -699,10 +700,12 @@ function atlas(){
     if(vein)info.append(' Deposit · '+vein.remaining+' '+vein.kind+' left. Towns mine one daily. ');
     if(!bonus)return;
   }
+  if(!t&&s.generation?.homes?.[i]!=null){info.append(' This kingdom already owns the region.');return}
   if(!t){
     act('Found town · 40 wood, 20 stone',()=>{
       if(spend({wood:40,stone:20},regionNotice)){
         if(f.band?.id===i)delete f.band;
+        if(f.hubs?.includes(i))f.hubs=f.hubs.filter(id=>id!==i);
         f.towns.push({id:i,pop:2,farms:1,stock:{food:5,wood:0,gold:0,stone:0}});
         note('Towns','Founded a town in region '+i+'.');
       }
@@ -1107,7 +1110,7 @@ function action(a){let q=realm();if(['Expedition','Trade convoy','Martial stance
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
 function manaRate(){return count('Mage Tower')*.5+count('Temple')*.25+count('Alchemy Lab')*.25}
-function realmTick(){let q=realm();q.mana=Math.min(30+count('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();roamBandits();}
+function realmTick(){let q=realm();q.mana=Math.min(30+count('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();roamBandits();}
 
 </script>
 <script id="battle">
@@ -1375,6 +1378,7 @@ function decodeSave(raw){
     for(const t of f.towns)validateTownPlots(t,check);
   }
   validateRoster(v,check);
+  validateMarch(v,check,region);
   return v;
 }
 function notice(message){$('saveNotice').textContent=message;say(message)}

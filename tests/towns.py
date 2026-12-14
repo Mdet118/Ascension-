@@ -26,7 +26,16 @@ def check(browser,width,height,touch,normal):
     for region in [209,211]:
         ev(f"visitRegion({region});$('regionAction').click();$('regionInfo').querySelector('button').click();closePanel()")
     assert ev('frontier().towns.map(t=>t.id)')==[209,211],errors
-    ev('window.localTown=frontier().towns[1];window.initialTimers=timers')
+    # Simulate a pre-layout save with outlying farms and a trade road.
+    ev('''()=>{
+      const old=structuredClone(s);
+      delete old.generation.homes;
+      Object.assign(old.frontier.towns[0],{farms:3,road:true});
+      localStorage.setItem('ascension-v01',JSON.stringify(old));
+      readSave('ascension-v01');setWorldView(true);
+      window.localTown=frontier().towns[1];window.initialTimers=timers
+    }''')
+    assert ev('frontier().towns[0].farms===3 && frontier().towns[0].road')
     before=ev('JSON.stringify(s)')
     tap('#visitTown')
     def plot(n):
@@ -89,6 +98,9 @@ def check(browser,width,height,touch,normal):
     tap('#townBack')
     ev("writeSave('ascension-v01')")
     saved=ev('frontier().towns')
+    assert saved[0]['farms']==4 and saved[0]['road']
+    ev('setWorldView(false);setWorldView(true)')
+    assert ev('frontier().towns')==saved
     for mutation in ['t.layout.version=2','t.layout.plots.pop()','t.layout.plots[12]="Farm"',
                      't.layout.plots[0]="bad"','t.farms=0','t.id=211']:
         assert ev("""()=>{const copy=structuredClone(s),t=copy.frontier.towns[0];

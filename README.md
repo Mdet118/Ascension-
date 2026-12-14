@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep towns.js, city-render.js, orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep march.js, towns.js, city-render.js, orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -111,9 +111,9 @@ Run `python tests/kingdoms.py` with the history of draft #34 available to test a
 
 Choose **World** on the map toolbar. Drag to pan, pinch or use the wheel to zoom, and choose **Capital** to recenter. **City** returns to your capital with its camera and construction plan intact. Each camera is session-only. Time, stocks, discoveries and towns stay in the same save. Switching maps does not pause the simulation.
 
-Question marks identify regions adjacent to explored land. Select one to preview the cost, then choose **Scout** to discover it. Scouting costs two food in normal play and is free in testing. Select a discovered region and choose **Inspect** to open its existing Frontier controls. Eligible land supports a town for 40 wood and 20 stone. Select a town and choose **Manage** for local production, stock transfers and roads. Keyboard users can use **Kingdom → Frontier** for the same actions.
+Question marks identify regions adjacent to explored land. Select one to preview the cost, then choose **Scout** to discover it. Scouting costs two food in normal play and is free in testing. Select a discovered region and choose **Inspect** to open its existing Frontier controls. Eligible land supports a town for 40 wood and 20 stone. Tap a town to enter its building view. Choose **Back** and **Manage** for local production, stock transfers and roads. Keyboard users can use **Kingdom → Frontier** for the same actions.
 
-The banner color outlines capital and town regions. Dashed gold lines show which towns trade with the capital. Fog hides undiscovered terrain. Older worlds without generated biomes retain generic land. The strategic view does not invent AI borders or army positions.
+The banner color outlines capital and town regions. Dashed gold lines show which towns trade with the capital. Fog hides undiscovered terrain. Older worlds without generated biomes retain generic land. Pinch out to see ownership of explored regions.
 
 The original terrain stamps in world-view.js are drawn locally. Run `python tests/strategic.py` to check map input, camera isolation, spending, construction previews and save continuity.
 
@@ -142,14 +142,25 @@ Run `python tests/rendering.py` to check focus, live counters, building completi
 
 ### Frontier construction
 
-Select a founded town in **World** and tap **Visit**, or use **Kingdom → Frontier → Visit town**. Choose a building, tap an empty plot and confirm. Cancel clears the preview. Back discards the plan and returns to the same map or panel. Remove requires confirmation and gives no refund. Pause and speed apply to the whole world.
+Tap a founded town in **World**, or use **Kingdom → Frontier → Visit town**. Choose a building, tap an empty plot and confirm. Cancel clears the preview. Back discards the plan and returns to the same map or panel. Remove requires confirmation and gives no refund. Pause and speed apply to the whole world.
 
 | Building | Cost from town stores | Daily production |
 | --- | --- | --- |
 | Farm | 6 wood | 3 food |
 | Lumbermill | 4 wood and 6 stone | 2 wood |
 | Quarry | 8 wood | 1 stone |
+| Watchtower | 8 wood and 6 stone | +5 defense during an attack |
 
 Send materials through **Manage**. Local stock remains finite in development mode, as with the existing quick farm action. Each region ID owns one optional version 1 layout with 25 plots and a protected central Hall. First construction creates the layout. Older and quick-built farms stay off the board. The farm count includes placed farms, so the daily update counts each farm once. Towns share the capital clock and render only when visited.
 
 Run `python tests/towns.py` from the repository root with Playwright and Chromium installed. This first board covers local production. Town roads still represent trade links. Local streets, workforce assignments and garrisons remain future work.
+
+### Marching, territory and town defense
+
+Tap your capital or town on **World** to enter it. The City camera stays local. Select explored land and tap **Move** to send the army flag one region per tick over connected land. Tap the occupied region and **Stop** to cancel a march. Attacking bandits now includes travel time before the three combat rounds. A capital raid recalls the army.
+
+Diamonds mark deposits. Move onto an unowned deposit and choose **Hub** to claim it for 15 wood and 5 stone from the capital (free in test mode). The hub delivers one unit per day until depleted. Founding a town there transfers extraction to that town. Zoom out below 37 pixels per region to see colored territory. Only discovered holdings are shown. New worlds seed fixed AI home regions where space allows. Existing worlds keep their ownership data. Dynamic border expansion remains future work.
+
+At daybreak a neighboring roaming band can attack a town. The simulator compares residents plus five per Watchtower and two per stationed soldier against band strength. The town either repels the band or loses up to three local food. See **Raids** in the journal.
+
+Run `python tests/march.py` for world travel, save continuity, deposits, settlement entry and simulated defense.

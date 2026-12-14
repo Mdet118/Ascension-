@@ -67,7 +67,7 @@ with sync_playwright() as w:
         tap('#fightBand')
         ev("writeSave('ascension-v01');readSave('ascension-v01')")
         assert ev('s.frontier.band.round===1 && !speed')
-        ev('window.xp=realm().xp;window.gold=s.r.gold;s.tick++;roamBandits();roamBandits()')
+        ev('window.xp=realm().xp;window.gold=s.r.gold;s.tick++;advanceArmy();roamBandits();advanceArmy();roamBandits();roamBandits()')
         assert ev('!s.frontier.band && realm().xp===window.xp+10 && s.r.gold===window.gold+8')
         # Neither invalid encounter data nor an out-of-range march may load.
         for change in ["q.order='Move';q.destination=v.tiles.length",

@@ -11,6 +11,7 @@ function banditBlock(){
   const q=realm();
   if(!q.army)return 'Recruit troops first';
   if(q.expedition||q.battle&&!q.battle.done)return 'Army busy';
+  if(!marchPath(s.frontier.band.id))return 'No land route';
   if(!TEST_UNLIMITED&&s.r.food<3)return 'Need 3 food';
   return '';
 }
@@ -18,10 +19,12 @@ function engageBandits(id){
   const band=s.frontier?.band;
   if(!band||band.id!==id||!banditLand(id))return;
   if(band.round){
+    delete s.frontier.goal;
     band.round=0;
     note('Raids','Army withdrew from region '+id+'.');
   }else{
     if(banditBlock()||!spend({food:3}))return;
+    s.frontier.goal=id;
     band.round=1;
     note('Raids','Engaged bandits in region '+id+'.');
   }
@@ -46,6 +49,10 @@ function roamBandits(){
     if(!q.army||q.expedition||q.battle&&!q.battle.done){
       b.round=0;note('Raids','Bandit pursuit interrupted.');return;
     }
+    if(f.armyAt!==b.id){
+      if(f.goal==null)b.round=0;
+      return;
+    }
     b.hp-=Math.min(8,q.army*2);
     if(b.hp<=0){
       delete f.band;
@@ -57,6 +64,20 @@ function roamBandits(){
     return;
   }
   if(s.tick%6)return;
+  if(s.tick%24===0){
+    const town=f.towns.find(t=>adjacentRegions(b.id).includes(t.id));
+    if(town){
+      const guards=town.layout?.plots.filter(k=>k==='Watchtower').length||0;
+      const defense=town.pop+guards*5+(f.armyAt===town.id?realm().army*2:0);
+      if(defense>=b.hp){
+        note('Raids','Town '+town.id+' repelled the bandits. Defense '+defense+' against '+b.hp+'.');
+        delete f.band;return;
+      }
+      const lost=Math.min(3,town.stock.food);
+      town.stock.food-=lost;
+      note('Raids','Town '+town.id+' lost '+lost+' food. Defense '+defense+' against '+b.hp+'.');
+    }
+  }
   const id=b.id,n=worldWidth(),next=[id-n,id+n];
   if(id%n)next.push(id-1);
   if(id%n<n-1)next.push(id+1);
@@ -71,7 +92,7 @@ function banditInfo(id){
   const block=b.round?'':banditBlock();
   button.disabled=!!block;
   button.textContent=b.round?'Withdraw':TEST_UNLIMITED?'Attack':'Attack · 3 food';
-  return 'Bandits · '+b.hp+' HP'+(b.round?' · Round '+b.round+'/3':block?' · '+block:'');
+  return 'Bandits · '+b.hp+' HP'+(b.round?(s.frontier.armyAt===id?' · Round '+b.round+'/3':' · Marching'):block?' · '+block:'');
 }
 function drawBand(ctx,x,y,k){
   ctx.save();ctx.translate(x,y);ctx.scale(k/54,k/54);

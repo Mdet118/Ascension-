@@ -173,3 +173,14 @@ body:has(#townBoard[open]){overflow:hidden}
   #townContents{grid-template-columns:min(40vw,var(--town-height) - 36px) minmax(0,1fr);align-items:center}
   #townPlots{grid-area:1/1/6/2;width:100%}
 }
+#map .tile.grass{background:none}
+#map .tile:before{display:none}
+#map .tile:hover:not(:focus-visible){outline:none}
+#townPlots{gap:0;background:radial-gradient(ellipse at 25% 20%,#819954,transparent 64%),#507442;border-radius:18px}
+#townPlots button:nth-child(n){background:none;border:none;box-shadow:none;border-radius:0}
+#townPlots button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#townPlots button.blocked[aria-pressed=true]{box-shadow:inset 0 0 0 3px salmon}
+#march,#claimHub{margin:0;min-height:44px;font-size:12px;padding:4px}
+#worldInfo{flex-wrap:wrap}
+#regionSummary{min-width:72px}
+#townBoard #townTools button{padding:2px;font-size:11px;min-width:0}

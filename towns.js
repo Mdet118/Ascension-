@@ -5,7 +5,8 @@
 const townBuildings={
   Farm:{cost:{wood:6},resource:'food',yield:3},
   Lumbermill:{cost:{wood:4,stone:6},resource:'wood',yield:2},
-  Quarry:{cost:{wood:8},resource:'stone',yield:1}
+  Quarry:{cost:{wood:8},resource:'stone',yield:1},
+  Watchtower:{cost:{wood:8,stone:6},defense:5}
 };
 const townSide=5,townHall=12;
 function validateTownPlots(t,check){
@@ -24,7 +25,7 @@ function townProduction(t){
   for(const b of t.layout.plots){
     if(!b||b==='Farm')continue;
     const def=townBuildings[b];
-    t.stock[def.resource]+=def.yield;
+    if(def.resource)t.stock[def.resource]+=def.yield;
   }
 }
 
@@ -51,6 +52,7 @@ function townPlan(t){
   const need=Object.entries(def.cost).filter(([k,n])=>t.stock[k]<n)
     .map(([k,n])=>Math.ceil(n-t.stock[k])+' '+k);
   if(site!==null&&need.length)return {error:'Town needs '+need.join(' and ')+'. Send supplies in Manage.'};
+  if(def.defense)return {label:tool+' · '+price(def.cost)+' · +5 defense'};
   return {label:tool+' · '+price(def.cost)+' · +'+def.yield+' '+def.resource+' daily'};
 }
 function confirmTownPlan(){
@@ -109,7 +111,7 @@ function updateTown(){
 }
 
 function setupTowns(){
-  for(const type of [...Object.keys(townBuildings),'Remove']){
+  for(const type of ['Farm','Lumbermill','Quarry','Remove','Watchtower']){
     button($('townTools'),type,()=>{townView.tool=type;townView.site=null;drawTown()});
   }
   for(let i=0;i<townSide**2;i++){
