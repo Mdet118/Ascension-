@@ -965,7 +965,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(!points.has(e.pointerId))return;
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const p=measure(),g=gesture;
-    if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<6)return;
+    if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<8)return;
     if(g.tile&&lines.includes(selected)){
       if(!g.drawing){clearPlan();extend(Array.prototype.indexOf.call($('map').children,g.tile));g.drawing=true}
       const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');
