@@ -26,6 +26,7 @@ function openPanel(id){
     document.body.classList.toggle('sheet-open',id!==null);
   }
   if(id==='people')$('citizens').open=true;
+  for(const [key] of panels){const close=$('panel-'+key).querySelector('.sheet-close');if(close)close.hidden=!mapFirst();}
   if(id==='journal')journalRows();
   refreshCatalog(netRates);
 }
@@ -114,6 +115,7 @@ function mainNav(){
   const nav=$('mainnav');
   nav.insertAdjacentHTML('afterend','<div id="panel-military" class="gamepanel" hidden><h3>Military</h3></div>');
   $('panel-military').append($('muster'));
+  for(const [key,,title] of panels){const p=$('panel-'+key),close=button(p,'Close '+title,()=>{closePanel();$('mainnav').querySelector('[data-panel="'+key+'"]')?.focus({preventScroll:true})});close.className='sheet-close';close.hidden=true;p.prepend(close)}
   for(const [key,icon,title] of panels){
     const b=button(nav,'',()=>mapFirst()?togglePanel(key):openPanel(key));
     b.innerHTML='<span aria-hidden="true">'+icon+'</span>'+title;
@@ -146,7 +148,7 @@ function mainNav(){
     });
   }
   document.addEventListener('keydown',ev=>{
-    if(ev.key==='Escape'&&!$('armyMenu').open&&!$("townBoard").open&&mapFirst()){
+    if(ev.key==='Escape'&&!document.querySelector('dialog[open]')&&mapFirst()){
       if(activePanel)closePanel();else disarmTool();
     }
   });
