@@ -45,7 +45,7 @@
 </style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div id="raidBar"><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button>
 <select id="raidOrder" aria-label="Standing army order" hidden>
   <option>Intercept</option><option>Hold</option><option>Defend Hall</option><option>Surround</option><option disabled>Move</option>
-</select></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="district"><strong id="districtSize"></strong> <button id="expandCity"></button><div role="status" id="districtNotice"></div></div><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div><div id="regionNotice" role="status" aria-atomic="true"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
+</select></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="selectedBuildingInfo" aria-live="polite"><strong id="selectedBuildingName"></strong><span id="selectedBuildingPurpose"></span></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="district"><strong id="districtSize"></strong> <button id="expandCity"></button><div role="status" id="districtNotice"></div></div><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div><div id="regionNotice" role="status" aria-atomic="true"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
 <legend>Settlement archives</legend>
 <p id="originWorld" style="overflow-wrap:anywhere"></p>
 <details><summary>New world settings</summary>
@@ -204,7 +204,61 @@ const defaultTesting=TEST_UNLIMITED;
 const supplied=()=>TEST_UNLIMITED||s.r.food>5;
 const resourceLabel=v=>TEST_UNLIMITED?'∞':Math.floor(v);
 const $=id=>document.getElementById(id),say=t=>$('status').textContent=t;
-function count(n){return s.tiles.filter(t=>t.building===n&&!t.remaining).length} const production=[['Farm','food',4,'Farmer'],['Orchard','food',3,'Gardener'],['Fishery','food',4,'Fisher'],['Hunter','food',3,'Hunter'],['Lumbermill','wood',3,'Woodcutter'],['Sawmill','wood',5,'Sawyer'],['Quarry','stone',3,'Miner'],['Stoneworks','stone',5,'Mason'],['Mine','gold',3,'Miner'],['Market','gold',2,'Merchant'],['Workshop','gold',2,'Artisan'],['Garden','food',2,'Gardener'],['Bakery','food',3,'Baker'],['Mill','food',2,'Miller'],['Trade Post','gold',4,'Trader'],['Inn','gold',2,'Innkeeper'],['Forge','gold',2,'Smith'],['Herbalist','food',2,'Herbalist'],['Lodge','wood',2,'Forester']];function housing(){return 4+count('House')*4+count('Inn')*2}function capacity(k){return 250+count('Warehouse')*250+(k==='food'?count('Granary')*300:0)}function builders(){return Math.min(Math.max(0,civilians()),s.tiles.filter(t=>t.remaining>0).length)}
+
+function count(n){return s.tiles.filter(t=>t.building===n&&!t.remaining).length}
+const production=[['Farm','food',4,'Farmer'],['Lumbermill','wood',3,'Woodcutter'],['Quarry','stone',3,'Miner'],['Mine','gold',3,'Miner'],['Trade Post','gold',4,'Trader'],['Inn','gold',2,'Innkeeper']];
+const retiredCity={Orchard:'Farm',Fishery:'Farm',Hunter:'Farm',Bakery:'Farm',Mill:'Farm',Herbalist:'Farm',Sawmill:'Lumbermill',Lodge:'Lumbermill',Stoneworks:'Quarry',Market:'Trade Post',Workshop:'Forge',Granary:'Warehouse',School:'Academy',Library:'Academy','Guild Hall':'Academy','Training Yard':'Barracks',Armory:'Forge','Alchemy Lab':'Temple',Fort:'Watchtower'};
+const tier=t=>Math.max(1,Math.min(3,Number.isInteger(t.level)?t.level:1));
+const upgradeable=new Set(['Hall','House','Inn','Farm','Lumbermill','Quarry','Mine','Warehouse','Forge','Barracks','Stable','Wall','Gate','Watchtower','Temple','Mage Tower','Academy','Trade Post']);
+function levels(n){return s.tiles.reduce((a,t)=>a+(t.building===n&&!t.remaining?tier(t):0),0)}
+function beds(t){return t.building==='House'?4*tier(t):t.building==='Inn'?2*tier(t):0}
+function migrateCity(v){
+ for(const t of v.tiles)if(Object.hasOwn(retiredCity,t.building)){t.legacyBuilding??=t.building;t.building=retiredCity[t.building]}
+ for(const p of v.people||[]){
+  for(const k of ['post','interest'])if(Object.hasOwn(retiredCity,p[k]))p[k]=retiredCity[p[k]];
+  if(p.skills)for(const [old,next] of Object.entries(retiredCity))if(Object.hasOwn(p.skills,old)){p.skills[next]=(p.skills[next]||0)+p.skills[old];delete p.skills[old]}
+ }
+ if(Object.hasOwn(retiredCity,v.policy))v.policy=retiredCity[v.policy];
+ if(v.policy&&!production.some(r=>r[0]===v.policy))v.policy='';
+ if(v.realm){delete v.realm.stance;v.realm.style='Magic'}
+ return v
+}
+function housing(){return 16+s.tiles.reduce((n,t)=>n+(!t.remaining?beds(t):0),0)}
+function capacity(k){return 250+levels('Warehouse')*250}
+function builders(){return Math.min(Math.max(0,civilians()),s.tiles.filter(t=>t.remaining>0).length)}
+const technologies={Agriculture:[100,1,'Food'],Forestry:[100,1,'Wood'],Masonry:[100,1,'Stone'],Mining:[150,2,'Mine gold'],Engineering:[200,2,'Construction speed'],Commerce:[250,2,'Trade income'],Weaponry:[300,3,'Troop attack'],'Reinforced Armor':[300,3,'Troop defense']};
+const researchProduction={Farm:'Agriculture',Lumbermill:'Forestry',Quarry:'Masonry',Mine:'Mining','Trade Post':'Commerce'};
+function techLevel(n,v=s){return v.research?.levels?.[n]||0}
+function techBoost(n){return 1+.1*techLevel(n)}
+function techQuote(n,v=s){if(!Object.hasOwn(technologies,n)||techLevel(n,v)>=3)return null;const [gold,days]=technologies[n],level=techLevel(n,v)+1;return {level,gold:gold*level,ticks:days*24*level}}
+function validateResearch(v,check){
+ if(v.research===undefined)return;
+ const r=v.research,obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ check(obj(r)&&obj(r.levels));
+ for(const [n,l] of Object.entries(r.levels))check(Object.hasOwn(technologies,n)&&Number.isInteger(l)&&l>=0&&l<=3);
+ if(r.active!=null){const a=r.active;check(obj(a)&&typeof a.name==='string');const q=techQuote(a.name,v);check(q&&a.level===q.level&&Number.isInteger(a.remaining)&&a.remaining>0&&a.remaining<=q.ticks)}
+}
+function startResearch(n){
+ if(!count('Academy')||s.research?.active)return false;
+ const q=techQuote(n);if(!q||!spend({gold:q.gold}))return false;
+ s.research??={levels:{}};s.research.active={name:n,level:q.level,remaining:q.ticks};return true
+}
+function researchTick(){
+ const a=s.research?.active;if(!a||!count('Academy'))return;
+ if(--a.remaining===0){s.research.levels[a.name]=a.level;delete s.research.active;note('Building','Research complete: '+a.name+' tier '+a.level+'.');if(typeof document!=='undefined'&&$('cityResearch')?.open)showResearch()}
+}
+function researchStatus(){const a=s.research?.active;return a?a.name+' tier '+a.level+' · '+a.remaining+' hours left'+(!count('Academy')?' · paused':''):'Choose one project. Bonuses are permanent.'}
+function showResearch(){
+ const d=$('cityResearch'),body=$('researchChoices');body.replaceChildren();$('researchStatus').textContent=researchStatus();
+ for(const [name,def] of Object.entries(technologies)){
+  const row=document.createElement('div'),label=document.createElement('div'),q=techQuote(name);
+  row.style.cssText='padding:8px 0;border-bottom:1px solid #53634d';label.textContent=name+' · Tier '+techLevel(name)+'/3 · '+def[2]+' +'+techLevel(name)*10+'%';row.append(label);
+  if(q){const b=button(row,'Research '+q.level+' · '+(TEST_UNLIMITED?'Free':q.gold+' gold')+' · '+q.ticks/24+' days',()=>{if(startResearch(name)){showResearch();stats()}else $('researchStatus').textContent='Cannot start: check Academy, active project and gold.'});b.disabled=!!s.research?.active||!count('Academy')}
+  body.append(row)
+ }
+ if(!d.open)d.showModal()
+}
+
 
 </script>
 <style>
@@ -332,9 +386,10 @@ function troops(){
 function enlist(type,n,target){
   people();
   const q=realm(),units=troops();
+  if(!TEST_RECRUIT&&type==='Cavalry'&&!count('Stable'))return say('Build a Stable to recruit cavalry.');
   const volunteers=s.people.filter(p=>!p.service&&p.health>=60&&p.mood>=50&&p.age>=18&&(!target||target===p));
   if(target||!TEST_RECRUIT){
-    if(volunteers.length<n||civilians()<=n||(!TEST_RECRUIT&&q.army+n>count('Barracks')*4))
+    if(volunteers.length<n||civilians()<=n||(!TEST_RECRUIT&&q.army+n>levels('Barracks')*4))
       return say('Need willing adults, space in barracks and a civilian remaining.');
     if(!spend({food:10*n,gold:5*n}))return;
     for(const p of volunteers.slice(0,n))p.service=type;
@@ -375,7 +430,7 @@ function people(){
     if(p.job==='Builder')sites--;
   }
   // Keep incumbents unless a position vanishes or a much better offer opens.
-  const ambitions={'Protect the realm':'Forge','Study magic':'Herbalist','Explore the world':'Lodge'};
+  const ambitions={'Protect the realm':'Quarry','Study magic':'Mine','Explore the world':'Trade Post'};
   const score=(p,b)=> (p.interest===b?4:0)+(p.skills[b]||0)/24+
     (s.policy===b?6:0)+(p.trait==='Curious'&&b==='Herbalist'?3:0)+
     (p.interest===b?p.aptitude:0)+(p.trait==='Brave'&&b==='Hunter'?3:0)+(ambitions[p.goal]===b?3:0)+(p.goal==='Build a fortune'?2:1)*wage(b);
@@ -405,11 +460,11 @@ function economy(){
     if(p.job==='Gatherer'){workers++;continue}
     if(p.service||p.job==='Builder')continue;
     const [b,r,y]=production.find(x=>x[0]===p.post);
-    net[r]+=y*(1+Math.min(.5,(p.skills[b]||0)/480));
+    net[r]+=y*(1+Math.min(.5,(p.skills[b]||0)/480))*techBoost(researchProduction[b]);
   }
-  for(const t of s.tiles)if(t.level===2&&!t.remaining){
+  for(const t of s.tiles)if(tier(t)>1&&!t.remaining){
     const role=production.find(x=>x[0]===t.building);
-    if(role&&s.people.some(p=>p.post===t.building&&!p.service&&p.job!=='Builder'))net[role[1]]+=role[2]*.25;
+    if(role&&s.people.some(p=>p.post===t.building&&!p.service&&p.job!=='Builder'))net[role[1]]+=role[2]*.25*(tier(t)-1)*techBoost(researchProduction[t.building]);
   }
   net.wood+=workers*.4;net.stone+=workers*.2;net.food+=workers*.5;
   return {net,workers,consumption,used:s.pop-workers};
@@ -732,6 +787,7 @@ function atlas(){
   }
 }
 function extras(){
+  if($('cityResearch')?.open)$('researchStatus').textContent=researchStatus();
   updateGuide();syncHud();
   const military=$('muster');
   if(!military.firstChild){
@@ -778,6 +834,8 @@ function bindTap(button,action,{followTarget=false}={}){
 function setup(){
   $('expandCity').onclick=expandCapital;
   setupRaid();setupOrders();
+  $('researchOpen').onclick=()=>count('Academy')?showResearch():say('Build an Academy first.');
+  $('researchClose').onclick=()=>$('cityResearch').close();
   bindTap($('accept'),confirmPlan);
   bindTap($('reject'),clearPlan);
   $('atlas').ontoggle=()=>{if($('atlas').open)atlas();else regionNotice()};
@@ -801,6 +859,10 @@ function downloadSave(raw,name){
 .catalog label{display:flex;align-items:center;min-height:44px;gap:6px}
 .catalog input[type=checkbox]{width:20px;height:20px;accent-color:#cc974c}
 #tools .missing,#siteText.missing{color:#ffbd98}
+#tools .building-purpose{display:block;color:inherit;font-size:12px;line-height:1.35;font-weight:400;margin-top:4px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#selectedBuildingInfo{margin:6px 0;padding:8px 10px;background:#1c3025;border:1px solid #677b59;border-radius:8px;font-size:13px;line-height:1.4}
+#selectedBuildingInfo strong{display:block;color:#f5d79c}
+#sitePurpose{display:block;font-size:12px;margin-top:3px}
 #tools .empty{grid-column:1/-1;padding:10px}
 #sitePlan{background:#23372e;padding:8px}
 #sitePlan button{min-height:44px;touch-action:manipulation}
@@ -869,6 +931,7 @@ function showSite(){
     camera.pan?'Turn off Pan only to build':terrain;
   $('siteText').textContent=selected+' · '+result+' · '+(TEST_UNLIMITED?'Free in test mode':price(cost))+
     ' · '+(duration?duration+' work ticks':'Instant');
+  const help=document.createElement('small');help.id='sitePurpose';help.textContent=buildingPurpose(selected);$('siteText').append(help);
 }
 function inventory(){
   if($('panel-economy').hidden)return;
@@ -878,7 +941,7 @@ function inventory(){
   for(const name of ['wood','stone','food','gold','mana']){
     if(!name.includes(q))continue;
     const mana=name==='mana',amount=mana?realm().mana:s.r[name];
-    const limit=mana?30+count('Mage Tower')*20:capacity(name);
+    const limit=mana?30+levels('Mage Tower')*20:capacity(name);
     const rate=mana?manaRate():netRates[name];
     const card=document.createElement('article'),title=document.createElement('strong');
     const delta=document.createElement('small');
@@ -958,12 +1021,13 @@ function tools(){
   tabs();
   const el=$('tools'),term=$('buildingQuery').value.trim().toLowerCase();
   el.replaceChildren();
+  $('selectedBuildingName').textContent=selected;
+  $('selectedBuildingPurpose').textContent=buildingHelp(selected);
   function choose(n){
     setPan(false);clearPlan();selected=n;armTool();tools();if(mapFirst())closePanel();
-    if(n==='Upgrade')return say('Upgrade a producer for 10 wood and 5 stone (+25% base yield).');
+    if(n==='Upgrade')return say('Select a completed building. Tier II: 10 wood/5 stone; Tier III: 20 wood/10 stone.');
     if(n==='Demolish')return say('Select a building to remove.');
-    say(lines.includes(n)?'Drag to draw. Use Pan only to move. Confirm to build.':
-      $('previewMode').checked?'Tap a tile to preview '+n+'.':'Place '+n+' on grass or forest.');
+    say(n+' · '+buildingPurpose(n)+' '+(lines.includes(n)?'Drag to draw, then confirm.':'Tap a tile to place.'));
   }
   const matches=activeBuildings.filter(n=>term?n.toLowerCase().includes(term):
     buildTab==='All'||groups[buildTab].includes(n));
@@ -976,6 +1040,7 @@ function tools(){
     const b=button(el,d.icon+' '+n+' · '+(TEST_UNLIMITED?'Free':price(d.cost)),()=>choose(n));
     b.dataset.building=n;
     b.classList.toggle('active',n===selected);
+    const purpose=document.createElement('small');purpose.className='building-purpose';purpose.textContent=buildingPurpose(n);b.append(purpose);
     const hint=document.createElement('small');
     hint.className='missing';hint.style.display='block';b.append(hint);
   }
@@ -1042,7 +1107,7 @@ function art(t,i){
   let shape;
   if(t.building){
     shape=sprite(t,i);
-    if(t.level===2&&!t.remaining)shape+=upgradeMark();
+    if(tier(t)>1&&!t.remaining)shape+=upgradeMark();
     if(!t.remaining&&['Forge','Workshop','Bakery','Alchemy Lab'].includes(t.building))
       shape+='<path class="plume" style="animation-delay:-'+i%3+'s" d="M47 6q-6-3 0-7t0-9" stroke="#f4e6cd" fill="none" stroke-width="5" stroke-linecap="round"/>';
   }else if(t.terrain==='forest')shape=woodland(i);
@@ -1066,7 +1131,8 @@ function place(i,confirmed=false){
   if(camera.pan)return;
   if(mapFirst()&&!placing){
     const t=s.tiles[i];
-    say((t.building||t.terrain)+' · Tile '+(tileColumn(i)+1)+', '+(tileRow(i)+1));
+    if(t.building==='Academy'&&!t.remaining)return showResearch();
+    say(t.building?t.building+' · Tier '+tier(t)+' · '+(t.remaining?t.remaining+' work ticks left. ':'')+buildingPurpose(t.building):t.terrain+' · Tile '+(tileColumn(i)+1)+', '+(tileRow(i)+1));
     $('map').querySelector('.inspected')?.classList.remove('inspected');
     $('map').children[i].classList.add('inspected');
     return;
@@ -1078,25 +1144,25 @@ function place(i,confirmed=false){
     cancelSite();pendingSite=i;showSite();return;
   }
 if(selected==='Upgrade'){
- if(t.remaining||t.level===2||!production.some(x=>x[0]===t.building))return say('Select a completed tier I producer.');
- if(spend({wood:10,stone:5})){t.level=2;note('Building',t.building+' upgraded to tier II.');draw();say('Upgraded to tier II.')}return;
+ if(t.remaining||tier(t)>=3||!upgradeable.has(t.building))return say('Select an eligible completed tier I or II building.');
+ const l=tier(t);if(spend({wood:10*l,stone:5*l})){t.level=l+1;note('Building',t.building+' upgraded to tier '+t.level+'.');draw();say('Upgraded to tier '+t.level+'.')}return;
 }
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-(t.building==='House'?4:2))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!buildable(t))return say('Choose unoccupied grass or forest.');
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!buildable(t))return say('Choose unoccupied grass or forest.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
-function step(){s.tick++;realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
+function step(){s.tick++;researchTick();realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
   const t=s.tiles[i];
-  if(--t.remaining===0)note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');
+  const work=(t.workFraction||0)+techBoost('Engineering');t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
 }
 if(active.length)updateConstructionTiles(active);
 if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;note('Population','New settler arrived · '+s.pop+' in the capital.');if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;note('Population','Hunger drove a settler away · '+s.pop+' in the capital.');say('A settler left because of hunger.');}stats();}
 
-function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Martial',explored:0,relations:0,outposts:0,hard:s.kingdom?.difficulty==='Hard',last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
+function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:s.kingdom?.difficulty==='Hard',last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
-function defense(){return Math.max(0,realm().army-(realm().expedition?1:0))*(4+Math.floor(realm().xp/50))+count('Wall')+count('Gate')+count('Watchtower')*4+count('Fort')*6+count('Armory')*2+count('Training Yard')*2+count('Stable')*2+realm().ward+(realm().stance||0)}
+function defense(){return Math.max(0,realm().army-(realm().expedition?1:0))*(4+Math.floor(realm().xp/50))*(1+.05*levels('Forge'))*techBoost('Reinforced Armor')+levels('Wall')+levels('Gate')+levels('Watchtower')*4+realm().ward}
 function realmStats(){let q=realm();$('realm').textContent='Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+' strength, round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
 function spend(cost,report=say){
   if(TEST_UNLIMITED)return true;
@@ -1108,12 +1174,12 @@ function spend(cost,report=say){
   for(const [k,v] of Object.entries(cost))s.r[k]-=v;
   return true;
 }
-function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'||a==='Martial stance')return say('Manual training has been retired.');else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if(q.outposts>=q.explored)return say('Explore another region first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(q.style!=='Magic'||!count('Mage Tower'))return say('Choose Magic and build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style=q.style==='Martial'?'Magic':'Martial'}else if(a==='Difficulty'){const level=raidDifficulty(q);
+function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'||a==='Martial stance')return say('Manual training has been retired.');else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if(q.outposts>=q.explored)return say('Explore another region first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(!count('Mage Tower'))return say('Build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style='Magic';return say('Martial stance has been retired.')}else if(a==='Difficulty'){const level=raidDifficulty(q);
   q.hard=level==='Normal';
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
-function manaRate(){return count('Mage Tower')*.5+count('Temple')*.25+count('Alchemy Lab')*.25}
-function realmTick(){let q=realm();q.mana=Math.min(30+count('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();roamBandits();}
+function manaRate(){return levels('Temple')*.25}
+function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();roamBandits();}
 
 </script>
 <script id="battle">
@@ -1157,7 +1223,7 @@ function battleTick(){
   }
   const contact=b.home===b.at||neighbors(b.home).includes(b.at);
   const ranged=u.Archer+u.Mage+count('Watchtower');
-  const power=defense()+u.Guard+2*u.Cavalry+3*u.Mage;
+  const power=defense()+(u.Guard+2*u.Cavalry+3*u.Mage)*(1+.05*levels('Forge'))*techBoost('Weaponry');
   b.hit=Math.min(b.hp,Math.ceil(power*(contact?1/3:ranged?.18:.04)));
   b.hp-=b.hit;
   if(!b.hp||path.length<=1||b.at===cityHall||b.round>=24){
@@ -1330,11 +1396,13 @@ function decodeSave(raw){
     for(const e of v.events)check(record(e)&&natural(e.tick)&&eventKinds.includes(e.kind)&&
       typeof e.message==='string'&&e.message.length<=240);
   }
-  validateCapital(v,check);
+  validateCapital(v,check);validateResearch(v,check);
   for(const t of v.tiles){
     check(record(t)&&['grass','forest','rock','water'].includes(t.terrain));
     check(t.building==null||t.building==='Hall'||(typeof t.building==='string'&&Object.hasOwn(defs,t.building)));
     check(t.remaining==null||natural(t.remaining));
+    check(t.level==null||Number.isInteger(t.level)&&t.level>=1&&t.level<=3);
+    check(t.workFraction==null||Number.isFinite(t.workFraction)&&t.workFraction>=0&&t.workFraction<1);
   }
   if(v.people!=null){
     check(Array.isArray(v.people)&&v.people.length<=10000);
@@ -1418,7 +1486,7 @@ function replaceSettlement(next,initial=false){
   catch{return notice('Recovery copy failed. Settlement unchanged. Check browser storage.')}
   try{
     if($('townBoard').open)$('townBoard').close();
-    setWorldView(false);speed=0;s=next;worldPage=0;disarmTool();applyKingdom();draw();
+    setWorldView(false);speed=0;s=migrateCity(next);worldPage=0;disarmTool();applyKingdom();draw();
     confirmManualSave=false;archiveInfo();notice('Settlement loaded and paused.');return true;
   }catch{
     s=previous;speed=oldSpeed;applyKingdom();draw();notice('Could not open settlement. Previous game restored.');
@@ -1459,7 +1527,7 @@ function setupArchives(){
 </script>
 <script id="control-handlers">
 'use strict';
-function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Explore','Outpost','Diplomacy','Style','Ward','Difficulty','Expedition','Trade convoy']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
+function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Explore','Outpost','Diplomacy','Ward','Difficulty','Expedition','Trade convoy']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
 function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))foundKingdom(false)}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
 
 </script>
@@ -1628,7 +1696,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     </div>
     <div id="guideFacts">
       <label>Building help <select id="guideSelect"></select></label>
-      <p id="guideEffect"></p><p id="guideCost"></p>
+      <p id="guideEffect"></p><p id="guideCost"></p><button id="researchOpen">Academy research</button>
       <p>Drag to pan and pinch to zoom. With Road or Wall selected, use Pan only to move without drawing. Building on forest clears trees.</p>
     </div>
   </section>
@@ -1637,34 +1705,61 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
 'use strict';
 $('journal').after($('fieldGuide'));
 const guideEffects={
-  House:'Adds four beds. New settlers need room and food.',
-  Inn:'Adds two beds.',
-  Warehouse:'Adds 250 storage each for food, wood, stone and gold.',
+  House:'Adds 4/8/12 beds. The Hall provides 16 beds.',
+  Inn:'Adds 2/4/6 beds, happiness and staffed gold income.',
+  Warehouse:'Adds 250/500/750 storage each for food, wood, stone and gold.',
   Granary:'Adds 300 food storage.',
-  Clinic:'Adds 0.1 health per citizen per tick while supplied.',
+  Clinic:'Adds 0.1 health per supplied soldier per tick.',Garden:'Adds happiness, not food.',Forge:'Passive troop attack and defense.',
   Well:'Adds 0.05 mood per citizen per tick while supplied.',
-  Temple:'Generates 0.25 mana per tick.',
+  Temple:'Generates 0.25 mana per tier per tick.',
   'Alchemy Lab':'Generates 0.25 mana per tick.',
-  'Mage Tower':'Generates 0.5 mana per tick, stores 20 extra mana and unlocks Ward in Magic style.',
-  Barracks:'Provides four recruitment slots in normal play.',
+  'Mage Tower':'Stores 20 additional mana per tier and unlocks defensive Ward.',
+  Barracks:'Provides four recruitment slots per tier in normal play.',
   School:'Unlocks training and increases citizen experience and job skill growth.',
   Library:'Adds 2 army XP to each training session.',
-  Academy:'Research menu is planned; manual troop training is retired.',
+  Academy:'Unlocks permanent research. Inspect the Academy in map-first mode or use Academy research in the building guide.',
   'Guild Hall':'Decorative for now. No simulation bonus yet.',
   'Trade Post':'Unlocks faction trade and trade convoys.',
   'Training Yard':'Adds 2 defense and 2 XP per training session. Unlocks Martial stance.',
-  Armory:'Adds 2 defense.',Stable:'Adds 2 defense.',Fort:'Adds 6 defense.',
+  Armory:'Retired legacy structure.',Stable:'Required for cavalry recruitment in normal play.',Fort:'Retired capital structure.',
   Watchtower:'Adds 4 defense and ranged support. Can replace a wall.',
   Wall:'Adds 1 defense per section. Blocks movement. Drag a route, then confirm.',
   Gate:'Adds 1 defense and lets friendly units pass. Can replace a wall.',
   Road:'Drag or tap connected tiles and confirm the route. Local roads are separate from frontier trade roads.',
-  Upgrade:'Upgrades a completed tier I producer. Adds 25% of base output when staffed.',
+  Upgrade:'Eligible completed buildings upgrade to tier III. Staffed producers gain 25% base output per tier above I.',
   Demolish:'Removes an eligible building after confirmation. Returns half its material cost, rounded down.'
 };
+const buildingPurposes={
+  Hall:'Houses 16 settlers; capital defense objective.',
+  House:'Houses 4, 8 or 12 settlers by tier.',
+  Inn:'Houses settlers, improves happiness and earns gold.',
+  Clinic:'Improves healing for supplied soldiers.',
+  Well:'Improves citizen happiness while supplied.',
+  Temple:'Produces mana for magic.',
+  Garden:'Improves happiness; does not produce food.',
+  Farm:'Produces food when staffed.',
+  Lumbermill:'Produces wood when staffed.',
+  Quarry:'Produces stone when staffed.',
+  Mine:'Produces gold when staffed.',
+  Warehouse:'Increases storage for all four material resources.',
+  Forge:'Passively boosts troop attack and defense in capital combat.',
+  Barracks:'Increases recruitment capacity by four per tier.',
+  Wall:'Blocks enemy movement and adds defense.',
+  Gate:'Lets friendly troops pass and adds defense.',
+  Watchtower:'Adds defense and ranged support.',
+  Stable:'Unlocks cavalry recruitment in normal mode.',
+  'Mage Tower':'Increases mana storage and unlocks defensive Ward.',
+  Academy:'Researches permanent kingdom upgrades.',
+  'Trade Post':'Earns gold and enables trade convoys.',
+  Road:'Connects tiles into a local route.',
+  Upgrade:'Improves eligible buildings up to tier III.',
+  Demolish:'Removes buildings and refunds half their materials.'
+};
+function buildingPurpose(name){return Object.hasOwn(buildingPurposes,name)?buildingPurposes[name]:'Legacy structure.'}
 function buildingHelp(name){
   const role=production.find(row=>row[0]===name);
   const effect=role?'Employs a '+role[3]+'. Base output is '+role[2]+' '+role[1]+' per tick when staffed. ':'';
-  return (effect+(guideEffects[name]||'')).trim();
+  return (effect+(guideEffects[name]||buildingPurpose(name))).trim();
 }
 function describeTool(name){
   $('guideSelect').value=name;
@@ -1751,11 +1846,11 @@ $('guideStop').onclick=endGuide;
 </script>
 <script id="world-simulation">
 'use strict';
-function livingTick(){for(const [i,p] of people().entries()){let a=s.people[i];a.health=Math.max(1,Math.min(100,a.health+(supplied()?.15+count('Clinic')*.1:-2)));a.mood=Math.max(0,Math.min(100,a.mood+(supplied()?.1+count('Well')*.05:-1)));a.xp+=1+count('School')*.1;if(p.job==='Gatherer')a.wealth+=.03;
+function livingTick(){for(const [i,p] of people().entries()){let a=s.people[i];a.health=Math.max(1,Math.min(100,a.health+(supplied()?.15+(p.service?count('Clinic')*.1:0):-2)));a.mood=Math.max(0,Math.min(100,a.mood+(supplied()?.1+count('Well')*.05+count('Garden')*.05+levels('Inn')*.05:-1)));a.xp+=1+levels('Academy')*.1;if(p.job==='Gatherer')a.wealth+=.03;
 else if(p.service||p.job==='Builder')a.wealth+=.1;
-else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*count('School')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(a.wealth>=100){a.wealth-=70;a.land++;}if(a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2}
+else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*levels('Academy')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(a.wealth>=100){a.wealth-=70;a.land++;}if(a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2*techBoost('Commerce')}
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
-function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}}
+function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18*techBoost('Commerce');q.last='Trade convoy sold supplies.'}}
 </script>
 <link rel="stylesheet" href="./interface.css">
 <dialog id="armyMenu" aria-labelledby="armyTitle">
@@ -1775,6 +1870,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
   </div>
 </dialog>
 <script src="./towns.js"></script>
+<dialog id="cityResearch" aria-labelledby="researchTitle" style="max-width:min(94vw,500px);max-height:85vh;overflow:auto;background:#26382d;color:#f0ead7;border:1px solid #788b6d;border-radius:12px"><strong id="researchTitle">Academy research</strong><button id="researchClose">Close</button><p id="researchStatus" role="status"></p><div id="researchChoices"></div></dialog>
 <script src="./interface.js"></script>
 <script src="./title.js"></script>
 <script src="./world-view.js"></script>
