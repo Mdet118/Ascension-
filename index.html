@@ -39,7 +39,10 @@
   background:radial-gradient(ellipse at center,#314e40,#142923)}
 #viewport:active{cursor:grabbing}
 #mapbar button{touch-action:manipulation}
-</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.5.1 · Frontier battles</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
+#raidView{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin:4px 0;min-height:44px;background:#482730;color:#fff2cc;border-color:#bc795b;font-size:14px;touch-action:manipulation}
+#raidDamage{color:#ffac92}
+#muster svg{vertical-align:middle;margin-right:5px}
+</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.6 preview · Raid watch</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
 <legend>Settlement archives</legend>
 <p id="originWorld" style="overflow-wrap:anywhere"></p>
 <details><summary>New world settings</summary>
@@ -517,6 +520,7 @@ function extras(){
   for(const type of classes){
     const row=document.createElement('div');
     row.textContent=type+' × '+troops()[type]+' · '+({Guard:'Shield',Archer:'Volley',Cavalry:'Charge',Mage:'Arc lightning'})[type]+' ';
+    row.insertAdjacentHTML('afterbegin','<svg width="34" height="34" aria-hidden="true"><use href="#unit-'+type+'" width="34" height="34"/></svg>');
     for(const n of TEST_RECRUIT?[1,10,100]:[1])button(row,'+'+n,()=>enlist(type,n));
     military.append(row);
   }
@@ -542,6 +546,7 @@ function bindTap(button,action){
     },{passive:false});
 }
 function setup(){
+  setupRaid();
   bindTap($('accept'),confirmPlan);
   bindTap($('reject'),clearPlan);
   $('atlas').ontoggle=atlas;
@@ -703,38 +708,96 @@ function battleTick(){
     q.ward=0;q.stance=0;
   }
 }
+// Original 40-unit silhouettes shared by the roster and the map.
+function setupRaid(){
+  const helm='<path fill="#a0bec9" d="M11 17V12Q11 3 20 3T29 12V17Z"/><path fill="#284352" d="M11 12H29V17H11Z"/><path stroke="#ffdc8b" d="M20 4V17"/>';
+  const cloak='<path fill="#288b8f" d="M5 35L12 17H28L34 35Z"/><path stroke="#523e33" stroke-width="5" d="M15 30V37M25 30V37"/>';
+  const face='<path fill="#edbd86" d="M13 11H27V17Q20 24 13 17Z"/>';
+  const designs={
+    Guard:cloak+helm+'<path fill="#184866" stroke="#ffe096" d="M9 20L20 17L31 20V27Q31 33 20 38Q9 33 9 27Z"/><path fill="#ffdb77" stroke="none" d="M20 20L25 26L20 33L15 26Z"/>',
+    Archer:cloak+face+'<path fill="#6da953" d="M7 21Q8 5 19 2L30 16Q20 10 14 14L15 22Z"/><path d="M24 5Q44 20 24 35L24 5M9 22L34 19" fill="none" stroke="#ffd28a" stroke-width="3"/>',
+    Cavalry:helm+'<path fill="#ecdbb5" d="M4 30L9 21H24L29 10L35 7L34 14L39 23L34 26L30 23L27 31L31 37H26L21 31H14L10 37H5L8 30Z"/><path fill="#257886" d="M12 18H23V28L15 31Z"/><path fill="none" stroke="#754429" d="M29 13L26 23L34 20"/>',
+    Mage:'<path fill="#835aa8" d="M5 36L14 16H25L32 36Z"/>'+face+'<path fill="#534385" d="M5 14L17 2H25L23 6L31 14Z"/><path stroke="#fbd580" d="M31 37L34 12"/><path fill="#aeffff" stroke="#7241bf" d="M34 2L39 9L34 16L29 9Z"/>',
+    Raider:'<path fill="#ac3843" d="M3 34L10 17L30 17L37 34L27 30L20 38L12 31Z"/><path fill="#522239" stroke="#ff987b" d="M9 21L3 6L14 11L20 2L26 11L37 6L31 21L20 30Z"/><path stroke="#ffdd76" stroke-width="3" d="M11 16L18 19M29 16L22 19"/>'
+  };
+  const symbols=Object.entries(designs).map(([name,body])=>
+    '<symbol id="unit-'+name+'" viewBox="0 0 40 40"><g stroke="#1d2630" stroke-width="2" stroke-linejoin="round">'+body+'</g></symbol>').join('');
+  document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'+symbols+'</defs></svg>');
+  bindTap($('raidView'),()=>{
+    const b=realm().battle;
+    if(!b||b.at<0)return;
+    const v=$('viewport'),m=$('map');
+    camera.z=Math.max(2,camera.z);
+    camera.x=v.clientWidth/2-(b.at%12+.5)*m.offsetWidth*camera.z/12;
+    camera.y=v.clientHeight/2-(Math.floor(b.at/12)+.5)*m.offsetHeight*camera.z/12;
+    cameraApply();
+  });
+  quietMotion.addEventListener('change',()=>{$('battleoverlay').frame=null;battleRender()});
+}
 function battleRender(){
-  const el=$('battleoverlay'),q=realm(),b=q.battle,m=$('map');
-  if(!b||b.at<0){if(el.frame)el.replaceChildren();el.frame=null;return}
+  const el=$('battleoverlay'),q=realm(),b=q.battle,m=$('map'),bar=$('raidView');
+  if(!b||b.at<0){
+    if(el.firstChild)el.replaceChildren();
+    el.frame=null;bar.hidden=true;return;
+  }
   el.style.cssText='transform-origin:0 0;width:'+m.offsetWidth+'px;height:'+m.offsetHeight+'px;transform:'+m.style.transform;
-
-  if(el.frame===b&&el.round===b.round&&el.force===q.army)return;
-  el.frame=b;el.round=b.round;el.force=q.army;
-  const x=i=>i%12*50+25,y=i=>Math.floor(i/12)*50+25;
-  const u=troops(),archers=u.Archer||count('Watchtower'),mage=u.Mage;
+  const u=troops(),active=classes.filter(k=>u[k]);
   const tower=s.tiles.findIndex(t=>t.building==='Watchtower'&&!t.remaining);
-  const glyph=(i,g,c,dy=0,role="effect")=>'<text class="'+role+'" x="'+x(i)+'" y="'+(y(i)+dy)+'" text-anchor="middle" fill="'+c+'" stroke="#201e24" stroke-width="3" paint-order="stroke" font-size="24">'+g+'</text>';
-  const shot=(i,c)=>'<path class="missile" d="M'+x(i)+' '+y(i)+'L'+x(b.at)+' '+y(b.at)+'" stroke="'+c+'" stroke-dasharray="12 8" stroke-width="4"/>';
+  const signature=active.join(',')+'/'+tower;
+  if(el.frame===b&&el.round===b.round&&el.force===signature)return;
+  el.frame=b;el.round=b.round;el.force=signature;
+  bar.hidden=false;
+  $('raidReport').textContent=({Fallen:'Raid defeated',Retreat:'Raiders retreat',Breach:'Hall breached'})[b.done]||
+    'Raid · Round '+b.round+' · '+Math.ceil(b.hp)+' strength';
+  $('raidDamage').textContent=b.hit?'−'+b.hit:'';
+  const x=i=>i%12*50+25,y=i=>Math.floor(i/12)*50+25;
+  const same=b.at===b.home&&active.length;
+  const unit=(type,role,i,dx,dy,size)=>
+    '<g transform="translate('+(x(i)+dx)+' '+(y(i)+dy)+')"><g class="'+role+'">'+
+    '<ellipse cy="'+size*.36+'" rx="'+size*.48+'" ry="'+size*.13+'" fill="#19222299"/>'+
+    '<use href="#unit-'+type+'" x="'+(-size/2)+'" y="'+(-size/2)+'" width="'+size+'" height="'+size+'"/></g></g>';
+  function shot(i,color,kind){
+    if(i===b.at)return '';
+    const start='M'+x(i)+' '+y(i),end=x(b.at)+' '+y(b.at);
+    let command='L';
+    if(kind==='spell'){
+      const dx=x(b.at)-x(i),dy=y(b.at)-y(i);
+      const bend=Math.min(.4,64/Math.hypot(dx,dy));
+      const inset=v=>Math.min(590,Math.max(10,v));
+      command='Q'+inset(x(i)+dx/2-dy*bend)+' '+inset(y(i)+dy/2+dx*bend)+' ';
+    }
+    return '<path class="missile '+kind+'" d="'+start+command+end+'" stroke="'+color+'" fill="none" stroke-linecap="round" stroke-dasharray="6 10" stroke-width="3"/>';
+  }
+  const size=active.length===1?34:23;
+  const squad=active.map((k,j)=>{
+    const dx=active.length===1?0:(j%2*22-11);
+    const dy=active.length<=2?0:Math.floor(j/2)*21-10;
+    return unit(k,'ally',b.home,dx-(same?11:0),dy,size);
+  }).join('');
+  const label=b.done==='Retreat'?'↩':b.done==='Fallen'?'✦':b.hit?'−'+b.hit:'';
   el.innerHTML='<svg viewBox="0 0 600 600" width="100%" height="100%">'+
-    (b.hit&&archers?shot(tower>=0?tower:b.home,'#ffd688'):'')+
-    (b.hit&&mage?shot(b.home,'#ae90ff'):'')+
-    classes.filter(k=>u[k]).map((k,index)=>'<g transform="translate('+(index%2*21-10)+' '+(Math.floor(index/2)*18-8)+')">'+glyph(b.home,({Guard:'⚔',Archer:'➶',Cavalry:'♞',Mage:'✦'})[k],k==='Mage'?'#cbb4ff':'#aeffe7',15,'ally')+'</g>').join('')+
-    glyph(b.at,b.done==='Fallen'?'☠':b.done==='Retreat'?'↩':'♟','#ff805b',0,'foe')+
-    (b.hit?glyph(b.at,'−'+b.hit,'white',-20):'')+'</svg>';
-  if(!b.round||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    (b.hit&&u.Archer?shot(b.home,'#ffd688','volley'):'')+
+    (b.hit&&tower>=0?shot(tower,'#fff0bc','tower'):'')+
+    (b.hit&&u.Mage?shot(b.home,'#d8a7ff','spell'):'')+
+    squad+unit('Raider','foe',b.at,same?15:0,0,same?26:38)+
+    (label?'<text class="effect" text-anchor="middle" x="'+x(b.at)+'" y="'+(y(b.at)+(b.at<12?32:-18))+'" fill="#ffedb6" stroke="#302124" paint-order="stroke" stroke-width="4" font-size="20" font-weight="bold">'+label+'</text>':'')+
+    '</svg>';
+  if(!b.round||quietMotion.matches)return;
   function animate(node,keyframes){
     if(!node)return;
     const motion=node.animate(keyframes,{duration:1800,fill:'forwards'});
     motion.playbackRate=speed;
   }
+  const melee=b.hit&&(same||neighbors(b.home).includes(b.at));
   for(const [name,i,j] of [['ally',b.home,b.allyFrom],['foe',b.at,b.from]]){
     if(j==null)continue;
-    const dx=x(j)-x(i),dy=y(j)-y(i);
-    const melee=(b.home===b.at||neighbors(b.home).includes(b.at))&&b.hit;
+    const dx=x(j)-x(i),dy=y(j)-y(i),sign=name==='ally'?1:-1;
+    const lungeX=melee?sign*(same?6:(x(b.at)-x(b.home))*.18):0;
+    const lungeY=melee?sign*(y(b.at)-y(b.home))*.18:0;
     for(const actor of el.querySelectorAll('.'+name))animate(actor,[
       {transform:'translate('+dx+'px,'+dy+'px)'},
       {transform:'translate(0,0)',offset:.6},
-      {transform:'translateX('+(melee?(name==='ally'?8:-8):0)+'px)',offset:.8},
+      {transform:'translate('+lungeX+'px,'+lungeY+'px)',offset:.8},
       {transform:'translate(0,0)',opacity:name==='foe'&&b.done==='Fallen'?.25:1}
     ]);
   }
@@ -743,7 +806,8 @@ function battleRender(){
     path.style.strokeDasharray='14 '+len;
     animate(path,[{strokeDashoffset:14},{strokeDashoffset:-len,opacity:0}]);
   }
-  animate(el.querySelector('.effect'),[{opacity:0},{opacity:1},{transform:'translateY(-14px)',opacity:0}]);
+  const lift=b.at<12?12:-14;
+  animate(el.querySelector('.effect'),[{opacity:0},{opacity:1},{transform:'translateY('+lift+'px)',opacity:0}]);
 }
 </script>
 <script id="archives">

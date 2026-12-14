@@ -35,3 +35,11 @@ Drag one finger across the settlement to move in any direction, even at starting
 Tap empty grass or forest to place a building. Road and wall tools accept taps or a continuous drag. The preview counts forest tiles to clear. Trees are cleared at no extra cost only when placement succeeds. Water, rock and occupied land still block new routes, except for compatible connections. Demolition leaves cleared land as grass.
 
 Hammers mark staffed sites and hourglasses mark queued sites. Site labels include the builder and remaining time. Up to 16 civilian figures illustrate work and trips from the Hall. Travel is visual and does not delay production. The figures respect pause, speed and reduced motion. Run `python tests/worksites.py` for touch and desktop coverage with both economy settings.
+
+## Following a raid
+
+A raid report below the settlement shows the round, remaining enemy strength and last hit. Tap **Show raid** to center the enemy and zoom to at least 2×. The camera stays under your control afterward. Reset view returns to the original scale.
+
+The recruitment panel and map share the same class symbols. Each symbol represents all troops of its class. The red mask marks the raiders. Pale lines show ranged attacks, and purple arcs show magic. Reduced motion keeps the positions and attack paths visible without animation.
+
+Run `python tests/raids.py` for raid navigation, class markers, playback and outcome checks.
