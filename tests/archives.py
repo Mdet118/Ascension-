@@ -65,7 +65,7 @@ with sync_playwright() as w:
         ev('speed=0;s=fresh();s.tick=47;s.tiles.forEach(t=>{if(!t.building)t.terrain="water"});step()')
         assert ev('decodeSave(JSON.stringify(s)).realm.battle.at===-1')
         if not touch:
-            ev('s=fresh();Object.assign(world()[0],{land:1,power:20,wealth:10});s.tick=23;step()')
+            ev('s=fresh();delete s.generation.kingdoms;s.factions=createFactions(100);Object.assign(world()[0],{land:1,power:20,wealth:10});s.tick=23;step()')
             assert ev('world()[0].wealth===8 && world()[0].power===22')
             metrics = page.context.new_cdp_session(page)
             metrics.send("Performance.enable")

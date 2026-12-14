@@ -67,14 +67,14 @@ with sync_playwright() as pw:
               try{decodeSave(JSON.stringify(v));return false}catch{return true}}""")
         # An unseeded frontier must retain its original independent town economy.
         assert ev("""()=>{
-          const legacy=fresh('old',20);delete legacy.generation;
+          const legacy=fresh('old',20);delete legacy.generation;delete legacy.factions;
           legacy.frontier={position:211,known:[210,211],towns:[
             {id:211,pop:2,farms:1,stock:{food:5,wood:0,gold:0,stone:0}}
           ]};
           const raw=JSON.stringify(legacy);
           localStorage.setItem('ascension-v01',raw);
           readSave('ascension-v01');
-          if(s.generation||worldWidth()!==20||frontier().position!==211)return false;
+          if(s.generation||world().length!==100||worldWidth()!==20||frontier().position!==211)return false;
           if(JSON.stringify(s.tiles)!==JSON.stringify(legacy.tiles))return false;
           townDay();
           return frontier().towns[0].stock.wood===2&&localStorage.getItem('ascension-v01')===raw;
