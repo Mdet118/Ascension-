@@ -86,7 +86,7 @@ function updateWorldView(force=false){
   }else{
     const place=id===capital?(s.kingdom?.name||'Capital')+' · '+s.pop+' people':
       town?'Town '+id+' · '+town.pop+' people'+(town.road?' · Trade road':''):
-      territory(id)?.name||'Region '+id;
+      (visible.has(id)?territory(id)?.name:null)||'Region '+id;
     label=place+' · '+(s.generation?.cells[id]||'Region '+id);
     if(!visible.has(id))label+=' · Last explored; no current sight';
   }
