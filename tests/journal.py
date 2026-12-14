@@ -1,7 +1,7 @@
 """Journal, navigation and save-isolation checks in Chromium."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 
 with sync_playwright() as w:
     browser = w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -14,6 +14,7 @@ with sync_playwright() as w:
         p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
         serve(p,lambda:Path('index.html').read_text())
         p.goto('http://localhost/')
+        enter_classic(p)
         ev=p.evaluate
         click=p.tap if mobile else p.click
         ev("""s=fresh('Willow');draw();selected='Road';extend(65);clearPlan();
@@ -73,6 +74,7 @@ with sync_playwright() as w:
         ev("writeSave('ascension-v01')")
         saved=ev('JSON.stringify(s.events)')
         p.reload()
+        enter_classic(p)
         ev("readSave('ascension-v01')")
         assert ev('JSON.stringify(s.events)')==saved
         ev("""for(let i=1;i<=125;i++)note('Towns','Sample '+i);stats()""")

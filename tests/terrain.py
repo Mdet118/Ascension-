@@ -1,7 +1,7 @@
 """Render the same settlement on desktop and touch Chromium."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 
 with sync_playwright() as w:
     browser = w.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -13,6 +13,7 @@ with sync_playwright() as w:
         p.on('console',lambda m: errors.append(m.text) if m.type=='error' else None)
         serve(p,lambda:Path('index.html').read_text())
         p.goto('http://localhost/')
+        enter_classic(p)
         ev = p.evaluate
         ev("""s=fresh('Hill');s.tick=12;
           for(const [i,b] of ['Forge','Bakery','House','Mill','Workshop'].entries())s.tiles[52+i].building=b;

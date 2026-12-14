@@ -1,13 +1,13 @@
 # Ascension-
 ## Living Kingdom · map-first preview
 
-Classic opens by default. Choose **Map-first preview** beside the speed controls. Tap a navigation item again or tap the map to dismiss its panel. Use **Settings → Use Classic layout** to return. Layout is session-only. Loading a world pauses play.
+The title screen offers **New Game** and **Load Game**. Touch-first and narrow screens start with map-first controls. On desktop, choose **Settings** on the title screen or **Map-first preview** beside the speed controls. Tap a navigation item again or tap the map to dismiss its panel. Use **Settings → Use Classic layout** to return. Layout is session-only. Loading a world pauses play.
 
 Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to inspect. Choose a tool in **Build**. Tap to preview a structure or drag to draw a road or wall. Confirm or cancel the preview. **Pan only** lets you move without editing a route. **Done** returns to inspection. Leaving preview mode for Classic with instant placement enabled cancels an unconfirmed building preview without spending resources.
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep factions.js, interface.css and interface.js beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -16,6 +16,16 @@ for f in tests/*.py; do python -u "$f" || exit 1; done
 ```
 
 The mobile test prints viewport bounds, DOM counters before and after 20 layout cycles, then world width, AI count, population, army size and median/p95 frame intervals in milliseconds during a short scripted camera pan. Verify safe areas, browser toolbar resizing, gestures and sustained performance on physical iOS devices before making this layout the default.
+
+## Starting a reign
+
+Choose a kingdom name and banner color, world seed, frontier size and kingdom count. The tutorial is optional. Free player testing starts enabled, including mana and expanded recruitment. Uncheck it before starting for normal costs. This choice travels with a named kingdom. Older worlds use the existing testing default. The AI always pays normal costs.
+
+Easy, Normal and Hard increase raid strength by 1, 2 and 5 per raid respectively, on top of 5 base strength. The Kingdom panel’s Difficulty action changes the setting during play. Legacy worlds keep the previous two-level toggle.
+
+Load Game reads three slots, autosave and recovery without overwriting a recovery copy with the temporary startup world. Empty and invalid saves are disabled. A loaded game starts paused. Switch layouts from title Settings or during play. On phones, long lists scroll within their panels while the top and bottom controls stay in view. Classic remains a scrolling fallback.
+
+The landscape in vale.svg is original artwork created for this repository. All launch assets are local. Run `python tests/title.py` to exercise launch, loading and compact viewport controls.
 
 ## Field guide
 
@@ -31,7 +41,7 @@ Open **Settings** and choose a slot before using Save or Load. Slot 1 reads the 
 
 Autosave is off by default. Select 1, 5 or 15 minutes to update a separate shared autosave while the simulation is running. Browser background throttling can delay saves.
 
-Load, import and New game pause play and keep one recovery copy of the previous settlement. Undo swaps the current settlement and that copy. These actions need enough browser storage for the backup. Overwriting a manual slot does not create a backup.
+During play, Load, import and New game pause play and keep one recovery copy of the previous settlement. Undo swaps the current settlement and that copy. These actions need enough browser storage for the backup. Overwriting a manual slot does not create a backup.
 
 Use **Export save** for a portable JSON file. Import accepts a single settlement up to 5 MB and leaves manual slots untouched until you save. Browser storage is local to this site and browser profile. Clearing site data removes local saves.
 

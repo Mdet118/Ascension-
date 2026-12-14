@@ -147,6 +147,9 @@ function mainNav(){
     }
   });
   new ResizeObserver(resizeCamera).observe($('viewport'));
+  new ResizeObserver(([entry])=>{
+    document.querySelector('main').style.setProperty('--bar-height',Math.ceil(entry.contentRect.height)+'px');
+  }).observe($('mapbar'));
   openPanel('build');
   syncHud();
 }

@@ -2,7 +2,7 @@
 from pathlib import Path
 from subprocess import check_output
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 
 previous=check_output(['git','show','41ddd9a655a28589240f0117203d23da9aef7dab:index.html']).decode()
 with sync_playwright() as w:
@@ -18,6 +18,7 @@ with sync_playwright() as w:
         html=previous
         serve(p,lambda:html)
         p.goto('http://localhost/Ascension-/')
+        enter_classic(p)
         ev=p.evaluate
         tap=p.tap if touch else p.click
         ev("""s=fresh('Legacy');draw();s.tick=47;step();
@@ -27,6 +28,7 @@ with sync_playwright() as w:
         if not touch:
             html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
         p.reload()
+        enter_classic(p)
         assert ev("world().length===9 && $('kingdoms').value==='10'"),errors
         ev("readSave('ascension-v01')")
         assert ev('JSON.stringify(s)')==legacy

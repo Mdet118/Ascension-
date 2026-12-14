@@ -1,7 +1,7 @@
 """Exercise raid navigation and rendering with actual browser gestures."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 
 with sync_playwright() as w:
     browser=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -13,8 +13,9 @@ with sync_playwright() as w:
         p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
         serve(p,lambda:Path('index.html').read_text())
         p.goto('http://localhost/')
+        enter_classic(p)
         ev=p.evaluate
-        assert '0.6 preview · Raid watch' in p.inner_text('main > small')
+        assert '0.7 preview · The Living Kingdom' in p.inner_text('main > small')
         click=p.tap if mobile else p.click
         assert not p.is_visible('#raidView')
         ev("""s=fresh('Frost');s.tick=47;s.tiles.forEach(t=>t.terrain='grass');

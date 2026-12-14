@@ -1,7 +1,7 @@
 """Run from the project root with Chromium and Playwright."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, enter_classic
 
 with sync_playwright() as w:
     browser = w.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -17,6 +17,7 @@ with sync_playwright() as w:
                 html = html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
             serve(p,lambda:html)
             p.goto('http://localhost/')
+            enter_classic(p)
             ev = p.evaluate
             click = p.tap if touch else p.click
             session = p.context.new_cdp_session(p)
