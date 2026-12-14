@@ -722,7 +722,7 @@ function selectAtlasRegion(id,known){
   atlasScoutWorld=s;atlasScoutGoal=id;
   if(known)visitRegion(id);else updateAtlasScout();
   updateAtlasScout();
-  $('atlasSendScout').focus({preventScroll:true});
+  const send=$('atlasSendScout');if(!send.disabled)send.focus({preventScroll:true});
 }
 function atlas(){
   if(!$('atlas').open)return;
@@ -1198,7 +1198,7 @@ function spend(cost,report=say){
   return true;
 }
 function outpostCredits(q=realm()){return q.outpostCredits??q.outposts??0}
-function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'||a==='Martial stance')return say('Manual training has been retired.');else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.outpostCredits=outpostCredits(q)+1;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if((q.outposts||0)>=outpostCredits(q))return say('Complete an Explore mission first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(!count('Mage Tower'))return say('Build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style='Magic';return say('Martial stance has been retired.')}else if(a==='Difficulty'){const level=raidDifficulty(q);
+function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'||a==='Martial stance')return say('Manual training has been retired.');else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored=(q.explored||0)+1;q.outpostCredits=outpostCredits(q)+1;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if((q.outposts||0)>=outpostCredits(q))return say('Complete an Explore mission first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts=(q.outposts||0)+1;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(!count('Mage Tower'))return say('Build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style='Magic';return say('Martial stance has been retired.')}else if(a==='Difficulty'){const level=raidDifficulty(q);
   q.hard=level==='Normal';
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
@@ -1493,7 +1493,7 @@ let confirmManualSave=false;
 function writeSave(key){
   try{
     if(confirmManualSave&&key!==autoKey&&localStorage.getItem(key)!==null&&
-       !confirm('Replace '+$('slot').selectedOptions[0].text+' with the recovered kingdom?'))return;
+       !confirm('Replace '+$('slot').selectedOptions[0].text+' with the loaded kingdom? The original backup is kept separately when migration was required.'))return;
     const raw=JSON.stringify(s);
     decodeSave(raw);
     localStorage.setItem(key,raw);
