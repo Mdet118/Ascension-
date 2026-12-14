@@ -504,11 +504,19 @@ function connectedLine(from,to,width=cityWidth){
   out.push(y*width+x)
  }return out
 }
+function wallPointFor(path,k,width=cityWidth){
+ if(k<=0||k>=path.length-1)return {x:0,y:0};
+ const a=path[k-1],i=path[k],b=path[k+1],clamp=v=>Math.max(-.32,Math.min(.32,v));
+ return {x:clamp(((a%width)+(b%width))/2-i%width),y:clamp((Math.floor(a/width)+Math.floor(b/width))/2-Math.floor(i/width))}
+}
+function validWallPoint(p){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=.32&&Math.abs(p.y)<=.32}
+function wallCenter(t){return {x:32+64*(t?.wallPoint?.x||0),y:32+64*(t?.wallPoint?.y||0)}}
 function clearPlan(){
   cancelSite();
   plan=[];
   $('proposal').hidden=true;updateGuide();
   for(const el of document.querySelectorAll('.planned'))el.classList.remove('planned','blocked');
+  for(const el of document.querySelectorAll('.wall-preview'))el.remove();
 }
 function extend(i){
   if(!Number.isInteger(i)||i<0||i>=s.tiles.length)return;
@@ -534,6 +542,15 @@ function preview(){
     el.classList.add('planned');
     el.classList.toggle('blocked',bad);
   }
+  for(const el of document.querySelectorAll('.wall-preview'))el.remove();
+  if(selected==='Wall'){
+    const point=(k)=>{const t=s.tiles[plan[k]];return t.building?wallCenter(t):wallCenter({wallPoint:wallPointFor(plan,k)})};
+    for(let k=0;k<plan.length;k++){
+      const i=plan[k],p=point(k),tile=$('map').children[i];let paths='';
+      for(const j of [k-1,k+1])if(j>=0&&j<plan.length){const z=plan[j],q=point(j),dx=(z%cityWidth-i%cityWidth)*64+q.x-p.x,dy=(Math.floor(z/cityWidth)-Math.floor(i/cityWidth))*64+q.y-p.y;paths+='<path d="M'+p.x+' '+p.y+'l'+dx*.51+' '+dy*.51+'"/>'}
+      const g=document.createElement('div');g.className='wall-preview';g.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="'+(blocked?'#f68a77':'#c4e487')+'" stroke-width="9" stroke-linecap="round">'+paths+'<circle cx="'+p.x+'" cy="'+p.y+'" r="4"/></svg>';tile.append(g)
+    }
+  }
   $('proposal').hidden=false;
   $('accept').disabled=blocked||!fresh.length;
   const stone=fresh.length*defs[selected].cost.stone;
@@ -551,6 +568,7 @@ function confirmPlan(){
   for(const i of fresh){
     s.tiles[i].terrain='grass';
     s.tiles[i].building=selected;
+    if(selected==='Wall')s.tiles[i].wallPoint=wallPointFor(plan,plan.indexOf(i));
   }
   note('Building',selected+' completed · '+fresh.length+' new segments.');
   clearPlan();draw();say(selected+' route completed.');
@@ -735,10 +753,12 @@ function sprite(t,i){
       const other=s.tiles[j].building;
       const lane=(road||b==='Gate')&&['Road','Gate'].includes(other)&&!(b==='Gate'&&other==='Gate');
       if(!lane&&(road||!walls.includes(other)))continue;
-      const d='M32 32l'+(tileColumn(j)-tileColumn(i))*34+' '+(tileRow(j)-tileRow(i))*34;
+      const a=lane?{x:32,y:32}:wallCenter(t),z=lane?{x:32,y:32}:wallCenter(s.tiles[j]);
+      const dx=(tileColumn(j)-tileColumn(i))*64+z.x-a.x,dy=(tileRow(j)-tileRow(i))*64+z.y-a.y;
+      const d='M'+a.x+' '+a.y+'l'+dx*.53+' '+dy*.53;
       shape+='<path d="'+d+'" stroke="'+(lane?'#90734f':wallEdge)+'" stroke-width="20"/><path d="'+d+'" stroke="'+(lane?'#dec89c':wallTop)+'" stroke-width="13" '+(lane?'':'stroke-dasharray="9 2"')+'/>';
     }
-    if(road||b==='Wall')return shape+'<rect x="24" y="24" width="16" height="16" rx="3" fill="'+(road?'#dec89c':wallTop)+'"/>';
+    if(road||b==='Wall'){const p=road?{x:32,y:32}:wallCenter(t);return shape+'<rect x="'+(p.x-8)+'" y="'+(p.y-8)+'" width="16" height="16" rx="3" fill="'+(road?'#dec89c':wallTop)+'"/>'}
     if(b==='Gate')return shape+'<path d="M15 49V26Q32 3 49 26V49" fill="#483523" stroke="'+wallTop+'" stroke-width="8"/><path d="M22 25h20" stroke="#d2b783" stroke-width="4"/>'+(L>1?'<path d="M9 18V10h6v4h6v-4h6v8M37 18v-8h6v4h6v-4h6v8" fill="'+wallTop+'" stroke="'+wallEdge+'"/>':'');
   }
   if(illustratedBuildings.has(b))return shape+detailedBuilding(t);
@@ -991,7 +1011,7 @@ function downloadSave(raw,name){
 #sitePlan button{min-height:44px;touch-action:manipulation}
 .tile .ghost{position:absolute;inset:0;pointer-events:none;background:#bdd86a77;box-shadow:inset 0 0 0 3px #e4df79}
 .tile .ghost.invalid{background:#9f414888;box-shadow:inset 0 0 0 3px #ff9b78}
-.tile .ghost svg{animation:none!important;transform:none;opacity:.88}
+.tile .ghost svg{animation:none!important;transform:none;opacity:.88}.tile .ghost svg g{pointer-events:none!important}.wall-preview{position:absolute;inset:0;pointer-events:none;z-index:2}.wall-preview svg{overflow:visible;filter:none;pointer-events:none}.map-first:not(.city-placement-active) #map .tile:hover:not(:focus-visible){outline:none}
 #stockList{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px}
 #stockList article{background:#22392f;padding:12px;border:1px solid #496353;border-radius:9px}
 #stockList strong,#stockList small{display:block;margin-bottom:5px}
@@ -1017,6 +1037,7 @@ $('buildtabs').before($('buildFinder'));
 $('proposal').after($('sitePlan'));
 $('panel-economy').append($('stock'));
 let pendingSite=null,pendingPlacement=null,netRates={};
+function placementTileAt(x,y){const rect=$('map').getBoundingClientRect(),col=Math.floor((x-rect.left)*cityWidth/rect.width),row=Math.floor((y-rect.top)*cityRows()/rect.height);return col>=0&&col<cityWidth&&row>=0&&row<cityRows()?row*cityWidth+col:-1}
 function pointPlacement(i,x,y,angle=0){const r=$('map').children[i].getBoundingClientRect(),clamp=v=>Math.max(-.49,Math.min(.49,v));return {x:clamp((x-r.left)/r.width-.5),y:clamp((y-r.top)/r.height-.5),angle}}
 function moveSite(i,p){cancelSite();pendingSite=i;pendingPlacement=p;showSite()}
 function price(cost){
@@ -1305,9 +1326,9 @@ if(selected==='Upgrade'){
  const l=tier(t);if(spend({wood:10*l,stone:5*l})){t.level=l+1;note('Building',t.building+' upgraded to tier '+t.level+'.');draw();say('Upgraded to tier '+t.level+'.')}return;
 }
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
- if(spend(d.cost)){t.building=selected;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
+ if(spend(d.cost)){t.building=selected;delete t.wallPoint;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure or the map edge.');
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure or the map edge.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
 function step(){s.tick++;researchTick();realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
@@ -1562,6 +1583,7 @@ function decodeSave(raw){
     check(t.level==null||Number.isInteger(t.level)&&t.level>=1&&t.level<=3);
     check(t.workFraction==null||Number.isFinite(t.workFraction)&&t.workFraction>=0&&t.workFraction<1);
     check(t.placement==null||movableBuilding(t.building)&&validPlacement(t.placement));
+    check(t.wallPoint==null||t.building==='Wall'&&validWallPoint(t.wallPoint));
   }
   if(v.people!=null){
     check(Array.isArray(v.people)&&v.people.length<=10000);
@@ -1785,7 +1807,8 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(points.size&&gesture?.siteDrag)cancelSite();
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     v.setPointerCapture(e.pointerId);
-    anchor(points.size===1&&!camera.pan?e.target.closest('.tile'):null);
+    const buildMode=(!mapFirst()||placing)&&movableBuilding(selected)&&defs[selected];
+    anchor(points.size===1&&!camera.pan?(buildMode?$('map').children[placementTileAt(e.clientX,e.clientY)]:e.target.closest('.tile')):null);
     if(mapFirst()&&!placing&&gesture.start>=0&&s.tiles[gesture.start]?.building){
       const g=gesture,world=s;g.hold=setTimeout(()=>{if(gesture===g&&points.size===1&&!g.moving&&s===world){g.command=true;showBuilding(g.start,true)}},500);
     }else holdForOrders(gesture,v);
@@ -1798,11 +1821,11 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<8)return;
     clearTimeout(g.hold);
     if(g.start>=0&&points.size===1&&(!mapFirst()||placing)&&movableBuilding(selected)&&defs[selected]&&!camera.pan){
-      const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile'),i=Array.prototype.indexOf.call($('map').children,tile);
+      const i=placementTileAt(e.clientX,e.clientY);
       if(i>=0){const angle=pendingPlacement?.angle||0;moveSite(i,pointPlacement(i,e.clientX,e.clientY,angle));g.siteDrag=true;g.moving=true;return}
       if(g.siteDrag)return;
     }
-    if(g.start>=0&&(!mapFirst()||placing)&&lines.includes(selected)){
+    if(g.start>=0&&points.size===1&&(!mapFirst()||placing)&&lines.includes(selected)&&!camera.pan){
       if(!g.drawing){clearPlan();extend(g.start);g.drawing=true}
       const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');
       if(tile)extend(Array.prototype.indexOf.call($('map').children,tile));
@@ -1828,7 +1851,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     points.delete(e.pointerId);
     if(points.size){anchor();return}
     gesture=null;
-    if(e.type==='pointerup'&&!g.command&&!g.moving && $('map').children[g.start]?.contains(document.elementFromPoint(e.clientX,e.clientY))){
+    if(e.type==='pointerup'&&!g.command&&!g.moving && g.start>=0&&(placementTileAt(e.clientX,e.clientY)===g.start||$('map').children[g.start]?.contains(document.elementFromPoint(e.clientX,e.clientY)))){
       const p=(!mapFirst()||placing)&&movableBuilding(selected)&&defs[selected]?pointPlacement(g.start,e.clientX,e.clientY,pendingPlacement?.angle||0):null;
       place(g.start,false,p);
     }
