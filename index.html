@@ -44,7 +44,7 @@
 #muster svg{vertical-align:middle;margin-right:5px}
 </style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div id="raidBar"><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button>
 <select id="raidOrder" aria-label="Standing army order" hidden>
-  <option>Intercept</option><option>Hold</option><option>Defend Hall</option>
+  <option>Intercept</option><option>Hold</option><option>Defend Hall</option><option>Surround</option><option disabled>Move</option>
 </select></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="district"><strong id="districtSize"></strong> <button id="expandCity"></button><div role="status" id="districtNotice"></div></div><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div><div id="regionNotice" role="status" aria-atomic="true"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
 <legend>Settlement archives</legend>
 <p id="originWorld" style="overflow-wrap:anywhere"></p>
@@ -701,6 +701,7 @@ function atlas(){
   if(!t){
     act('Found town · 40 wood, 20 stone',()=>{
       if(spend({wood:40,stone:20},regionNotice)){
+        if(f.band?.id===i)delete f.band;
         f.towns.push({id:i,pop:2,farms:1,stock:{food:5,wood:0,gold:0,stone:0}});
         note('Towns','Founded a town in region '+i+'.');
       }
@@ -738,7 +739,8 @@ function extras(){
     }
     button(military,'Orders · '+(realm().order||'Intercept'),()=>{
       const orders=$('raidOrder');
-      setArmyOrder(orders.options[(orders.selectedIndex+1)%orders.length].value);
+      const next=Array.from(orders.options).slice(orders.selectedIndex+1).find(o=>!o.disabled);
+      setArmyOrder(next?.value||'Intercept');
     });
   }
   for(const [i,type] of classes.entries()){
@@ -769,7 +771,7 @@ function bindTap(button,action,{followTarget=false}={}){
 }
 function setup(){
   $('expandCity').onclick=expandCapital;
-  setupRaid();
+  setupRaid();setupOrders();
   bindTap($('accept'),confirmPlan);
   bindTap($('reject'),clearPlan);
   $('atlas').ontoggle=()=>{if($('atlas').open)atlas();else regionNotice()};
@@ -1098,7 +1100,7 @@ function action(a){let q=realm();if(['Expedition','Trade convoy','Martial stance
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
 function manaRate(){return count('Mage Tower')*.5+count('Temple')*.25+count('Alchemy Lab')*.25}
-function realmTick(){let q=realm();q.mana=Math.min(30+count('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();}
+function realmTick(){let q=realm();q.mana=Math.min(30+count('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();roamBandits();}
 
 </script>
 <script id="battle">
@@ -1131,9 +1133,10 @@ function battleTick(){
   b.round++;b.at??=0;b.home??=cityHall;
   b.from=b.at;b.allyFrom=b.home;
   const path=b.at<0||walls.includes(s.tiles[b.at].building)?[]:route(b.at,cityHall,false),u=troops();
-  if(path.length>1)b.at=path[1];
+  const pinned=b.round%2===1&&canSurround(q,b);
+  if(path.length>1&&!pinned)b.at=path[1];
   if(q.order!=='Hold'){
-    const target=q.order==='Defend Hall'?cityHall:b.at;
+    const target=q.order==='Move'?q.destination:q.order==='Defend Hall'?cityHall:b.at;
     if(target>=0&&target!==b.home){
       const allies=route(b.home,target,true);
       b.home=allies[Math.min(allies.length-1,u.Cavalry?2:1)];
@@ -1160,6 +1163,7 @@ function battleTick(){
   }
 }
 function setArmyOrder(order){
+  if(order!=='Move')delete realm().destination;
   realm().order=order;
   stats();
 }
@@ -1194,6 +1198,8 @@ function setupRaid(){
 function battleRender(){
   const el=$('battleoverlay'),q=realm(),b=q.battle,m=$('map'),bar=$('raidView');
   const orders=$('raidOrder'),order=q.order||'Intercept';
+  refreshOrders();
+  orders.options[3].disabled=q.army<2;
   if(orders.value!==order)orders.value=order;
   orders.hidden=!b||b.at<0||!!b.done||!q.army;
   if(!b||b.at<0){
@@ -1203,7 +1209,7 @@ function battleRender(){
   el.style.cssText='transform-origin:0 0;width:'+m.offsetWidth+'px;height:'+m.offsetHeight+'px;transform:'+m.style.transform;
   const u=troops(),active=classes.filter(k=>u[k]);
   const tower=s.tiles.findIndex(t=>t.building==='Watchtower'&&!t.remaining);
-  const signature=active.join(',')+'/'+tower+'/'+order;
+  const signature=active.join(',')+'/'+tower+'/'+order+'/'+q.destination+'/'+q.army;
   if(el.frame===b&&el.round===b.round&&el.force===signature)return;
   el.frame=b;el.round=b.round;el.force=signature;
   bar.hidden=false;
@@ -1212,7 +1218,9 @@ function battleRender(){
   $('raidDamage').textContent=b.hit?'−'+b.hit:'';
   if(!b.done&&active.length){
     const defending=order==='Defend Hall';
-    const status=defending&&b.home===cityHall?'At Hall':
+    const status=order==='Move'?(b.home===q.destination?'In position':canMarch(b.home,q.destination)?'Moving':'Blocked'):
+      order==='Surround'?(canSurround(q,b)?'Surrounding':'Closing in'):
+      defending&&b.home===cityHall?'At Hall':
       order==='Hold'?'Holding':defending?'Defending Hall':'Intercepting';
     $('raidReport').textContent+=' · '+status;
   }
@@ -1245,6 +1253,8 @@ function battleRender(){
     (b.hit&&u.Archer?shot(b.home,'#ffd688','volley'):'')+
     (b.hit&&tower>=0?shot(tower,'#fff0bc','tower'):'')+
     (b.hit&&u.Mage?shot(b.home,'#d8a7ff','spell'):'')+
+    (order==='Move'?'<circle cx="'+x(q.destination)+'" cy="'+y(q.destination)+'" r="19" fill="none" stroke="#ffe087" stroke-width="3" stroke-dasharray="6 3"/>':'')+
+    (canSurround(q,b)?'<circle cx="'+x(b.at)+'" cy="'+y(b.at)+'" r="23" fill="none" stroke="#65efda" stroke-width="3" stroke-dasharray="9 4"/>':'')+
     squad+unit('Raider','foe',b.at,same?15:0,0,same?26:38)+
     (label?'<text class="effect" text-anchor="middle" x="'+x(b.at)+'" y="'+(y(b.at)+(b.at<12?32:-18))+'" fill="#ffedb6" stroke="#302124" paint-order="stroke" stroke-width="4" font-size="20" font-weight="bold">'+label+'</text>':'')+
     '</svg>';
@@ -1326,6 +1336,7 @@ function decodeSave(raw){
   if(q!=null){
     check(record(q)&&natural(q.army)&&Number.isFinite(q.xp));
     for(const k of ['mana','ward','raids','wins','relations','explored','outposts'])check(q[k]==null||Number.isFinite(q[k]));
+    if(q.order==='Move')check(natural(q.destination)&&q.destination<v.tiles.length);
     if(q.units!=null)check(record(q.units)&&classes.every(k=>natural(q.units[k])));
     if(q.battle!=null){
       const b=q.battle;
@@ -1346,6 +1357,10 @@ function decodeSave(raw){
   const f=v.frontier;
   if(f!=null){
     check(record(f)&&region(f.position)&&Array.isArray(f.known)&&f.known.every(region));
+    if(f.band!==undefined){
+      const b=f.band;
+      check(record(b)&&region(b.id)&&f.known.includes(b.id)&&natural(b.hp)&&b.hp>0&&b.hp<=10&&natural(b.round)&&b.round<=3);
+    }
     check(Array.isArray(f.towns)&&f.towns.every(t=>numbers(t,['pop','farms'])&&region(t.id)&&g?.cells[t.id]!=='Ocean'&&stock(t.stock)));
   }
   validateRoster(v,check);
@@ -1504,20 +1519,25 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     gesture={...measure(),ox:camera.x,oy:camera.y,z:camera.z,start,moving:start<0};
   }
   v.style.userSelect='none';
+  v.addEventListener('contextmenu',e=>e.preventDefault());
   v.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     if(mapFirst()&&activePanel){closePanel();return}
     showOverview(false);
+    clearTimeout(gesture?.hold);
     if(points.size&&gesture?.drawing)clearPlan();
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     v.setPointerCapture(e.pointerId);
     anchor(points.size===1&&!camera.pan?e.target.closest('.tile'):null);
+    holdForOrders(gesture,v);
   });
   function move(e){
     if(!points.has(e.pointerId))return;
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const p=measure(),g=gesture;
+    if(g.command)return;
     if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<8)return;
+    clearTimeout(g.hold);
     if(g.start>=0&&(!mapFirst()||placing)&&lines.includes(selected)){
       if(!g.drawing){clearPlan();extend(g.start);g.drawing=true}
       const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');
@@ -1538,11 +1558,12 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(!points.has(e.pointerId))return;
     if(e.type==='pointerup')move(e);
     const g=gesture;
+    clearTimeout(g.hold);
     if(g.drawing&&e.type!=='pointerup')clearPlan();
     points.delete(e.pointerId);
     if(points.size){anchor();return}
     gesture=null;
-    if(e.type==='pointerup'&&!g.moving && $('map').children[g.start]?.contains(document.elementFromPoint(e.clientX,e.clientY))){
+    if(e.type==='pointerup'&&!g.command&&!g.moving && $('map').children[g.start]?.contains(document.elementFromPoint(e.clientX,e.clientY))){
       place(g.start);
     }
   }
@@ -1714,9 +1735,15 @@ function livingTick(){for(const [i,p] of people().entries()){let a=s.people[i];a
 else if(p.service||p.job==='Builder')a.wealth+=.1;
 else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*count('School')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(a.wealth>=100){a.wealth-=70;a.land++;}if(a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2}
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
-function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}if(a==='Martial stance'){if(q.style!=='Martial'||!count('Training Yard'))return say('Choose Martial and build a Training Yard.');if(q.stance)return say('Stance already prepared.');if(!spend({food:10}))return;q.stance=12;q.last='Martial defense prepared for next raid.'}}
+function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}if(a==='Martial stance'){if(q.style!=='Martial'||!count('Training Yard'))return say('Choose Martial and build a Training Yard.');if(q.stance)return say('Stance already prepared.');if(!spend({food:10}))return;q.stance=12;q.last='Martial defense prepared for next raid.'}}
 </script>
 <link rel="stylesheet" href="./interface.css">
+<dialog id="armyMenu" aria-labelledby="armyTitle">
+<strong id="armyTitle">Army orders</strong><div id="armyHint"></div>
+<div id="armyActions"></div><button id="dismissOrders">Cancel</button>
+</dialog>
+<script src="./bandits.js"></script>
+<script src="./orders.js"></script>
 <script src="./interface.js"></script>
 <script src="./title.js"></script>
 <script src="./world-view.js"></script>

@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -126,3 +126,11 @@ Older builds cannot open expanded capitals. Export the original or keep its manu
 This first expansion supports four districts, up to 12 × 20. The 12-column stride keeps the Hall at index 78 and preserves all existing building, crew and raid coordinates. Only expanded saves contain version 1 capitalGrid metadata. The game checks the original and proposed saves and backs up the original before applying changes. A failed backup cancels expansion. The frontier seed, territory and independent towns are unchanged.
 
 Run `python tests/districts.py` for the boundary, recovery, raid and construction regressions.
+
+### Field orders and roaming bandits
+
+In City, press and hold a tile for half a second, then lift and choose an order. Leave Pan only or construction first. Attack uses Intercept. Move sends the army toward the selected location during a raid. Hold stops movement. Defend Hall returns the army to the capital Hall. Surround pursues the raiders and delays their advance on odd rounds when at least two defenders are in contact and two neighboring spaces are open. The ring shows contact. Standing orders apply to the next raid when the city is peaceful.
+
+In World, explore connected land and run the clock. One red hood can appear at hour 6 each day. It moves every six ticks if there is adjacent explored land outside settlements. Tap or hold the hood, then Attack for 3 food (free in testing). An encounter lasts up to three ticks and deals two damage per soldier, capped at eight per tick. Withdraw ends pursuit without a refund. Capital raids take priority. Defeating a band gives 8 gold and 10 XP once. See the Raids journal for outcomes.
+
+Run `python tests/commands.py` for touch and encounter checks. Saves optionally store the Move destination and one frontier encounter. Older saves require no conversion.

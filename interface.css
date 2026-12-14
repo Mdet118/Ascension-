@@ -137,3 +137,12 @@ body:not(.world-view) .worldControl,.world-view #mapbar button:not(#viewSwitch,.
 #raidBar #raidView{flex:1;min-width:0;margin:0;padding:4px;font-size:12px}
 #raidOrder{min-height:44px;padding:2px;background:#22392e;color:#ffedbd;
   font:600 13px system-ui;border:1px solid #b69a61;border-radius:8px}
+#armyMenu{position:fixed;margin:0;width:min(296px,100vw - 12px);max-width:100%;max-height:calc(100dvh - 12px);
+  padding:10px;border:1px solid #d9ae68;border-radius:12px;background:#132b24;color:#ffeac0;text-align:center}
+#armyMenu::backdrop{background:#04191266}
+#armyHint{white-space:pre-line;font:13px/16px system-ui;margin:5px 0}
+#armyActions{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#armyMenu button{min-height:44px;margin:0;font-size:14px;touch-action:manipulation}
+#armyMenu button[aria-pressed=true]{outline:2px solid #eac171;outline-offset:-3px}
+#dismissOrders{position:absolute;bottom:10px;right:10px;width:calc(50% - 12px)}
+#fightBand{margin:0;min-height:44px;background:#772e38;color:#ffefcd;font-size:12px;padding:4px}
