@@ -144,7 +144,7 @@ function mainNav(){
     });
   }
   document.addEventListener('keydown',ev=>{
-    if(ev.key==='Escape'&&mapFirst()){
+    if(ev.key==='Escape'&&!$('townBoard').open&&mapFirst()){
       if(activePanel)closePanel();else disarmTool();
     }
   });

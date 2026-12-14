@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep city-render.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep city-render.js, districts.js, world-view.js, towns.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -111,7 +111,7 @@ Choose **World** on the map toolbar. Drag to pan, pinch or use the wheel to zoom
 
 Question marks identify regions adjacent to explored land. Select one to preview the cost, then choose **Scout** to discover it. Scouting costs two food in normal play and is free in testing. Select a discovered region and choose **Inspect** to open its existing Frontier controls. Eligible land supports a town for 40 wood and 20 stone. Select a town and choose **Manage** for local production, stock transfers and roads. Keyboard users can use **Kingdom → Frontier** for the same actions.
 
-The banner color outlines capital and town regions. Dashed gold lines show which towns trade with the capital. Fog hides undiscovered terrain. Older worlds without generated biomes retain generic land. The strategic view does not invent AI borders or army positions. Frontier towns still use their existing local management panel. Only the capital has a construction grid.
+The banner color outlines capital and town regions. Dashed gold lines show which towns trade with the capital. Fog hides undiscovered terrain. Older worlds without generated biomes retain generic land. The strategic view does not invent AI borders or army positions.
 
 The original terrain stamps in world-view.js are drawn locally. Run `python tests/strategic.py` to check map input, camera isolation, spending, construction previews and save continuity.
 
@@ -130,3 +130,17 @@ Run `python tests/districts.py` for the boundary, recovery, raid and constructio
 The city keeps tile controls and the minimap in place as construction advances. Only changes to scaffold stages and finished buildings require new artwork. Expanded capitals draw terrain and buildings within the camera bounds plus one tile on each side. Unexpanded cities retain their original artwork behavior. The tile grid remains available for focus, previews, pointer gestures and worker coordinates.
 
 Run `python tests/rendering.py` to check focus, live counters, building completion outside the viewport, and previews during camera movement. Run `PYTHONPATH=tests python benchmarks/construction.py` from the repository root to time three 20-tick construction runs on a 240-tile capital. The output shows elapsed milliseconds, retained tile and minimap nodes, population, tile count and remaining sites. This synchronous test forces layout at each tick and does not measure display FPS.
+
+### Frontier construction
+
+Select a founded town in **World** and tap **Visit**, or use **Kingdom → Frontier → Visit town**. Choose a building, tap an empty plot and confirm. Cancel clears the preview. Back discards the plan and returns to the same map or panel. Remove requires confirmation and gives no refund. Pause and speed apply to the whole world.
+
+| Building | Cost from town stores | Daily production |
+| --- | --- | --- |
+| Farm | 6 wood | 3 food |
+| Lumbermill | 4 wood and 6 stone | 2 wood |
+| Quarry | 8 wood | 1 stone |
+
+Send materials through **Manage**. Local stock remains finite in development mode, as with the existing quick farm action. Each region ID owns one optional version 1 layout with 25 plots and a protected central Hall. First construction creates the layout. Older and quick-built farms stay off the board. The farm count includes placed farms, so the daily update counts each farm once. Towns share the capital clock and render only when visited.
+
+Run `python tests/towns.py` from the repository root with Playwright and Chromium installed. This first board covers local production. Town roads still represent trade links. Local streets, workforce assignments and garrisons remain future work.
