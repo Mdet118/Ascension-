@@ -27,8 +27,8 @@ function foundKingdom(initial){
   enterWorld(world,initial,$('startGuide').checked);
 }
 
-function enterWorld(next,initial,guide=false){
-  if(!replaceSettlement(next,initial))return false;
+function enterWorld(next,initial,guide=false,sourceRaw=null){
+  if(!replaceSettlement(next,initial,sourceRaw))return false;
   if(initial){
     $('newHint').before($('worldFields'));
     $('titleScreen').close();
@@ -65,8 +65,8 @@ function titleLoads(){
   for(const [key,label] of choices){
     const option=button(list,label,()=>{
       try{
-        const next=decodeSave(localStorage.getItem(key));
-        if(!enterWorld(next,true))throw Error();
+        const raw=localStorage.getItem(key),next=decodeSave(raw);
+        if(!enterWorld(next,true,false,raw))throw Error();
         if(key!==autoKey&&key!==recoveryKey)$('slot').value=key;
         else confirmManualSave=true;
         archiveInfo();
