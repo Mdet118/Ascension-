@@ -44,12 +44,12 @@ body.map-first{overflow:hidden;overscroll-behavior:none;margin:0}
 .map-first #mapbar #journalButton,.map-first #mapbar #fieldGuideButton,
 .map-first #mapbar #finishBuild,.map-first #classicLayout{display:block}
 .map-first #navigator{top:56px;left:6px}
-.map-first #status,.map-first #proposal,.map-first #sitePlan,.map-first #raidView{
+.map-first #status,.map-first #proposal,.map-first #sitePlan,.map-first #raidBar{
   position:absolute;z-index:21;bottom:calc(var(--bottom) + var(--nav) + 5px);
   left:calc(var(--left) + 6px);width:min(540px,100% - var(--left) - var(--right) - 12px);
   border-radius:9px;margin:0;background:#13261ff2;color:#fff3d3}
 .map-first #status{font-size:12px;padding:6px;pointer-events:none;max-height:3.5em;overflow:hidden;z-index:12}
-.map-first #raidView{background:#55282bed;z-index:15}
+.map-first #raidBar{background:#55282bed;z-index:15}
 .map-first #proposal,.map-first #sitePlan{display:flex;align-items:center;gap:3px;padding:5px;font-size:12px}
 .map-first #estimate,.map-first #siteText{flex:1}
 .map-first #proposal button,.map-first #sitePlan button{padding:5px;min-height:44px;margin:0}
@@ -104,7 +104,7 @@ html:has(body.map-first){overflow:hidden;overscroll-behavior:none}
 #regionSummary{flex:1;overflow-wrap:anywhere}
 #regionAction{min-width:64px;min-height:44px;margin:0;touch-action:manipulation}
 body:not(.world-view) .worldControl,.world-view #mapbar button:not(#viewSwitch,.worldControl),
-.world-view #proposal,.world-view #sitePlan,.world-view #raidView,.world-view #status{display:none!important}
+.world-view #proposal,.world-view #sitePlan,.world-view #raidBar,.world-view #status{display:none!important}
 .world-view #mapbar #viewSwitch{background:#80572d}
 .world-view #mapbar .worldControl{font-size:16px}
 .world-view #viewport{visibility:hidden}
@@ -132,3 +132,55 @@ body:not(.world-view) .worldControl,.world-view #mapbar button:not(#viewSwitch,.
     max-width:calc((100dvh - var(--top) - var(--bottom) - var(--hud) - var(--nav) - var(--bar-height,44px) - 30px) * 12 / var(--city-rows,12));
   }
 }
+
+#raidBar{display:flex;align-items:stretch;gap:4px}
+#raidBar #raidView{flex:1;min-width:0;margin:0;padding:4px;font-size:12px}
+#raidOrder{min-height:44px;padding:2px;background:#22392e;color:#ffedbd;
+  font:600 13px system-ui;border:1px solid #b69a61;border-radius:8px}
+#armyMenu{position:fixed;margin:0;width:min(296px,100vw - 12px);max-width:100%;max-height:calc(100dvh - 12px);
+  padding:10px;border:1px solid #d9ae68;border-radius:12px;background:#132b24;color:#ffeac0;text-align:center}
+#armyMenu::backdrop{background:#04191266}
+#armyHint{white-space:pre-line;font:13px/16px system-ui;margin:5px 0}
+#armyActions{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#armyMenu button{min-height:44px;margin:0;font-size:14px;touch-action:manipulation}
+#armyMenu button[aria-pressed=true]{outline:2px solid #eac171;outline-offset:-3px}
+#dismissOrders{position:absolute;bottom:10px;right:10px;width:calc(50% - 12px)}
+#fightBand{margin:0;min-height:44px;background:#772e38;color:#ffefcd;font-size:12px;padding:4px}
+/* One shared board for the selected frontier town. */
+#visitTown{min-height:44px;margin:0}
+body:has(#townBoard[open]){overflow:hidden}
+#townBoard{--town-height:calc(100dvh - var(--top,0px) - var(--bottom,0px));
+  inset:var(--top,0px) var(--right,0px) var(--bottom,0px) var(--left,0px);
+  box-sizing:border-box;width:min(440px,100%);max-width:100%;max-height:var(--town-height);
+  padding:8px;background:#11251f;color:#ffedca;border:1px solid #bf995d;border-radius:12px}
+#townBoard::backdrop{background:#06120ecc}
+#townContents{display:grid;gap:5px;text-align:center}
+#townHeader,#townClock,#townTools,#townActions{display:flex;align-items:center;gap:3px}
+#townHeader{justify-content:space-between;font-size:14px}
+#townStock,#townMessage{font:13px/16px system-ui;white-space:pre-line;min-height:32px}
+#townBoard button{margin:0;min-height:44px;font-size:12px;padding:4px;min-width:44px;touch-action:manipulation}
+#townActions button,#townTools button{flex:auto}
+#townBoard button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #ffda77}
+#townPlots{display:grid;grid-template:repeat(5,1fr)/repeat(5,1fr);gap:2px;justify-self:center;
+  width:min(100%,max(205px,calc(var(--town-height) - 258px)),350px);aspect-ratio:1}
+#townPlots button{min-width:0;min-height:0;background:#668b48;padding:2px;position:relative}
+#townPlots button:nth-child(even){background:#587d40}
+#townPlots svg{position:absolute;inset:6%;width:88%;height:88%}
+#townPlots .preview svg{opacity:.6}
+#townPlots button.blocked{box-shadow:inset 0 0 0 3px salmon}
+@media(min-width:540px) and (max-height:540px){
+  #townBoard{width:min(760px,100% - env(safe-area-inset-left) - env(safe-area-inset-right))}
+  #townContents{grid-template-columns:min(40vw,var(--town-height) - 36px) minmax(0,1fr);align-items:center}
+  #townPlots{grid-area:1/1/6/2;width:100%}
+}
+#map .tile.grass{background:none}
+#map .tile:before{display:none}
+#map .tile:hover:not(:focus-visible){outline:none}
+#townPlots{gap:0;background:radial-gradient(ellipse at 25% 20%,#819954,transparent 64%),#507442;border-radius:18px}
+#townPlots button:nth-child(n){background:none;border:none;box-shadow:none;border-radius:0}
+#townPlots button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#townPlots button.blocked[aria-pressed=true]{box-shadow:inset 0 0 0 3px salmon}
+#march,#claimHub{margin:0;min-height:44px;font-size:12px;padding:4px}
+#worldInfo{flex-wrap:wrap}
+#regionSummary{min-width:72px}
+#townBoard #townTools button{padding:2px;font-size:11px;min-width:0}

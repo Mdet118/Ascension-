@@ -67,16 +67,21 @@ function updateWorldView(force=false){
   }else{
     const place=id===capital?(s.kingdom?.name||'Capital')+' · '+s.pop+' people':
       town?'Town '+id+' · '+town.pop+' people'+(town.road?' · Trade road':''):
-      world()[id%world().length].name;
+      territory(id)?.name||'Region '+id;
     label=place+' · '+(s.generation?.cells[id]||'Region '+id);
     if(count===1)label+=' · Tap ? to scout';
   }
+  if(v.scale<=36&&v.pending===null&&!town&&id!==capital)label=s.generation?.cells[id]||'Region '+id;
+  label+=worldOrders(id);
+  const bandLabel=banditInfo(id);
+  if(bandLabel)label=bandLabel;
   const summary=$('regionSummary'),action=$('regionAction');
   if(summary.textContent!==label)summary.textContent=label;
+  $('visitTown').hidden=!town||v.pending!==null;
   const text=v.pending!==null?'Scout':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null&&!TEST_UNLIMITED&&s.r.food<2;
-  const signature=[id,count,towns.length,towns.filter(t=>t.road).length].join('/');
+  const signature=[id,count,s.realm?.army,f?.armyAt,f?.goal,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);
@@ -179,6 +184,18 @@ function paintWorld(){
       }
       ctx.lineWidth=1;ctx.strokeStyle='#0a1f2466';
       ctx.strokeRect(cx-k/2,cy-k/2,k,k);
+      if(seen){
+        const owner=territory(id);
+        if(k<=36&&owner){
+          ctx.fillStyle=owner.color;ctx.globalAlpha=.72;
+          ctx.fillRect(cx-k/2,cy-k/2,k,k);ctx.globalAlpha=1;
+        }
+        const vein=s.generation?.deposits[id];
+        if(vein?.remaining&&!owned){
+          ctx.fillStyle=vein.kind==='gold'?'#ffe073':'#eef5ff';
+          ctx.fillText(s.frontier?.hubs?.includes(id)?'⚒':'◆',cx,cy);
+        }
+      }
       if(owned||selected===id)markers.push(id);
     }
   }
@@ -188,6 +205,16 @@ function paintWorld(){
     ctx.lineTo(centerX(t.id),centerY(t.id));ctx.stroke();
   }
   ctx.setLineDash([]);
+  if(s.realm?.army){
+    const at=s.frontier?.armyAt??capital;
+    ctx.save();ctx.translate(centerX(at)-k*.26,centerY(at)-k*.25);
+    ctx.fillStyle='#122523';ctx.strokeStyle='#ffedb3';ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(0,0,k*.22,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ffe3a4';ctx.font='bold '+Math.max(10,k*.32)+'px system-ui';
+    ctx.fillText('⚑',0,0);ctx.restore();
+  }
+  const band=s.frontier?.band;
+  if(band&&v.known.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
   for(const id of markers){
     const cx=centerX(id),cy=centerY(id);
     if(id===capital||v.towns.has(id)){
@@ -211,12 +238,14 @@ function setupWorldView(){
   bar.prepend(toggle);
   $('gameframe').insertAdjacentHTML('beforeend',
     '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. Select a question mark to scout. Keyboard controls are in Kingdom, Frontier."></canvas>'+
-    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="regionAction"></button></div></section>');
+    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Move</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
+  $('march').onclick=()=>orderMarch(s.frontier?.position??capitalIndex());
+  $('claimHub').onclick=()=>placeHub(s.frontier?.position);
   const canvas=$('strategicMap'),points=new Map();
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
   function cameraAt(x,y,scale){
     v.x=clamp(x,.5,worldWidth()-.5);v.y=clamp(y,.5,worldWidth()-.5);
-    v.scale=scale;requestWorldPaint();
+    v.scale=scale;updateWorldView();requestWorldPaint();
   }
   const zoom=amount=>cameraAt(v.x,v.y,clamp(v.scale*amount,18,108));
   for(const [name,fn] of [['+',()=>zoom(1.25)],['−',()=>zoom(.8)],['Capital',()=>{
@@ -245,6 +274,8 @@ function setupWorldView(){
     const id=row*n+col;
     if(v.known.has(id)){
       v.pending=null;
+      if(id===capitalIndex()){setWorldView(false);return}
+      if(v.towns.has(id)){visitRegion(id);openTown(id);return}
       if(id===(s.frontier?.position??capitalIndex()))updateWorldView();
       else visitRegion(id);
     }else if(regionReachable(id,v.known,n)){
@@ -267,27 +298,37 @@ function setupWorldView(){
     const p=measure();
     anchor={...p,scale:v.scale,wx:v.x+p.x/v.scale,wy:v.y+p.y/v.scale};
   }
-  v.cancel=()=>points.clear();
+  let hold;
+  $('fightBand').onclick=()=>engageBandits(s.frontier?.position);
+  v.cancel=()=>{clearTimeout(hold);points.clear()};
+  canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
     if(e.button!==0||points.size>=2)return;
     if(mapFirst()&&activePanel){closePanel();return}
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     canvas.setPointerCapture(e.pointerId);
+    clearTimeout(hold);
     moved=points.size>1;start();
+    if(!moved)hold=setTimeout(()=>{
+      const n=worldWidth(),x=Math.floor(anchor.wx),y=Math.floor(anchor.wy);
+      if(x<0||x>=n||y<0||y>=n||s.frontier?.band?.id!==y*n+x)return;
+      moved=true;
+      pick(anchor.x,anchor.y);
+    },500);
   };
   canvas.onpointermove=e=>{
     if(!points.has(e.pointerId))return;
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const p=measure();
     if(!moved&&Math.hypot(p.x-anchor.x,p.y-anchor.y)<8)return;
-    moved=true;
+    clearTimeout(hold);moved=true;
     const k=clamp(anchor.scale*p.span/anchor.span,18,108);
     cameraAt(anchor.wx-p.x/k,anchor.wy-p.y/k,k);
   };
   function end(e){
     if(!points.has(e.pointerId))return;
     if(e.type==='pointerup')canvas.onpointermove(e);
-    points.delete(e.pointerId);
+    clearTimeout(hold);points.delete(e.pointerId);
     if(points.size){moved=true;start()}
     else if(!moved&&e.type==='pointerup')pick(anchor.x,anchor.y);
   }

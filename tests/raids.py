@@ -56,4 +56,41 @@ with sync_playwright() as w:
         assert not p.is_visible('#raidView')
         assert not errors,errors
         print('raids pass, touch =',mobile)
+
+        # Standing orders update both controls immediately but move on ticks only.
+        ev("""setSpeed(0);setLayout(true);s.tick=5;
+          realm().battle={at:0,home:42,round:0,hp:99999};stats()""")
+        p.set_viewport_size(dict(width=320,height=568))
+        order=p.locator('#raidOrder')
+        assert order.is_visible()
+        order.select_option('Defend Hall')
+        assert ev("realm().battle.home===42 && !speed && $('muster').lastChild.textContent.includes('Defend Hall')")
+        ev('step()')
+        assert ev('realm().battle.home===66'),ev('realm().battle')
+        order.select_option('Hold')
+        ev('step()')
+        assert ev('realm().battle.home===66')
+        ev("$('muster').lastChild.click()")
+        assert order.input_value()=='Defend Hall'
+        ev('step()')
+        assert ev('realm().battle.home===78')
+        assert 'At Hall' in p.inner_text('#raidReport')
+        p.set_viewport_size(dict(width=568,height=320))
+        p.wait_for_timeout(120)
+        assert ev("""()=>{const r=$('raidOrder').getBoundingClientRect();
+          return r.height>=44 && r.right<=innerWidth && r.bottom<=innerHeight &&
+          document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===$('raidOrder')}""")
+        ev("writeSave('ascension-v01');readSave('ascension-v01')")
+        assert ev("realm().battle.home===78 && realm().order==='Defend Hall' && !speed")
+        order.select_option('Intercept')
+        ev('step()')
+        assert ev('realm().battle.home!==78')
+        ev("""realm().battle.home=42;neighbors(42).forEach(i=>s.tiles[i].building='Wall')""")
+        order.select_option('Defend Hall')
+        ev('step()')
+        assert ev('realm().battle.home===42')
+        ev('realm().battle.hp=1;step()')
+        assert not order.is_visible()
+        assert not errors,errors
+        print('orders pass',mobile)
         p.close()
