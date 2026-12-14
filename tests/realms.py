@@ -74,9 +74,9 @@ with sync_playwright() as w:
     y=start['y']+start['height']/2
     x=start['x']+start['width']/2
     dest=end['x']+end['width']/2
-    ev("Object.assign(s.tiles[10],{building:'House',remaining:1})")
+    ev("Object.assign(s.tiles[10],{building:'House',remaining:1});draw()")
     def construction_tick():
-     assert ev("()=>{const old=document.getElementById('map').firstChild;step();return !old.isConnected && s.tiles[10].remaining===0}")
+     assert ev("()=>{const old=document.getElementById('map').firstChild;step();if(!old.isConnected)return false;draw();return !old.isConnected && s.tiles[10].remaining===0}")
     if mobile:
      touch('Start',x);construction_tick();touch('Move',dest);touch('End')
     else:
