@@ -467,9 +467,11 @@ function economy(){
     const [b,r,y]=production.find(x=>x[0]===p.post);
     net[r]+=y*(1+Math.min(.5,(p.skills[b]||0)/480))*techBoost(researchProduction[b]);
   }
-  for(const t of s.tiles)if(tier(t)>1&&!t.remaining){
-    const role=production.find(x=>x[0]===t.building);
-    if(role&&s.people.some(p=>p.post===t.building&&!p.service&&p.job!=='Builder'))net[role[1]]+=role[2]*.25*(tier(t)-1)*techBoost(researchProduction[t.building]);
+  // Each occupied job can benefit from one completed upgraded site.
+  for(const [b,r,y] of production){
+    const employed=s.people.filter(p=>p.post===b&&!p.service&&p.job!=='Builder'&&p.job!=='Gatherer').length;
+    const tiers=s.tiles.filter(t=>t.building===b&&!t.remaining).map(tier).sort((a,b)=>b-a);
+    net[r]+=tiers.slice(0,employed).reduce((bonus,l)=>bonus+y*.25*(l-1),0)*techBoost(researchProduction[b]);
   }
   net.wood+=workers*.4;net.stone+=workers*.2;net.food+=workers*.5;
   return {net,workers,consumption,used:s.pop-workers};
@@ -650,7 +652,7 @@ function workerRoute(start,end){
 function renderCrew(){
   const map=$('map'),layer=$('crew'),sites=constructionSites();
   const staff=s.people.filter(p=>!p.service);
-  const key=JSON.stringify([quietMotion.matches,sites,staff.slice(0,Math.max(16,sites.length)).map(p=>[p.id,p.job,p.post])]);
+  const key=JSON.stringify([quietMotion.matches,sites,staff.slice(0,Math.max(16,sites.length)).map(p=>[p.id,p.job,p.post]),reserveUnits().Guard,fieldArmies().map(a=>[a.id,a.units.Guard,canManageArmy(a)])]);
   const builders=staff.filter(p=>p.job==='Builder');
   sites.forEach((i,k)=>{
     const tile=map.children[i],p=builders[k],t=s.tiles[i];
@@ -699,6 +701,14 @@ function renderCrew(){
       figure.querySelector('.tool').animate([{transform:'rotate(-15deg)'},{transform:'rotate(30deg)'}],
         {duration:720,iterations:Infinity,direction:'alternate',delay:-(p.id%5)*110});
     }
+  }
+  const localGuards=Math.max(0,(reserveUnits().Guard||0)+fieldArmies().filter(a=>canManageArmy(a)).reduce((n,a)=>n+a.units.Guard,0));
+  const walkway=s.tiles.map((t,i)=>!t.remaining&&['Wall','Gate','Watchtower'].includes(t.building)?i:-1).filter(i=>i>=0);
+  const wallSet=new Set(walkway),pairs=walkway.flatMap(i=>neighbors(i).filter(j=>j>i&&wallSet.has(j)).map(j=>[i,j]));
+  for(let n=0;n<Math.min(4,localGuards,pairs.length);n++){
+    const [a,b]=pairs[Math.floor(n*pairs.length/Math.min(4,localGuards,pairs.length))];
+    const fig=citizenFigure(false,n,'Guard');fig.className='wall-patrol';fig.style.transform=crewPosition(a);layer.append(fig);
+    if(!quietMotion.matches)fig.animate([{transform:crewPosition(a)},{transform:crewPosition(b)}],{duration:2600,iterations:Infinity,direction:'alternate',delay:-n*400});
   }
   crewSpeed();
 }
@@ -1312,7 +1322,11 @@ function draw(){
   stats();miniDraw();
   if(plan.length)preview();
 }
-function buildingUpgradeCost(t){return t&&!t.remaining&&upgradeable.has(t.building)&&tier(t)<3?{wood:10*tier(t),stone:5*tier(t)}:null}
+function buildingUpgradeCost(t){
+  if(!t||t.remaining||!upgradeable.has(t.building)||tier(t)>=3)return null;
+  const base=defs[t.building]?.cost||{},factor=tier(t)===1?.5:1.25;
+  return {wood:Math.max(10,Math.ceil((base.wood||0)*factor)),stone:Math.max(5,Math.ceil((base.stone||0)*factor))};
+}
 function upgradeFromOverview(i,world,building){
  if(s!==world||s.tiles[i]?.building!==building)return;
  const t=s.tiles[i],cost=buildingUpgradeCost(t);
@@ -1456,7 +1470,8 @@ function battleTick(){
     }
     const result=b.done==='Breach'?q.last:
       b.done==='Retreat'?'Raiders retreated. Gained 20 XP.':'Raid repelled. Gained 20 XP.';
-    note('Raids','Raid '+q.raids+' · '+result);
+    const defenders=fieldArmies().filter(a=>forcePosition(a)===capitalIndex()&&forceSize(a)>0);
+    note('Raids','Raid '+q.raids+' · '+result+' · '+b.round+' rounds · '+Math.ceil(b.hp)+' enemy strength remaining · '+(b.done==='Breach'?'No commander victory.':defenders.length+' local commanders credited.')+' Capital raids do not currently inflict troop casualties.');
     q.ward=0;q.stance=0;
   }
 }
@@ -1493,6 +1508,16 @@ function setupRaid(){
   });
   quietMotion.addEventListener('change',()=>{$('battleoverlay').frame=null;battleRender()});
 }
+// Symbolic formation: at least one representative per active class, capped at nine.
+function raidFormation(units){
+  const positions={Guard:0,Archer:1,Cavalry:2,Mage:2};
+  const rows=[[],[],[]];
+  for(const type of classes){
+    const n=Math.min(3,Math.ceil(Math.sqrt(Math.max(0,units[type]||0))));
+    for(let i=0;i<n;i++)rows[positions[type]].push(type);
+  }
+  return rows.flatMap((row,y)=>row.slice(0,3).map((type,x)=>({type,dx:(x-(Math.min(3,row.length)-1)/2)*13,dy:y*13-13})));
+}
 function battleRender(){
   const el=$('battleoverlay'),q=realm(),b=q.battle,m=$('map'),bar=$('raidView');
   const orders=$('raidOrder'),order=q.order||'Intercept';
@@ -1507,7 +1532,7 @@ function battleRender(){
   el.style.cssText='transform-origin:0 0;width:'+m.offsetWidth+'px;height:'+m.offsetHeight+'px;transform:'+m.style.transform;
   const u=troops(),active=classes.filter(k=>u[k]);
   const tower=s.tiles.findIndex(t=>t.building==='Watchtower'&&!t.remaining);
-  const signature=active.join(',')+'/'+tower+'/'+order+'/'+q.destination+'/'+q.army;
+  const signature=active.map(k=>k+u[k]).join(',')+'/'+tower+'/'+order+'/'+q.destination+'/'+q.army;
   if(el.frame===b&&el.round===b.round&&el.force===signature)return;
   el.frame=b;el.round=b.round;el.force=signature;
   bar.hidden=false;
@@ -1540,12 +1565,9 @@ function battleRender(){
     }
     return '<path class="missile '+kind+'" d="'+start+command+end+'" stroke="'+color+'" fill="none" stroke-linecap="round" stroke-dasharray="6 10" stroke-width="3"/>';
   }
-  const size=active.length===1?34:23;
-  const squad=active.map((k,j)=>{
-    const dx=active.length===1?0:(j%2*22-11);
-    const dy=active.length<=2?0:Math.floor(j/2)*21-10;
-    return unit(k,'ally',b.home,dx-(same?11:0),dy,size);
-  }).join('');
+  const formation=raidFormation(u);
+  const squad=formation.map(({type,dx,dy})=>unit(type,type==='Cavalry'?'ally cavalry':'ally',b.home,dx-(same?12:0),dy,formation.length===1?32:19)).join('');
+  const foes=Array.from({length:Math.max(1,Math.min(5,Math.ceil(b.hp/8)))},(_,j)=>unit('Raider','foe',b.at,(same?17:0)+(j%2)*12-6,Math.floor(j/2)*13-10,23)).join('');
   const label=b.done==='Retreat'?'↩':b.done==='Fallen'?'✦':b.hit?'−'+b.hit:'';
   el.innerHTML='<svg viewBox="0 0 600 '+cityRows()*50+'" width="100%" height="100%">'+
     (b.hit&&u.Archer?shot(b.home,'#ffd688','volley'):'')+
@@ -1553,7 +1575,7 @@ function battleRender(){
     (b.hit&&u.Mage?shot(b.home,'#d8a7ff','spell'):'')+
     (order==='Move'?'<circle cx="'+x(q.destination)+'" cy="'+y(q.destination)+'" r="19" fill="none" stroke="#ffe087" stroke-width="3" stroke-dasharray="6 3"/>':'')+
     (canSurround(q,b)?'<circle cx="'+x(b.at)+'" cy="'+y(b.at)+'" r="23" fill="none" stroke="#65efda" stroke-width="3" stroke-dasharray="9 4"/>':'')+
-    squad+unit('Raider','foe',b.at,same?15:0,0,same?26:38)+
+    squad+foes+
     (label?'<text class="effect" text-anchor="middle" x="'+x(b.at)+'" y="'+(y(b.at)+(b.at<12?32:-18))+'" fill="#ffedb6" stroke="#302124" paint-order="stroke" stroke-width="4" font-size="20" font-weight="bold">'+label+'</text>':'')+
     '</svg>';
   if(!b.round||quietMotion.matches)return;
@@ -1568,12 +1590,14 @@ function battleRender(){
     const dx=x(j)-x(i),dy=y(j)-y(i),sign=name==='ally'?1:-1;
     const lungeX=melee?sign*(same?6:(x(b.at)-x(b.home))*.18):0;
     const lungeY=melee?sign*(y(b.at)-y(b.home))*.18:0;
-    for(const actor of el.querySelectorAll('.'+name))animate(actor,[
+    for(const actor of el.querySelectorAll('.'+name)){
+      const charge=actor.classList.contains('cavalry')?1.7:1;
+      animate(actor,[
       {transform:'translate('+dx+'px,'+dy+'px)'},
       {transform:'translate(0,0)',offset:.6},
-      {transform:'translate('+lungeX+'px,'+lungeY+'px)',offset:.8},
+      {transform:'translate('+lungeX*charge+'px,'+lungeY*charge+'px)',offset:.8},
       {transform:'translate(0,0)',opacity:name==='foe'&&b.done==='Fallen'?.25:1}
-    ]);
+    ]);}
   }
   for(const path of el.querySelectorAll('.missile')){
     const len=path.getTotalLength();
@@ -2095,7 +2119,7 @@ else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18*techBoost('Commerce');q.last='Trade convoy sold supplies.'}}
 </script>
-<link rel="stylesheet" href="./interface.css?v=art2">
+<link rel="stylesheet" href="./interface.css?v=living8">
 <dialog id="armyMenu" aria-labelledby="armyTitle">
 <strong id="armyTitle">Army orders</strong><div id="armyHint"></div>
 <div id="armyActions"></div><button id="dismissOrders">Cancel</button>
