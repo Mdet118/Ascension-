@@ -21,70 +21,110 @@ function adjacentRegions(id){
   if(id%n<n-1)out.push(id+1);
   return out;
 }
-// Army I retains the legacy frontier coordinates. Army II is an allocation
-// of the same roster, never an additional source of soldiers.
-function fieldArmies(){
-  const f=s.frontier;
-  return f?.second?[f,f.second]:[f];
+const armyLimit=3, commanderMax=10;
+const armyNames=['First Army','Second Army','Third Army'];
+function emptyArmyUnits(){return {Guard:0,Archer:0,Cavalry:0,Mage:0}}
+function commanderCapacity(a){return 10*a.level}
+function commanderVictory(a){
+ if(!a||forceSize(a)<=0)return;
+ a.victories++;const before=a.level;a.level=Math.min(commanderMax,a.level+1);
+ if(a.level>before)note('Raids',armyNames[a.id-1]+' commander reached level '+a.level+' · '+commanderCapacity(a)+' soldier capacity.')
 }
+function makeCommander(id,size=0,at=capitalIndex()){
+ return {id,level:Math.max(1,Math.ceil(size/10)),victories:0,units:emptyArmyUnits(),armyAt:at}
+}
+function ensureCommanders(){
+ const f=frontier();
+ if(Array.isArray(f.armies))return f.armies;
+ const roster={...troops()},total=s.realm.army,oldSecond=f.second;
+ f.armies=[];
+ // Old field formations retain their positions, their allocated soldiers and
+ // their route when possible. Extra legacy troops stay in capital reserves.
+ if(total>0){
+  const old=[{size:Math.max(0,total-(oldSecond?.size||0)),at:f.armyAt,goal:f.goal,travel:f.travel},...(oldSecond?[{size:oldSecond.size,at:oldSecond.armyAt,goal:oldSecond.goal,travel:oldSecond.travel}]:[])];
+  for(let k=0;k<old.length;k++){
+   const data=old[k],size=Math.min(100,data.size);if(!size)continue;
+   const a=makeCommander(k+1,size,data.at??capitalIndex());let left=size;
+   // Preserve the former cavalry-first split assignment.
+   const pool=k===0&&oldSecond?Object.fromEntries(Object.keys(roster).map(type=>[type,roster[type]])):roster;
+   if(k===0&&oldSecond){
+    let n=oldSecond.size;for(const type of ['Cavalry','Guard','Archer','Mage']){const reserved=Math.min(n,pool[type]);pool[type]-=reserved;n-=reserved}
+   }
+   for(const type of ['Cavalry','Guard','Archer','Mage']){const n=Math.min(left,pool[type]);a.units[type]=n;roster[type]-=n;left-=n}
+   if(data.goal!=null){a.goal=data.goal;if(data.travel!=null)a.travel=data.travel}
+   f.armies.push(a);
+  }
+  if(f.band?.round){const id=f.band.force===2?2:1;if(f.armies.some(a=>a.id===id))f.band.force=id;else{f.band.round=0;delete f.band.force}}
+ }
+ delete f.second;delete f.armyAt;delete f.goal;delete f.travel;
+ return f.armies
+}
+function fieldArmies(){return ensureCommanders()}
 function selectedArmy(){
-  return strategic.second&&s.frontier?.second||s.frontier;
+ const list=fieldArmies();return list.find(a=>a.id===strategic.armyId)||list[0]
 }
-function forceSize(force){
-  const detached=s.frontier?.second;
-  return detached&&force===detached?detached.size:(s.realm?.army||0)-(detached?.size||0);
-}
-function forcePosition(force){
-  return force?.armyAt??capitalIndex();
-}
-function engagedArmy(){
-  return s.frontier?.band?.force===2?s.frontier.second:s.frontier;
-}
-function stationed(id){
-  return fieldArmies().reduce((sum,a)=>sum+(forcePosition(a)===id?forceSize(a):0),0);
+function forceSize(force){return force?Object.values(force.units||{}).reduce((n,x)=>n+x,0):0}
+function forcePosition(force){return force?.armyAt??capitalIndex()}
+function engagedArmy(){const f=s.frontier;return fieldArmies().find(a=>a.id===(f?.band?.force||1))}
+function stationed(id){return fieldArmies().reduce((sum,a)=>sum+(forcePosition(a)===id?forceSize(a):0),0)}
+function reserveUnits(){
+ const r={...troops()};for(const a of fieldArmies())for(const k of classes)r[k]-=a.units[k];return r
 }
 function reconcileForces(){
-  const f=s.frontier;
-  if(!f)return;
-  if(!s.realm.army){
-    delete f.armyAt;clearMarch(f);
-    if(f.band){f.band.round=0;delete f.band.force}
-  }
-  if(!f.second)return;
-  if(s.realm.army>=2){
-    f.second.size=Math.min(f.second.size,s.realm.army-1);
-    return;
-  }
-  if(f.band?.force===2){f.band.round=0;delete f.band.force}
-  delete f.second;
-  strategic.second=false;
+ const list=fieldArmies(),pool={...troops()};
+ for(const a of list){
+  for(const k of classes){a.units[k]=Math.min(a.units[k],Math.max(0,pool[k]));pool[k]-=a.units[k]}
+  if(!forceSize(a)){clearMarch(a);a.armyAt=capitalIndex();if(s.frontier?.band?.force===a.id){s.frontier.band.round=0;delete s.frontier.band.force}}
+ }
 }
-function canReorganize(){
-  const f=s.frontier;
-  return s.realm?.army>=2&&!marchBusy()&&!f?.band?.round&&f?.goal==null&&
-    (!f?.second||(f.second.goal==null&&forcePosition(f)===forcePosition(f.second)));
+function canManageArmy(a){return !!a&&fieldArmies().includes(a)&&forcePosition(a)===capitalIndex()&&a.goal==null&&!(s.frontier?.band?.round&&engagedArmy()===a)}
+function createCommander(){
+ const list=fieldArmies();if(list.length>=armyLimit)return false;
+ const id=[1,2,3].find(n=>!list.some(a=>a.id===n));list.push(makeCommander(id));strategic.armyId=id;return true
 }
-function reorganize(){
-  if(!canReorganize())return;
-  const f=frontier();
-  if(f.second)delete f.second;
-  else f.second={size:Math.floor(s.realm.army/2),armyAt:forcePosition(f)};
-  strategic.second=!!f.second;
-  updateWorldView(true);
+function assignReserve(a,type,n){
+ if(!canManageArmy(a)||!classes.includes(type)||!Number.isInteger(n)||n<=0||n>reserveUnits()[type]||forceSize(a)+n>commanderCapacity(a))return false;
+ a.units[type]+=n;return true
+}
+function releaseReserve(a,type,n){
+ if(!canManageArmy(a)||!classes.includes(type)||!Number.isInteger(n)||n<=0||n>a.units[type])return false;
+ a.units[type]-=n;return true
+}
+function selectNextArmy(){
+ const list=fieldArmies();if(list.length){const at=list.indexOf(selectedArmy());strategic.armyId=list[(at+1)%list.length].id}updateWorldView(true)
 }
 function armyControls(){
-  const split=$('splitArmy'),select=$('selectArmy'),second=s.frontier?.second;
-  split.hidden=!(s.realm?.army>=2);
-  split.disabled=!canReorganize();
-  const action=second?'Reunite':'Split army';
-  if(split.textContent!==action)split.textContent=action;
-  select.hidden=!second;
-  if(second){
-    const a=selectedArmy();
-    const label=(a===second?'II':'I')+' · '+forceSize(a)+' ⇄';
-    if(select.textContent!==label)select.textContent=label;
-    select.setAttribute('aria-label','Army '+(a===second?'II':'I')+', '+forceSize(a)+' troops. Switch armies');
+ const manage=$('splitArmy'),select=$('selectArmy'),list=fieldArmies(),a=selectedArmy();
+ manage.hidden=false;manage.disabled=false;manage.textContent='Armies '+list.length+'/'+armyLimit;
+ select.hidden=!a;
+ if(a){const label=armyNames[a.id-1]+' · Lv '+a.level+' · '+forceSize(a)+'/'+commanderCapacity(a)+' ⇄';if(select.textContent!==label)select.textContent=label;select.setAttribute('aria-label',label+' Switch armies');}
+}
+function reorganize(){showArmyManagement()}
+function showArmyManagement(){
+ const list=fieldArmies(),world=s;
+ let dialog=$('commanderDialog');
+ if(!dialog){dialog=document.createElement('dialog');dialog.id='commanderDialog';dialog.setAttribute('aria-label','Army commanders');dialog.style.cssText='width:min(92vw,460px);max-height:85vh;overflow:auto;background:#20352b;color:#f3e6c9;border:1px solid #89906b;border-radius:12px;padding:14px';document.body.append(dialog)}
+ dialog.replaceChildren();
+ const title=document.createElement('h2');title.textContent='Town Hall · Armies '+list.length+'/'+armyLimit;dialog.append(title);
+ const reserves=document.createElement('p');reserves.textContent='Capital reserves · '+Object.entries(reserveUnits()).map(([k,n])=>k+' '+n).join(' · ')+'. Each victory raises commander level by one (max 10).';dialog.append(reserves);
+ const add=(root,label,fn,disabled=false)=>{const b=button(root,label,()=>{if(s!==world){dialog.close();return}fn()});b.disabled=disabled;return b};
+ add(dialog,'Create army · Level 1 / 10 soldiers',()=>{if(createCommander()){stats();showArmyManagement()}},list.length>=armyLimit);
+ for(const a of list){
+  const row=document.createElement('section');row.style.cssText='border-top:1px solid #76846b;padding:10px 0';dialog.append(row);
+  const h=document.createElement('strong');h.textContent=armyNames[a.id-1]+' · Commander Lv '+a.level+' · '+forceSize(a)+'/'+commanderCapacity(a)+' soldiers';row.append(h);
+  const p=document.createElement('p');p.textContent=a.victories+' victories · '+(forcePosition(a)===capitalIndex()?'Capital':'Region '+forcePosition(a))+(a.goal!=null?' · Marching':'')+' · '+Object.entries(a.units).map(([k,n])=>k+' '+n).join(' · ');row.append(p);
+  add(row,'Select on World map',()=>{strategic.armyId=a.id;dialog.close();setWorldView(true);updateWorldView(true)},!forceSize(a));
+  if(!canManageArmy(a)){row.append('Return to the Town Hall to change this roster.');continue}
+  for(const type of classes){
+   const line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px';line.append(type+' ');
+   const room=commanderCapacity(a)-forceSize(a),available=reserveUnits()[type],n=Math.min(10,room,available),recruit=Math.min(10,room);
+   add(line,'Assign '+(n||1),()=>{if(assignReserve(a,type,n)){stats();showArmyManagement()}},!n);
+   add(line,'Recruit 1',()=>{enlist(type,1,null,a);showArmyManagement()},!room);
+   if(TEST_RECRUIT&&recruit>1)add(line,'Recruit '+recruit,()=>{enlist(type,recruit,null,a);showArmyManagement()});
+   add(line,'−1',()=>{if(releaseReserve(a,type,1)){stats();showArmyManagement()}},!a.units[type]);row.append(line)
   }
+ }
+ add(dialog,'Close',()=>dialog.close());if(!dialog.open)dialog.showModal()
 }
 function marchPath(goal,force=selectedArmy()){
   const start=forcePosition(force),land=new Set(s.frontier?.known||[]);
@@ -104,17 +144,7 @@ function marchPath(goal,force=selectedArmy()){
 }
 
 const travelHours={infantry:2,cavalry:1,scout:.5};
-function armyComposition(force){
-  const roster=troops(),detached=s.frontier?.second;
-  const second={Guard:0,Archer:0,Cavalry:0,Mage:0};
-  let left=detached?.size||0;
-  // Legacy split forces contain headcounts only. Cavalry is allocated to II first.
-  for(const type of ['Cavalry','Guard','Archer','Mage']){
-    second[type]=Math.min(left,roster[type]||0);left-=second[type]
-  }
-  if(detached&&force===detached)return second;
-  return Object.fromEntries(Object.keys(second).map(type=>[type,Math.max(0,(roster[type]||0)-second[type])]))
-}
+function armyComposition(force){return force?.units||emptyArmyUnits()}
 function marchHours(force){
   const u=armyComposition(force);
   return u.Cavalry>0&&!u.Guard&&!u.Archer&&!u.Mage?travelHours.cavalry:travelHours.infantry
@@ -185,11 +215,11 @@ function scoutOrders(id){
 
 function marchBusy(){
   const q=s.realm;
-  return !q?.army||q.expedition||(q.battle&&!q.battle.done)||(s.frontier?.band?.round&&selectedArmy()===engagedArmy());
+  return !forceSize(selectedArmy())||q?.expedition||(q.battle&&!q.battle.done)||(s.frontier?.band?.round&&selectedArmy()===engagedArmy());
 }
 function orderMarch(id){
   if(marchBusy()||!marchPath(id))return;
-  const f=selectedArmy()||frontier();
+  const f=selectedArmy();if(!f)return;
   if(id===(f.armyAt??capitalIndex()))clearMarch(f);
   else if(f.goal!==id){f.goal=id;delete f.travel}
   updateWorldView(true);
@@ -199,7 +229,7 @@ function advanceArmy(){
   if(!f)return;
   const recall=!s.realm.army||s.realm.expedition||s.realm.battle&&!s.realm.battle.done;
   for(const army of fieldArmies()){
-    if(recall){clearMarch(army);delete army.armyAt;continue}
+    if(recall||!forceSize(army)){clearMarch(army);army.armyAt=capitalIndex();continue}
     if(army.goal==null){delete army.travel;continue}
     const path=marchPath(army.goal,army);
     if(!path?.length){clearMarch(army);continue}
@@ -253,7 +283,7 @@ function worldOrders(id){
   const info=[];
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
   if(visible&&vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
-  if(s.realm?.army){const u=armyComposition(army);info.push('Army '+forceSize(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
+  if(army){const u=armyComposition(army);info.push(armyNames[army.id-1]+' · Lv '+army.level+' · '+forceSize(army)+'/'+commanderCapacity(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
   if(army?.goal!=null)info.push('Marching · '+journeyLabel(marchETA(army.goal,army))+' remaining');
   return info.length?' · '+info.join(' · '):'';
 }
@@ -265,12 +295,25 @@ function validateMarch(v,check,region){
       check(String(Number(id))===id&&region(+id)&&Number.isInteger(ai)&&!!v.factions[ai]);
   }
   if(!f)return;
-  if(f.second!==undefined){
-    check(f.second&&Number.isSafeInteger(f.second.size)&&f.second.size>0&&f.second.size<v.realm?.army);
+  if(f.armies!==undefined){
+    check(Array.isArray(f.armies)&&f.armies.length<=3&&f.second===undefined&&f.goal===undefined&&f.armyAt===undefined&&f.travel===undefined);
+    const sum=emptyArmyUnits(),ids=new Set();
+    for(const a of f.armies){
+      check(a&&[1,2,3].includes(a.id)&&!ids.has(a.id)&&Number.isInteger(a.level)&&a.level>=1&&a.level<=10&&Number.isSafeInteger(a.victories)&&a.victories>=0&&a.units&&classes.every(k=>Number.isSafeInteger(a.units[k])&&a.units[k]>=0)&&Object.keys(a.units).length===4);
+      ids.add(a.id);check(forceSize(a)<=commanderCapacity(a));for(const k of classes)sum[k]+=a.units[k];
+    }
+    const roster=v.realm?.units||{Guard:v.realm?.army||0,Archer:0,Cavalry:0,Mage:0};
+    check(classes.every(k=>sum[k]<=roster[k])&&Object.values(sum).reduce((a,b)=>a+b,0)<=(v.realm?.army||0));
+    if(f.band?.force!==undefined)check(ids.has(f.band.force)&&f.band.round>0&&forceSize(f.armies.find(a=>a.id===f.band.force))>0);
+    if(f.band?.round)check(ids.has(f.band.force));
+  }else{
+    if(f.second!==undefined)check(f.second&&Number.isSafeInteger(f.second.size)&&f.second.size>0&&f.second.size<v.realm?.army);
+    if(f.band?.force!==undefined)check(f.band.force===2&&!!f.second&&f.band.round>0);
   }
-  if(f.band?.force!==undefined)check(f.band.force===2&&!!f.second&&f.band.round>0);
-  for(const id of [f.goal,f.armyAt,f.second?.goal,f.second?.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&!['Ocean','Lake'].includes(g?.cells[id]));
-  for(const a of [f,f.second])if(a?.travel!==undefined)check(a.goal!=null&&Number.isInteger(a.travel)&&a.travel>=0&&a.travel<4);
+  for(const a of f.armies||[f,f.second])if(a){
+    for(const id of [a.goal,a.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&!['Ocean','Lake'].includes(g?.cells[id]));
+    if(a.travel!==undefined)check(a.goal!=null&&Number.isInteger(a.travel)&&a.travel>=0&&a.travel<4);
+  }
   if(f.scouts!==undefined){check(Array.isArray(f.scouts)&&f.scouts.length<=12);
     for(const a of f.scouts)check(a&&region(a.at)&&region(a.goal)&&f.known.includes(a.at)&&!['Ocean','Lake'].includes(g?.cells[a.at])&&typeof a.returning==='boolean'&&[3,3.25,3.5].includes(a.radius));}
   if(f.hubs!==undefined){

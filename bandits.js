@@ -9,7 +9,7 @@ function banditLand(id){
 }
 function banditBlock(){
   const q=realm();
-  if(!q.army)return 'Recruit troops first';
+  if(!forceSize(selectedArmy()))return 'Create and staff an army at the Town Hall first';
   if(q.expedition||q.battle&&!q.battle.done)return 'Army busy';
   if(!marchPath(s.frontier.band.id))return 'No land route';
   if(!TEST_UNLIMITED&&s.r.food<3)return 'Need 3 food';
@@ -25,7 +25,7 @@ function engageBandits(id){
     note('Raids','Army withdrew from region '+id+'.');
   }else{
     if(banditBlock()||!spend({food:3}))return;
-    if(selectedArmy()===s.frontier.second)band.force=2;
+    band.force=selectedArmy().id;
     selectedArmy().goal=id;delete selectedArmy().travel;
     band.round=1;
     note('Raids','Engaged bandits in region '+id+'.');
@@ -48,7 +48,7 @@ function roamBandits(){
   if(!banditLand(b.id)){delete f.band;return}
   if(b.round){
     const q=realm(),force=engagedArmy();
-    if(!q.army||q.expedition||q.battle&&!q.battle.done){
+    if(!forceSize(force)||q.expedition||q.battle&&!q.battle.done){
       b.round=0;delete b.force;note('Raids','Bandit pursuit interrupted.');return;
     }
     if(force.armyAt!==b.id){
@@ -58,7 +58,7 @@ function roamBandits(){
     b.hp-=Math.min(8,forceSize(force)*2);
     if(b.hp<=0){
       delete f.band;
-      q.xp+=10;s.r.gold+=8;
+      q.xp+=10;s.r.gold+=8;commanderVictory(force);
       note('Raids','Bandits defeated in region '+b.id+'. Gained 8 gold and 10 XP.');
     }else if(b.round===3){
       b.round=0;delete b.force;note('Raids','Bandits escaped wounded in region '+b.id+'.');
@@ -72,6 +72,7 @@ function roamBandits(){
       const guards=town.layout?.plots.filter(k=>k==='Watchtower').length||0;
       const defense=town.pop+guards*5+stationed(town.id)*2;
       if(defense>=b.hp){
+        for(const a of fieldArmies())if(forcePosition(a)===town.id&&forceSize(a)>0)commanderVictory(a);
         note('Raids','Town '+town.id+' repelled the bandits. Defense '+defense+' against '+b.hp+'.');
         delete f.band;return;
       }
@@ -97,11 +98,10 @@ function banditInfo(id){
   return 'Bandits · '+b.hp+' HP'+(b.round?(engagedArmy().armyAt===id?' · Round '+b.round+'/3':' · Marching'):block?' · '+block:'');
 }
 function drawBand(ctx,x,y,k){
-  ctx.save();ctx.translate(x,y);ctx.scale(k/54,k/54);
-  ctx.beginPath();ctx.arc(0,0,19,0,2*Math.PI);
-  ctx.fillStyle='#842837';ctx.fill();ctx.strokeStyle='#ffbd86';ctx.lineWidth=2;ctx.stroke();
-  ctx.fillStyle='#281c29';
-  ctx.fill(new Path2D('M-14 10Q-12-15 0-15Q12-15 14 10L0 15Z'));
-  ctx.fillStyle='#ffde87';ctx.fill(new Path2D('M-9-4L-2-2L-3 1L-8 0ZM9-4L2-2L3 1L8 0Z'));
-  ctx.restore();
+ ctx.save();ctx.translate(x,y);const scale=Math.max(.58,k/48);ctx.scale(scale,scale);
+ ctx.shadowColor='#140d12';ctx.shadowBlur=5;ctx.fillStyle='#631e29';ctx.strokeStyle='#f4a16a';ctx.lineWidth=1.8;
+ ctx.fill(new Path2D('M0-22L20-12 17 13 0 23-17 13-20-12Z'));ctx.stroke(new Path2D('M0-22L20-12 17 13 0 23-17 13-20-12Z'));ctx.shadowBlur=0;
+ ctx.fillStyle='#d9b5a0';ctx.fill(new Path2D('M-10-7L-15-17-5-12 0-16 5-12 15-17 10-7 10 3 5 12-5 12-10 3Z'));
+ ctx.fillStyle='#331d25';ctx.fill(new Path2D('M-8-3L-1-1-4 4-8 2ZM8-3L1-1 4 4 8 2ZM-2 6H2L0 9Z'));
+ ctx.fillStyle='#ffcc80';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText('HOSTILE',0,20);ctx.restore()
 }

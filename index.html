@@ -383,9 +383,11 @@ function troops(){
   const q=realm();
   return q.units??={Guard:q.army,Archer:0,Cavalry:0,Mage:0};
 }
-function enlist(type,n,target){
-  people();
+function enlist(type,n,target,force=null){
+  fieldArmies();people();
   const q=realm(),units=troops();
+  if(!classes.includes(type)||!Number.isSafeInteger(n)||n<=0)return false;
+  if(force&&(!canManageArmy(force)||forceSize(force)+n>commanderCapacity(force)))return say('Commander capacity reached or army is away.');
   if(!TEST_RECRUIT&&type==='Cavalry'&&!count('Stable'))return say('Build a Stable to recruit cavalry.');
   const volunteers=s.people.filter(p=>!p.service&&p.health>=60&&p.mood>=50&&p.age>=18&&(!target||target===p));
   if(target||!TEST_RECRUIT){
@@ -394,7 +396,7 @@ function enlist(type,n,target){
     if(!spend({food:10*n,gold:5*n}))return;
     for(const p of volunteers.slice(0,n))p.service=type;
   }
-  units[type]+=n;q.army+=n;q.last=n+' '+type+' recruited.';stats();
+  units[type]+=n;q.army+=n;if(force)force.units[type]+=n;q.last=n+' '+type+' recruited'+(force?' to '+armyNames[force.id-1]:' to capital reserves')+'.';stats();return true;
 }
 function disband(){
   const q=realm(),units=troops(),type=classes.find(k=>units[k]);
@@ -799,7 +801,7 @@ function upgradeMark(){
 <script id="towns-and-frontier">
 'use strict';
 function frontier(){
-  return s.frontier??={known:[capitalIndex()],position:capitalIndex(),towns:[]};
+  return s.frontier??={known:[capitalIndex()],position:capitalIndex(),towns:[],...(s.realm?.army?{}:{armies:[]})};
 }
 function townDay(){
   hubDay();
@@ -1304,7 +1306,7 @@ function showBuilding(i,quick=false){
  if(name==='Scout Post')add('Dispatch scouts on World map',()=>{d.close();setWorldView(true)});
  if(name==='Trade Post')add('Trade with factions',()=>{d.close();openPanel('realm');$('worldpanel').open=true;worldRender()});
  if(name==='Mage Tower')add('Activate defensive Ward',()=>{if(confirm('Activate Ward? '+(TEST_UNLIMITED?'Free in test mode':'Costs 10 mana'))){action('Ward');showBuilding(i)}});
- if(name==='Hall')add('Kingdom management',()=>{d.close();openPanel('realm')});
+ if(name==='Hall'){add('Create and manage armies',()=>{d.close();showArmyManagement()});add('Kingdom management',()=>{d.close();openPanel('realm')})}
  if(role||['Warehouse','House','Inn','Trade Post'].includes(name))add('Economy overview',()=>{d.close();openPanel('economy')});
  }
  add('Close',()=>d.close());if(!d.open)d.showModal()
@@ -1415,7 +1417,7 @@ function battleTick(){
       const loss=TEST_UNLIMITED?0:Math.min(s.r.food,Math.ceil(b.hp));
       s.r.food-=loss;q.last='Defenses breached. Lost '+loss+' food.';
     }else{
-      q.wins++;q.xp+=20;q.last='Raid repelled · '+b.done;
+      q.wins++;q.xp+=20;q.last='Raid repelled · '+b.done;for(const a of fieldArmies())if(forcePosition(a)===capitalIndex()&&forceSize(a)>0)commanderVictory(a);
       if(b.done==='Retreat')b.at=path[0]??-1;
     }
     const result=b.done==='Breach'?q.last:
@@ -1672,7 +1674,7 @@ function needsCityMigration(v){
     Object.hasOwn(retiredCity,v.policy)||!!v.realm&&(v.realm.stance!=null||v.realm.style==='Martial');
 }
 function replaceSettlement(next,initial=false,sourceRaw=null){
-  const previous=s,oldSpeed=speed,migrating=needsCityMigration(next);
+  const previous=s,oldSpeed=speed,migrating=needsCityMigration(next)||!!next.realm?.army&&!Array.isArray(next.frontier?.armies);
   try{
     if(migrating)keepOriginal(sourceRaw??JSON.stringify(next));
     if(!initial)localStorage.setItem(recoveryKey,JSON.stringify(previous))
@@ -1720,7 +1722,7 @@ function setupArchives(){
 </script>
 <script id="control-handlers">
 'use strict';
-function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Explore','Outpost','Diplomacy','Ward','Difficulty','Expedition','Trade convoy']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
+function realmControls(){let el=$('actions');el.replaceChildren();button(el,'Town Hall · Armies',showArmyManagement);for(let a of ['Recruit','Disband','Explore','Outpost','Diplomacy','Ward','Difficulty','Expedition','Trade convoy']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
 function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))foundKingdom(false)}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
 
 </script>
