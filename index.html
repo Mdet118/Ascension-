@@ -476,6 +476,34 @@ function economy(){
 // Construction plans are transient. Only confirmed tiles enter the save.
 const walls=['Wall','Gate','Watchtower'], lines=['Road','Wall'];
 let plan=[];
+const fixedStructures=new Set(['Road','Wall','Gate','Watchtower','Hall']);
+const movableBuilding=b=>!!b&&!fixedStructures.has(b);
+function validPlacement(p){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=.49&&Math.abs(p.y)<=.49&&[0,90,180,270].includes(p.angle)}
+function buildingFootprint(i,p,width=cityWidth){
+ const h=p?.x!=null?.38:.5,x=i%width+.5+(p?.x||0),y=Math.floor(i/width)+.5+(p?.y||0);
+ return {left:x-h,right:x+h,top:y-h,bottom:y+h}
+}
+function overlaps(a,b){return a.left<b.right-1e-7&&a.right>b.left+1e-7&&a.top<b.bottom-1e-7&&a.bottom>b.top+1e-7}
+function placementAllowed(tiles,i,p=null,width=cityWidth){
+ const t=tiles[i];if(!t||t.building||t.terrain==='water'||p&&!validPlacement(p))return false;
+ const a=buildingFootprint(i,p,width);
+ if(a.left<0||a.top<0||a.right>width||a.bottom>tiles.length/width)return false;
+ for(let y=Math.max(0,Math.floor(a.top)-1);y<Math.min(tiles.length/width,Math.ceil(a.bottom)+1);y++){
+  for(let x=Math.max(0,Math.floor(a.left)-1);x<Math.min(width,Math.ceil(a.right)+1);x++){
+   const j=y*width+x,u=tiles[j];if(j===i||!u)continue;
+   if((u.building||u.terrain!=='grass')&&overlaps(a,buildingFootprint(j,u.building?u.placement:null,width)))return false;
+  }
+ }return true
+}
+function connectedLine(from,to,width=cityWidth){
+ let x=from%width,y=Math.floor(from/width),tx=to%width,ty=Math.floor(to/width);
+ const dx=Math.abs(tx-x),dy=Math.abs(ty-y),sx=Math.sign(tx-x),sy=Math.sign(ty-y),out=[];
+ let a=0,b=0;
+ while(a<dx||b<dy){
+  if(a<dx&&(b>=dy||(a+.5)/dx<=(b+.5)/dy)){x+=sx;a++}else{y+=sy;b++}
+  out.push(y*width+x)
+ }return out
+}
 function clearPlan(){
   cancelSite();
   plan=[];
@@ -488,14 +516,11 @@ function extend(i){
   if(plan.length&&j===i)return;
   if(plan.includes(i)){plan=plan.slice(0,plan.indexOf(i)+1);for(const el of document.querySelectorAll('.planned'))el.classList.remove('planned','blocked');preview();return}
   if(!plan.length)plan.push(i);
-  while(j!==i){
-    j+=tileColumn(j)!==tileColumn(i)?Math.sign(tileColumn(i)-tileColumn(j)):cityWidth*Math.sign(i-j);
-    if(!plan.includes(j))plan.push(j);
-  }
+  for(const next of connectedLine(j,i))if(!plan.includes(next))plan.push(next);
   preview();
 }
 function buildable(t){
-  return !t.building&&(t.terrain==='grass'||t.terrain==='forest');
+  return placementAllowed(s.tiles,s.tiles.indexOf(t));
 }
 function preview(){
   const fresh=[];
@@ -979,7 +1004,7 @@ function downloadSave(raw,name){
 </div>
 <div id="sitePlan" hidden>
   <div id="siteText" role="status"></div>
-  <button id="placeSite">Build here</button><button id="dropSite">Cancel</button>
+  <button id="placeSite">Build here</button><button id="rotateSite">Rotate 90°</button><button id="dropSite">Cancel</button>
 </div>
 <section id="stock">
   <div class="catalog"><input type="search" id="stockQuery" aria-label="Search resources" placeholder="Search resources"></div>
@@ -991,7 +1016,9 @@ function downloadSave(raw,name){
 $('buildtabs').before($('buildFinder'));
 $('proposal').after($('sitePlan'));
 $('panel-economy').append($('stock'));
-let pendingSite=null,netRates={};
+let pendingSite=null,pendingPlacement=null,netRates={};
+function pointPlacement(i,x,y,angle=0){const r=$('map').children[i].getBoundingClientRect(),clamp=v=>Math.max(-.49,Math.min(.49,v));return {x:clamp((x-r.left)/r.width-.5),y:clamp((y-r.top)/r.height-.5),angle}}
+function moveSite(i,p){cancelSite();pendingSite=i;pendingPlacement=p;showSite()}
 function price(cost){
   return Object.entries(cost).map(([name,n])=>n+' '+name).join(', ');
 }
@@ -1001,7 +1028,7 @@ function shortage(cost){
     .map(([name,n])=>Math.ceil(n-s.r[name])+' '+name).join(', ');
 }
 function cancelSite(){
-  pendingSite=null;
+  pendingSite=null;pendingPlacement=null;
   $('sitePlan').hidden=true;
   $('map').querySelector('.ghost')?.remove();
 }
@@ -1009,14 +1036,14 @@ function showSite(){
   if(pendingSite===null)return;
   const i=pendingSite,t=s.tiles[i],tile=$('map').children[i],cost=defs[selected].cost;
   const replace=t.building==='Wall'&&['Watchtower','Gate'].includes(selected);
-  const allowed=replace||buildable(t);
+  const allowed=replace||placementAllowed(s.tiles,i,pendingPlacement);
   const need=shortage(cost);
   const duration=replace&&selected==='Watchtower'?4:constructionDuration(selected);
   let ghost=tile.querySelector('.ghost');
   if(!ghost){
     ghost=document.createElement('div');
     ghost.className='ghost';ghost.setAttribute('aria-hidden','true');
-    if(allowed)ghost.innerHTML=art({building:selected},i);
+    ghost.innerHTML=art({building:selected,placement:pendingPlacement},i);
     tile.append(ghost);
   }
   const blocked=!allowed||!!need;
@@ -1024,8 +1051,9 @@ function showSite(){
   $('placeSite').disabled=blocked||camera.pan;
   $('sitePlan').hidden=false;
   $('siteText').classList.toggle('missing',blocked);
-  const terrain=replace?'Replaces wall':t.terrain==='forest'?'Clears forest':'Grass';
-  const result=!allowed?'Blocked by '+(t.building||t.terrain):need?'Short '+need:
+  $('rotateSite').hidden=!pendingPlacement;
+  const terrain=replace?'Replaces wall':t.terrain==='forest'?'Clears forest':t.terrain==='rock'?'Clears rock':'Grass';
+  const result=!allowed?'Blocked: overlapping structure, terrain or map edge':need?'Short '+need:
     camera.pan?'Turn off Pan only to build':terrain;
   $('siteText').textContent=selected+' · '+result+' · '+(TEST_UNLIMITED?'Free in test mode':price(cost))+
     ' · '+(duration?duration+' work ticks':'Instant');
@@ -1070,12 +1098,13 @@ $('buildingQuery').oninput=()=>{tools();$('tools').scrollTop=0};
 $('stockQuery').oninput=inventory;
 $('previewMode').onchange=cancelSite;
 bindTap($('dropSite'),cancelSite);
+bindTap($('rotateSite'),()=>{if(pendingPlacement){const i=pendingSite,p={...pendingPlacement,angle:(pendingPlacement.angle+90)%360};moveSite(i,p)}});
 bindTap($('placeSite'),()=>{
   if(pendingSite===null)return;
   showSite();
   if($('placeSite').disabled)return;
-  const i=pendingSite;
-  cancelSite();place(i,true);
+  const i=pendingSite,p=pendingPlacement;
+  cancelSite();place(i,true,p);
 });
 </script>
 <script id="settlement-interface">
@@ -1212,6 +1241,7 @@ function art(t,i){
   else if(t.terrain==='rock')shape=peaks(i);
   else if(t.terrain==='water')shape=waterArt(i);
   else return '';
+  if(t.building&&t.placement&&validPlacement(t.placement)){const p=t.placement;shape='<g style="pointer-events:visiblePainted" transform="translate('+64*p.x+' '+64*p.y+') translate(32 32) rotate('+p.angle+') scale(.76) translate(-32 -32)">'+shape+'</g>'}
   return '<svg viewBox="0 0 64 64" aria-hidden="true">'+shape+'</svg>';
 }
 function draw(){
@@ -1254,7 +1284,7 @@ function showBuilding(i,quick=false){
  }
  add('Close',()=>d.close());if(!d.open)d.showModal()
 }
-function place(i,confirmed=false){
+function place(i,confirmed=false,position=null){
   if(camera.pan)return;
   if(mapFirst()&&!placing){
     const t=s.tiles[i];
@@ -1267,8 +1297,8 @@ function place(i,confirmed=false){
   const t=s.tiles[i],d=defs[selected];
   if(d&&!activeBuildings.includes(selected))return say('This structure is no longer available for new construction.');
   if(lines.includes(selected))return extend(i);
-  if(d&&!confirmed&&$('previewMode').checked){
-    cancelSite();pendingSite=i;showSite();return;
+  if(d&&!confirmed&&($('previewMode').checked||movableBuilding(selected))){
+    moveSite(i,movableBuilding(selected)?position||{x:0,y:0,angle:0}:null);return;
   }
 if(selected==='Upgrade'){
  if(t.remaining||tier(t)>=3||!upgradeable.has(t.building))return say('Select an eligible completed tier I or II building.');
@@ -1277,9 +1307,9 @@ if(selected==='Upgrade'){
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!buildable(t))return say('Choose unoccupied grass or forest.');
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure or the map edge.');
 if(!spend(d.cost))return;
-t.terrain='grass';t.building=selected;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
+t.terrain='grass';t.building=selected;if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
 function step(){s.tick++;researchTick();realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
   const t=s.tiles[i];
   const work=(t.workFraction||0)+techBoost('Engineering');t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
@@ -1531,6 +1561,7 @@ function decodeSave(raw){
     check(t.remaining==null||natural(t.remaining));
     check(t.level==null||Number.isInteger(t.level)&&t.level>=1&&t.level<=3);
     check(t.workFraction==null||Number.isFinite(t.workFraction)&&t.workFraction>=0&&t.workFraction<1);
+    check(t.placement==null||movableBuilding(t.building)&&validPlacement(t.placement));
   }
   if(v.people!=null){
     check(Array.isArray(v.people)&&v.people.length<=10000);
@@ -1751,6 +1782,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     showOverview(false);
     clearTimeout(gesture?.hold);
     if(points.size&&gesture?.drawing)clearPlan();
+    if(points.size&&gesture?.siteDrag)cancelSite();
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     v.setPointerCapture(e.pointerId);
     anchor(points.size===1&&!camera.pan?e.target.closest('.tile'):null);
@@ -1765,6 +1797,11 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(g.command)return;
     if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<8)return;
     clearTimeout(g.hold);
+    if(g.start>=0&&points.size===1&&(!mapFirst()||placing)&&movableBuilding(selected)&&defs[selected]&&!camera.pan){
+      const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile'),i=Array.prototype.indexOf.call($('map').children,tile);
+      if(i>=0){const angle=pendingPlacement?.angle||0;moveSite(i,pointPlacement(i,e.clientX,e.clientY,angle));g.siteDrag=true;g.moving=true;return}
+      if(g.siteDrag)return;
+    }
     if(g.start>=0&&(!mapFirst()||placing)&&lines.includes(selected)){
       if(!g.drawing){clearPlan();extend(g.start);g.drawing=true}
       const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');
@@ -1787,11 +1824,13 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     const g=gesture;
     clearTimeout(g.hold);
     if(g.drawing&&e.type!=='pointerup')clearPlan();
+    if(g.siteDrag&&e.type!=='pointerup')cancelSite();
     points.delete(e.pointerId);
     if(points.size){anchor();return}
     gesture=null;
     if(e.type==='pointerup'&&!g.command&&!g.moving && $('map').children[g.start]?.contains(document.elementFromPoint(e.clientX,e.clientY))){
-      place(g.start);
+      const p=(!mapFirst()||placing)&&movableBuilding(selected)&&defs[selected]?pointPlacement(g.start,e.clientX,e.clientY,pendingPlacement?.angle||0):null;
+      place(g.start,false,p);
     }
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])v.addEventListener(event,finish);
