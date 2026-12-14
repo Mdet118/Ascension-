@@ -17,7 +17,7 @@ function banditBlock(){
 }
 function engageBandits(id){
   const band=s.frontier?.band;
-  if(!band||band.id!==id||!banditLand(id))return;
+  if(!band||band.id!==id||!banditLand(id)||!isRegionVisible(id))return;
   if(band.round){
     if(selectedArmy()!==engagedArmy())return;
     delete engagedArmy().goal;delete band.force;
@@ -42,7 +42,7 @@ function roamBandits(){
     if(!land.length)return;
     const id=land[Math.floor(s.tick/24)%land.length];
     f.band={id,hp:6+Math.floor(s.tick/24)%5,round:0};
-    note('Raids','Bandits sighted in region '+id+'.');
+    if(isRegionVisible(id))note('Raids','Bandits sighted in region '+id+'.');
     return;
   }
   if(!banditLand(b.id)){delete f.band;return}
@@ -89,7 +89,7 @@ function roamBandits(){
 
 function banditInfo(id){
   const b=s.frontier?.band,button=$('fightBand');
-  button.hidden=!b||b.id!==id;
+  button.hidden=!b||b.id!==id||!isRegionVisible(id);
   if(button.hidden)return '';
   const block=b.round?'':banditBlock();
   button.disabled=!!block||(!!b.round&&selectedArmy()!==engagedArmy());
