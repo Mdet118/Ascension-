@@ -15,7 +15,7 @@ with sync_playwright() as w:
         p.goto('http://localhost/')
         enter_classic(p)
         ev=p.evaluate
-        assert '0.6 preview · Raid watch' in p.inner_text('main > small')
+        assert '0.7 preview · The Living Kingdom' in p.inner_text('main > small')
         click=p.tap if mobile else p.click
         assert not p.is_visible('#raidView')
         ev("""s=fresh('Frost');s.tick=47;s.tiles.forEach(t=>t.terrain='grass');
