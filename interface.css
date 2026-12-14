@@ -56,7 +56,7 @@ body.map-first{overflow:hidden;overscroll-behavior:none;margin:0}
 .map-first .gamepanel,.map-first #journal[open],.map-first #fieldGuide[open]{
   position:absolute;z-index:36;bottom:calc(var(--bottom) + var(--nav));
   left:var(--left);right:var(--right);margin:0 auto;max-width:740px;
-  max-height:min(58dvh,100% - var(--top) - var(--hud) - var(--bottom) - var(--nav) - 4px);
+  max-height:min(58dvh,100% - var(--top) - var(--hud) - var(--bottom) - var(--nav) - var(--bar-height,44px) - 9px);
   overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
   background:#162820fa;border:1px solid #aa8956;border-radius:14px 14px 0 0;padding:9px;box-shadow:0 -8px 28px #0007}
 .map-first .gamepanel button{margin:2px}
@@ -73,7 +73,7 @@ body.map-first{overflow:hidden;overscroll-behavior:none;margin:0}
  .map-first #mapbar button{font-size:13px;padding:5px 9px}
 }
 @media(max-height:500px) and (orientation:landscape){
- .map-first main{--hud:44px;--nav:46px}
+ .map-first main{--hud:46px;--nav:46px}
  .map-first #layoutHud{padding-block:0}
  .map-first #mainnav{padding:1px}
  .map-first #mainnav button span{display:inline;margin-right:6px}
@@ -81,4 +81,14 @@ body.map-first{overflow:hidden;overscroll-behavior:none;margin:0}
  .map-first #mainnav{z-index:40;background:#10231ee8}
  .map-first #mapbar button{padding:2px 4px}
  .map-first #status{width:auto;max-width:65%}
+}
+/* Keep the root viewport still. Only the active sheet owns overflow. */
+html:has(body.map-first){overflow:hidden;overscroll-behavior:none}
+.map-first :is(input,select,textarea){font-size:16px}
+.map-first .gamepanel{overflow-x:hidden;overflow-wrap:anywhere}
+@media(orientation:landscape) and (max-height:500px){
+  .map-first main{--nav:46px}
+  .map-first #resources{display:flex;justify-content:space-around;font-size:12px}
+  .map-first #resources b{font-size:12px}
+  .map-first #timeLabel{display:none}
 }

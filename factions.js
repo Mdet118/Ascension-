@@ -41,7 +41,7 @@ function kingdomLabel(){
   return (n+1)+' kingdoms · You + '+n+' AI';
 }
 function setupKingdoms(){
-  for(const n of kingdomTotals)$('kingdoms').add(new Option(n+' total · You + '+(n-1)+' AI',n));
+  for(const n of kingdomTotals)$('kingdoms').add(new Option(n+' ('+(n-1)+' AI)',n));
   $('worldpanel').ontoggle=worldRender;
   $('worldprev').onclick=()=>{worldPage=Math.max(0,worldPage-1);worldRender()};
   $('worldnext').onclick=()=>{worldPage=Math.min(factionPages()-1,worldPage+1);worldRender()};

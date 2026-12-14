@@ -42,14 +42,23 @@
 #raidView{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin:4px 0;min-height:44px;background:#482730;color:#fff2cc;border-color:#bc795b;font-size:14px;touch-action:manipulation}
 #raidDamage{color:#ffac92}
 #muster svg{vertical-align:middle;margin-right:5px}
-</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.6 preview · Raid watch</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
+</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
 <legend>Settlement archives</legend>
 <p id="originWorld" style="overflow-wrap:anywhere"></p>
 <details><summary>New world settings</summary>
+<div id="worldFields">
+<label>Name <input id="kingdomName" maxlength="32" placeholder="Dawnmere"></label>
+<label>Banner <input id="bannerColor" type="color" value="#e4b75b"></label>
+<label>Difficulty <select id="difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option></select></label>
+<small>Difficulty changes how quickly raids grow stronger.</small>
 <label>Seed <input id="seed" maxlength="64" placeholder="Blank for random" style="max-width:100%;font:inherit"></label>
-<label>Frontier <select id="worldSize"><option value="14">Small · 14 × 14</option><option value="20" selected>Standard · 20 × 20</option><option value="30">Large · 30 × 30</option></select></label>
+<label>Frontier <select id="worldSize"><option value="14">Small · 14²</option><option value="20" selected>Medium · 20²</option><option value="30">Large · 30²</option></select></label>
 <label>Kingdoms <select id="kingdoms"></select></label>
-<p>Choose New game above to apply. Your settlement grid stays 12 × 12.</p>
+<label><input type="checkbox" id="startGuide"> Tutorial</label>
+<label><input type="checkbox" id="devMode"> Free player testing</label>
+<small>Free player spending, unlimited mana and expanded recruitment. AI costs still apply.</small>
+</div>
+<p id="newHint">Choose New game above to apply. Your settlement grid stays 12 × 12.</p>
 </details>
 <label>Save and load <select id="slot"><option value="ascension-v01">Slot 1</option><option value="ascension-v01-2">Slot 2</option><option value="ascension-v01-3">Slot 3</option></select></label>
 <label>Autosave <select id="interval"><option value="0">Off</option><option value="1">Every minute</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option></select></label>
@@ -60,7 +69,58 @@
 <label>Import settlement JSON <input type="file" id="importFile" accept=".json,application/json" style="max-width:100%"></label>
 <p role="status" id="saveNotice"></p>
 </fieldset>
-</div><footer>Single player · Saves stay in this browser · No paid services</footer></main><script src="./factions.js"></script><script>
+</div><footer>Single player · Saves stay in this browser · No paid services</footer></main>
+<link rel="stylesheet" href="./title.css">
+<dialog id="titleScreen" aria-labelledby="gameTitle">
+  <div id="titleCard">
+    <header>
+      <div aria-hidden="true" class="sigil">✦</div>
+      <h1 id="gameTitle">Ascension</h1>
+      <div class="subtitle">The Shattered Realms</div>
+    </header>
+    <section id="titleHome">
+      <button id="titleNew" class="primary" autofocus>New Game</button>
+      <button id="titleLoad">Load Game</button>
+      <nav aria-label="Game information">
+        <button id="titleOptions">Settings</button>
+        <button id="titleCredits">Credits</button>
+        <button id="titleHelp">Help</button>
+      </nav>
+    </section>
+    <section hidden id="titleSetup">
+      <h2>Found a kingdom</h2>
+      <form id="worldForm">
+        <div id="setupFields"></div>
+        <button type="submit" id="beginWorld" class="primary">Begin reign</button>
+      </form>
+    </section>
+    <section hidden id="titleSaves">
+      <h2>Choose a settlement</h2>
+      <div id="saveChoices"></div>
+      <p id="loadMessage" role="status"></p>
+    </section>
+    <section hidden id="titlePreferences">
+      <h2>Settings</h2>
+      <label><input type="checkbox" id="startMap"> Start in map-first layout</label>
+      <div id="titleAuto"></div>
+      <p>Layout applies to this session. Autosave runs only while playing.</p>
+    </section>
+    <section hidden id="titleAbout">
+      <h2>Credits</h2>
+      <p>Ascension is an original game by Mdet118.</p>
+      <p>Engineering and testing by Codex. Design support by ChatGPT. Coordination and release verification by Romo.</p>
+      <p>Original vector landscape and game artwork. Icons use your device’s fonts.</p>
+    </section>
+    <section hidden id="titleInstructions">
+      <h2>First steps</h2>
+      <p>Enable the tutorial in New Game to learn building and road placement.</p>
+      <p>Drag to pan. Pinch or use the wheel to zoom. Choose Build to start construction. Select 1× to let time pass.</p>
+      <p>Save before leaving. Use Load Game for local saves or import a file from Settings in play.</p>
+    </section>
+    <button hidden id="titleBack">‹ Back</button>
+  </div>
+</dialog>
+<script src="./factions.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -131,7 +191,8 @@ function worldWidth(){return s.generation?.size??20}
 function capitalIndex(){return (worldWidth()+1)*worldWidth()/2}
 let s=fresh(),selected='House',speed=0;
 // Temporary development-only resource bypass. Remove before release.
-const TEST_UNLIMITED=true;
+let TEST_UNLIMITED=true;
+const defaultTesting=TEST_UNLIMITED;
 const supplied=()=>TEST_UNLIMITED||s.r.food>5;
 const resourceLabel=v=>TEST_UNLIMITED?'∞':Math.floor(v);
 const $=id=>document.getElementById(id),say=t=>$('status').textContent=t;
@@ -252,7 +313,7 @@ $('eventSearch').oninput=journalRows;
 <script id="citizens-and-recruitment">
 'use strict';
 const classes=['Guard','Archer','Cavalry','Mage'];
-const TEST_RECRUIT=TEST_UNLIMITED;
+let TEST_RECRUIT=TEST_UNLIMITED;
 function button(parent,label,fn){
   const b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b;
 }
@@ -957,6 +1018,7 @@ function draw(){
   const g=s.generation;
   $('originWorld').textContent=g?'Seed '+g.seed+' · '+g.size+' × '+g.size+' frontier':'Original world · 20 × 20 frontier';
   $('originWorld').append(' · '+kingdomLabel());
+  if(s.kingdom)$('originWorld').prepend(s.kingdom.name+' · ');
  $('map').replaceChildren();s.tiles.forEach((t,i)=>{let el=document.createElement('div');el.className='tile '+(t.building?'built':t.terrain);el.innerHTML=art(t,i);if(t.remaining){let tag=document.createElement('span');tag.className='construction';tag.textContent='⚒ '+t.remaining;el.append(tag);}el.title=t.building||t.terrain;el.setAttribute('role','button');el.setAttribute('aria-label',t.building||t.terrain);el.tabIndex=0;el.onclick=e=>{if(!e.detail)place(i)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();place(i)}};$('map').append(el);});stats();miniDraw();if(plan.length)preview();}
 function place(i,confirmed=false){
   if(camera.pan)return;
@@ -988,12 +1050,15 @@ function step(){s.tick++;realmTick();livingTick();let e=economy();for(let [k,v] 
 }
 if(active.length)draw();if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;note('Population','New settler arrived · '+s.pop+' in the capital.');if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;note('Population','Hunger drove a settler away · '+s.pop+' in the capital.');say('A settler left because of hunger.');}stats();}
 
-function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Martial',explored:0,relations:0,outposts:0,hard:false,last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
+function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Martial',explored:0,relations:0,outposts:0,hard:s.kingdom?.difficulty==='Hard',last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
 function defense(){return Math.max(0,realm().army-(realm().expedition?1:0))*(4+Math.floor(realm().xp/50))+count('Wall')+count('Gate')+count('Watchtower')*4+count('Fort')*6+count('Armory')*2+count('Training Yard')*2+count('Stable')*2+realm().ward+(realm().stance||0)}
-function realmStats(){let q=realm();$('realm').textContent='Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(q.hard?'Nightmare':'Normal')+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+' strength, round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
+function realmStats(){let q=realm();$('realm').textContent='Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+' strength, round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
 function spend(cost){if(TEST_UNLIMITED)return true;if(Object.entries(cost).some(([k,v])=>s.r[k]<v)){say('Not enough supplies.');return false}for(let [k,v] of Object.entries(cost))s.r[k]-=v;return true}
-function action(a){let q=realm();if(['Expedition','Trade convoy','Martial stance'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'){if(!count('Barracks')&&!count('School'))return say('Build a barracks or school first.');if(!spend({food:5,gold:5}))return;q.xp+=10+count('Library')*2+count('Academy')*3+count('Training Yard')*2;q.last='Training complete.'}else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if(q.outposts>=q.explored)return say('Explore another region first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(q.style!=='Magic'||!count('Mage Tower'))return say('Choose Magic and build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style=q.style==='Martial'?'Magic':'Martial'}else if(a==='Difficulty'){q.hard=!q.hard}stats()}
+function action(a){let q=realm();if(['Expedition','Trade convoy','Martial stance'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'){if(!count('Barracks')&&!count('School'))return say('Build a barracks or school first.');if(!spend({food:5,gold:5}))return;q.xp+=10+count('Library')*2+count('Academy')*3+count('Training Yard')*2;q.last='Training complete.'}else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if(q.outposts>=q.explored)return say('Explore another region first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(q.style!=='Magic'||!count('Mage Tower'))return say('Choose Magic and build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style=q.style==='Martial'?'Magic':'Martial'}else if(a==='Difficulty'){const level=raidDifficulty(q);
+  q.hard=level==='Normal';
+  if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
+}stats()}
 function manaRate(){return count('Mage Tower')*.5+count('Temple')*.25+count('Alchemy Lab')*.25}
 function realmTick(){let q=realm();q.mana=Math.min(30+count('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();}
 
@@ -1020,7 +1085,7 @@ function battleTick(){
   const q=realm();
   if(!q.battle&&s.tick%48===0){
     const entry=s.tiles.findIndex((t,i)=>(i<12||i>=132||i%12===0||i%12===11)&&!walls.includes(t.building)&&t.terrain!=='water');
-    q.battle={hp:5+s.tick/48*(q.hard?5:2),at:entry,home:78,round:0};
+    q.battle={hp:5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2),at:entry,home:78,round:0};
     q.raids++;q.last='Raid approaching!';note('Raids','Raid '+q.raids+' approaching the capital.');return;
   }
   const b=q.battle;if(!b)return;
@@ -1172,6 +1237,13 @@ function decodeSave(raw){
   const region=i=>natural(i)&&i<(g?.size??20)**2;
   function check(ok){if(!ok)throw Error('Invalid settlement')}
   check(record(v)&&natural(v.tick)&&natural(v.pop)&&v.pop<=10000&&stock(v.r));
+  if(v.kingdom!==undefined){
+    const k=v.kingdom;
+    check(record(k)&&typeof k.name==='string'&&k.name.trim().length>0&&k.name.length<=32);
+    check(typeof k.color==='string'&&/^#[0-9a-f]{6}$/i.test(k.color));
+    check(['Easy','Normal','Hard'].includes(k.difficulty)&&typeof k.testing==='boolean');
+    if(v.realm)check(v.realm.hard===(k.difficulty==='Hard'));
+  }
   if(v.events!==undefined){
     check(Array.isArray(v.events)&&v.events.length<=journalLimit);
     for(const e of v.events)check(record(e)&&natural(e.tick)&&eventKinds.includes(e.kind)&&
@@ -1245,15 +1317,15 @@ function writeSave(key){
     notice(key===autoKey?'Autosaved.':'Saved to '+$('slot').selectedOptions[0].text+'.');
   }catch{notice('Could not save. Export a file and check browser storage.')}
 }
-function replaceSettlement(next){
+function replaceSettlement(next,initial=false){
   const previous=s,oldSpeed=speed;
-  try{localStorage.setItem(recoveryKey,JSON.stringify(previous))}
+  try{if(!initial)localStorage.setItem(recoveryKey,JSON.stringify(previous))}
   catch{return notice('Recovery copy failed. Settlement unchanged. Check browser storage.')}
   try{
-    speed=0;s=next;worldPage=0;disarmTool();draw();
-    archiveInfo();notice('Settlement loaded and paused.');
+    speed=0;s=next;worldPage=0;disarmTool();applyKingdom();draw();
+    archiveInfo();notice('Settlement loaded and paused.');return true;
   }catch{
-    s=previous;speed=oldSpeed;draw();notice('Could not open settlement. Previous game restored.');
+    s=previous;speed=oldSpeed;applyKingdom();draw();notice('Could not open settlement. Previous game restored.');
   }
 }
 function readSave(key){
@@ -1292,7 +1364,7 @@ function setupArchives(){
 <script id="control-handlers">
 'use strict';
 function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Train','Explore','Outpost','Diplomacy','Style','Ward','Difficulty','Expedition','Trade convoy','Martial stance']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
-function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))replaceSettlement(fresh($('seed').value,Number($('worldSize').value),Number($('kingdoms').value)))}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
+function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))foundKingdom(false)}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
 
 </script>
 <script id="map-input">
@@ -1566,11 +1638,12 @@ function updateGuide(){
     }else if(!mapFirst())$('panel-'+panel).scrollIntoView({block:'start'});
   };
 }
-$('guideStart').onclick=()=>{
+function startTutorial(){
   guideWorld=s;guideSaved=false;
   $('guideIntro').hidden=true;$('guideRun').hidden=false;
   updateGuide();
 };
+$('guideStart').onclick=startTutorial;
 $('guideStop').onclick=endGuide;
 </script>
 <script id="world-simulation">
@@ -1583,8 +1656,9 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 </script>
 <link rel="stylesheet" href="./interface.css">
 <script src="./interface.js"></script>
+<script src="./title.js"></script>
 <script>
-tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();
+tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupTitle();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
 let phase=0;
 setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
