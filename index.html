@@ -1876,6 +1876,16 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script>
 tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();setupTitle();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
-let phase=0;
-setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
+// Two movement pulses per game hour. Only the full hour advances the
+// economy, citizens, combat clock and construction; scouts also move at :30.
+let phase=0,halfHour=false,clockWorld=s;
+function clockPulse(){
+  if(clockWorld!==s){clockWorld=s;phase=0;halfHour=false}
+  if(!speed||++phase<3/speed)return;
+  phase=0;halfHour=!halfHour;
+  if(halfHour){
+    if(s.frontier?.scouts?.length){advanceScouts();refreshWorldSight();updateWorldView()}
+  }else step()
+}
+setInterval(clockPulse,1000/3);
 </script></html>
