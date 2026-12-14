@@ -20,13 +20,13 @@ function engageBandits(id){
   if(!band||band.id!==id||!banditLand(id)||!isRegionVisible(id))return;
   if(band.round){
     if(selectedArmy()!==engagedArmy())return;
-    delete engagedArmy().goal;delete band.force;
+    clearMarch(engagedArmy());delete band.force;
     band.round=0;
     note('Raids','Army withdrew from region '+id+'.');
   }else{
     if(banditBlock()||!spend({food:3}))return;
     if(selectedArmy()===s.frontier.second)band.force=2;
-    selectedArmy().goal=id;
+    selectedArmy().goal=id;delete selectedArmy().travel;
     band.round=1;
     note('Raids','Engaged bandits in region '+id+'.');
   }

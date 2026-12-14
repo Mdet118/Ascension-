@@ -13,6 +13,7 @@ function sightSources(){
   for(const id of f?.hubs||[])sources.push({id,radius:1});
   if(s.realm?.army)for(const army of fieldArmies())if(forceSize(army)>0)
     sources.push({id:forcePosition(army),radius:armySightRadius});
+  for(const scout of f?.scouts||[])sources.push({id:scout.at,radius:scout.radius});
   return sources;
 }
 function visibleRegions(n,sources){
@@ -82,7 +83,7 @@ function updateWorldView(force=false){
   const count=known.length;
   let label;
   if(v.pending!==null){
-    label='Unexplored · Move an army toward this area to reveal it';
+    label='Unexplored · Send a scout or march toward the fog';
   }else{
     const place=id===capital?(s.kingdom?.name||'Capital')+' · '+s.pop+' people':
       town?'Town '+id+' · '+town.pop+' people'+(town.road?' · Trade road':''):
@@ -91,7 +92,7 @@ function updateWorldView(force=false){
     if(!visible.has(id))label+=' · Last explored; no current sight';
   }
   if(v.scale<=36&&v.pending===null&&!town&&id!==capital)label=(s.generation?.cells[id]||'Region '+id)+(visible.has(id)?'':' · Out of sight');
-  label+=worldOrders(id);
+  label+=worldOrders(id)+scoutOrders(id);
   const bandLabel=banditInfo(id);
   if(bandLabel)label=bandLabel;
   const summary=$('regionSummary'),action=$('regionAction');
@@ -100,7 +101,7 @@ function updateWorldView(force=false){
   const text=v.pending!==null?'Unexplored':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null;
-  const signature=[id,count,[...visible].join(','),s.realm?.army,f?.armyAt,f?.goal,f?.second?.armyAt,f?.second?.goal,f?.second?.size,v.second,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
+  const signature=[id,count,[...visible].join(','),s.realm?.army,f?.armyAt,f?.goal,f?.second?.armyAt,f?.second?.goal,f?.second?.size,f?.travel,f?.second?.travel,JSON.stringify(f?.scouts||[]),v.second,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);v.visible=visible;
@@ -233,14 +234,19 @@ function paintWorld(){
   }
   ctx.setLineDash([]);
   if(s.realm?.army)for(const army of fieldArmies()){
-    const at=forcePosition(army),split=!!s.frontier?.second;
+    const pos=armyTravelPosition(army),split=!!s.frontier?.second;
     const second=split&&army===s.frontier.second;
-    ctx.save();ctx.translate(centerX(at)+(second?1:-1)*k*.26,centerY(at)-k*.25);
+    ctx.save();ctx.translate(left+pos.x*k+(second?1:-1)*k*.26,top+pos.y*k-k*.25);
     ctx.fillStyle=second?'#53316b':'#122523';ctx.strokeStyle='#ffedb3';
     ctx.lineWidth=split&&army===selectedArmy()?3:1;
     ctx.beginPath();ctx.arc(0,0,k*.22,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.fillStyle='#ffe3a4';ctx.font='bold '+Math.max(10,k*.32)+'px system-ui';
     ctx.fillText(split?(second?'II':'I'):'⚑',0,0);ctx.restore();
+  }
+  for(const scout of s.frontier?.scouts||[]){
+    const x=centerX(scout.at),y=centerY(scout.at)+k*.23;
+    ctx.save();ctx.translate(x,y);ctx.fillStyle='#d7e0a2';ctx.strokeStyle='#294739';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(0,-k*.15);ctx.lineTo(k*.14,k*.10);ctx.lineTo(0,k*.06);ctx.lineTo(-k*.14,k*.10);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
   }
   const band=s.frontier?.band;
   if(band&&v.visible.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
@@ -268,13 +274,16 @@ function setupWorldView(){
   $('gameframe').insertAdjacentHTML('beforeend',
     '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. March armies to explore fog. Keyboard controls are in Kingdom, Frontier."></canvas>'+
     '<div id="armyControls"><button hidden id="selectArmy"></button><button hidden id="splitArmy"></button></div>'+
-    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Move</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
+    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Move</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
   $('splitArmy').onclick=reorganize;
   $('selectArmy').onclick=()=>{
     v.second=!v.second;
     updateWorldView(true);
   };
   $('march').onclick=()=>orderMarch(s.frontier?.position??capitalIndex());
+  $('sendScout').onclick=()=>{const goal=v.pending??s.frontier?.position??capitalIndex(),eta=scoutETA(goal);
+    if(eta&&confirm('Send a scout? Estimated '+journeyLabel(eta)+' outbound; returns automatically. '+(TEST_UNLIMITED?'Free in test mode.':'Costs 5 food and 5 gold.')))sendScout(goal);
+  };
   $('claimHub').onclick=()=>placeHub(s.frontier?.position);
   const canvas=$('strategicMap'),points=new Map();
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
