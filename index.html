@@ -474,6 +474,8 @@ function decodeSave(raw){
     if(q.units!=null)check(record(q.units)&&classes.every(k=>natural(q.units[k])));
     if(q.battle!=null){
       const b=q.battle;
+      // Pre-frontier raids stored only hp and round. Match battleTick defaults.
+      if(record(b)&&!("at" in b)&&!("home" in b)){b.at=0;b.home=78}
       check(numbers(b,['hp','round','at','home'])&&natural(b.home)&&b.home<144&&
         (b.at===-1||natural(b.at)&&b.at<144));
       check(b.hit==null||Number.isFinite(b.hit));

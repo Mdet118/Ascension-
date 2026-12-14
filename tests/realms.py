@@ -18,10 +18,19 @@ with sync_playwright() as w:
    p.goto('http://localhost/')
    ev=p.evaluate
    ev("s.tiles[0].terrain='grass';s.r.wood=75;document.querySelectorAll('#controls button')[3].click()")
+   quiet=ev("localStorage['ascension-v01']")
+   ev("s.tick=47;step();document.querySelectorAll('#controls button')[3].click()")
+   raid=ev("localStorage['ascension-v01']")
+   assert ev("realm().battle.round===0 && !('at' in realm().battle) && !('home' in realm().battle)")
    html=Path('index.html').read_text()
    if normal:html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
    p.reload()
    load="document.querySelectorAll('#controls button')[4].click()"
+   ev("speed=1;"+load)
+   assert ev("speed===0 && s.tick===48 && realm().battle.at===0 && realm().battle.home===78")
+   ev("step()")
+   assert ev("realm().battle.round===1") and ev("localStorage['ascension-v01']")==raid
+   ev("raw=>{localStorage['ascension-v01']=raw}",quiet)
    ev(load)
    assert ev("s.r.wood===75 && $('navigator').hidden")
    click=p.tap if mobile else p.click
