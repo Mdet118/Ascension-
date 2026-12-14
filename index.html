@@ -130,7 +130,7 @@
 </dialog>
 <script src="./city-render.js"></script><script src="./march.js"></script><script src="./districts.js"></script><script src="./factions.js"></script><script>
 'use strict';
-const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}}};
+const defs={"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}},"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
 const worldSizes=[14,20,30];
 const landscapes={
@@ -209,7 +209,7 @@ function count(n){return s.tiles.filter(t=>t.building===n&&!t.remaining).length}
 const production=[['Farm','food',4,'Farmer'],['Lumbermill','wood',3,'Woodcutter'],['Quarry','stone',3,'Miner'],['Mine','gold',3,'Miner'],['Trade Post','gold',4,'Trader'],['Inn','gold',2,'Innkeeper']];
 const retiredCity={Orchard:'Farm',Fishery:'Farm',Hunter:'Farm',Bakery:'Farm',Mill:'Farm',Herbalist:'Farm',Sawmill:'Lumbermill',Lodge:'Lumbermill',Stoneworks:'Quarry',Market:'Trade Post',Workshop:'Forge',Granary:'Warehouse',School:'Academy',Library:'Academy','Guild Hall':'Academy','Training Yard':'Barracks',Armory:'Forge','Alchemy Lab':'Temple',Fort:'Watchtower'};
 const tier=t=>Math.max(1,Math.min(3,Number.isInteger(t.level)?t.level:1));
-const upgradeable=new Set(['Hall','House','Inn','Farm','Lumbermill','Quarry','Mine','Warehouse','Forge','Barracks','Stable','Wall','Gate','Watchtower','Temple','Mage Tower','Academy','Trade Post']);
+const upgradeable=new Set(['Hall','House','Inn','Farm','Lumbermill','Quarry','Mine','Warehouse','Forge','Barracks','Stable','Wall','Gate','Watchtower','Temple','Mage Tower','Academy','Trade Post','Scout Post']);
 function levels(n){return s.tiles.reduce((a,t)=>a+(t.building===n&&!t.remaining?tier(t):0),0)}
 function beds(t){return t.building==='House'?4*tier(t):t.building==='Inn'?2*tier(t):0}
 function migrateCity(v){
@@ -651,6 +651,7 @@ function sprite(t,i){
     '<path fill="#50342b" d="M25 54V40Q32 30 39 40V54ZM10 31H14V40H10ZM50 31H54V40H50Z"/>'+
     '<path stroke="#f5c457" stroke-width="2" fill="#ad3832" d="M31 13V-5L44-2L31 2"/>'+
     '<path stroke="#866439" stroke-width="2" fill="#ffdb6c" d="M27 25H37V30L32 34L27 30Z"/>';
+  if(b==='Scout Post')return '<ellipse cx="32" cy="53" rx="26" ry="7" fill="#263d2b" opacity=".6"/><path d="M10 53V32H42V53Z" fill="#b29362" stroke="#574531" stroke-width="2"/><path d="M5 33L26 13L47 33Z" fill="#796049" stroke="#423a2e" stroke-width="2"/><path d="M22 53V41H31V53" fill="#40372b"/><path d="M48 55V5" stroke="#6e5437" stroke-width="3"/><path d="M49 7L62 12L49 18Z" fill="#e2c378" stroke="#755736" stroke-width="1"/>';
   if(b==='Farm')return '<path d="M9 16H55V53H9Z" fill="#785439"/><path d="M16 18V51M27 18V51M38 18V51M49 18V51" stroke="#edd366" stroke-width="7" stroke-dasharray="5 2"/>';
   const id=Object.keys(defs).indexOf(b)+1;
   const tower=/Tower|tower|Temple|Well/.test(b),fort=/Fort|Barracks|Hall|Armory/.test(b);
@@ -1001,7 +1002,7 @@ function renderRoster(){
   }
 }
 // Retain legacy definitions for old saves and sprite IDs; restrict new construction.
-let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm'],Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],Military:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower'],Education:['Academy'],Trade:['Trade Post'],Other:['Road']};
+let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm'],Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],Military:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],Education:['Academy'],Trade:['Trade Post'],Other:['Road']};
 const activeBuildings=Object.values(groups).flat();
 function tabs(){
   const el=$('buildtabs');
@@ -1175,7 +1176,7 @@ function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){f
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
 function manaRate(){return levels('Temple')*.25}
-function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();refreshWorldSight();roamBandits();}
+function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();}
 
 </script>
 <script id="battle">
@@ -1713,6 +1714,7 @@ const guideEffects={
   Barracks:'Provides four recruitment slots per tier in normal play.',
   School:'Unlocks training and increases citizen experience and job skill growth.',
   Library:'Adds 2 army XP to each training session.',
+  'Scout Post':'Dispatches independent scouts. Each tier supports one additional mission and extends sight.',
   Academy:'Unlocks permanent research. Inspect the Academy in map-first mode or use Academy research in the building guide.',
   'Guild Hall':'Decorative for now. No simulation bonus yet.',
   'Trade Post':'Unlocks faction trade and trade convoys.',
@@ -1746,6 +1748,7 @@ const buildingPurposes={
   Stable:'Unlocks cavalry recruitment in normal mode.',
   'Mage Tower':'Increases mana storage and unlocks defensive Ward.',
   Academy:'Researches permanent kingdom upgrades.',
+  'Scout Post':'Sends fast scouts into fog; upgrades improve range and capacity.',
   'Trade Post':'Earns gold and enables trade convoys.',
   Road:'Connects tiles into a local route.',
   Upgrade:'Improves eligible buildings up to tier III.',
