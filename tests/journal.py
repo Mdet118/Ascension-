@@ -35,7 +35,25 @@ with sync_playwright() as w:
         p.select_option('#eventKind','Settlements')
         assert p.locator('#events li').count()==2
         assert ev("document.body.scrollWidth<=document.documentElement.clientWidth")
-        click('#events button')
+        view=p.locator('#events button')
+        view.evaluate("b=>b.scrollIntoView({block:'center'})")
+        ev("frontier().position=210;s.tick=71;document.querySelectorAll('#controls button')[2].click()")
+        if mobile:
+            client=p.context.new_cdp_session(p)
+            r=view.bounding_box()
+            client.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[
+                dict(x=r['x']+r['width']/2,y=r['y']+r['height']/2)]))
+        else:
+            view.focus()
+        ev("window.beforeView=$('events').querySelector('button');step()")
+        assert ev("beforeView===$('events').querySelector('button')")
+        assert ev("speed===3 && s.tick>=72")
+        if mobile:
+            client.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+        else:
+            assert ev("document.activeElement===$('events').querySelector('button')")
+            p.keyboard.press('Enter')
+        ev('speed=0')
         assert ev("$('atlas').open && frontier().position===211 && !$('journal').open")
         ev("writeSave('ascension-v01')")
         saved=ev('JSON.stringify(s.events)')
