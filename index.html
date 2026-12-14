@@ -48,6 +48,7 @@
 <details><summary>New world settings</summary>
 <label>Seed <input id="seed" maxlength="64" placeholder="Blank for random" style="max-width:100%;font:inherit"></label>
 <label>Frontier <select id="worldSize"><option value="14">Small · 14 × 14</option><option value="20" selected>Standard · 20 × 20</option><option value="30">Large · 30 × 30</option></select></label>
+<label>Kingdoms <select id="kingdoms"></select></label>
 <p>Choose New game above to apply. Your settlement grid stays 12 × 12.</p>
 </details>
 <label>Save and load <select id="slot"><option value="ascension-v01">Slot 1</option><option value="ascension-v01-2">Slot 2</option><option value="ascension-v01-3">Slot 3</option></select></label>
@@ -59,7 +60,7 @@
 <label>Import settlement JSON <input type="file" id="importFile" accept=".json,application/json" style="max-width:100%"></label>
 <p role="status" id="saveNotice"></p>
 </fieldset>
-</div><footer>Single player · Saves stay in this browser · No paid services</footer></main><script>
+</div><footer>Single player · Saves stay in this browser · No paid services</footer></main><script src="./factions.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -101,7 +102,7 @@ function generateRegions(n,rand){
   cells[capital-n]='Plains';cells[capital+n]='Plains';
   return cells;
 }
-function fresh(seed='',size=20){
+function fresh(seed='',size=20,kingdoms=kingdomTotals[0]){
   seed=seed.trim()||crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
   const rand=randomStream(seed);
   const cells=generateRegions(size,rand);
@@ -124,7 +125,7 @@ function fresh(seed='',size=20){
     }
   }
   tiles[39].terrain='forest';tiles[45].terrain='rock';
-  return {generation:{version:1,seed,size,cells,deposits},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles};
+  return {factions:newRoster(kingdoms),generation:{version:1,seed,size,cells,deposits,kingdoms},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles};
 }
 function worldWidth(){return s.generation?.size??20}
 function capitalIndex(){return (worldWidth()+1)*worldWidth()/2}
@@ -601,7 +602,7 @@ function atlas(){
       }
     }
   }
-  const t=town(i),a=world()[i%100];
+  const t=town(i),a=world()[i%world().length];
   const detail=JSON.stringify([key,a.relation,t,s.generation?.deposits[i]]);
   if(info.frontier===f&&info.detail===detail)return;
   info.frontier=f;info.detail=detail;
@@ -955,6 +956,7 @@ function draw(){
   riverbed();
   const g=s.generation;
   $('originWorld').textContent=g?'Seed '+g.seed+' · '+g.size+' × '+g.size+' frontier':'Original world · 20 × 20 frontier';
+  $('originWorld').append(' · '+kingdomLabel());
  $('map').replaceChildren();s.tiles.forEach((t,i)=>{let el=document.createElement('div');el.className='tile '+(t.building?'built':t.terrain);el.innerHTML=art(t,i);if(t.remaining){let tag=document.createElement('span');tag.className='construction';tag.textContent='⚒ '+t.remaining;el.append(tag);}el.title=t.building||t.terrain;el.setAttribute('role','button');el.setAttribute('aria-label',t.building||t.terrain);el.tabIndex=0;el.onclick=e=>{if(!e.detail)place(i)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();place(i)}};$('map').append(el);});stats();miniDraw();if(plan.length)preview();}
 function place(i,confirmed=false){
   if(camera.pan)return;
@@ -1204,8 +1206,6 @@ function decodeSave(raw){
       check(b.hit==null||Number.isFinite(b.hit));
     }
   }
-  if(v.factions!=null)check(Array.isArray(v.factions)&&v.factions.length===100&&
-    v.factions.every((a,i)=>numbers(a,['power','wealth','land','relation'])&&a.id===i));
   if(g){
     check(record(g.deposits));
     for(const [id,d] of Object.entries(g.deposits)){
@@ -1218,6 +1218,7 @@ function decodeSave(raw){
     check(record(f)&&region(f.position)&&Array.isArray(f.known)&&f.known.every(region));
     check(Array.isArray(f.towns)&&f.towns.every(t=>numbers(t,['pop','farms'])&&region(t.id)&&g?.cells[t.id]!=='Ocean'&&stock(t.stock)));
   }
+  validateRoster(v,check);
   return v;
 }
 function notice(message){$('saveNotice').textContent=message;say(message)}
@@ -1249,7 +1250,7 @@ function replaceSettlement(next){
   try{localStorage.setItem(recoveryKey,JSON.stringify(previous))}
   catch{return notice('Recovery copy failed. Settlement unchanged. Check browser storage.')}
   try{
-    speed=0;s=next;disarmTool();draw();
+    speed=0;s=next;worldPage=0;disarmTool();draw();
     archiveInfo();notice('Settlement loaded and paused.');
   }catch{
     s=previous;speed=oldSpeed;draw();notice('Could not open settlement. Previous game restored.');
@@ -1291,7 +1292,7 @@ function setupArchives(){
 <script id="control-handlers">
 'use strict';
 function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Train','Explore','Outpost','Diplomacy','Style','Ward','Difficulty','Expedition','Trade convoy','Martial stance']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
-function controls(){realmControls();$('worldpanel').ontoggle=()=>worldRender();$('worldprev').onclick=()=>{worldPage=Math.max(0,worldPage-1);worldRender()};$('worldnext').onclick=()=>{worldPage=Math.min(9,worldPage+1);worldRender()}; $('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))replaceSettlement(fresh($('seed').value,Number($('worldSize').value)))}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
+function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))replaceSettlement(fresh($('seed').value,Number($('worldSize').value),Number($('kingdoms').value)))}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
 
 </script>
 <script id="map-input">
@@ -1574,21 +1575,11 @@ $('guideStop').onclick=endGuide;
 </script>
 <script id="world-simulation">
 'use strict';
-let worldPage=0;
-function world(){if(!Array.isArray(s.factions)||s.factions.length!==100){s.factions=Array.from({length:100},(_,id)=>({id,name:['Ash','Silver','Iron','Dawn','Storm','Jade','Ember','Frost','Moon','Thorn'][id%10]+' '+['League','Crown','Order','Clans','Dominion','Pact','Circle','Host','Houses','Empire'][Math.floor(id/10)],alignment:['Good','Neutral','Evil'][id%3],power:20+id%17,wealth:30+id%23,land:1,relation:0}));}return s.factions}
 function livingTick(){for(const [i,p] of people().entries()){let a=s.people[i];a.health=Math.max(1,Math.min(100,a.health+(supplied()?.15+count('Clinic')*.1:-2)));a.mood=Math.max(0,Math.min(100,a.mood+(supplied()?.1+count('Well')*.05:-1)));a.xp+=1+count('School')*.1;if(p.job==='Gatherer')a.wealth+=.03;
 else if(p.service||p.job==='Builder')a.wealth+=.1;
-else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*count('School')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(a.wealth>=100){a.wealth-=70;a.land++;}if(a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%100];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2}
+else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*count('School')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(a.wealth>=100){a.wealth-=70;a.land++;}if(a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2}
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}if(a==='Martial stance'){if(q.style!=='Martial'||!count('Training Yard'))return say('Choose Martial and build a Training Yard.');if(q.stance)return say('Stance already prepared.');if(!spend({food:10}))return;q.stance=12;q.last='Martial defense prepared for next raid.'}}
-function worldRender(){let f=world(),el=$('worldlist');$('worldsummary').textContent='100 factions · '+f.reduce((n,a)=>n+a.land,0)+' territories · Page '+(worldPage+1)+'/10';if(!$('worldpanel').open)return;if(el.page!==worldPage||el.world!==f){
-  el.replaceChildren();el.page=worldPage;el.world=f;
-}
-for(let [i,a] of f.slice(worldPage*10,worldPage*10+10).entries()){
-  let row=el.children[i];
-  const label=a.name+' · '+a.alignment+' · Land '+a.land+' · Power '+a.power+' · Relations '+a.relation+(a.relation>=60?' · Ally (daily trade with Trade Post) ':' ');if(row){row.firstChild.nodeValue=label;continue}
-  row=document.createElement('div');row.className='person';row.textContent=label;
-  let b=document.createElement('button');b.textContent='Send envoy (5 gold)';b.onclick=()=>{if(!spend({gold:5}))return;a.relation=Math.min(100,a.relation+10);stats()};row.append(b);let trade=document.createElement('button');trade.textContent='Trade (10 food)';trade.onclick=()=>{if(a.relation<20)return say('Need 20 relations.');if(!count('Trade Post'))return say('Build a Trade Post.');if(a.wealth<8)return say('Faction lacks funds.');if(!spend({food:10}))return;a.wealth-=8;s.r.gold+=8;say('Trade completed with '+a.name);stats()};row.append(trade);el.append(row)}}
 </script>
 <link rel="stylesheet" href="./interface.css">
 <script src="./interface.js"></script>

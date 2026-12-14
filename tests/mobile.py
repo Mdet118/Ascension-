@@ -44,7 +44,7 @@ def check(browser,width,height,touch,normal):
         assert r['width']>=ev('innerWidth')-1 and r['height']>=.8*ev('innerHeight')
         assert ev('!scrollY && !scrollX && document.body.scrollWidth<=innerWidth')
         assert ev("Array.from($('mainnav').children).every(b=>b.getBoundingClientRect().bottom<=innerHeight+1)")
-    ev("s=fresh('shell');s.tiles.forEach(t=>t.terrain='forest');draw()")
+    ev("s=fresh('shell');delete s.generation.kingdoms;s.factions=createFactions(100);s.tiles.forEach(t=>t.terrain='forest');draw()")
     tap('#layoutToggle')
     layout()
     tap('[data-speed="3"]')
