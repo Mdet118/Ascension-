@@ -450,7 +450,9 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=
       distance:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y))};
   }
   function anchor(tile=null){
-    gesture={...measure(),ox:camera.x,oy:camera.y,z:camera.z,tile,moving:!tile};
+    // Construction replaces tile nodes between pointer events.
+    const start=Array.prototype.indexOf.call($('map').children,tile);
+    gesture={...measure(),ox:camera.x,oy:camera.y,z:camera.z,start,moving:start<0};
   }
   v.style.userSelect='none';
   v.addEventListener('pointerdown',e=>{
@@ -466,8 +468,8 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const p=measure(),g=gesture;
     if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<8)return;
-    if(g.tile&&lines.includes(selected)){
-      if(!g.drawing){clearPlan();extend(Array.prototype.indexOf.call($('map').children,g.tile));g.drawing=true}
+    if(g.start>=0&&lines.includes(selected)){
+      if(!g.drawing){clearPlan();extend(g.start);g.drawing=true}
       const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');
       if(tile)extend(Array.prototype.indexOf.call($('map').children,tile));
       g.moving=true;return;
@@ -487,8 +489,8 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=
     points.delete(e.pointerId);
     if(points.size){anchor();return}
     gesture=null;
-    if(e.type==='pointerup'&&!g.moving && g.tile.contains(document.elementFromPoint(e.clientX,e.clientY))){
-      place(Array.prototype.indexOf.call($('map').children,g.tile));
+    if(e.type==='pointerup'&&!g.moving && $('map').children[g.start]?.contains(document.elementFromPoint(e.clientX,e.clientY))){
+      place(g.start);
     }
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])v.addEventListener(event,finish);
