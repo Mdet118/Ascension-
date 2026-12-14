@@ -35,7 +35,11 @@
 #map.night+#crew{filter:brightness(.82)}
 .tile.queued svg{opacity:.55}
 .tile .construction{bottom:0;left:0;line-height:1.05}
-</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.5.1 · Frontier battles</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode">Pan map</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
+#viewport{touch-action:none;overscroll-behavior:contain;-webkit-touch-callout:none;cursor:grab;
+  background:radial-gradient(ellipse at center,#314e40,#142923)}
+#viewport:active{cursor:grabbing}
+#mapbar button{touch-action:manipulation}
+</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.5.1 · Frontier battles</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">WORLD MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
 <legend>Settlement archives</legend>
 <p id="originWorld" style="overflow-wrap:anywhere"></p>
 <details><summary>New world settings</summary>
@@ -250,13 +254,16 @@ function extend(i){
   }
   preview();
 }
+function buildable(t){
+  return !t.building&&(t.terrain==='grass'||t.terrain==='forest');
+}
 function preview(){
   const fresh=[];
   let blocked=false;
   for(const i of plan){
     const t=s.tiles[i],el=$('map').children[i];
     const connected=selected==='Wall'?walls.includes(t.building):['Gate','Road'].includes(t.building);
-    const bad=!connected&&(!!t.building||t.terrain!=='grass');
+    const bad=!connected&&!buildable(t);
     if(!connected&&!bad)fresh.push(i);
     blocked||=bad;
     el.classList.add('planned');
@@ -265,14 +272,20 @@ function preview(){
   $('proposal').hidden=false;
   $('accept').disabled=blocked||!fresh.length;
   const stone=fresh.length*defs[selected].cost.stone;
-  $('estimate').textContent=blocked?'Blocked route · redraw on grass':selected+' × '+fresh.length+' · '+(TEST_UNLIMITED?'Free':stone+' stone');
+  const trees=fresh.filter(i=>s.tiles[i].terrain==='forest').length;
+  $('estimate').textContent=blocked?'Blocked route · use grass or forest':
+    selected+' × '+fresh.length+' · '+(TEST_UNLIMITED?'Free':stone+' stone')+
+    (trees?' · Clears '+trees+' forest '+(trees===1?'tile':'tiles'):'');
   return {fresh,stone};
 }
 function confirmPlan(){
   if(!plan.length)return;
   const {fresh,stone}=preview();
   if($('accept').disabled||!spend({stone}))return;
-  for(const i of fresh)s.tiles[i].building=selected;
+  for(const i of fresh){
+    s.tiles[i].terrain='grass';
+    s.tiles[i].building=selected;
+  }
   clearPlan();draw();say(selected+' route completed.');
 }
 // Keep the same tile order for work allocation, visible crews and progress.
@@ -513,9 +526,8 @@ function extras(){
   $('policy').value=s.policy||'';
   atlas();
 }
-function setup(){
+function bindTap(button,action){
   // Rapid touch sequences can suppress the synthesized click after a drag.
-  for(const [button,action] of [[$('accept'),confirmPlan],[$('reject'),clearPlan]]){
     button.onclick=action;
     let start;
     button.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
@@ -528,7 +540,10 @@ function setup(){
       if(Math.hypot(end.clientX-origin.clientX,end.clientY-origin.clientY)<10&&
          button.contains(document.elementFromPoint(end.clientX,end.clientY)))action();
     },{passive:false});
-  }
+}
+function setup(){
+  bindTap($('accept'),confirmPlan);
+  bindTap($('reject'),clearPlan);
   $('atlas').ontoggle=atlas;
   for(const [b] of production)$('policy').add(new Option(b,b));
   $('policy').onchange=e=>{s.policy=e.target.value;stats()};
@@ -547,8 +562,8 @@ if(!p.service){
   const offer=button(el,willing?'Offer guard post':'Unavailable',()=>enlist('Guard',1,p));
   offer.disabled=!willing;
 }roster.append(el);}let e=economy();$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
-let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm','Orchard','Fishery','Hunter','Bakery','Mill','Granary'],Industry:['Lumbermill','Quarry','Sawmill','Stoneworks','Mine','Workshop','Warehouse','Forge','Herbalist','Alchemy Lab'],Military:['Barracks','Wall','Gate','Watchtower','Training Yard','Armory','Stable','Fort','Mage Tower'],Education:['School','Library','Academy','Guild Hall'],Trade:['Market','Trade Post','Lodge'],Other:['Road']};function tabs(){let el=$('buildtabs');el.replaceChildren();for(let n of [...Object.keys(groups),'All']){let b=document.createElement('button');b.textContent=n;b.className=n===buildTab?'active':'';b.onclick=()=>{buildTab=n;tools()};el.append(b)}}function tools(){tabs(); $('tools').replaceChildren();Object.entries(defs).filter(([n])=>buildTab==='All'||groups[buildTab].includes(n)).forEach(([n,d])=>{let b=document.createElement('button');b.textContent=d.icon+' '+n+' ('+(TEST_UNLIMITED?'Free':Object.entries(d.cost).map(([k,v])=>v+' '+k).join(', '))+')';b.className=n===selected?'active':'';b.onclick=()=>{clearPlan();selected=n;tools();say(lines.includes(n)?'Drag or tap to plan. Confirm to build.':'Place '+n+' on grass.');};$('tools').append(b);});let b=document.createElement('button');b.textContent='🔨 Demolish';b.className=selected==='Demolish'?'active':'';b.onclick=()=>{clearPlan();selected='Demolish';tools();say('Select a building to remove.');};$('tools').append(b);
-button($('tools'),'Upgrade',()=>{clearPlan();selected='Upgrade';say('Upgrade a production building for 10 wood and 5 stone (+25% base yield).')})}
+let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm','Orchard','Fishery','Hunter','Bakery','Mill','Granary'],Industry:['Lumbermill','Quarry','Sawmill','Stoneworks','Mine','Workshop','Warehouse','Forge','Herbalist','Alchemy Lab'],Military:['Barracks','Wall','Gate','Watchtower','Training Yard','Armory','Stable','Fort','Mage Tower'],Education:['School','Library','Academy','Guild Hall'],Trade:['Market','Trade Post','Lodge'],Other:['Road']};function tabs(){let el=$('buildtabs');el.replaceChildren();for(let n of [...Object.keys(groups),'All']){let b=document.createElement('button');b.textContent=n;b.className=n===buildTab?'active':'';b.onclick=()=>{buildTab=n;tools()};el.append(b)}}function tools(){tabs(); $('tools').replaceChildren();Object.entries(defs).filter(([n])=>buildTab==='All'||groups[buildTab].includes(n)).forEach(([n,d])=>{let b=document.createElement('button');b.textContent=d.icon+' '+n+' ('+(TEST_UNLIMITED?'Free':Object.entries(d.cost).map(([k,v])=>v+' '+k).join(', '))+')';b.className=n===selected?'active':'';b.onclick=()=>{setPan(false);clearPlan();selected=n;tools();say(lines.includes(n)?'Drag to draw. Use Pan only to move. Confirm to build.':'Place '+n+' on grass or forest.');};$('tools').append(b);});let b=document.createElement('button');b.textContent='🔨 Demolish';b.className=selected==='Demolish'?'active':'';b.onclick=()=>{setPan(false);clearPlan();selected='Demolish';tools();say('Select a building to remove.');};$('tools').append(b);
+button($('tools'),'Upgrade',()=>{setPan(false);clearPlan();selected='Upgrade';say('Upgrade a production building for 10 wood and 5 stone (+25% base yield).')})}
 // A single riverbed under the grid keeps banks continuous through diagonal
 // bends. Paint all outer strokes first so tributaries never cross a bank.
 let lastWater;
@@ -624,7 +639,9 @@ if(selected==='Upgrade'){
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;t.remaining=selected==='Gate'?0:4;draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-(t.building==='House'?4:2))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(t.building||t.terrain!=='grass')return say('Choose an empty grass tile.');if(!spend(d.cost))return;t.building=selected;t.remaining=constructionDuration(selected);draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-(t.building==='House'?4:2))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));delete t.level;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!buildable(t))return say('Choose unoccupied grass or forest.');
+if(!spend(d.cost))return;
+t.terrain='grass';t.building=selected;t.remaining=constructionDuration(selected);draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
 function step(){s.tick++;realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active)s.tiles[i].remaining--;if(active.length)draw();if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;say('A settler left because of hunger.');}stats();}
 
 function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Martial',explored:0,relations:0,outposts:0,hard:false,last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
@@ -867,9 +884,48 @@ function controls(){realmControls();$('worldpanel').ontoggle=()=>worldRender();$
 <script id="map-input">
 'use strict';
 let camera={x:0,y:0,z:1,pan:false},gesture=null;
-function cameraApply(){let v=$('viewport'),m=$('map');let w=m.offsetWidth*camera.z,h=m.offsetHeight*camera.z;camera.x=Math.min(0,Math.max(Math.min(0,v.clientWidth-w),camera.x));camera.y=Math.min(0,Math.max(Math.min(0,v.clientHeight-h),camera.y));m.style.transform='translate('+camera.x+'px,'+camera.y+'px) scale('+camera.z+')';$('crew').style.transform=m.style.transform;battleRender();let box=$('minimap').querySelector('.view');if(box&&w&&h){box.style.left=(-camera.x/w*100)+'%';box.style.top=(-camera.y/h*100)+'%';box.style.width=Math.min(100,v.clientWidth/w*100)+'%';box.style.height=Math.min(100,v.clientHeight/h*100)+'%'}}
+function cameraApply(){
+  const v=$('viewport'),m=$('map'),w=m.offsetWidth*camera.z,h=m.offsetHeight*camera.z;
+  // Let either edge tile reach the center, even when the entire grid fits.
+  function limit(offset,size,view){
+    const margin=Math.min(view/2,size*11/24);
+    return Math.max(Math.min(0,view-size)-margin,Math.min(Math.max(0,view-size)+margin,offset));
+  }
+  camera.x=limit(camera.x,w,v.clientWidth);
+  camera.y=limit(camera.y,h,v.clientHeight);
+  m.style.transform='translate('+camera.x+'px,'+camera.y+'px) scale('+camera.z+')';
+  $('crew').style.transform=m.style.transform;
+  battleRender();
+  const box=$('minimap').querySelector('.view');
+  if(box&&w&&h){
+    const left=Math.max(0,-camera.x),top=Math.max(0,-camera.y);
+    box.style.left=left/w*100+'%';
+    box.style.top=top/h*100+'%';
+    box.style.width=(Math.min(w,v.clientWidth-camera.x)-left)/w*100+'%';
+    box.style.height=(Math.min(h,v.clientHeight-camera.y)-top)/h*100+'%';
+  }
+}
+function setPan(on){
+  camera.pan=on;
+  $('panmode').classList.toggle('active',on);
+  $('panmode').setAttribute('aria-pressed',String(on));
+  $('panmode').textContent=on?'Pan only ✓':'Pan only';
+}
 function miniDraw(){let m=$('minimap');m.replaceChildren();for(let t of s.tiles){let e=document.createElement('span');e.style.background=t.building==='Hall'?'#fff1a3':t.building==='Road'?'#c0ad8a':t.building==='Wall'||t.building==='Gate'?'#a9b0b5':t.building?'#d5a35d':({grass:'#65834b',forest:'#294b32',rock:'#8b9288',water:'#427e9a'}[t.terrain]||'#65834b');m.append(e)}let b=document.createElement('div');b.className='view';m.append(b);cameraApply()}
-function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=!camera.pan;$('panmode').className=camera.pan?'active':'';say(camera.pan?'Drag to move the map.':'Build mode: tap a tile.')};$('zin').onclick=()=>{camera.z=Math.min(3,camera.z+.5);cameraApply()};$('zout').onclick=()=>{camera.z=Math.max(1,camera.z-.5);cameraApply()};$('resetview').onclick=()=>{camera.x=0;camera.y=0;camera.z=1;cameraApply()};
+function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
+    setPan(!camera.pan);
+    say(camera.pan?'Drag anywhere. Tap Pan only again to resume building.':
+      lines.includes(selected)?'Drag to draw '+selected+'.':'Drag to move. Tap to build.');
+  };
+  function zoom(delta){
+    const z=Math.min(3,Math.max(1,camera.z+delta));
+    camera.x=v.clientWidth/2+(camera.x-v.clientWidth/2)*z/camera.z;
+    camera.y=v.clientHeight/2+(camera.y-v.clientHeight/2)*z/camera.z;
+    camera.z=z;cameraApply();
+  }
+  $('zin').onclick=()=>zoom(.5);
+  $('zout').onclick=()=>zoom(-.5);
+  $('resetview').onclick=()=>{camera.x=0;camera.y=0;camera.z=1;cameraApply()};
   const points=new Map();
   const overview=$('overview');
   function showOverview(open){
@@ -878,6 +934,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=
     if(open) cameraApply();
   }
   overview.onclick=()=>showOverview($('navigator').hidden);
+  for(const b of document.querySelectorAll('#mapbar button'))bindTap(b,b.onclick);
   $('minimap').onclick=e=>{
     const mini=$('minimap'), b=mini.getBoundingClientRect(), m=$('map');
     camera.x=v.clientWidth/2-(e.clientX-b.left-mini.clientLeft)/mini.clientWidth*m.offsetWidth*camera.z;
@@ -908,7 +965,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=
     if(!points.has(e.pointerId))return;
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const p=measure(),g=gesture;
-    if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<8)return;
+    if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<6)return;
     if(g.tile&&lines.includes(selected)){
       if(!g.drawing){clearPlan();extend(Array.prototype.indexOf.call($('map').children,g.tile));g.drawing=true}
       const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');
@@ -919,7 +976,10 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{camera.pan=
     camera.z=Math.max(1,Math.min(3,g.z*p.distance/g.distance));
     camera.x=p.x-(g.x-g.ox)*camera.z/g.z;
     camera.y=p.y-(g.y-g.oy)*camera.z/g.z;
+    const x=camera.x,y=camera.y;
     cameraApply();
+    // Consume overshoot so reversing a finger at the edge moves immediately.
+    if(points.size===1&&(camera.x!==x||camera.y!==y))anchor();
   }
   v.addEventListener('pointermove',move);
   function finish(e){

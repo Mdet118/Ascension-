@@ -27,3 +27,11 @@ Run `python tests/worlds.py` for reproducibility, frontier boundaries, town prod
 Water tiles share one riverbed, including diagonal bends. The terrain layer follows the map when zooming and panning. Ripples, chimney smoke, tree sway and walkers pause with the game and respect the browser's reduced-motion preference. Farm upgrades display the same banner as other upgraded producers.
 
 Run `python tests/terrain.py` to check river connections, motion states and rendering on desktop and touch-emulated Chromium. The test captures viewport images under `/tmp/terrain-False.png` (desktop) and `/tmp/terrain-True.png` (touch).
+
+## Moving and building
+
+Drag one finger across the settlement to move in any direction, even at starting zoom. Pinch to zoom, or use the zoom buttons. Reset view restores the starting view. Use **Pan only** to move without placing anything, including while planning a road or wall. Tap it again to resume. Choosing a building switches back to construction.
+
+Tap empty grass or forest to place a building. Road and wall tools accept taps or a continuous drag. The preview counts forest tiles to clear. Trees are cleared at no extra cost only when placement succeeds. Water, rock and occupied land still block new routes, except for compatible connections. Demolition leaves cleared land as grass.
+
+Hammers mark staffed sites and hourglasses mark queued sites. Site labels include the builder and remaining time. Up to 16 civilian figures illustrate work and trips from the Hall. Travel is visual and does not delay production. The figures respect pause, speed and reduced motion. Run `python tests/worksites.py` for touch and desktop coverage with both economy settings.
