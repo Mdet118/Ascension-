@@ -160,3 +160,32 @@ body:has(#townBoard[open]){overflow:hidden}
   #townContents{grid-template-columns:min(40vw,var(--town-height) - 36px) minmax(0,1fr);align-items:center}
   #townPlots{grid-area:1/1/6/2;width:100%}
 }
+
+/* One continuous ground plane. Placement and keyboard focus are transient. */
+#viewport{background:#253e40}
+#viewport #map{border-radius:0;box-shadow:none;background:transparent}
+#map .tile.grass{background:none}
+#map .tile:before{display:none}
+#map .tile:hover:not(:focus-visible){outline:none}
+#townPlots{gap:0;background:radial-gradient(ellipse at 25% 20%,#819954,transparent 64%),#507442;border-radius:18px}
+#townPlots button:nth-child(n){background:none;border:none;box-shadow:none;border-radius:0}
+#townPlots button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#townPlots button.blocked[aria-pressed=true]{box-shadow:inset 0 0 0 3px salmon}
+#country{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+#country:before,.countryRegion:before{content:'';position:absolute;inset:-18%;
+  background:radial-gradient(ellipse closest-side,var(--land,#617d49) 60%,transparent)}
+#country:before{background:radial-gradient(ellipse at 25% 30%,#82975b,transparent 47%),
+  radial-gradient(ellipse at 75% 72%,#3c5937,transparent 45%),#617d49;
+  mask-image:radial-gradient(ellipse closest-side,black 81%,transparent)}
+.countryRegion{position:absolute;width:100%;height:100%}
+.countryRegion.mist{--land:#516466}
+.countryRegion.mist:before{background:radial-gradient(ellipse at 35% 36%,#81959466,transparent 35%),
+  radial-gradient(ellipse closest-side,#425858 10%,#293f44 60%,transparent)}
+.countryRegion div,.countryRegion i{position:absolute;width:8.33%;transform:translate(-50%,-50%)}
+.countryRegion i{aspect-ratio:1;background:#284c36;clip-path:polygon(50% 4%,80% 56%,68% 53%,94% 89%,12% 89%,31% 53%,20% 56%)}
+.countryRegion i:nth-child(odd){opacity:.74;width:6%}
+.countryRegion .crag{background:linear-gradient(120deg,#d1ccaf 47%,#464d4d 48%);clip-path:polygon(50% 4%,98% 94%,0 94%)}
+.countryRegion .wave,.countryRegion .dune{background:#fff6cb70;clip-path:ellipse(45% 4%)}
+#countryLabel{position:absolute;top:22%;left:50%;transform:translateX(-50%);z-index:7;
+  background:#152721e8;color:#ffedbf;opacity:1;margin:0;min-height:44px;white-space:nowrap}
+.world-view #countryLabel{display:none}
