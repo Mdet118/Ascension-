@@ -85,6 +85,8 @@ A raid report below the settlement shows the round, remaining enemy strength and
 
 The recruitment panel and map share the same class symbols. Each symbol represents all troops of its class. The red mask marks the raiders. Pale lines show ranged attacks, and purple arcs show magic. Reduced motion keeps the positions and attack paths visible without animation.
 
+During a raid, choose a standing order on the banner or cycle orders in **Military**. **Intercept** pursues the raiders, **Hold** keeps the army in place and **Defend Hall** sends it back along a passable route and keeps it there. Orders persist across raids and saves. Movement begins next round, with cavalry covering up to two spaces. A blocked army stays put.
+
 Run `python tests/raids.py` for raid navigation, class markers, playback and outcome checks.
 
 ## Building search, placement and inventory

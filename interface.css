@@ -44,12 +44,12 @@ body.map-first{overflow:hidden;overscroll-behavior:none;margin:0}
 .map-first #mapbar #journalButton,.map-first #mapbar #fieldGuideButton,
 .map-first #mapbar #finishBuild,.map-first #classicLayout{display:block}
 .map-first #navigator{top:56px;left:6px}
-.map-first #status,.map-first #proposal,.map-first #sitePlan,.map-first #raidView{
+.map-first #status,.map-first #proposal,.map-first #sitePlan,.map-first #raidBar{
   position:absolute;z-index:21;bottom:calc(var(--bottom) + var(--nav) + 5px);
   left:calc(var(--left) + 6px);width:min(540px,100% - var(--left) - var(--right) - 12px);
   border-radius:9px;margin:0;background:#13261ff2;color:#fff3d3}
 .map-first #status{font-size:12px;padding:6px;pointer-events:none;max-height:3.5em;overflow:hidden;z-index:12}
-.map-first #raidView{background:#55282bed;z-index:15}
+.map-first #raidBar{background:#55282bed;z-index:15}
 .map-first #proposal,.map-first #sitePlan{display:flex;align-items:center;gap:3px;padding:5px;font-size:12px}
 .map-first #estimate,.map-first #siteText{flex:1}
 .map-first #proposal button,.map-first #sitePlan button{padding:5px;min-height:44px;margin:0}
@@ -104,7 +104,7 @@ html:has(body.map-first){overflow:hidden;overscroll-behavior:none}
 #regionSummary{flex:1;overflow-wrap:anywhere}
 #regionAction{min-width:64px;min-height:44px;margin:0;touch-action:manipulation}
 body:not(.world-view) .worldControl,.world-view #mapbar button:not(#viewSwitch,.worldControl),
-.world-view #proposal,.world-view #sitePlan,.world-view #raidView,.world-view #status{display:none!important}
+.world-view #proposal,.world-view #sitePlan,.world-view #raidBar,.world-view #status{display:none!important}
 .world-view #mapbar #viewSwitch{background:#80572d}
 .world-view #mapbar .worldControl{font-size:16px}
 .world-view #viewport{visibility:hidden}
@@ -132,3 +132,8 @@ body:not(.world-view) .worldControl,.world-view #mapbar button:not(#viewSwitch,.
     max-width:calc((100dvh - var(--top) - var(--bottom) - var(--hud) - var(--nav) - var(--bar-height,44px) - 30px) * 12 / var(--city-rows,12));
   }
 }
+
+#raidBar{display:flex;align-items:stretch;gap:4px}
+#raidBar #raidView{flex:1;min-width:0;margin:0;padding:4px;font-size:12px}
+#raidOrder{min-height:44px;padding:2px;background:#22392e;color:#ffedbd;
+  font:600 13px system-ui;border:1px solid #b69a61;border-radius:8px}

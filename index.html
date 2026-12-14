@@ -42,7 +42,10 @@
 #raidView{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin:4px 0;min-height:44px;background:#482730;color:#fff2cc;border-color:#bc795b;font-size:14px;touch-action:manipulation}
 #raidDamage{color:#ffac92}
 #muster svg{vertical-align:middle;margin-right:5px}
-</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="district"><strong id="districtSize"></strong> <button id="expandCity"></button><div role="status" id="districtNotice"></div></div><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div><div id="regionNotice" role="status" aria-atomic="true"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
+</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div id="raidBar"><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button>
+<select id="raidOrder" aria-label="Standing army order" hidden>
+  <option>Intercept</option><option>Hold</option><option>Defend Hall</option>
+</select></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="district"><strong id="districtSize"></strong> <button id="expandCity"></button><div role="status" id="districtNotice"></div></div><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><div id="regionInfo"></div><div id="regionNotice" role="status" aria-atomic="true"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
 <legend>Settlement archives</legend>
 <p id="originWorld" style="overflow-wrap:anywhere"></p>
 <details><summary>New world settings</summary>
@@ -734,7 +737,8 @@ function extras(){
       military.append(row);
     }
     button(military,'Orders · '+(realm().order||'Intercept'),()=>{
-      realm().order=realm().order==='Hold'?'Intercept':'Hold';stats();
+      const orders=$('raidOrder');
+      setArmyOrder(orders.options[(orders.selectedIndex+1)%orders.length].value);
     });
   }
   for(const [i,type] of classes.entries()){
@@ -1128,8 +1132,13 @@ function battleTick(){
   b.from=b.at;b.allyFrom=b.home;
   const path=b.at<0||walls.includes(s.tiles[b.at].building)?[]:route(b.at,cityHall,false),u=troops();
   if(path.length>1)b.at=path[1];
-  const allies=route(b.home,b.at,true);
-  if(q.order!=='Hold'&&allies.length>1)b.home=allies[Math.min(allies.length-1,u.Cavalry?2:1)];
+  if(q.order!=='Hold'){
+    const target=q.order==='Defend Hall'?cityHall:b.at;
+    if(target>=0&&target!==b.home){
+      const allies=route(b.home,target,true);
+      b.home=allies[Math.min(allies.length-1,u.Cavalry?2:1)];
+    }
+  }
   const contact=b.home===b.at||neighbors(b.home).includes(b.at);
   const ranged=u.Archer+u.Mage+count('Watchtower');
   const power=defense()+u.Guard+2*u.Cavalry+3*u.Mage;
@@ -1150,8 +1159,13 @@ function battleTick(){
     q.ward=0;q.stance=0;
   }
 }
+function setArmyOrder(order){
+  realm().order=order;
+  stats();
+}
 // Original 40-unit silhouettes shared by the roster and the map.
 function setupRaid(){
+  $('raidOrder').onchange=e=>setArmyOrder(e.target.value);
   const helm='<path fill="#a0bec9" d="M11 17V12Q11 3 20 3T29 12V17Z"/><path fill="#284352" d="M11 12H29V17H11Z"/><path stroke="#ffdc8b" d="M20 4V17"/>';
   const cloak='<path fill="#288b8f" d="M5 35L12 17H28L34 35Z"/><path stroke="#523e33" stroke-width="5" d="M15 30V37M25 30V37"/>';
   const face='<path fill="#edbd86" d="M13 11H27V17Q20 24 13 17Z"/>';
@@ -1179,6 +1193,9 @@ function setupRaid(){
 }
 function battleRender(){
   const el=$('battleoverlay'),q=realm(),b=q.battle,m=$('map'),bar=$('raidView');
+  const orders=$('raidOrder'),order=q.order||'Intercept';
+  if(orders.value!==order)orders.value=order;
+  orders.hidden=!b||b.at<0||!!b.done||!q.army;
   if(!b||b.at<0){
     if(el.firstChild)el.replaceChildren();
     el.frame=null;bar.hidden=true;return;
@@ -1186,13 +1203,19 @@ function battleRender(){
   el.style.cssText='transform-origin:0 0;width:'+m.offsetWidth+'px;height:'+m.offsetHeight+'px;transform:'+m.style.transform;
   const u=troops(),active=classes.filter(k=>u[k]);
   const tower=s.tiles.findIndex(t=>t.building==='Watchtower'&&!t.remaining);
-  const signature=active.join(',')+'/'+tower;
+  const signature=active.join(',')+'/'+tower+'/'+order;
   if(el.frame===b&&el.round===b.round&&el.force===signature)return;
   el.frame=b;el.round=b.round;el.force=signature;
   bar.hidden=false;
   $('raidReport').textContent=({Fallen:'Raid defeated',Retreat:'Raiders retreat',Breach:'Hall breached'})[b.done]||
     'Raid · Round '+b.round+' · '+Math.ceil(b.hp)+' strength';
   $('raidDamage').textContent=b.hit?'−'+b.hit:'';
+  if(!b.done&&active.length){
+    const defending=order==='Defend Hall';
+    const status=defending&&b.home===cityHall?'At Hall':
+      order==='Hold'?'Holding':defending?'Defending Hall':'Intercepting';
+    $('raidReport').textContent+=' · '+status;
+  }
   const x=i=>tileColumn(i)*50+25,y=i=>tileRow(i)*50+25;
   const same=b.at===b.home&&active.length;
   const unit=(type,role,i,dx,dy,size)=>
