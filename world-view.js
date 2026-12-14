@@ -58,7 +58,7 @@ function setWorldView(open){
     $('overview').setAttribute('aria-expanded','false');
     if(strategic.source!==s){
       const n=worldWidth(),id=s.frontier?.position??capitalIndex();
-      Object.assign(strategic,{source:s,second:false,scale:54,x:id%n+.5,y:Math.floor(id/n)+.5,pending:null});
+      Object.assign(strategic,{source:s,armyId:strategic.armyId||null,scale:54,x:id%n+.5,y:Math.floor(id/n)+.5,pending:null});
     }
     updateWorldView(true);
   }else{
@@ -101,7 +101,7 @@ function updateWorldView(force=false){
   const text=v.pending!==null?'Unexplored':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null;
-  const signature=[id,count,[...visible].join(','),s.realm?.army,f?.armyAt,f?.goal,f?.second?.armyAt,f?.second?.goal,f?.second?.size,f?.travel,f?.second?.travel,JSON.stringify(f?.scouts||[]),v.second,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
+  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);v.visible=visible;
@@ -233,15 +233,10 @@ function paintWorld(){
     ctx.lineTo(centerX(t.id),centerY(t.id));ctx.stroke();
   }
   ctx.setLineDash([]);
-  if(s.realm?.army)for(const army of fieldArmies()){
-    const pos=armyTravelPosition(army),split=!!s.frontier?.second;
-    const second=split&&army===s.frontier.second;
-    ctx.save();ctx.translate(left+pos.x*k+(second?1:-1)*k*.26,top+pos.y*k-k*.25);
-    ctx.fillStyle=second?'#53316b':'#122523';ctx.strokeStyle='#ffedb3';
-    ctx.lineWidth=split&&army===selectedArmy()?3:1;
-    ctx.beginPath();ctx.arc(0,0,k*.22,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#ffe3a4';ctx.font='bold '+Math.max(10,k*.32)+'px system-ui';
-    ctx.fillText(split?(second?'II':'I'):'⚑',0,0);ctx.restore();
+  for(const army of fieldArmies()){
+    if(!forceSize(army))continue;
+    const pos=armyTravelPosition(army),offset=(army.id-2)*k*.32;
+    drawCommander(ctx,left+pos.x*k+offset,top+pos.y*k-k*.28,k,army,army===selectedArmy());
   }
   for(const scout of s.frontier?.scouts||[]){
     const x=centerX(scout.at),y=centerY(scout.at)+k*.23;
@@ -266,6 +261,17 @@ function paintWorld(){
   }
 }
 
+function drawCommander(ctx,x,y,k,a,selected){
+ ctx.save();ctx.translate(x,y);const scale=Math.max(.56,k/48);ctx.scale(scale,scale);
+ const colors=['#275c7d','#705099','#347360'];ctx.shadowColor='#152522';ctx.shadowBlur=5;
+ const shield=new Path2D('M0-21L18-13 16 7Q14 18 0 23Q-14 18-16 7L-18-13Z');
+ ctx.fillStyle=colors[a.id-1];ctx.fill(shield);ctx.strokeStyle=selected?'#fff0a3':'#d4c49a';ctx.lineWidth=selected?3:1.4;ctx.stroke(shield);ctx.shadowBlur=0;
+ ctx.fillStyle='#dce4d9';ctx.fill(new Path2D('M-10-5V-10Q0-19 10-10V-5L7 1H-7Z'));
+ ctx.fillStyle='#30454d';ctx.fill(new Path2D('M-8-7H8V-3H-8ZM-1-13H1V0H-1Z'));
+ ctx.fillStyle='#e7b961';ctx.fill(new Path2D('M-10 4L0 1 10 4 6 14 0 17-6 14Z'));
+ ctx.fillStyle='#293d42';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(String(a.id),0,12);
+ ctx.fillStyle='#182b2d';ctx.fillRect(-18,21,36,12);ctx.fillStyle='#ffe9aa';ctx.font='bold 10px system-ui';ctx.fillText('Lv'+a.level+' · '+forceSize(a),0,30);ctx.restore()
+}
 function setupWorldView(){
   const v=strategic,bar=$('mapbar');
   const toggle=button(bar,'World',()=>setWorldView(!v.open));
@@ -277,8 +283,7 @@ function setupWorldView(){
     '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Move</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
   $('splitArmy').onclick=reorganize;
   $('selectArmy').onclick=()=>{
-    v.second=!v.second;
-    updateWorldView(true);
+    selectNextArmy();
   };
   $('march').onclick=()=>orderMarch(s.frontier?.position??capitalIndex());
   $('sendScout').onclick=()=>{const goal=v.pending??s.frontier?.position??capitalIndex(),eta=scoutETA(goal);
