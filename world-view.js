@@ -29,7 +29,7 @@ function currentSight(){return visibleRegions(worldWidth(),sightSources())}
 function isRegionVisible(id){return currentSight().has(id)}
 function refreshWorldSight(){
   const f=frontier(),known=new Set(f.known),visible=currentSight();
-  for(const id of visible)if(!known.has(id)){f.known.push(id);known.add(id);realm().explored++}
+  for(const id of visible)if(!known.has(id)){f.known.push(id);known.add(id);const q=realm();q.explored=(q.explored||0)+1}
   return visible;
 }
 function visitRegion(id){
