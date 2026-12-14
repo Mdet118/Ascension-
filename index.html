@@ -1225,11 +1225,41 @@ function draw(){
   stats();miniDraw();
   if(plan.length)preview();
 }
+function buildingUpgradeCost(t){return t&&!t.remaining&&upgradeable.has(t.building)&&tier(t)<3?{wood:10*tier(t),stone:5*tier(t)}:null}
+function upgradeFromOverview(i,world,building){
+ if(s!==world||s.tiles[i]?.building!==building)return;
+ const t=s.tiles[i],cost=buildingUpgradeCost(t);
+ if(!cost||!confirm('Upgrade '+building+' to tier '+(tier(t)+1)+'? '+(TEST_UNLIMITED?'Free in test mode':price(cost))))return;
+ if(spend(cost)){t.level=tier(t)+1;note('Building',building+' upgraded to tier '+t.level+'.');draw();showBuilding(i)}
+}
+function showBuilding(i,quick=false){
+ const t=s.tiles[i];if(!t?.building)return;
+ let d=$('buildingOverview');
+ if(!d){d=document.createElement('dialog');d.id='buildingOverview';d.setAttribute('aria-label','Building management');d.style.cssText='width:min(90vw,420px);max-height:80vh;overflow:auto;background:#20352b;color:#f3e6c9;border:1px solid #89906b;border-radius:12px;padding:16px';document.body.append(d)}
+ const world=s,name=t.building;d.replaceChildren();
+ const heading=document.createElement('h2');heading.textContent=name+' · Tier '+tier(t);d.append(heading);
+ const description=document.createElement('p');description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
+ if(!quick){
+ const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
+ const role=production.find(x=>x[0]===name);
+ if(role){const p=document.createElement('p');p.textContent='Kingdom workers in this profession: '+people().filter(p=>p.post===name&&!p.service&&p.job!=='Builder').length+' · Base output per worker: '+role[2]+' '+role[1]+' per tick. Workers are assigned by profession, not individual building.';d.append(p)}
+ if(['House','Inn'].includes(name)){const p=document.createElement('p');p.textContent='Housing capacity: '+beds(t);d.append(p)}
+ }
+ const add=(label,fn)=>{const a=button(d,label,fn);a.style.cssText='display:block;width:100%;min-height:44px;margin:6px 0';return a};
+ if(quick)add('Enter building',()=>showBuilding(i));
+ const cost=buildingUpgradeCost(t);if(cost)add('Upgrade · '+(TEST_UNLIMITED?'Free':price(cost)),()=>upgradeFromOverview(i,world,name));
+ if(!quick&&!t.remaining){
+ if(name==='Academy')add('Research',()=>{d.close();showResearch()});
+ if(['Barracks','Stable','Scout Post','Mage Tower','Watchtower','Hall','Trade Post'].includes(name))add('Kingdom and military controls',()=>{d.close();openPanel('realm')});
+ if(role||['Warehouse','House','Inn','Trade Post'].includes(name))add('Economy overview',()=>{d.close();openPanel('economy')});
+ }
+ add('Close',()=>d.close());if(!d.open)d.showModal()
+}
 function place(i,confirmed=false){
   if(camera.pan)return;
   if(mapFirst()&&!placing){
     const t=s.tiles[i];
-    if(t.building==='Academy'&&!t.remaining)return showResearch();
+    if(t.building)return showBuilding(i);
     say(t.building?t.building+' · Tier '+tier(t)+' · '+(t.remaining?t.remaining+' work ticks left. ':'')+buildingPurpose(t.building):t.terrain+' · Tile '+(tileColumn(i)+1)+', '+(tileRow(i)+1));
     $('map').querySelector('.inspected')?.classList.remove('inspected');
     $('map').children[i].classList.add('inspected');
@@ -1714,7 +1744,8 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     gesture={...measure(),ox:camera.x,oy:camera.y,z:camera.z,start,moving:start<0};
   }
   v.style.userSelect='none';
-  v.addEventListener('contextmenu',e=>e.preventDefault());
+  v.addEventListener('contextmenu',e=>{e.preventDefault();if(mapFirst()&&!placing){const i=Array.prototype.indexOf.call($('map').children,e.target.closest('.tile'));if(i>=0&&s.tiles[i]?.building)showBuilding(i,true)}});
+  v.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){const i=Array.prototype.indexOf.call($('map').children,e.target.closest('.tile'));if(i>=0&&s.tiles[i]?.building){e.preventDefault();showBuilding(i,true)}}});
   v.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     if(mapFirst()&&activePanel){closePanel();return}
@@ -1724,7 +1755,9 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     v.setPointerCapture(e.pointerId);
     anchor(points.size===1&&!camera.pan?e.target.closest('.tile'):null);
-    holdForOrders(gesture,v);
+    if(mapFirst()&&!placing&&gesture.start>=0&&s.tiles[gesture.start]?.building){
+      const g=gesture,world=s;g.hold=setTimeout(()=>{if(gesture===g&&points.size===1&&!g.moving&&s===world){g.command=true;showBuilding(g.start,true)}},500);
+    }else holdForOrders(gesture,v);
   });
   function move(e){
     if(!points.has(e.pointerId))return;
