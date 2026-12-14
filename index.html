@@ -399,11 +399,14 @@ function enlist(type,n,target,force=null){
   units[type]+=n;q.army+=n;if(force)force.units[type]+=n;q.last=n+' '+type+' recruited'+(force?' to '+armyNames[force.id-1]:' to capital reserves')+'.';stats();return true;
 }
 function disband(){
-  const q=realm(),units=troops(),type=classes.find(k=>units[k]);
-  if(!type)return say('No troops.');
+  const reserves=reserveUnits(),type=classes.find(k=>reserves[k]>0);
+  if(!type)return say('No unassigned capital reserves. Return an army to the Town Hall and release a soldier first.');
+  const q=realm(),units=troops();
   const p=s.people.find(p=>p.service===type);
   if(p)delete p.service;
-  units[type]--;q.army--;reconcileForces();stats();
+  units[type]--;q.army--;
+  q.last=type+' released from capital reserves.';
+  stats();return true;
 }
 function civilians(){return s.pop-(s.people||[]).filter(p=>p.service).length}
 function people(){
@@ -603,22 +606,46 @@ function crewSpeed(){
     if(speed)a.play();else a.pause();
   }
 }
-function citizenFigure(builder,id){
+function citizenFigure(builder,id,job){
   const el=document.createElement('div');
   el.className=builder?'builder':'traveler';
   el.dataset.person=id;
-  const coat=builder?'#ffb737':['#8dc7ea','#e98b67','#efe1a3','#a6d39a'][id%4];
+  el.dataset.job=job;
+  const coat=builder?'#bd9253':({Farmer:'#9e9763',Woodcutter:'#806344',Miner:'#707b7b',Trader:'#956d4a',Innkeeper:'#8d665e'})[job]||['#788b92','#a87960','#b7ac7f','#849478'][id%4];
   el.innerHTML='<svg viewBox="0 0 64 64"><ellipse cx="32" cy="54" rx="11" ry="3" fill="#16261b88"/>'+
     '<path d="M29 46L28 54M35 46L36 54" stroke="#372923" stroke-width="4"/>'+
     '<path fill="'+coat+'" stroke="#43332b" stroke-width="2" d="M24 47L27 34H37L40 47Z"/>'+
     '<circle cx="32" cy="30" r="6" fill="#f3c092" stroke="#52352c" stroke-width="1.5"/>'+
     '<path fill="'+(builder?'#f4a836':'#60402c')+'" stroke="#49332a" d="M24 30Q26 17 38 25L42 30Z"/>'+
     (builder?'<g class="tool"><path d="M36 39L45 33L45 20" fill="none" stroke="#653820" stroke-width="3"/><path fill="#bcc9cb" stroke="#303438" d="M39 19H51V25H39Z"/></g>':
+    job==='Farmer'?'<g class="tool"><path d="M38 39L49 25" stroke="#75502d" stroke-width="2.5"/><path d="M49 25l5 5" stroke="#bac0ab" stroke-width="3"/></g>':
+    job==='Miner'||job==='Woodcutter'?'<g class="tool"><path d="M37 42L47 26" stroke="#75502d" stroke-width="3"/><path d="M41 22q9 0 13 8" stroke="#b2b6ad" fill="none" stroke-width="3"/></g>':
     '<path fill="#bd8552" stroke="#482f26" d="M21 35H28V44H21Z"/>')+'</svg>';
   return el;
 }
 function crewPosition(i){
   return 'translate('+tileColumn(i)*100+'%,'+tileRow(i)*100+'%)';
+}
+// Visual-only routes avoid occupied buildings and impassable terrain.
+// Never change combat pathfinding or saved worker assignments.
+function workerRoute(start,end){
+  if(start===end)return [start];
+  const queue=[start],prev=new Map([[start,null]]);
+  for(const i of queue){
+    for(const j of neighbors(i)){
+      const t=s.tiles[j];
+      if(!t||prev.has(j)||t.terrain==='water'||t.terrain==='rock'||t.terrain==='forest')continue;
+      if(j!==end&&t.building&&!['Road','Gate'].includes(t.building))continue;
+      if(['Wall','Watchtower'].includes(t.building))continue;
+      prev.set(j,i);
+      if(j===end){
+        const path=[];for(let k=j;k!==null;k=prev.get(k))path.unshift(k);
+        return path;
+      }
+      queue.push(j);
+    }
+  }
+  return [end];
 }
 function renderCrew(){
   const map=$('map'),layer=$('crew'),sites=constructionSites();
@@ -634,7 +661,7 @@ function renderCrew(){
     tile.querySelector('.construction').textContent=(p?'⚒ ':'⌛ ')+t.remaining;
   });
   // Countdown text changes without restarting the workers' travel animations.
-  if(crewMap===map.firstChild&&crewKey===key)return;
+  if(crewWorld===s&&crewMap===map.firstChild&&crewKey===key)return;
   crewMap=map.firstChild;
   const layout=s.tiles.map(t=>t.building||t.terrain).join('|');
   if(crewWorld===s&&crewKey===key&&layer.dataset.layout===layout)return;
@@ -654,9 +681,8 @@ function renderCrew(){
     const builder=p.job==='Builder';
     const target=builder?sites[nextSite++]:p.job==='Gatherer'?outdoors[nextField++]:available.get(p.post)?.shift();
     if(target===undefined)continue;
-    const path=builder?[target]:route(cityHall,target,true);
-    if(path.at(-1)!==target)continue;
-    const figure=citizenFigure(builder,p.id);
+    const path=builder?[target]:workerRoute(cityHall,target);
+    const figure=citizenFigure(builder,p.id,p.job);
     figure.style.transform=crewPosition(target);
     layer.append(figure);
     if(quietMotion.matches)continue;
@@ -664,8 +690,14 @@ function renderCrew(){
       figure.querySelector('.tool').animate([{transform:'rotate(-35deg)'},{transform:'rotate(55deg)'}],
         {duration:470,iterations:Infinity,direction:'alternate',easing:'ease-in',delay:-(p.id%5)*120});
     }else if(path.length>1){
-      const frames=path.map(i=>({transform:crewPosition(i)}));
-      figure.animate(frames,{duration:950*(path.length-1),iterations:Infinity,direction:'alternate',delay:-(p.id%7)*610});
+      const frames=path.map((i,k)=>({transform:crewPosition(i),offset:.1+.7*k/(path.length-1)}));
+      frames.unshift({transform:crewPosition(path[0]),offset:0});
+      frames.push({transform:crewPosition(target),offset:1});
+      figure.animate(frames,{duration:Math.max(2800,1200*(path.length-1)),iterations:Infinity,direction:'alternate',delay:-(p.id%7)*610,easing:'linear'});
+    }
+    if(!builder&&path.length===1&&figure.querySelector('.tool')){
+      figure.querySelector('.tool').animate([{transform:'rotate(-15deg)'},{transform:'rotate(30deg)'}],
+        {duration:720,iterations:Infinity,direction:'alternate',delay:-(p.id%5)*110});
     }
   }
   crewSpeed();
@@ -1144,12 +1176,14 @@ function renderRoster(){
       el.append(document.createElement('span'));
       roster.append(el);
     }
-    el.firstChild.textContent=p.name+' · '+p.job+' · '+p.trait+' | Age '+p.age+' · Health '+Math.round(p.health)+' · Mood '+Math.round(p.mood)+' · Skill '+Math.floor(p.xp/24)+' · Gold '+Math.floor(p.wealth)+' · Goal: '+p.goal+' · Interest '+p.interest+' · Aptitude '+p.aptitude.toFixed(1)+' · Wage '+(p.job==='Gatherer'?.03:p.service||p.job==='Builder'?.1:wage(p.post)).toFixed(2);
+    const label=p.name+' · '+p.job+' · '+p.trait+' | Age '+p.age+' · Health '+Math.round(p.health)+' · Mood '+Math.round(p.mood)+' · Skill '+Math.floor(p.xp/24)+' · Gold '+Math.floor(p.wealth)+' · Goal: '+p.goal+' · Interest '+p.interest+' · Aptitude '+p.aptitude.toFixed(1)+' · Wage '+(p.job==='Gatherer'?.03:p.service||p.job==='Builder'?.1:wage(p.post)).toFixed(2);
+    if(el.firstChild.textContent!==label)el.firstChild.textContent=label;
     const offer=el.querySelector('button');
     if(p.service){offer?.remove();continue}
     const willing=p.age>=18&&p.health>=60&&p.mood>=50;
     const action=offer||button(el,'',null);
-    action.textContent=willing?'Offer guard post':'Unavailable';
+    const offerLabel=willing?'Offer guard post':'Unavailable';
+    if(action.textContent!==offerLabel)action.textContent=offerLabel;
     action.onclick=()=>enlist('Guard',1,p);
     action.disabled=!willing;
   }
@@ -1722,7 +1756,7 @@ function setupArchives(){
 </script>
 <script id="control-handlers">
 'use strict';
-function realmControls(){let el=$('actions');el.replaceChildren();button(el,'Town Hall · Armies',showArmyManagement);for(let a of ['Recruit','Disband','Explore','Outpost','Diplomacy','Ward','Difficulty','Expedition','Trade convoy']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
+function realmControls(){let el=$('actions');el.replaceChildren();button(el,'Town Hall · Armies',showArmyManagement);for(let a of ['Recruit','Disband','Explore','Outpost','Diplomacy','Ward','Difficulty','Expedition','Trade convoy']){let b=document.createElement('button');b.textContent=a==='Disband'?'Disband reserve':a;b.onclick=()=>action(a);el.append(b)}}
 function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))foundKingdom(false)}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
 
 </script>
