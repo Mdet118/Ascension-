@@ -154,21 +154,21 @@ function worldOrders(id){
   armyControls();
   const f=s.frontier,army=selectedArmy(),local=id===forcePosition(army);
   const button=$('march'),hub=$('claimHub'),vein=s.generation?.deposits[id];
-  const known=strategic.pending===null;
-  button.hidden=!known||!!marchBusy()||(local&&army?.goal==null)||id===f?.band?.id;
+  const known=strategic.pending===null, visible=isRegionVisible(id);
+  button.hidden=!known||!!marchBusy()||(local&&army?.goal==null)||(visible&&id===f?.band?.id);
   if(!button.hidden){
     button.disabled=!marchPath(id);
     button.textContent=local?'Stop':button.disabled?'No route':'Move';
   }
-  hub.hidden=!known||!local||!vein?.remaining||!!territory(id)||!!marchBusy()||id===f?.band?.id;
+  hub.hidden=!known||!visible||!local||!vein?.remaining||!!territory(id)||!!marchBusy()||id===f?.band?.id;
   if(!hub.hidden){
     hub.disabled=!TEST_UNLIMITED&&(s.r.wood<15||s.r.stone<5);
     hub.textContent=TEST_UNLIMITED?'Claim hub':'Hub · 15 wood + 5 stone';
   }
   if(!known)return '';
   const info=[];
-  if(strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
-  if(vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
+  if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
+  if(visible&&vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
   if(s.realm?.army&&local)info.push('Army '+forceSize(army));
   if(army?.goal===id)info.push('Marching');
   return info.length?' · '+info.join(' · '):'';
