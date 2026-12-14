@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep city-render.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -124,3 +124,9 @@ Older builds cannot open expanded capitals. Export the original or keep its manu
 This first expansion supports four districts, up to 12 × 20. The 12-column stride keeps the Hall at index 78 and preserves all existing building, crew and raid coordinates. Only expanded saves contain version 1 capitalGrid metadata. The game checks the original and proposed saves and backs up the original before applying changes. A failed backup cancels expansion. The frontier seed, territory and independent towns are unchanged.
 
 Run `python tests/districts.py` for the boundary, recovery, raid and construction regressions.
+
+## Construction rendering
+
+The city keeps tile controls and the minimap in place as construction advances. Only changes to scaffold stages and finished buildings require new artwork. Expanded capitals draw terrain and buildings within the camera bounds plus one tile on each side. Unexpanded cities retain their original artwork behavior. The tile grid remains available for focus, previews, pointer gestures and worker coordinates.
+
+Run `python tests/rendering.py` to check focus, live counters, building completion outside the viewport, and previews during camera movement. Run `PYTHONPATH=tests python benchmarks/construction.py` from the repository root to time three 20-tick construction runs on a 240-tile capital. The output shows elapsed milliseconds, retained tile and minimap nodes, population, tile count and remaining sites. This synchronous test forces layout at each tick and does not measure display FPS.
