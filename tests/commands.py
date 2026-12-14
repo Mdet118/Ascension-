@@ -69,6 +69,17 @@ with sync_playwright() as w:
         assert ev('s.frontier.band.round===1 && !speed')
         ev('window.xp=realm().xp;window.gold=s.r.gold;s.tick++;roamBandits();roamBandits()')
         assert ev('!s.frontier.band && realm().xp===window.xp+10 && s.r.gold===window.gold+8')
+        # Neither invalid encounter data nor an out-of-range march may load.
+        for change in ["q.order='Move';q.destination=v.tiles.length",
+                       "v.frontier.band={id:211,hp:-1,round:1}",
+                       "v.frontier.band={id:211,hp:6,round:4}"]:
+            assert ev("""()=>{const v=structuredClone(s),q=v.realm;
+              %s;try{decodeSave(JSON.stringify(v));return false}catch{return true}}"""%change)
+        ev("""s.frontier.band={id:211,hp:9,round:0};s.r.food=0;engageBandits(211)""")
+        assert ev('s.frontier.band.round')==(0 if normal else 1)
+        ev("""s.r.food=10; s.frontier.band.round=0;engageBandits(211);
+          realm().battle={at:0,home:78,hp:20,round:0};roamBandits()""")
+        assert ev('s.frontier.band.round===0 && s.frontier.band.hp===9')
         assert not errors,errors
         print('commands pass',width,height,normal)
         p.close()
