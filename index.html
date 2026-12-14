@@ -125,7 +125,7 @@
     <button hidden id="titleBack">‹ Back</button>
   </div>
 </dialog>
-<script src="./districts.js"></script><script src="./factions.js"></script><script>
+<script src="./city-render.js"></script><script src="./districts.js"></script><script src="./factions.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -521,18 +521,18 @@ function renderCrew(){
   const map=$('map'),layer=$('crew'),sites=constructionSites();
   const staff=s.people.filter(p=>!p.service);
   const key=JSON.stringify([quietMotion.matches,sites,staff.slice(0,Math.max(16,sites.length)).map(p=>[p.id,p.job,p.post])]);
-  if(crewMap===map.firstChild&&crewKey===key)return;
-  crewMap=map.firstChild;
   const builders=staff.filter(p=>p.job==='Builder');
   sites.forEach((i,k)=>{
     const tile=map.children[i],p=builders[k],t=s.tiles[i];
     tile.classList.toggle('queued',!p);
     const label=t.building+' · '+(p?p.name:'Waiting for a builder')+' · '+t.remaining+' ticks left';
+    if(tile.title===label)return;
     tile.title=label;tile.setAttribute('aria-label',label);
     tile.querySelector('.construction').textContent=(p?'⚒ ':'⌛ ')+t.remaining;
   });
-  // Updating the countdown rebuilds tile nodes. Keep the travel animations
-  // alive unless assignments, obstacles or the underlying settlement changed.
+  // Countdown text changes without restarting the workers' travel animations.
+  if(crewMap===map.firstChild&&crewKey===key)return;
+  crewMap=map.firstChild;
   const layout=s.tiles.map(t=>t.building||t.terrain).join('|');
   if(crewWorld===s&&crewKey===key&&layer.dataset.layout===layout)return;
   crewWorld=s;crewKey=key;layer.dataset.layout=layout;
@@ -1044,7 +1044,10 @@ function draw(){
   $('originWorld').textContent=g?'Seed '+g.seed+' · '+g.size+' × '+g.size+' frontier':'Original world · 20 × 20 frontier';
   $('originWorld').append(' · '+kingdomLabel());
   if(s.kingdom)$('originWorld').prepend(s.kingdom.name+' · ');
- $('map').replaceChildren();s.tiles.forEach((t,i)=>{let el=document.createElement('div');el.className='tile '+(t.building?'built':t.terrain);el.innerHTML=art(t,i);if(t.remaining){let tag=document.createElement('span');tag.className='construction';tag.textContent='⚒ '+t.remaining;el.append(tag);}el.title=t.building||t.terrain;el.setAttribute('role','button');el.setAttribute('aria-label',t.building||t.terrain);el.tabIndex=0;el.onclick=e=>{if(!e.detail)place(i)};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();place(i)}};$('map').append(el);});stats();miniDraw();if(plan.length)preview();}
+  buildCityTiles();
+  stats();miniDraw();
+  if(plan.length)preview();
+}
 function place(i,confirmed=false){
   if(camera.pan)return;
   if(mapFirst()&&!placing){
@@ -1073,7 +1076,8 @@ function step(){s.tick++;realmTick();livingTick();let e=economy();for(let [k,v] 
   const t=s.tiles[i];
   if(--t.remaining===0)note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');
 }
-if(active.length)draw();if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;note('Population','New settler arrived · '+s.pop+' in the capital.');if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;note('Population','Hunger drove a settler away · '+s.pop+' in the capital.');say('A settler left because of hunger.');}stats();}
+if(active.length)updateConstructionTiles(active);
+if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;note('Population','New settler arrived · '+s.pop+' in the capital.');if(!TEST_UNLIMITED)s.r.food-=5;say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&s.pop>1){s.pop--;note('Population','Hunger drove a settler away · '+s.pop+' in the capital.');say('A settler left because of hunger.');}stats();}
 
 function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Martial',explored:0,relations:0,outposts:0,hard:s.kingdom?.difficulty==='Hard',last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
@@ -1420,6 +1424,7 @@ function cameraApply(){
   camera.y=limit(camera.y,h,v.clientHeight,cityRows());
   m.style.transform='translate('+camera.x+'px,'+camera.y+'px) scale('+camera.z+')';
   $('crew').style.transform=m.style.transform;
+  paintVisibleTiles(w,h,v.clientWidth,v.clientHeight);
   battleRender();
   rememberCamera();
   const box=$('minimap').querySelector('.view');
