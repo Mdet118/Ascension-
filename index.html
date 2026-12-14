@@ -1379,4 +1379,48 @@ let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}if(a==='Martial stance'){if(q.style!=='Martial'||!count('Training Yard'))return say('Choose Martial and build a Training Yard.');if(q.stance)return say('Stance already prepared.');if(!spend({food:10}))return;q.stance=12;q.last='Martial defense prepared for next raid.'}}
 function worldRender(){let f=world(),el=$('worldlist');$('worldsummary').textContent='100 factions · '+f.reduce((n,a)=>n+a.land,0)+' territories · Page '+(worldPage+1)+'/10';if(!$('worldpanel').open)return;el.replaceChildren();for(let a of f.slice(worldPage*10,worldPage*10+10)){let row=document.createElement('div');row.className='person';row.textContent=a.name+' · '+a.alignment+' · Land '+a.land+' · Power '+a.power+' · Relations '+a.relation+(a.relation>=60?' · Ally (daily trade with Trade Post) ':' ');let b=document.createElement('button');b.textContent='Send envoy (5 gold)';b.onclick=()=>{if(!spend({gold:5}))return;a.relation=Math.min(100,a.relation+10);stats()};row.append(b);let trade=document.createElement('button');trade.textContent='Trade (10 food)';trade.onclick=()=>{if(a.relation<20)return say('Need 20 relations.');if(!count('Trade Post'))return say('Build a Trade Post.');if(a.wealth<8)return say('Faction lacks funds.');if(!spend({food:10}))return;a.wealth-=8;s.r.gold+=8;say('Trade completed with '+a.name);stats()};row.append(trade);el.append(row)}}
 function mainNav(){let nav=$('mainnav');let items=[['build','🏗','Build'],['realm','⚔','Realm'],['people','👥','People'],['economy','📊','Economy'],['settings','⚙','Game']];function show(key){for(let [id] of items){$('panel-'+id).hidden=id!==key;}for(let b of nav.children)b.className=b.dataset.panel===key?'active':'';if(key==='people')$('citizens').open=true;refreshCatalog(netRates);}for(let [id,icon,label] of items){let b=document.createElement('button');b.dataset.panel=id;b.innerHTML='<span>'+icon+'</span>'+label;b.onclick=()=>show(id);nav.append(b)}show('build')}tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');let phase=0;setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
-</script></html>
+</script>
+<style>
+/* Map-first shell: opt-in until browser regression testing is complete. */
+body.map-first main{max-width:none;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:4px 8px env(safe-area-inset-bottom);overflow:hidden;position:relative}
+body.map-first main>h1{font-size:17px;margin:0;line-height:1.2}
+body.map-first main>small,body.map-first footer{display:none}
+body.map-first #stats{margin:3px 0;padding:4px 7px;font-size:11px;line-height:1.35}
+body.map-first #mapbar{flex-wrap:nowrap;overflow-x:auto;flex-shrink:0}
+body.map-first #mapbar button{white-space:nowrap;min-height:36px;font-size:11px;padding:4px}
+body.map-first #gameframe{flex:1;min-height:0}
+body.map-first #viewport{height:100%}
+body.map-first #map,body.map-first #crew{width:max(100%, min(65vh, 600px))}
+body.map-first #mainnav{position:static;flex-shrink:0;padding:3px 0}
+body.map-first #mainnav button{min-height:44px;padding:3px}
+body.map-first #mainnav button span{font-size:15px}
+body.map-first #status{font-size:11px;padding:4px;margin:2px 0;max-height:3.2em;overflow:auto}
+body.map-first .gamepanel,body.map-first #journal[open]{position:absolute;bottom:54px;left:8px;right:8px;max-height:55%;overflow:auto;overscroll-behavior:contain;z-index:35;background:#172820f5;border:1px solid #9d895d;border-radius:12px;padding:10px;box-shadow:0 -8px 28px #0008}
+body.map-first #journal:not([open]){margin:2px 0}
+body.map-first #journal:not([open]) summary{padding:3px 8px;font-size:11px;line-height:15px}
+body.map-first #recentEvent{display:inline;margin-left:8px}
+body.map-first #tools{max-height:24vh}
+body.map-first #proposal,body.map-first #sitePlan{flex-shrink:0;max-height:24vh;overflow:auto}
+#layoutHud{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#layoutHud button{margin:2px 0;padding:5px 9px;min-height:36px;font-size:12px}
+#layoutHud .speedReadout{font-size:11px;color:#e7d4a4}
+body.map-first #map{background:radial-gradient(ellipse at 25% 20%,#82975b,transparent 60%),radial-gradient(ellipse at 80% 80%,#3c5937,transparent 65%),#617d49}
+body.map-first .tile.grass:before{opacity:.65}
+body.map-first .tile.built svg{filter:drop-shadow(1px 3px 2px #17241f88)}
+</style>
+<script>
+(function(){
+const hud=document.createElement('div');hud.id='layoutHud';
+const toggle=document.createElement('button');toggle.textContent='Map-first preview';toggle.setAttribute('aria-pressed','false');hud.append(toggle);
+const closePanels=()=>{document.querySelectorAll('.gamepanel').forEach(p=>p.hidden=true);document.querySelectorAll('#mainnav button').forEach(b=>b.classList.remove('active'));$('journal').open=false};
+const buttons=Array.from($('mainnav').querySelectorAll('button'));
+for(const b of buttons){const original=b.onclick;b.onclick=function(e){if(document.body.classList.contains('map-first')){const wasOpen=!$('panel-'+b.dataset.panel).hidden;closePanels();if(wasOpen)return;}original.call(this,e)}}
+toggle.onclick=()=>{const on=document.body.classList.toggle('map-first');toggle.setAttribute('aria-pressed',String(on));toggle.textContent=on?'Classic layout':'Map-first preview';if(on)closePanels();else buttons[0].click();requestAnimationFrame(cameraApply)};
+for(const label of ['Pause','1×','3×']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{const original=Array.from($('controls').children).find(x=>x.textContent===label);if(original)original.click();sync()};hud.append(b)}
+const readout=document.createElement('span');readout.className='speedReadout';hud.append(readout);
+function sync(){readout.textContent=speed?'Speed '+speed+'×':'Paused';for(const b of hud.querySelectorAll('button:not(:first-child)'))b.classList.toggle('active',b.textContent===(speed?speed+'×':'Pause'))}
+$('stats').after(hud);sync();setInterval(sync,500);
+$('journal').addEventListener('toggle',()=>{if($('journal').open&&document.body.classList.contains('map-first')){document.querySelectorAll('.gamepanel').forEach(p=>p.hidden=true);buttons.forEach(b=>b.classList.remove('active'))}});
+})();
+</script>
+</html>
