@@ -104,6 +104,7 @@ function showArmyManagement(){
  const list=fieldArmies(),world=s;
  let dialog=$('commanderDialog');
  if(!dialog){dialog=document.createElement('dialog');dialog.id='commanderDialog';dialog.setAttribute('aria-label','Army commanders');dialog.style.cssText='width:min(92vw,460px);max-height:85vh;overflow:auto;background:#20352b;color:#f3e6c9;border:1px solid #89906b;border-radius:12px;padding:14px';document.body.append(dialog)}
+ dialog.dataset.snapshot=commandSnapshot();
  dialog.replaceChildren();
  const title=document.createElement('h2');title.textContent='Town Hall · Armies '+list.length+'/'+armyLimit;dialog.append(title);
  const reserves=document.createElement('p');reserves.textContent='Capital reserves · '+Object.entries(reserveUnits()).map(([k,n])=>k+' '+n).join(' · ')+'. Each victory raises commander level by one (max 10).';dialog.append(reserves);

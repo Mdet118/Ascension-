@@ -7,7 +7,7 @@ Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to insp
 
 Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
 
-Serve the repository root with a static server and keep march.js, towns.js, city-render.js, orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Serve the repository root with a static server and keep hud.js, hud.css, march.js, towns.js, city-render.js, orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 

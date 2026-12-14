@@ -16,6 +16,8 @@ def check(browser,width,height,touch,normal):
     ev=p.evaluate
     tap=p.tap if touch else p.click
     assert ev("$('titleScreen').open && !speed && !$('titleHome').hidden")
+    if not touch:
+        ev("$('startMap').checked=false")
     tap('#titleNew')
     if normal:
         tap('#devMode')

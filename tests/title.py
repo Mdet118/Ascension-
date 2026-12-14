@@ -21,7 +21,9 @@ def launch(browser,width,height,touch,difficulty):
         }""")
         assert max(bounds)<=1,(width,height,bounds,errors)
     assert ev("$('titleScreen').open && speed===0 && !s.tick"),errors
-    assert p.is_checked('#startMap')==touch
+    assert p.is_checked('#startMap')
+    if not touch:
+        ev("$('startMap').checked=false")  # explicit Classic fallback
     fits()
     ev("localStorage.setItem(recoveryKey,'broken');localStorage.setItem('ascension-v01','bad')")
     for action in ['Load','Help','Credits','Options']:

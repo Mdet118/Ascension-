@@ -247,7 +247,7 @@ function researchTick(){
  const a=s.research?.active;if(!a||!count('Academy'))return;
  if(--a.remaining===0){s.research.levels[a.name]=a.level;delete s.research.active;note('Building','Research complete: '+a.name+' tier '+a.level+'.');if(typeof document!=='undefined'&&$('cityResearch')?.open)showResearch()}
 }
-function researchStatus(){const a=s.research?.active;return a?a.name+' tier '+a.level+' · '+a.remaining+' hours left'+(!count('Academy')?' · paused':''):'Choose one project. Bonuses are permanent.'}
+function researchStatus(){const a=s.research?.active;return a?a.name+' tier '+a.level+' · '+a.remaining+' hours left'+(!count('Academy')?' · paused':''):count('Academy')?'Choose one project. Bonuses are permanent.':'Complete an Academy to start research.'}
 function showResearch(){
  const d=$('cityResearch'),body=$('researchChoices');body.replaceChildren();$('researchStatus').textContent=researchStatus();
  for(const [name,def] of Object.entries(technologies)){
@@ -343,7 +343,7 @@ function journalRows(){
     const log=s.events||[];
     for(let i=log.length-1;i>=0;i--){
       const e=log[i];
-      if(!filter||filter===e.kind)row(eventTime(e.tick)+' · '+e.kind,e.message,e.kind);
+      if((!filter||filter===e.kind)&&(!$('eventLevel')?.value||$('eventLevel').value===eventPriority(e)))row(eventTime(e.tick)+' · '+e.kind,e.message,e.kind);
     }
   }
   if(settlements){
@@ -1118,7 +1118,7 @@ function showSite(){
   $('siteText').classList.toggle('missing',blocked);
   $('rotateSite').hidden=!pendingPlacement;
   const terrain=replace?'Replaces wall':t.terrain==='forest'?'Clears forest':t.terrain==='rock'?'Clears rock':'Grass';
-  const result=!allowed?'Blocked: overlapping structure, terrain or map edge':need?'Short '+need:
+  const result=!allowed?(t.building?'Occupied by '+t.building:t.terrain==='water'?'Blocked by water':'Blocked by nearby structures, terrain or map edge'):need?'Short '+need:
     camera.pan?'Turn off Pan only to build':terrain;
   $('siteText').textContent=selected+' · '+result+' · '+(TEST_UNLIMITED?'Free in test mode':price(cost))+
     ' · '+(duration?duration+' work ticks':'Instant');
@@ -1199,7 +1199,13 @@ function renderRoster(){
   }
 }
 // Retain legacy definitions for old saves and sprite IDs; restrict new construction.
-let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm'],Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],Military:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],Education:['Academy'],Trade:['Trade Post'],Other:['Road']};
+let buildTab='Housing';
+const groups={
+  Housing:['House','Inn','Clinic','Garden'],Food:['Farm','Well'],
+  Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],
+  Infrastructure:['Road','Trade Post'],Defense:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],
+  Government:['Academy','Temple']
+};
 const activeBuildings=Object.values(groups).flat();
 function tabs(){
   const el=$('buildtabs');
@@ -1231,7 +1237,13 @@ function tools(){
   }
   for(const n of matches){
     const d=defs[n];
-    const b=button(el,d.icon+' '+n+' · '+(TEST_UNLIMITED?'Free':price(d.cost)),()=>choose(n));
+    const b=button(el,'',()=>choose(n));
+    const sample=document.createElement('span');
+    sample.className='build-sample';sample.setAttribute('aria-hidden','true');
+    sample.innerHTML=art({building:n,level:1},cityHall);
+    const label=document.createElement('strong');label.textContent=n;
+    const cost=document.createElement('span');cost.textContent=TEST_UNLIMITED?'Free':price(d.cost);
+    b.append(sample,label,cost);
     b.dataset.building=n;
     b.classList.toggle('active',n===selected);
     const purpose=document.createElement('small');purpose.className='building-purpose';purpose.textContent=buildingPurpose(n);b.append(purpose);
@@ -1338,11 +1350,16 @@ function showBuilding(i,quick=false){
  let d=$('buildingOverview');
  if(!d){d=document.createElement('dialog');d.id='buildingOverview';d.setAttribute('aria-label','Building management');d.style.cssText='width:min(90vw,420px);max-height:80vh;overflow:auto;background:#20352b;color:#f3e6c9;border:1px solid #89906b;border-radius:12px;padding:16px';document.body.append(d)}
  const world=s,name=t.building,role=production.find(x=>x[0]===name);d.replaceChildren();
+ d.dataset.site=i;
+ d.dataset.queued=String(!!t.remaining);
+ d.dataset.quick=String(quick);
  const heading=document.createElement('h2');heading.textContent=name+' · Tier '+tier(t);d.append(heading);
- const description=document.createElement('p');description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
+ const description=document.createElement('p');description.id='buildingState';description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
  if(!quick){
+ addDisclosure(d,'Building details');
  const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
- if(role){const p=document.createElement('p');p.textContent='Kingdom workers in this profession: '+people().filter(p=>p.post===name&&!p.service&&p.job!=='Builder').length+' · Base output per worker: '+role[2]+' '+role[1]+' per tick. Workers are assigned by profession, not individual building.';d.append(p)}
+ if(role){const p=document.createElement('p');p.id='professionDetail';p.textContent=professionDetail(role);d.append(p)}
+ if(name==='Warehouse'&&!t.remaining){const p=document.createElement('p');p.textContent='Adds '+tier(t)*250+' storage per material.';d.append(p)}
  if(['House','Inn'].includes(name)){const p=document.createElement('p');p.textContent='Housing capacity: '+beds(t);d.append(p)}
  }
  const add=(label,fn)=>{const a=button(d,label,fn);a.style.cssText='display:block;width:100%;min-height:44px;margin:6px 0';return a};
@@ -1363,7 +1380,11 @@ function place(i,confirmed=false,position=null){
   if(camera.pan)return;
   if(!placing){
     const t=s.tiles[i];
-    if(t.building)return showBuilding(i);
+    if(t.building){
+      $('map').querySelector('.inspected')?.classList.remove('inspected');
+      $('map').children[i].classList.add('inspected');
+      return showBuilding(i);
+    }
     say(t.building?t.building+' · Tier '+tier(t)+' · '+(t.remaining?t.remaining+' work ticks left. ':'')+buildingPurpose(t.building):t.terrain+' · Tile '+(tileColumn(i)+1)+', '+(tileRow(i)+1));
     $('map').querySelector('.inspected')?.classList.remove('inspected');
     $('map').children[i].classList.add('inspected');
@@ -1815,9 +1836,18 @@ function setPan(on){
   camera.pan=on;showSite();
   $('panmode').classList.toggle('active',on);
   $('panmode').setAttribute('aria-pressed',String(on));
-  $('panmode').textContent=on?'Pan only ✓':'Pan only';
+  $('panmode').title=on?'Resume building':'Pan only';
 }
-function miniDraw(){let m=$('minimap');m.replaceChildren();for(let t of s.tiles){let e=document.createElement('span');e.style.background=t.building==='Hall'?'#fff1a3':t.building==='Road'?'#c0ad8a':t.building==='Wall'||t.building==='Gate'?'#a9b0b5':t.building?'#d5a35d':({grass:'#65834b',forest:'#294b32',rock:'#8b9288',water:'#427e9a'}[t.terrain]||'#65834b');m.append(e)}let b=document.createElement('div');b.className='view';m.append(b);cameraApply()}
+function miniDraw(){
+  const map=$('minimap');
+  if(!map.firstChild){
+    const b=document.createElement('div');
+    b.className='view';
+    map.append(b);
+  }
+  miniTerrain();
+  cameraApply();
+}
 function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     setPan(!camera.pan);
     say(camera.pan?'Drag anywhere. Tap Pan only again to resume building.':
@@ -1834,18 +1864,16 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
   $('resetview').onclick=()=>{resetCamera()};
   const points=new Map();
   const overview=$('overview');
-  function showOverview(open){
-    $('navigator').hidden=!open;
-    overview.setAttribute('aria-expanded',String(open));
-    if(open) cameraApply();
-  }
-  overview.onclick=()=>showOverview($('navigator').hidden);
+  overview.onclick=()=>{
+    if(mapFirst())miniVisible=$('navigator').hidden;
+    setMini($('navigator').hidden);
+  };
   for(const b of document.querySelectorAll('#mapbar button'))bindTap(b,b.onclick);
   $('minimap').onclick=e=>{
     const mini=$('minimap'), b=mini.getBoundingClientRect(), m=$('map');
     camera.x=v.clientWidth/2-(e.clientX-b.left-mini.clientLeft)/mini.clientWidth*m.offsetWidth*camera.z;
     camera.y=v.clientHeight/2-(e.clientY-b.top-mini.clientTop)/mini.clientHeight*m.offsetHeight*camera.z;
-    showOverview(false);
+    if(!mapFirst())setMini(false);
     cameraApply();
   };
 
@@ -1866,7 +1894,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
   v.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     if(mapFirst()&&activePanel){closePanel();return}
-    showOverview(false);
+    if(!mapFirst())setMini(false);
     clearTimeout(gesture?.hold);
     if(points.size&&gesture?.drawing)clearPlan();
     if(points.size&&gesture?.siteDrag)cancelSite();
@@ -2121,6 +2149,7 @@ let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18*techBoost('Commerce');q.last='Trade convoy sold supplies.'}}
 </script>
 <link rel="stylesheet" href="./interface.css?v=living8">
+<link rel="stylesheet" href="./hud.css">
 <dialog id="armyMenu" aria-labelledby="armyTitle">
 <strong id="armyTitle">Army orders</strong><div id="armyHint"></div>
 <div id="armyActions"></div><button id="dismissOrders">Cancel</button>
@@ -2139,11 +2168,12 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 </dialog>
 <script src="./towns.js"></script>
 <dialog id="cityResearch" aria-labelledby="researchTitle" style="max-width:min(94vw,500px);max-height:85vh;overflow:auto;background:#26382d;color:#f0ead7;border:1px solid #788b6d;border-radius:12px"><strong id="researchTitle">Academy research</strong><button id="researchClose">Close</button><p id="researchStatus" role="status"></p><div id="researchChoices"></div></dialog>
+<script src="./hud.js"></script>
 <script src="./interface.js"></script>
 <script src="./title.js"></script>
 <script src="./world-view.js"></script>
 <script>
-tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();setupTitle();
+tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
 // Two movement pulses per game hour. Only the full hour advances the
 // economy, citizens, combat clock and construction; scouts also move at :30.
