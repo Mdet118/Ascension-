@@ -707,7 +707,7 @@ function renderCrew(){
   const wallSet=new Set(walkway),pairs=walkway.flatMap(i=>neighbors(i).filter(j=>j>i&&wallSet.has(j)).map(j=>[i,j]));
   for(let n=0;n<Math.min(4,localGuards,pairs.length);n++){
     const [a,b]=pairs[Math.floor(n*pairs.length/Math.min(4,localGuards,pairs.length))];
-    const fig=citizenFigure(false,n,'Guard');fig.className='wall-patrol';fig.style.transform=crewPosition(a);layer.append(fig);
+    const fig=citizenFigure(false,n,'Guard');fig.className='wall-patrol';fig.innerHTML='<svg viewBox="0 0 64 64"><use href="#unit-Guard" x="20" y="15" width="24" height="24"/></svg>';fig.style.transform=crewPosition(a);layer.append(fig);
     if(!quietMotion.matches)fig.animate([{transform:crewPosition(a)},{transform:crewPosition(b)}],{duration:2600,iterations:Infinity,direction:'alternate',delay:-n*400});
   }
   crewSpeed();
@@ -1219,7 +1219,7 @@ function tools(){
   $('selectedBuildingPurpose').textContent=buildingHelp(selected);
   function choose(n){
     setPan(false);clearPlan();selected=n;armTool();tools();if(mapFirst())closePanel();
-    if(n==='Upgrade')return say('Select a completed building. Tier II: 10 wood/5 stone; Tier III: 20 wood/10 stone.');
+    if(n==='Upgrade')return say('Select a completed building to see its upgrade price.');
     if(n==='Demolish')return say('Select a building to remove.');
     say(n+' · '+buildingPurpose(n)+' '+(lines.includes(n)?'Drag to draw, then confirm.':'Tap or drag to preview, rotate if needed, then confirm.'));
   }
@@ -1377,7 +1377,7 @@ function place(i,confirmed=false,position=null){
   }
 if(selected==='Upgrade'){
  if(t.remaining||tier(t)>=3||!upgradeable.has(t.building))return say('Select an eligible completed tier I or II building.');
- const l=tier(t);if(spend({wood:10*l,stone:5*l})){t.level=l+1;note('Building',t.building+' upgraded to tier '+t.level+'.');draw();say('Upgraded to tier '+t.level+'.')}return;
+ const l=tier(t),cost=buildingUpgradeCost(t);if(cost&&confirm('Upgrade '+t.building+'? '+(TEST_UNLIMITED?'Free':price(cost)))&&spend(cost)){t.level=l+1;note('Building',t.building+' upgraded to tier '+t.level+'.');draw();say('Upgraded to tier '+t.level+'.')}return;
 }
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;delete t.wallPoint;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
@@ -1514,9 +1514,10 @@ function raidFormation(units){
   const rows=[[],[],[]];
   for(const type of classes){
     const n=Math.min(3,Math.ceil(Math.sqrt(Math.max(0,units[type]||0))));
-    for(let i=0;i<n;i++)rows[positions[type]].push(type);
+    if(n)rows[positions[type]].push(type);
   }
-  return rows.flatMap((row,y)=>row.slice(0,3).map((type,x)=>({type,dx:(x-(Math.min(3,row.length)-1)/2)*13,dy:y*13-13})));
+  for(const row of rows){const active=row.slice();for(let j=0;j<2&&row.length<3;j++)for(const type of active)if(row.length<3&&row.filter(k=>k===type).length<Math.ceil(Math.sqrt(units[type])))row.push(type)}
+  return rows.flatMap((row,y)=>row.map((type,x)=>({type,dx:(x-(row.length-1)/2)*13,dy:y*13-13})));
 }
 function battleRender(){
   const el=$('battleoverlay'),q=realm(),b=q.battle,m=$('map'),bar=$('raidView');
@@ -2031,7 +2032,7 @@ function buildingHelp(name){
 function describeTool(name){
   $('guideSelect').value=name;
   $('guideEffect').textContent=buildingHelp(name);
-  const cost=defs[name]?.cost||(name==='Upgrade'?{wood:10,stone:5}:null);
+  const cost=defs[name]?.cost||null;
   const duration=defs[name]?constructionDuration(name):0;
   $('guideCost').textContent=cost?
     (TEST_UNLIMITED?'Free in test mode. Normal cost · ':'Cost · ')+
