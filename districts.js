@@ -69,8 +69,10 @@ function expandCapital(){
     message.textContent='Capital short by '+missing+'.';
     return;
   }
-  if(!confirm('Add two rows south of the capital for '+(TEST_UNLIMITED?'free':price(districtPrice))+
-    '? This replaces the recovery copy. Manual saves stay unchanged.'))return;
+  const warning=rows===initialRows?
+    'Older versions cannot load expanded capitals. Export the original kingdom or keep its manual slot. A separate copy will be kept in Settings → Pre-expansion backups.\n\n':'';
+  if(!confirm(warning+'Add two southern rows for '+(TEST_UNLIMITED?'free':price(districtPrice))+
+    '? This replaces Recovery. Enabled Autosave will save the larger capital during play.'))return;
   let next;
   try{
     const original=JSON.stringify(s);
@@ -79,6 +81,7 @@ function expandCapital(){
     next.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:cityHall};
     if(!TEST_UNLIMITED)for(const [key,n] of Object.entries(districtPrice))next.r[key]-=n;
     decodeSave(JSON.stringify(next));
+    if(rows===initialRows)keepOriginal(original);
     localStorage.setItem(recoveryKey,original);
   }catch{
     message.textContent='Could not validate or back up the capital. No land or resources changed.';
@@ -93,11 +96,44 @@ function expandCapital(){
   if(mapFirst())closePanel();
   $('battleoverlay').frame=null;
   draw();
-  archiveInfo();
+  archiveInfo();showOriginals();
   const v=$('viewport'),m=$('map');
   camera.x=(v.clientWidth-m.offsetWidth*camera.z)/2;
   camera.y=v.clientHeight/2-(rows+districtRows/2)*m.offsetHeight*camera.z/cityRows();
   cameraApply();
   if(!mapFirst())v.scrollIntoView({block:'center'});
   say('Southern district opened · 24 new tiles.');
+}
+
+// No save slot or kingdom name is a unique world ID. Keep distinct originals,
+// including two kingdoms with the same name and seed, without overwriting either.
+const originalPrefix='ascension-original-';
+function originalKeys(){
+  return Object.keys(localStorage).filter(key=>key.startsWith(originalPrefix)).sort().reverse();
+}
+function keepOriginal(raw){
+  if(originalKeys().some(key=>localStorage.getItem(key)===raw))return;
+  const key=originalPrefix+Date.now()+'-'+crypto.getRandomValues(new Uint32Array(1))[0];
+  if(localStorage.getItem(key)!==null)throw Error('Backup key in use');
+  localStorage.setItem(key,raw);
+}
+function showOriginals(){
+  if(!$('originals').open)return;
+  const list=$('originalList');
+  list.replaceChildren();
+  try{
+    for(const key of originalKeys()){
+      const row=document.createElement('p');
+      list.append(row);
+      try{
+        const raw=localStorage.getItem(key),backup=decodeSave(raw);
+        const when=new Date(Number(key.slice(originalPrefix.length).split('-')[0]));
+        row.textContent=(backup.kingdom?.name||'Legacy kingdom')+' · Day '+
+          (1+Math.floor(backup.tick/24))+' · '+when.toLocaleString()+' ';
+        button(row,'Restore',()=>readSave(key));
+        button(row,'Export original',()=>downloadSave(raw,'ascension-original-'+when.getTime()));
+      }catch{row.textContent='Unreadable pre-expansion backup.'}
+    }
+    if(!list.childElementCount)list.textContent='No pre-expansion backups yet.';
+  }catch{list.textContent='Browser storage unavailable.'}
 }
