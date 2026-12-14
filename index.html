@@ -941,7 +941,9 @@ function renderRoster(){
     action.disabled=!willing;
   }
 }
-let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm','Orchard','Fishery','Hunter','Bakery','Mill','Granary'],Industry:['Lumbermill','Quarry','Sawmill','Stoneworks','Mine','Workshop','Warehouse','Forge','Herbalist','Alchemy Lab'],Military:['Barracks','Wall','Gate','Watchtower','Training Yard','Armory','Stable','Fort','Mage Tower'],Education:['School','Library','Academy','Guild Hall'],Trade:['Market','Trade Post','Lodge'],Other:['Road']};
+// Retain legacy definitions for old saves and sprite IDs; restrict new construction.
+let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm'],Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],Military:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower'],Education:['Academy'],Trade:['Trade Post'],Other:['Road']};
+const activeBuildings=Object.values(groups).flat();
 function tabs(){
   const el=$('buildtabs');
   el.replaceChildren();
@@ -963,7 +965,7 @@ function tools(){
     say(lines.includes(n)?'Drag to draw. Use Pan only to move. Confirm to build.':
       $('previewMode').checked?'Tap a tile to preview '+n+'.':'Place '+n+' on grass or forest.');
   }
-  const matches=Object.keys(defs).filter(n=>term?n.toLowerCase().includes(term):
+  const matches=activeBuildings.filter(n=>term?n.toLowerCase().includes(term):
     buildTab==='All'||groups[buildTab].includes(n));
   if(term){
     const rank=n=>n.toLowerCase()===term?-1:n.toLowerCase().indexOf(term);
@@ -1070,6 +1072,7 @@ function place(i,confirmed=false){
     return;
   }
   const t=s.tiles[i],d=defs[selected];
+  if(d&&!activeBuildings.includes(selected))return say('This structure is no longer available for new construction.');
   if(lines.includes(selected))return extend(i);
   if(d&&!confirmed&&$('previewMode').checked){
     cancelSite();pendingSite=i;showSite();return;
@@ -1105,7 +1108,7 @@ function spend(cost,report=say){
   for(const [k,v] of Object.entries(cost))s.r[k]-=v;
   return true;
 }
-function action(a){let q=realm();if(['Expedition','Trade convoy','Martial stance'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'){if(!count('Barracks')&&!count('School'))return say('Build a barracks or school first.');if(!spend({food:5,gold:5}))return;q.xp+=10+count('Library')*2+count('Academy')*3+count('Training Yard')*2;q.last='Training complete.'}else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if(q.outposts>=q.explored)return say('Explore another region first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(q.style!=='Magic'||!count('Mage Tower'))return say('Choose Magic and build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style=q.style==='Martial'?'Magic':'Martial'}else if(a==='Difficulty'){const level=raidDifficulty(q);
+function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'||a==='Martial stance')return say('Manual training has been retired.');else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored++;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if(q.outposts>=q.explored)return say('Explore another region first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts++;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(q.style!=='Magic'||!count('Mage Tower'))return say('Choose Magic and build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style=q.style==='Martial'?'Magic':'Martial'}else if(a==='Difficulty'){const level=raidDifficulty(q);
   q.hard=level==='Normal';
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
@@ -1456,7 +1459,7 @@ function setupArchives(){
 </script>
 <script id="control-handlers">
 'use strict';
-function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Train','Explore','Outpost','Diplomacy','Style','Ward','Difficulty','Expedition','Trade convoy','Martial stance']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
+function realmControls(){let el=$('actions');el.replaceChildren();for(let a of ['Recruit','Disband','Explore','Outpost','Diplomacy','Style','Ward','Difficulty','Expedition','Trade convoy']){let b=document.createElement('button');b.textContent=a;b.onclick=()=>action(a);el.append(b)}}
 function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))foundKingdom(false)}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
 
 </script>
@@ -1643,10 +1646,10 @@ const guideEffects={
   Temple:'Generates 0.25 mana per tick.',
   'Alchemy Lab':'Generates 0.25 mana per tick.',
   'Mage Tower':'Generates 0.5 mana per tick, stores 20 extra mana and unlocks Ward in Magic style.',
-  Barracks:'Provides four recruitment slots in normal play and unlocks training.',
+  Barracks:'Provides four recruitment slots in normal play.',
   School:'Unlocks training and increases citizen experience and job skill growth.',
   Library:'Adds 2 army XP to each training session.',
-  Academy:'Adds 3 army XP to each training session.',
+  Academy:'Research menu is planned; manual troop training is retired.',
   'Guild Hall':'Decorative for now. No simulation bonus yet.',
   'Trade Post':'Unlocks faction trade and trade convoys.',
   'Training Yard':'Adds 2 defense and 2 XP per training session. Unlocks Martial stance.',
@@ -1673,7 +1676,7 @@ function describeTool(name){
     Object.entries(cost).map(([k,v])=>v+' '+k).join(', ')+
     (lines.includes(name)?' per section':'')+' · '+(duration?duration+' work ticks':'Instant'):'';
 }
-for(const name of [...Object.keys(defs).sort(),'Upgrade','Demolish']){
+for(const name of [...activeBuildings.slice().sort(),'Upgrade','Demolish']){
   $('guideSelect').add(new Option(name,name));
 }
 $('guideSelect').onchange=e=>describeTool(e.target.value);
@@ -1752,7 +1755,7 @@ function livingTick(){for(const [i,p] of people().entries()){let a=s.people[i];a
 else if(p.service||p.job==='Builder')a.wealth+=.1;
 else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*count('School')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(a.wealth>=100){a.wealth-=70;a.land++;}if(a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2}
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
-function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}if(a==='Martial stance'){if(q.style!=='Martial'||!count('Training Yard'))return say('Choose Martial and build a Training Yard.');if(q.stance)return say('Stance already prepared.');if(!spend({food:10}))return;q.stance=12;q.last='Martial defense prepared for next raid.'}}
+function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18;q.last='Trade convoy sold supplies.'}}
 </script>
 <link rel="stylesheet" href="./interface.css">
 <dialog id="armyMenu" aria-labelledby="armyTitle">
