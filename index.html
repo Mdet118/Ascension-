@@ -1496,7 +1496,7 @@ function battleTick(){
       b.done==='Retreat'?'Raiders retreated. Gained 20 XP.':'Raid repelled. Gained 20 XP.';
     const defenders=fieldArmies().filter(a=>forcePosition(a)===capitalIndex()&&forceSize(a)>0);
     note('Raids','Raid '+q.raids+' · '+result+' · '+b.round+' rounds · '+Math.ceil(b.hp)+' enemy strength remaining · '+(b.done==='Breach'?'No commander victory.':defenders.length+' local commanders credited.')+' Capital raids do not currently inflict troop casualties.');
-    q.ward=0;q.stance=0;
+    q.ward=0;
   }
 }
 function setArmyOrder(order){
