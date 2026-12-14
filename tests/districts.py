@@ -53,7 +53,7 @@ def check(browser,touch,normal):
     assert ev("s.r.wood===(TEST_UNLIMITED?300:260) && s.r.stone===(TEST_UNLIMITED?300:280)")
     assert ev("""neighbors(138).includes(150) && !neighbors(143).includes(144) &&
           !onBoundary(138) && onBoundary(162) && route(162,78,true).at(-1)===78""")
-    assert ev("""$('map').children.length===168 && $('minimap').children.length===169 &&
+    assert ev("""$('map').children.length===168 && $('minimap').children.length===1 && $('minimap').style.backgroundImage.startsWith('url(') &&
        Math.abs($('map').offsetHeight-$('crew').offsetHeight)<=1 &&
        $('battleoverlay').firstChild.getAttribute('viewBox')==='0 0 600 700'""")
     ev("""selected='Road';extend(138);extend(162);confirmPlan();
@@ -90,6 +90,9 @@ def check(browser,touch,normal):
     if touch:
         p.set_viewport_size(dict(width=844,height=320))
         p.wait_for_timeout(200)
+        assert ev("!$('navigator').hidden")
+        tap('#overview')
+        assert ev("$('navigator').hidden")
         tap('#overview')
         assert ev("""()=>{
             const r=$('minimap').getBoundingClientRect();
@@ -98,7 +101,7 @@ def check(browser,touch,normal):
         }"""),p.locator('#minimap').bounding_box()
         r=p.locator('#minimap').bounding_box()
         p.touchscreen.tap(r['x']+r['width']/2,r['y']+r['height']*.96)
-        assert ev("$('navigator').hidden && $('map').children[234].getBoundingClientRect().top<innerHeight")
+        assert ev("!$('navigator').hidden && $('map').children[234].getBoundingClientRect().top<innerHeight")
     ev('for(let i=0;i<120;i++)step();decodeSave(JSON.stringify(s))')
     assert ev("!s.tiles[163].remaining && s.tiles[78].building==='Hall'")
     assert not errors,errors

@@ -32,10 +32,14 @@ with sync_playwright() as w:
         p.locator('#viewport').screenshot(path='/tmp/terrain-'+str(touch)+'.png')
         assert ev("""()=>{
           const map=$('map');
+          const render=riverTexture;
+          let uri='';
+          riverTexture=(lines,lakes,mask)=>{uri=lines+lakes;return render(lines,lakes,mask)};
           s.tiles.forEach(t=>{t.terrain='grass';t.building=null});
           for(const i of [11,12,48,61,90,91,102,103])s.tiles[i].terrain='water';
           draw();
-          const uri=decodeURIComponent(map.style.getPropertyValue('--riverbed'));
+          riverTexture=render;
+          if(!map.style.getPropertyValue('--riverbed').includes('data:image/png'))return false;
           return !uri.includes('M736 32h64') && uri.includes('M32 288l64 64')
             && uri.includes('M416 480h64v64h-64Z') && map.children.length===144;
         }""")

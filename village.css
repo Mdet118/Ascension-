@@ -1,0 +1,17 @@
+/* Ground stays continuous across districts. Textures never create hit targets. */
+#map,.map-first #map{
+  background:#73844b url("./village/meadow.webp") 0 0/66.66667% auto repeat;
+  box-shadow:inset 0 0 48px #26341b80;
+}
+#map .tile.grass:nth-child(n),#map .tile:is(.forest,.rock){background:none}
+#map .tile.built:not([title="Road"]):not([title="Wall"]):not([title="Gate"]){
+  background:radial-gradient(ellipse 49% 32% at 50% 66%,#775433bf 8%,#9e785879 40%,transparent);
+}
+#map .tile:has(.village)>svg,#map .tile.built[title="Road"]>svg{filter:none}
+#map .tile.inspected{z-index:4;outline:2px solid #ffdc81;outline-offset:-2px}
+#map .tile:has(.ghost),#map .tile.planned{z-index:5}
+#map .tile.water .current{stroke:#d2f4df;stroke-width:1;opacity:.45}
+#crew .traveler svg{transform:translateY(17%) scale(.52)}
+#crew .builder svg{transform:translate(26%,6%) scale(.55)}
+#buildingOverview svg{overflow:visible}
+#tools .build-sample svg{overflow:visible}

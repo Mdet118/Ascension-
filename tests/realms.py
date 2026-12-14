@@ -37,8 +37,11 @@ with sync_playwright() as w:
    ev("raw=>{localStorage['ascension-v01']=raw}",quiet)
    ev(load)
    assert ev("s.r.wood===75 && $('navigator').hidden")
+   p.on('dialog',lambda d:d.accept())
    click=p.tap if mobile else p.click
+   ev("selected='House';armTool()")
    click('.tile:first-child')
+   click('#placeSite')
    assert ev("s.tiles[0].building==='House' && s.r.wood===75-(TEST_UNLIMITED?0:defs.House.cost.wood)")
    ev("document.querySelectorAll('#controls button')[3].click()")
    p.reload()
@@ -65,7 +68,7 @@ with sync_playwright() as w:
    ev('for(let i=0;i<60;i++)step()')
    assert ev("count('House')===1")
    assert not errors,errors
-   ev("s=fresh();s.r.stone=150;s.tiles.forEach(t=>t.terrain='grass');selected='Road';draw()")
+   ev("s=fresh();s.r.stone=150;s.tiles.forEach(t=>t.terrain='grass');selected='Road';armTool();draw()")
    click('#resetview')
    for tool in ['Road','Wall']:
     ev("selected='"+tool+"'")
@@ -90,7 +93,7 @@ with sync_playwright() as w:
     click('#accept')
     assert ev('count(selected)===4')
     assert ev('s.r.stone')==stone-(4*ev('defs[selected].cost.stone') if normal else 0)
-   ev("s.tick=0;selected='Gate';place(26);selected='Watchtower';place(27)")
+   ev("s.tick=0;selected='Gate';place(26);$('placeSite').click();selected='Watchtower';place(27);$('placeSite').click()")
    assert ev("count('Gate')===1 && s.tiles[27].remaining===4")
    ev("selected='Wall';extend(66);extend(90);confirmPlan()")
    assert ev("$('accept').disabled && s.tiles[78].building==='Hall'")
@@ -122,7 +125,7 @@ with sync_playwright() as w:
     click('text=Export save')
    assert download.value.path().read_text()==saved
    assert not errors,errors
-   assert ev("new Set(Object.keys(defs).map(building=>sprite({building},50))).size===40")
+   assert ev("new Set(activeBuildings.map(building=>art({building},50))).size===activeBuildings.length")
    ev("s=fresh();s.tiles.forEach(t=>t.terrain='grass');for(let i=60;i<72;i++)s.tiles[i].building='Wall';s.tiles[66].building='Gate';draw()")
    assert ev("route(54,78,false).length===1 && route(54,78,true).includes(66)")
    ev("s.people[1].mood=10;enlist('Guard',1,s.people[1])")

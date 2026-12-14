@@ -128,6 +128,7 @@
     <button hidden id="titleBack">‹ Back</button>
   </div>
 </dialog>
+<script src="./city-art.js"></script>
 <script src="./city-render.js"></script><script src="./march.js"></script><script src="./districts.js"></script><script src="./factions.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
@@ -247,7 +248,7 @@ function researchTick(){
  const a=s.research?.active;if(!a||!count('Academy'))return;
  if(--a.remaining===0){s.research.levels[a.name]=a.level;delete s.research.active;note('Building','Research complete: '+a.name+' tier '+a.level+'.');if(typeof document!=='undefined'&&$('cityResearch')?.open)showResearch()}
 }
-function researchStatus(){const a=s.research?.active;return a?a.name+' tier '+a.level+' · '+a.remaining+' hours left'+(!count('Academy')?' · paused':''):'Choose one project. Bonuses are permanent.'}
+function researchStatus(){const a=s.research?.active;return a?a.name+' tier '+a.level+' · '+a.remaining+' hours left'+(!count('Academy')?' · paused':''):count('Academy')?'Choose one project. Bonuses are permanent.':'Complete an Academy to start research.'}
 function showResearch(){
  const d=$('cityResearch'),body=$('researchChoices');body.replaceChildren();$('researchStatus').textContent=researchStatus();
  for(const [name,def] of Object.entries(technologies)){
@@ -343,7 +344,7 @@ function journalRows(){
     const log=s.events||[];
     for(let i=log.length-1;i>=0;i--){
       const e=log[i];
-      if(!filter||filter===e.kind)row(eventTime(e.tick)+' · '+e.kind,e.message,e.kind);
+      if((!filter||filter===e.kind)&&(!$('eventLevel')?.value||$('eventLevel').value===eventPriority(e)))row(eventTime(e.tick)+' · '+e.kind,e.message,e.kind);
     }
   }
   if(settlements){
@@ -791,18 +792,22 @@ function sprite(t,i){
   const b=t.building;
   if(t.remaining)return scaffold(t);
   let shape='';
-  if(walls.includes(b)||b==='Road'){
-    const road=b==='Road',L=tier(t),wallEdge=L===1?'#624b36':L===2?'#50575a':'#414d53',wallTop=L===1?'#ac8860':L===2?'#aaa99a':'#c8c7bb';
+  if(b==='Road')return roadGrain(i);
+  if(walls.includes(b)){
+    const L=tier(t),wallEdge=L===1?'#624b36':L===2?'#50575a':'#414d53',wallTop=L===1?'#ac8860':L===2?'#aaa99a':'#c8c7bb';
     for(const j of neighbors(i)){
       const other=s.tiles[j].building;
-      const lane=(road||b==='Gate')&&['Road','Gate'].includes(other)&&!(b==='Gate'&&other==='Gate');
-      if(!lane&&(road||!walls.includes(other)))continue;
+      const lane=b==='Gate'&&other==='Road';
+      if(!lane&&!walls.includes(other))continue;
       const a=lane?{x:32,y:32}:wallCenter(t),z=lane?{x:32,y:32}:wallCenter(s.tiles[j]);
       const dx=(tileColumn(j)-tileColumn(i))*64+z.x-a.x,dy=(tileRow(j)-tileRow(i))*64+z.y-a.y;
       const d='M'+a.x+' '+a.y+'l'+dx*.53+' '+dy*.53;
       shape+='<path d="'+d+'" stroke="'+(lane?'#90734f':wallEdge)+'" stroke-width="20"/><path d="'+d+'" stroke="'+(lane?'#dec89c':wallTop)+'" stroke-width="13" '+(lane?'':'stroke-dasharray="9 2"')+'/>';
     }
-    if(road||b==='Wall'){const p=road?{x:32,y:32}:wallCenter(t);return shape+'<rect x="'+(p.x-8)+'" y="'+(p.y-8)+'" width="16" height="16" rx="3" fill="'+(road?'#dec89c':wallTop)+'"/>'}
+    if(b==='Wall'){
+      const p=wallCenter(t);
+      return shape+'<rect x="'+(p.x-8)+'" y="'+(p.y-8)+'" width="16" height="16" rx="3" fill="'+wallTop+'"/>';
+    }
     if(b==='Gate')return shape+'<path d="M15 49V26Q32 3 49 26V49" fill="#483523" stroke="'+wallTop+'" stroke-width="8"/><path d="M22 25h20" stroke="#d2b783" stroke-width="4"/>'+(L>1?'<path d="M9 18V10h6v4h6v-4h6v8M37 18v-8h6v4h6v-4h6v8" fill="'+wallTop+'" stroke="'+wallEdge+'"/>':'');
   }
   if(illustratedBuildings.has(b))return shape+detailedBuilding(t);
@@ -1118,7 +1123,7 @@ function showSite(){
   $('siteText').classList.toggle('missing',blocked);
   $('rotateSite').hidden=!pendingPlacement;
   const terrain=replace?'Replaces wall':t.terrain==='forest'?'Clears forest':t.terrain==='rock'?'Clears rock':'Grass';
-  const result=!allowed?'Blocked: overlapping structure, terrain or map edge':need?'Short '+need:
+  const result=!allowed?(t.building?'Occupied by '+t.building:t.terrain==='water'?'Blocked by water':'Blocked by nearby structures, terrain or map edge'):need?'Short '+need:
     camera.pan?'Turn off Pan only to build':terrain;
   $('siteText').textContent=selected+' · '+result+' · '+(TEST_UNLIMITED?'Free in test mode':price(cost))+
     ' · '+(duration?duration+' work ticks':'Instant');
@@ -1199,7 +1204,13 @@ function renderRoster(){
   }
 }
 // Retain legacy definitions for old saves and sprite IDs; restrict new construction.
-let buildTab='Housing';const groups={Housing:['House','Inn','Clinic','Well','Temple','Garden'],Food:['Farm'],Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],Military:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],Education:['Academy'],Trade:['Trade Post'],Other:['Road']};
+let buildTab='Housing';
+const groups={
+  Housing:['House','Inn','Clinic','Garden'],Food:['Farm','Well'],
+  Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],
+  Infrastructure:['Road','Trade Post'],Defense:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],
+  Government:['Academy','Temple']
+};
 const activeBuildings=Object.values(groups).flat();
 function tabs(){
   const el=$('buildtabs');
@@ -1231,7 +1242,13 @@ function tools(){
   }
   for(const n of matches){
     const d=defs[n];
-    const b=button(el,d.icon+' '+n+' · '+(TEST_UNLIMITED?'Free':price(d.cost)),()=>choose(n));
+    const b=button(el,'',()=>choose(n));
+    const sample=document.createElement('span');
+    sample.className='build-sample';sample.setAttribute('aria-hidden','true');
+    sample.innerHTML=art({building:n,level:1},cityHall);
+    const label=document.createElement('strong');label.textContent=n;
+    const cost=document.createElement('span');cost.textContent=TEST_UNLIMITED?'Free':price(d.cost);
+    b.append(sample,label,cost);
     b.dataset.building=n;
     b.classList.toggle('active',n===selected);
     const purpose=document.createElement('small');purpose.className='building-purpose';purpose.textContent=buildingPurpose(n);b.append(purpose);
@@ -1270,11 +1287,7 @@ function riverbed(){
       streams+=start+'l'+64*dx+' 64';
     }
   }
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 '+cityRows()*64+'">'+
-    [[60,'#455636'],[56,'#ae8953'],[52,'#e3ca86'],[46,'#6bb6a0'],[38,'#348696'],[26,'#23667c']]
-      .map(([width,color])=>'<path d="'+streams+'" fill="none" stroke-linecap="round" stroke="'+color+'" stroke-width="'+width+'"/>').join('')+
-    '<path d="'+lakes+'" fill="#23667c"/></svg>';
-  $('map').style.setProperty('--riverbed',streams?'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")':'none');
+  $('map').style.setProperty('--riverbed',streams?riverTexture(streams,lakes):'none');
 }
 function waterArt(i){
   return '<path class="current" style="animation-delay:-'+i%4+'s" d="M21 21q5-3 11 0t10 0M27 34q4-2 8 0t7 0M22 41h5" fill="none" stroke="#b7f2de" stroke-linecap="round" stroke-width="2"/>';
@@ -1298,16 +1311,18 @@ function peaks(i){
     '<path fill="#afa994" d="M3 52L15 44L25 49L20 56H9ZM38 56L44 48L55 51L52 57Z"/></g>';
 }
 function art(t,i){
-  let shape;
-  if(t.building){
-    shape=sprite(t,i);
-    if(tier(t)>1&&!t.remaining&&!illustratedBuildings.has(t.building))shape+=upgradeMark();
-    if(!t.remaining&&['Forge','Workshop','Bakery','Alchemy Lab'].includes(t.building))
-      shape+='<path class="plume" style="animation-delay:-'+i%3+'s" d="M47 6q-6-3 0-7t0-9" stroke="#f4e6cd" fill="none" stroke-width="5" stroke-linecap="round"/>';
-  }else if(t.terrain==='forest')shape=woodland(i);
-  else if(t.terrain==='rock')shape=peaks(i);
-  else if(t.terrain==='water')shape=waterArt(i);
-  else return '';
+  let shape=villageArt(t,i);
+  if(!shape){
+    if(t.building){
+      shape=sprite(t,i);
+      if(tier(t)>1&&!t.remaining&&!illustratedBuildings.has(t.building))shape+=upgradeMark();
+      if(!t.remaining&&['Forge','Workshop','Bakery','Alchemy Lab'].includes(t.building))
+        shape+='<path class="plume" style="animation-delay:-'+i%3+'s" d="M47 6q-6-3 0-7t0-9" stroke="#f4e6cd" fill="none" stroke-width="5" stroke-linecap="round"/>';
+    }else if(t.terrain==='forest')shape=woodland(i);
+    else if(t.terrain==='rock')shape=peaks(i);
+    else if(t.terrain==='water')shape=waterArt(i);
+    else return '';
+  }
   if(t.building&&t.placement&&validPlacement(t.placement)){const p=t.placement;shape='<g style="pointer-events:visiblePainted" transform="translate('+64*p.x+' '+64*p.y+') translate(32 32) rotate('+p.angle+') scale(.76) translate(-32 -32)">'+shape+'</g>'}
   return '<svg viewBox="0 0 64 64" aria-hidden="true">'+shape+'</svg>';
 }
@@ -1338,11 +1353,16 @@ function showBuilding(i,quick=false){
  let d=$('buildingOverview');
  if(!d){d=document.createElement('dialog');d.id='buildingOverview';d.setAttribute('aria-label','Building management');d.style.cssText='width:min(90vw,420px);max-height:80vh;overflow:auto;background:#20352b;color:#f3e6c9;border:1px solid #89906b;border-radius:12px;padding:16px';document.body.append(d)}
  const world=s,name=t.building,role=production.find(x=>x[0]===name);d.replaceChildren();
+ d.dataset.site=i;
+ d.dataset.queued=String(!!t.remaining);
+ d.dataset.quick=String(quick);
  const heading=document.createElement('h2');heading.textContent=name+' · Tier '+tier(t);d.append(heading);
- const description=document.createElement('p');description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
+ const description=document.createElement('p');description.id='buildingState';description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
  if(!quick){
+ addDisclosure(d,'Building details');
  const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
- if(role){const p=document.createElement('p');p.textContent='Kingdom workers in this profession: '+people().filter(p=>p.post===name&&!p.service&&p.job!=='Builder').length+' · Base output per worker: '+role[2]+' '+role[1]+' per tick. Workers are assigned by profession, not individual building.';d.append(p)}
+ if(role){const p=document.createElement('p');p.id='professionDetail';p.textContent=professionDetail(role);d.append(p)}
+ if(name==='Warehouse'&&!t.remaining){const p=document.createElement('p');p.textContent='Adds '+tier(t)*250+' storage per material.';d.append(p)}
  if(['House','Inn'].includes(name)){const p=document.createElement('p');p.textContent='Housing capacity: '+beds(t);d.append(p)}
  }
  const add=(label,fn)=>{const a=button(d,label,fn);a.style.cssText='display:block;width:100%;min-height:44px;margin:6px 0';return a};
@@ -1363,7 +1383,11 @@ function place(i,confirmed=false,position=null){
   if(camera.pan)return;
   if(!placing){
     const t=s.tiles[i];
-    if(t.building)return showBuilding(i);
+    if(t.building){
+      $('map').querySelector('.inspected')?.classList.remove('inspected');
+      $('map').children[i].classList.add('inspected');
+      return showBuilding(i);
+    }
     say(t.building?t.building+' · Tier '+tier(t)+' · '+(t.remaining?t.remaining+' work ticks left. ':'')+buildingPurpose(t.building):t.terrain+' · Tile '+(tileColumn(i)+1)+', '+(tileRow(i)+1));
     $('map').querySelector('.inspected')?.classList.remove('inspected');
     $('map').children[i].classList.add('inspected');
@@ -1472,7 +1496,7 @@ function battleTick(){
       b.done==='Retreat'?'Raiders retreated. Gained 20 XP.':'Raid repelled. Gained 20 XP.';
     const defenders=fieldArmies().filter(a=>forcePosition(a)===capitalIndex()&&forceSize(a)>0);
     note('Raids','Raid '+q.raids+' · '+result+' · '+b.round+' rounds · '+Math.ceil(b.hp)+' enemy strength remaining · '+(b.done==='Breach'?'No commander victory.':defenders.length+' local commanders credited.')+' Capital raids do not currently inflict troop casualties.');
-    q.ward=0;q.stance=0;
+    q.ward=0;
   }
 }
 function setArmyOrder(order){
@@ -1815,9 +1839,18 @@ function setPan(on){
   camera.pan=on;showSite();
   $('panmode').classList.toggle('active',on);
   $('panmode').setAttribute('aria-pressed',String(on));
-  $('panmode').textContent=on?'Pan only ✓':'Pan only';
+  $('panmode').title=on?'Resume building':'Pan only';
 }
-function miniDraw(){let m=$('minimap');m.replaceChildren();for(let t of s.tiles){let e=document.createElement('span');e.style.background=t.building==='Hall'?'#fff1a3':t.building==='Road'?'#c0ad8a':t.building==='Wall'||t.building==='Gate'?'#a9b0b5':t.building?'#d5a35d':({grass:'#65834b',forest:'#294b32',rock:'#8b9288',water:'#427e9a'}[t.terrain]||'#65834b');m.append(e)}let b=document.createElement('div');b.className='view';m.append(b);cameraApply()}
+function miniDraw(){
+  const map=$('minimap');
+  if(!map.firstChild){
+    const b=document.createElement('div');
+    b.className='view';
+    map.append(b);
+  }
+  miniTerrain();
+  cameraApply();
+}
 function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     setPan(!camera.pan);
     say(camera.pan?'Drag anywhere. Tap Pan only again to resume building.':
@@ -1834,18 +1867,16 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
   $('resetview').onclick=()=>{resetCamera()};
   const points=new Map();
   const overview=$('overview');
-  function showOverview(open){
-    $('navigator').hidden=!open;
-    overview.setAttribute('aria-expanded',String(open));
-    if(open) cameraApply();
-  }
-  overview.onclick=()=>showOverview($('navigator').hidden);
+  overview.onclick=()=>{
+    if(mapFirst())miniVisible=$('navigator').hidden;
+    setMini($('navigator').hidden);
+  };
   for(const b of document.querySelectorAll('#mapbar button'))bindTap(b,b.onclick);
   $('minimap').onclick=e=>{
     const mini=$('minimap'), b=mini.getBoundingClientRect(), m=$('map');
     camera.x=v.clientWidth/2-(e.clientX-b.left-mini.clientLeft)/mini.clientWidth*m.offsetWidth*camera.z;
     camera.y=v.clientHeight/2-(e.clientY-b.top-mini.clientTop)/mini.clientHeight*m.offsetHeight*camera.z;
-    showOverview(false);
+    if(!mapFirst())setMini(false);
     cameraApply();
   };
 
@@ -1866,7 +1897,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
   v.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     if(mapFirst()&&activePanel){closePanel();return}
-    showOverview(false);
+    if(!mapFirst())setMini(false);
     clearTimeout(gesture?.hold);
     if(points.size&&gesture?.drawing)clearPlan();
     if(points.size&&gesture?.siteDrag)cancelSite();
@@ -2121,6 +2152,8 @@ let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18*techBoost('Commerce');q.last='Trade convoy sold supplies.'}}
 </script>
 <link rel="stylesheet" href="./interface.css?v=living8">
+<link rel="stylesheet" href="./hud.css">
+<link rel="stylesheet" href="./village.css">
 <dialog id="armyMenu" aria-labelledby="armyTitle">
 <strong id="armyTitle">Army orders</strong><div id="armyHint"></div>
 <div id="armyActions"></div><button id="dismissOrders">Cancel</button>
@@ -2139,11 +2172,12 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 </dialog>
 <script src="./towns.js"></script>
 <dialog id="cityResearch" aria-labelledby="researchTitle" style="max-width:min(94vw,500px);max-height:85vh;overflow:auto;background:#26382d;color:#f0ead7;border:1px solid #788b6d;border-radius:12px"><strong id="researchTitle">Academy research</strong><button id="researchClose">Close</button><p id="researchStatus" role="status"></p><div id="researchChoices"></div></dialog>
+<script src="./hud.js"></script>
 <script src="./interface.js"></script>
 <script src="./title.js"></script>
 <script src="./world-view.js"></script>
 <script>
-tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();setupTitle();
+tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
 // Two movement pulses per game hour. Only the full hour advances the
 // economy, citizens, combat clock and construction; scouts also move at :30.

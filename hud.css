@@ -1,0 +1,157 @@
+/* Reborn HUD. One map viewport, no external fonts, images or filters. */
+.engraving{display:inline-block;vertical-align:middle;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+#researchNav,#diplomacyNav,#realmBadge{display:none}
+#mainnav button .engraving{display:block;margin:auto}
+#resources .engraving{width:16px;height:16px}
+#resources span:nth-child(1){color:#ecd089}
+#resources span:nth-child(2){color:#dfad80}
+#resources span:nth-child(3){color:#ced3d5}
+#resources span:nth-child(4){color:#ffce65}
+#resources span:nth-child(5){color:#cda5ff}
+#resources span:nth-child(6){color:#a6d9cf}
+#tools button[data-building]{display:grid;grid-template-columns:46px 1fr;align-content:start;column-gap:5px;align-items:center}
+.build-sample{grid-row:1/3;display:block}
+.build-sample svg{display:block;width:100%;pointer-events:none}
+#tools button small{grid-column:1/-1}
+#armySheet{padding:8px;background:#151a1c;border:1px solid #9d8353;border-radius:5px}
+.disclosure{float:right;min-height:44px}
+#armySheet.folded{min-height:54px}
+#armySheet.folded>:not(.disclosure,strong),#buildingOverview.folded>:not(.disclosure,h2,:last-child){display:none!important}
+#buildingOverview .disclosure{float:none}
+#minimap{background-size:100% 100%}
+.map-first{
+  --brass:#d8b678;--edge:#806745;--ink:#191c1e;--paper:#f7e7c7;
+  --metal:linear-gradient(#323335,#202224 65%,#191a1c);
+  --panel:linear-gradient(115deg,#29292aed,#15191cfb 65%);
+  --shadow:0 3px 10px #100e0c70,inset 0 1px #fff1d219;
+  color:var(--paper);background:#17191b;font-family:system-ui,sans-serif
+}
+.map-first main{--hud:56px;--nav:58px;background:#19191b}
+.map-first button,.map-first summary{touch-action:manipulation}
+.map-first button{font-family:inherit;color:var(--paper);border:1px solid var(--edge);background:var(--metal);border-radius:4px;min-height:44px}
+.map-first :focus-visible{outline:2px solid #ffe79d;outline-offset:-3px}
+.map-first button:disabled{opacity:.57}
+.map-first button.active,.map-first button[aria-expanded=true]:not(#overview),.map-first #clockControls button.active{
+  color:#fff0c8;background:linear-gradient(#735435,#4b3627);border-color:var(--brass)}
+.map-first button:active:not(:disabled){box-shadow:inset 0 0 0 2px var(--brass)}
+@media(hover:hover){.map-first button:hover:not(:disabled){border-color:#ebcf8c;color:white}}
+/* Economy opens from the entire ledger; settings remain reachable in either view. */
+.map-first #layoutHud{background:var(--metal);padding:3px 7px;gap:5px;border-bottom:2px ridge #a68b58;box-shadow:0 3px 10px #0005}
+.map-first #layoutHud [data-panel=economy]{flex:1;min-width:0;min-height:44px;padding:0;font-size:0;border:0;background:none}
+.map-first #layoutHud [data-panel=economy]>.engraving,.map-first #timeLabel{display:none}
+.map-first #layoutHud [data-panel=settings]{width:44px;font-size:0;color:var(--brass);background:transparent;border:none}
+.map-first #resources{display:grid;grid-template-columns:repeat(7,auto);align-items:center;gap:0;justify-content:space-evenly}
+.map-first #resources span{display:flex;align-items:center;gap:5px;grid-column:auto;line-height:1.1;font-size:14px;font-weight:600;justify-content:center}
+.map-first #resources .engraving{width:20px;height:20px}
+.map-first #clockControls{gap:0}
+.map-first #clockControls button{width:44px;color:var(--paper);border-color:#66543d;font-size:14px;box-shadow:inset 0 1px #fff2;border-radius:0}
+.map-first #clockControls button:first-of-type{border-radius:6px 0 0 6px}
+.map-first #clockControls button:last-child{border-radius:0 6px 6px 0}
+.map-first #clockControls svg{fill:currentColor;stroke-width:1}
+/* A continuous brass rail keeps all seven actions within the viewport. */
+.map-first #mainnav{display:flex;justify-content:center;align-items:stretch;padding:0;gap:0;
+  background:var(--metal);border-top:2px ridge #bb995f;box-shadow:0 -4px 16px #0004}
+.map-first #mainnav button{flex:1 1 0;max-width:155px;min-width:0;margin:0;
+  border:none;border-radius:0;border-right:1px solid #ffffff13;box-shadow:inset 1px 0 #0b0b0b55;
+  padding:2px 0;color:var(--paper);background:none;font-size:11px;font-weight:550}
+.map-first #mainnav :is(#researchNav,#diplomacyNav){display:block}
+.map-first #mainnav .engraving{height:23px;width:23px;color:var(--brass);margin-bottom:3px}
+.map-first #mainnav button.active,.map-first #mainnav #viewSwitch{
+  background:linear-gradient(#85644077,#573c2255);box-shadow:inset 0 3px var(--brass)}
+.map-first #mainnav button.active .engraving{color:#fff0b6}
+/* Map controls float clear of the central finger and camera gestures. */
+.map-first #mapbar{left:auto;right:calc(var(--right) + 8px);top:calc(var(--top) + var(--hud) + 9px);
+  width:44px;display:flex;flex-flow:column;gap:2px;padding:0;margin:0}
+.map-first #mapbar button{box-sizing:border-box;padding:0;min-width:44px;min-height:44px;
+  color:#f3d79c;background:linear-gradient(#313133f5,#1b1d1cf5);border-color:#aa8e5e;box-shadow:var(--shadow)}
+.map-first #mapbar #finishBuild{position:absolute;right:52px;top:0;padding:5px 9px;max-width:138px;color:white;background:#504029}
+.map-first #mapbar #panmode[aria-pressed=true]{background:#965e28;color:white}
+.map-first #mapbar #overview{order:4}
+.map-first #mapbar #journalButton{order:-1}
+.map-first #mapbar #fieldGuideButton{order:-2}
+.map-first #gameframe #navigator{left:10px;top:10px;width:clamp(102px,16vw,162px);padding:5px;
+  background:var(--metal);border:1px solid #e3be7c;border-radius:5px;box-shadow:var(--shadow);z-index:11}
+.map-first #navigator .navhint{display:none}
+.map-first #navigator .navtitle{display:flex;justify-content:space-between;color:var(--brass);font:600 10px/1.25 Georgia,serif;letter-spacing:1px;margin:0 1px 4px}
+.map-first #minimap{margin:0;border:1px solid #ac9061;border-radius:1px}
+.map-first #minimap .view{box-shadow:0 0 0 120px #151c2450; border:1.5px solid #fff6bf}
+.map-first #status{left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 18px);padding:6px 12px;
+  background:#181a1bdc;color:#fff1da;border:1px solid #ac8b52aa;border-radius:4px;text-align:center}
+.map-first #status:empty,.map-first.sheet-open #status{display:none}
+.map-first #proposal,.map-first #sitePlan,.map-first #worldInfo{background:var(--panel);border:1px solid var(--brass);box-shadow:var(--shadow);color:var(--paper);border-radius:5px}
+.map-first #placeSite,.map-first #accept,.map-first #march,.map-first #beginWorld{background:#73552b}
+.map-first #sitePlan #siteText{min-width:0;overflow-wrap:anywhere}
+.map-first #sitePurpose{display:none}
+.map-first #worldInfo button{min-height:44px;margin:0}
+.map-first.world-view #mapbar{left:calc(var(--left) + 7px);right:auto;width:auto;flex-direction:row}
+.map-first.world-view #mapbar button{padding:0 8px}
+.map-first #armyControls{top:8px;right:7px}
+.map-first #armyControls button{background:var(--metal);color:var(--paper);border:1px solid var(--brass)}
+/* Dismissible contextual panels and dialogs use simulation data only. */
+.map-first :is(.gamepanel,#journal[open],#fieldGuide[open]){
+  max-height:min(63dvh,100% - var(--top) - var(--bottom) - var(--hud) - var(--nav) - 58px);
+  border:1px solid #b39966;border-radius:7px 7px 0 0;padding:12px;
+  background:var(--panel);box-shadow:0 -9px 32px #100d0a77,inset 0 3px #5c4e37;scroll-padding:8px}
+.map-first .gamepanel .sheet-close{float:right;position:sticky;top:0;z-index:2;margin:0 0 3px 6px;
+  width:44px;padding:0;background:var(--metal);color:var(--brass);border:1px solid #8c754d}
+.map-first :is(h2,h3,summary){color:#ecd49e;font-family:Georgia,serif;letter-spacing:.03em}
+.map-first summary{min-height:44px;padding:10px 4px;cursor:pointer}
+.map-first .gamepanel :is(h2,h3){margin:6px 0 14px}
+.map-first :is(#muster,#adventure,#atlas,#controls,#roster,#journal section,#fieldGuide section,#stockList article,.person,.catalog,#selectedBuildingInfo,#kingdomBanner){
+  background:#16191b99;color:var(--paper);border-color:#776145}
+.map-first :is(.gamepanel,#journal,#fieldGuide,dialog) :is(select,input:not([type=checkbox])){
+  background:#191a1c;color:var(--paper);border:1px solid #85704a;min-height:44px;border-radius:4px;padding:5px;min-width:0}
+.map-first input::placeholder{color:#d2c7b3}
+.map-first #buildFinder label,.map-first #selectedBuildingInfo{display:none}
+.map-first #buildingQuery{width:100%;flex:1}
+.map-first #tools{grid-template-columns:repeat(auto-fit,minmax(148px,1fr));max-height:none;overflow:visible;gap:6px}
+.map-first #tools button{margin:0;padding:6px;color:#f9ecd2;font-size:12px;box-shadow:var(--shadow)}
+.map-first #tools button strong{font-size:14px;color:var(--paper)}
+.map-first #tools button .building-purpose{color:#d1c7b1;font-size:11px;margin:4px 0 0}
+.map-first #buildtabs{clear:both;display:flex;flex-wrap:wrap;border:0;gap:3px;touch-action:pan-y}
+.map-first #buildtabs button{margin:0;font-size:12px;padding:5px 7px;border-radius:3px;flex-grow:1}
+.map-first :is(#buildingOverview,#commanderDialog,#armyMenu,#cityResearch,#townBoard){
+  background:linear-gradient(135deg,#303032,#14181b)!important;color:var(--paper)!important;border:1px solid var(--brass)!important;
+  border-radius:8px!important;box-shadow:var(--shadow);max-width:calc(100vw - 12px);overscroll-behavior:contain}
+.map-first dialog::backdrop{background:#07070688}
+.map-first #buildingOverview h2{font-size:21px;margin:4px 0}
+.map-first #buildingOverview p,.map-first #commanderDialog p{font-size:14px;line-height:1.45}
+.map-first #commanderDialog button{margin:2px;padding:5px}
+.map-first #commanderDialog h2{margin:0;font-size:20px}
+.map-first #armySheet{display:flow-root}
+.map-first #armySheet strong{display:inline-block;margin:10px 0}
+@media(min-width:1000px){
+  .map-first #realmBadge{display:flex;align-items:center;gap:9px;order:-1;margin:0 12px;color:var(--paper);font:18px Georgia,serif;letter-spacing:.04em}
+  #realmBadge span{max-width:16vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #realmBadge svg{color:var(--brass);width:30px;height:30px}
+  .map-first #mainnav button{font-size:13px}
+  .map-first #layoutHud{padding-inline:2vw}
+}
+@media(max-width:739px){
+  .map-first #layoutHud{gap:1px;padding-inline:3px}
+  .map-first #resources{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:3px}
+  .map-first #resources span{font-size:12px;gap:2px}
+  .map-first #resources .engraving{width:15px;height:15px}
+  .map-first #resources span:last-child{grid-column:span 2}
+  .map-first #mainnav button{font-size:10px}
+  .map-first #armyControls{top:57px}
+}
+@media(max-width:359px){
+  .map-first #resources span,.map-first #mainnav button{font-size:9px}
+  .map-first #resources .engraving{width:12px;height:12px}
+}
+@media(max-height:540px){
+  .map-first main{--nav:46px;--hud:46px}
+  .map-first #layoutHud{padding-block:0}
+  .map-first #mainnav{padding:0}
+  .map-first #mainnav button{font-size:11px}
+  .map-first #mainnav .engraving{width:19px;height:19px;margin-bottom:2px}
+  .map-first #mapbar{width:90px;display:grid;grid-template-columns:44px 44px;gap:2px}
+  .map-first #mapbar #journalButton{margin-top:0}
+  .map-first #mapbar #finishBuild{right:95px}
+  .map-first #gameframe #navigator{max-width:calc((100dvh - 165px)*12/var(--city-rows,12));width:96px;padding:3px}
+  .map-first #navigator .navtitle{display:none}
+  .map-first #status{max-width:75%;font-size:11px}
+  .map-first.world-view #mapbar{display:flex}
+  .map-first .gamepanel{padding:6px}
+}

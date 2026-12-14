@@ -1,13 +1,17 @@
 # Ascension-
-## Living Kingdom · map-first preview
+## Reborn · village and interface preview
 
-The title screen offers **New Game** and **Load Game**. Touch-first and narrow screens start with map-first controls. On desktop, choose **Settings** on the title screen or **Map-first preview** beside the speed controls. Tap a navigation item again or tap the map to dismiss its panel. Use **Settings → Use Classic layout** to return. Layout is session-only. Loading a world pauses play.
+[Compare the city artwork, try the review village and see the test results](docs/hud/README.md).
 
-Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to inspect. Choose a tool in **Build**. Tap to preview a structure or drag to draw a road or wall. Confirm or cancel the preview. **Pan only** lets you move without editing a route. **Done** returns to inspection. Leaving preview mode for Classic with instant placement enabled cancels an unconfirmed building preview without spending resources.
+Choose **New Game** or **Load Game**. Map-first is the default on phones, tablets and desktops. Turn it off in title Settings or use **Settings → Use Classic layout** during play. Layout is session-only. Loading a world pauses play.
 
-Use **Guide** for the tutorial and **Log** for the journal. After a tutorial selection, dismiss Build to use the map. Pause, 1× and 3× stay available in the top bar.
+Drag with one finger or a mouse, pinch or use the wheel to zoom, and tap to inspect. Tap the minimap to travel or focus it and use the arrow keys and Home. The compass hides or restores it. Tap the resources for Economy, the gear for Settings, **Study** for research and **Envoys** for diplomacy. Pause, 1× and 3× stay in the top bar.
 
-Serve the repository root with a static server and keep march.js, towns.js, city-render.js, orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
+Select **Build** and choose a tool. Tap to preview a structure or drag to plan roads and walls. Check the cost and confirm or cancel. **Pan only** lets you move without editing a route. **Done** returns to inspection.
+
+Use the question mark for the tutorial and the scroll for the journal. Tap a menu item again or tap the map to dismiss a panel. After a tutorial selection, dismiss Build to use the map.
+
+Serve the repository root with a static server and keep the village/ folder, city-art.js, village.css, hud.js, hud.css, march.js, towns.js, city-render.js, orders.js, bandits.js, districts.js, world-view.js, factions.js, interface.css, interface.js, title.css, title.js and vale.svg beside index.html. The UI owns panel and camera state separately from saves. Programmatic callers use openPanel or closePanel. Only direct user input should toggle panels.
 
 Run the Chromium suite from the repository root with Python Playwright and /usr/bin/chromium installed.
 
@@ -29,7 +33,7 @@ The landscape in vale.svg is original artwork created for this repository. All l
 
 ## Field guide
 
-Open **Field guide** below the event log. **Start tutorial** checks for a completed house, a completed farm, two adjacent road tiles and a successful manual save. It uses your current world and never saves or spends on your behalf. Choose a slot carefully because saving replaces its contents. You can end the tutorial at any time. Loading another world ends the session. Starting again recognizes existing construction.
+Open **Field guide** using the question mark or the section below the event log in Classic. **Start tutorial** checks for a completed house, a completed farm, two adjacent road tiles and a successful manual save. It uses your current world and never saves or spends on your behalf. Choose a slot carefully because saving replaces its contents. You can end the tutorial at any time. Loading another world ends the session. Starting again recognizes existing construction.
 
 Use **Building help** to compare effects, normal material costs and work time without changing your selected tool. Selecting a tool in Build updates its help entry.
 
@@ -67,7 +71,7 @@ Run `python tests/worlds.py` for reproducibility, frontier boundaries, town prod
 
 ## Settlement terrain
 
-Water tiles share one riverbed, including diagonal bends. The terrain layer follows the map when zooming and panning. Ripples, chimney smoke, tree sway and walkers pause with the game and respect the browser's reduced-motion preference. Farm upgrades display the same banner as other upgraded producers.
+Water tiles share one riverbed, including diagonal bends. The terrain layer follows the map when zooming and panning. Ripples, chimney smoke, tree sway and walkers pause with the game and respect the browser's reduced-motion preference. Upgraded village models show tier chevrons.
 
 Run `python tests/terrain.py` to check river connections, motion states and rendering on desktop and touch-emulated Chromium. The test captures viewport images under `/tmp/terrain-False.png` (desktop) and `/tmp/terrain-True.png` (touch).
 
@@ -93,7 +97,7 @@ Run `python tests/raids.py` for raid navigation, class markers, playback and out
 
 In **Build**, search by name across all categories. Select a category to clear the search. Exact matches appear first. In normal economy mode, the menu shows any materials you lack.
 
-Enable **Preview first** to inspect a proposed building before committing. Tap a tile to see placement, cost and work ticks. Tap another tile to move the preview, **Build here** to confirm or **Cancel** to discard. Previews are never saved. Direct placement stays on by default. Roads and walls retain their existing route confirmation controls. Demolition and upgrades keep their existing controls.
+Tap a tile to see placement, cost and work ticks. Tap another tile to move the preview, **Build here** to confirm or **Cancel** to discard. Previews are never saved. Direct placement stays on by default. Roads and walls retain their existing route confirmation controls. Demolition and upgrades keep their existing controls.
 
 Open **Economy** to search the inventory. Each resource shows capital stock, capacity and net production per tick before storage limits. Town totals are separate. In test mode the panel shows underlying stocks even though spending is free.
 
@@ -109,9 +113,9 @@ Run `python tests/kingdoms.py` with the history of draft #34 available to test a
 
 ## World and City
 
-Choose **World** on the map toolbar. Drag to pan, pinch or use the wheel to zoom, and choose **Capital** to recenter. **City** returns to your capital with its camera and construction plan intact. Each camera is session-only. Time, stocks, discoveries and towns stay in the same save. Switching maps does not pause the simulation.
+Choose **World** on the bottom rail or the Classic map toolbar. Drag to pan, pinch or use the wheel to zoom, and choose **Capital** to recenter. **City** returns to your capital with its camera and construction plan intact. Each camera is session-only. Time, stocks, discoveries and towns stay in the same save. Switching maps does not pause the simulation.
 
-Question marks identify regions adjacent to explored land. Select one to preview the cost, then choose **Scout** to discover it. Scouting costs two food in normal play and is free in testing. Select a discovered region and choose **Inspect** to open its existing Frontier controls. Eligible land supports a town for 40 wood and 20 stone. Tap a town to enter its building view. Choose **Back** and **Manage** for local production, stock transfers and roads. Keyboard users can use **Kingdom → Frontier** for the same actions.
+Nearby land is visible from your capital. Build a **Scout Post**, select a destination and dispatch a scout to explore. Scouting costs five food and five gold in normal play and is free in testing. Select a discovered region and choose **Inspect** to open its existing Frontier controls. Eligible land supports a town for 40 wood and 20 stone. Tap a town to enter its building view. Choose **Back** and **Manage** for local production, stock transfers and roads. Keyboard users can use **Kingdom → Frontier** for the same actions.
 
 The banner color outlines capital and town regions. Dashed gold lines show which towns trade with the capital. Fog hides undiscovered terrain. Older worlds without generated biomes retain generic land. Pinch out to see ownership of explored regions.
 
@@ -157,7 +161,7 @@ Run `python tests/towns.py` from the repository root with Playwright and Chromiu
 
 ### Marching, territory and town defense
 
-Tap your capital or town on **World** to enter it. The City camera stays local. Select explored land and tap **Move** to send the army flag one region per tick over connected land. Tap the occupied region and **Stop** to cancel a march. Attacking bandits now includes travel time before the three combat rounds. A capital raid recalls the army.
+Tap your capital or town on **World** to enter it. The City camera stays local. Select explored land and tap **Move** to send the selected army across connected land. Mounted-only armies need one hour per region. Other armies need two. Tap the occupied region and **Stop** to cancel a march. Attacking bandits now includes travel time before the three combat rounds. A capital raid recalls the army.
 
 Diamonds mark deposits. Move onto an unowned deposit and choose **Hub** to claim it for 15 wood and 5 stone from the capital (free in test mode). The hub delivers one unit per day until depleted. Founding a town there transfers extraction to that town. Zoom out below 37 pixels per region to see colored territory. Only discovered holdings are shown. New worlds seed fixed AI home regions where space allows. Existing worlds keep their ownership data. Dynamic border expansion remains future work.
 
@@ -165,10 +169,10 @@ At daybreak a neighboring roaming band can attack a town. The simulator compares
 
 Run `python tests/march.py` for world travel, save continuity, deposits, settlement entry and simulated defense.
 
-### Two field armies
+### Commanders and reserves
 
-With two or more soldiers and no active march or encounter, tap **Split army** in World. Army II takes half the roster rounded down. Army I keeps the rest and receives new recruits. Tap **⇄** to change the selected army. The button shows its number and troop count. Each army can march independently. The army that starts a pursuit handles combat and withdrawal. Both armies contribute to town defense if stationed there.
+Open **Army → Manage armies** or tap the Hall. Create up to three commands. Assign existing reserves or recruit directly. A level-one commander leads ten soldiers. Victories increase capacity by ten up to level ten. Use **Next army** to switch commands and **Show on World** to locate a staffed army.
 
-Move both armies to the same region and finish any pursuit to **Reunite**. A capital raid recalls both armies to the same defense. These are headcounts within one roster. Class-specific assignments remain shared. If troop losses leave fewer than two soldiers, the split ends automatically. Old saves start with a single army and retain any existing march.
+Return to the capital and release soldiers to reserves to disband them. Remote and marching troops stay assigned. Older split deployments are converted into rosters when loaded.
 
-Run `python tests/armies.py` to exercise two deployments, switching, encounter saves, town access, reunion and troop losses.
+Run `python tests/armies.py` for migration, separate deployments, pursuit, town access and reserve management.

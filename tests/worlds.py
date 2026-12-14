@@ -53,7 +53,7 @@ with sync_playwright() as pw:
               for(const i of [0,worldWidth()**2-1]){
                 frontier().position=i;frontier().known.push(i);atlas();
                 if($('regions').children.length!==49||$('regionInfo').querySelector('button'))return false;
-                if(!$('regions').querySelector('[aria-label="Region '+i+'"]'))return false;
+                if(!$('regions').querySelector('[aria-label^="Region '+i+' · explored"]'))return false;
               }
               return true;
             }""")

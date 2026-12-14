@@ -23,7 +23,7 @@ with sync_playwright() as w:
           for(const k of classes)enlist(k,100);
           step()""")
         assert p.is_visible('#raidView')
-        assert ev("document.querySelectorAll('#muster use').length===4 && $('battleoverlay').querySelectorAll('.ally').length===4")
+        assert ev("document.querySelectorAll('#muster use').length===4 && $('battleoverlay').querySelectorAll('.ally').length===9")
         before=ev('JSON.stringify(s)')
         click('#raidView')
         assert ev('JSON.stringify(s)')==before
@@ -36,7 +36,7 @@ with sync_playwright() as w:
         ev("""realm().order='Hold';realm().battle.at=42;realm().battle.home=78;step()""")
         assert ev("$('battleoverlay').querySelectorAll('.missile').length===3")
         assert ev("document.querySelector('.spell').getAttribute('d').includes('Q')")
-        assert ev("$('battleoverlay').getAnimations({subtree:true}).length===9")
+        assert ev("$('battleoverlay').getAnimations({subtree:true}).length===18")
         ev("document.querySelectorAll('#controls button')[2].click()")
         assert ev("$('battleoverlay').getAnimations({subtree:true}).every(a=>a.playbackRate===3)")
         ev("document.querySelectorAll('#controls button')[0].click()")
@@ -47,6 +47,7 @@ with sync_playwright() as w:
         p.locator('#gameframe').screenshot(path='/tmp/raid-'+str(mobile)+'.png')
         ev("realm().battle.hp=1;step()")
         assert 'defeated' in p.inner_text('#raidReport')
+        assert ev("!Object.hasOwn(realm(),'stance') && !needsCityMigration(s)")
         ev("step()")
         assert not p.is_visible('#raidView') and ev("!$('battleoverlay').firstChild")
         for at,round_no,outcome in [(77,0,'breached'),(1,23,'retreat')]:

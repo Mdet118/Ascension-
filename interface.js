@@ -1,8 +1,8 @@
 'use strict';
 // UI state is independent of the world, saves and the simulation clock.
 const panels=[
-  ['build','⌂','Build'],['realm','♜','Kingdom'],['people','♟','Citizens'],
-  ['military','⚔','Military'],['economy','◈','Economy'],['settings','⚙','Settings']
+  ['build','Build'],['realm','Kingdom'],['people','Citizens'],
+  ['military','Army'],['economy','Economy'],['settings','Settings']
 ];
 const sheets=['journal','fieldGuide'];
 let activePanel=null,placing=false,classicPreview=false;
@@ -13,7 +13,7 @@ function openPanel(id){
   if(id==='build'||id==='fieldGuide')setWorldView(false);
   activePanel=id;
   for(const [key] of panels)$('panel-'+key).hidden=key!==id;
-  for(const b of $('mainnav').children){
+  for(const b of document.querySelectorAll('[data-panel]')){
     const shown=b.dataset.panel===id;
     b.classList.toggle('active',shown);
     b.setAttribute('aria-expanded',String(shown));
@@ -25,6 +25,7 @@ function openPanel(id){
     }
     document.body.classList.toggle('sheet-open',id!==null);
   }
+  if(id==='military')syncArmySheet();
   if(id==='people')$('citizens').open=true;
   for(const [key] of panels){const close=$('panel-'+key).querySelector('.sheet-close');if(close)close.hidden=!mapFirst();}
   if(id==='journal')journalRows();
@@ -57,16 +58,25 @@ function setSpeed(value){
 function syncHud(){
   const hud=$('layoutHud');
   if(!hud)return;
+  const name=$('realmBadge')?.lastChild;
+  if(name&&name.textContent!==(s.kingdom?.name||'Ascension'))name.textContent=s.kingdom?.name||'Ascension';
+  if(activePanel==='military')syncArmySheet();
+  syncDetails();
   const values=[s.r.food,s.r.wood,s.r.stone,s.r.gold,realm().mana,s.pop,1+Math.floor(s.tick/24)];
   for(const [i,node] of Array.from($('resources').children).entries()){
     const value=i<5?resourceLabel(values[i]):String(values[i]);
-    if(node.lastChild.nodeValue!==String(value))node.lastChild.nodeValue=value;
+    const text=String(value);
+    if(node.dataset.amount===text)continue;
+    node.dataset.amount=text;
+    node.setAttribute('aria-label',node.title+' '+text);
+    node.lastChild.nodeValue=(i===6?'Day ':'')+(Number(value)>=10000?Intl.NumberFormat('en',{notation:'compact'}).format(value):text);
   }
   for(const b of hud.querySelectorAll('[data-speed]')){
     const on=Number(b.dataset.speed)===speed;
     b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));
   }
-  $('timeLabel').textContent=speed?speed+'×':'Paused';
+  const time=speed?speed+'×':'Paused';
+  if($('timeLabel').textContent!==time)$('timeLabel').textContent=time;
 }
 let lastView;
 function rememberCamera(){
@@ -97,6 +107,7 @@ function setLayout(on){
   $('previewMode').checked=on||classicPreview;
   $('previewMode').disabled=on;
   document.body.classList.toggle('map-first',on);
+  positionHud(on);
   $('layoutToggle').textContent=on?'Classic layout':'Map-first preview';
   $('layoutToggle').setAttribute('aria-pressed',String(on));
   if(on){
@@ -115,24 +126,24 @@ function mainNav(){
   const nav=$('mainnav');
   nav.insertAdjacentHTML('afterend','<div id="panel-military" class="gamepanel" hidden><h3>Military</h3></div>');
   $('panel-military').append($('muster'));
-  for(const [key,,title] of panels){const p=$('panel-'+key),close=button(p,'Close '+title,()=>{closePanel();$('mainnav').querySelector('[data-panel="'+key+'"]')?.focus({preventScroll:true})});close.className='sheet-close';close.hidden=true;p.prepend(close)}
-  for(const [key,icon,title] of panels){
+  for(const [key,title] of panels){const p=$('panel-'+key),close=button(p,'Close '+title,()=>{closePanel();document.querySelector('[data-panel="'+key+'"]')?.focus({preventScroll:true})});iconButton(close,'close','Close '+title);close.className='sheet-close';close.hidden=true;p.prepend(close)}
+  for(const [key,title] of panels){
     const b=button(nav,'',()=>mapFirst()?togglePanel(key):openPanel(key));
-    b.innerHTML='<span aria-hidden="true">'+icon+'</span>'+title;
+    iconButton(b,key==='economy'?'Gold':key,title,title);
     b.dataset.panel=key;b.setAttribute('aria-controls','panel-'+key);
   }
   $('stats').insertAdjacentHTML('afterend',
     '<div id="layoutHud"><div id="resources"></div><button id="layoutToggle">Map-first preview</button>'+
     '<div id="clockControls" role="group" aria-label="Simulation speed"><span id="timeLabel"></span></div></div>');
-  for(const [name,label] of Object.entries({Food:'🌾',Wood:'🪵',Stone:'🪨',Gold:'🪙',Mana:'🔮',Population:'👥',Day:'Day'})){
+  for(const name of ['Food','Wood','Stone','Gold','Mana','Population','Day']){
     const item=document.createElement('span');
     item.title=name;
-    const icon=document.createElement('b');
-    icon.textContent=label;icon.setAttribute('aria-label',name);
-    item.append(icon,document.createTextNode(''));$('resources').append(item);
+    item.innerHTML=engraving(name==='Population'?'people':name);
+    item.append(document.createTextNode(''));$('resources').append(item);
   }
   for(const value of [0,1,3]){
     const b=button($('clockControls'),value?value+'×':'Pause',()=>setSpeed(value));
+    if(!value)iconButton(b,'pause','Pause');
     b.dataset.speed=value;
   }
   $('layoutToggle').onclick=()=>setLayout(!mapFirst());

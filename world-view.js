@@ -50,12 +50,10 @@ function setWorldView(open){
   document.body.classList.toggle('world-view',open);
   $('worldLayer').hidden=!open;
   $('viewport').inert=open;
-  $('viewSwitch').textContent=open?'City':'World';
-  $('viewSwitch').setAttribute('aria-label',open?'Return to City':'Show World');
+  labelViewButton();
   if(open){
     if(mapFirst())closePanel();
-    $('navigator').hidden=true;
-    $('overview').setAttribute('aria-expanded','false');
+    setMini(false);
     if(strategic.source!==s){
       const n=worldWidth(),id=s.frontier?.position??capitalIndex();
       Object.assign(strategic,{source:s,armyId:strategic.armyId||null,scale:54,x:id%n+.5,y:Math.floor(id/n)+.5,pending:null});
@@ -63,6 +61,7 @@ function setWorldView(open){
     updateWorldView(true);
   }else{
     strategic.cancel();
+    if(mapFirst())setMini(miniVisible);
     if(mapFirst())closePanel();
   }
 }
@@ -73,9 +72,7 @@ function updateWorldView(force=false){
     if(v.source&&v.source!==s)Object.assign(v,{source:null,known:null,towns:null});
     return;
   }
-  const raid=s.realm?.battle;
-  const cityLabel=raid&&raid.at>=0?'City · Raid':'City';
-  if($('viewSwitch').textContent!==cityLabel)$('viewSwitch').textContent=cityLabel;
+  labelViewButton();
   const visible=refreshWorldSight(),f=s.frontier,capital=capitalIndex(),pos=f?.position??capital;
   const towns=f?.towns||[],known=f?.known||[capital];
   if(v.pending!==null&&known.includes(v.pending)){f.position=v.pending;v.pending=null;}

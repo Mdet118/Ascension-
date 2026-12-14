@@ -16,6 +16,8 @@ def check(browser,width,height,touch,normal):
     ev=p.evaluate
     tap=p.tap if touch else p.click
     assert ev("$('titleScreen').open && !speed && !$('titleHome').hidden")
+    if not touch:
+        ev("$('startMap').checked=false")
     tap('#titleNew')
     if normal:
         tap('#devMode')
@@ -34,18 +36,22 @@ def check(browser,width,height,touch,normal):
         return box['x']+box['width']/2+dx,box['y']+box['height']/2+dy
     def pick(dx,dy=0):
         (p.touchscreen.tap if touch else p.mouse.click)(*point(dx,dy))
+    # Capital sight now includes 211. Selecting fog cannot spend food or
+    # reveal it without dispatching an actual scout or bringing an army.
     pick(108)
-    assert ev('strategic.pending===null && !s.frontier')
-    pick(54)
-    assert ev("strategic.pending===211 && s.r.food===90 && !s.frontier"),errors
+    assert ev("strategic.pending===212 && !frontier().known.includes(212)")
+    assert p.is_disabled('#regionAction') and p.is_disabled('#sendScout')
+    ev("s.tiles[66].building='Scout Post';stats()")
     if normal:
         ev("s.r.food=1;stats()")
-        assert p.is_disabled('#regionAction')
+        assert p.is_disabled('#sendScout')
         ev("s.r.food=90;stats()")
-    tap('#regionAction')
-    assert ev("frontier().position===211 && realm().explored===1 && s.r.food===(TEST_UNLIMITED?90:88)")
+    assert not p.is_disabled('#sendScout')
+    explored=ev("realm().explored")
     pick(54)
-    assert ev('realm().explored===1')
+    assert ev("frontier().position===211 && s.r.food===90 && strategic.pending===null")
+    pick(54)
+    assert ev("realm().explored")==explored
     tap('#regionAction')
     assert ev("$('atlas').open && activePanel==='realm'")
     def rejected(action,reason):
@@ -62,7 +68,6 @@ def check(browser,width,height,touch,normal):
     if normal:
         ev("s.r.wood=5")
         rejected('Found town','35 wood')
-        rejected('Scout by magic','5 mana')
         ev("s.r.wood=80")
     tap('#regionInfo button:first-of-type')
     assert ev('frontier().towns[0].id===211 && s.r.wood===(TEST_UNLIMITED?80:40)')

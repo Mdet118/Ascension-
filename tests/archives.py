@@ -80,7 +80,7 @@ with sync_playwright() as w:
         before = ev('JSON.stringify(s)')
         click('#controls button:nth-child(5)')
         assert ev('JSON.stringify(s)') == before
-        assert 'Recovery copy failed' in page.inner_text('#saveNotice')
+        assert 'Original or recovery backup failed. Settlement unchanged.' in page.inner_text('#saveNotice')
         assert not errors, errors
         print('archives pass, touch =', touch)
         page.close()

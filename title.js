@@ -93,7 +93,7 @@ function setupTitle(){
   banner.id='kingdomBanner';
   $('panel-realm').prepend(banner);
   $('devMode').checked=defaultTesting;
-  $('startMap').checked=matchMedia('(pointer: coarse), (max-width: 600px)').matches;
+  $('startMap').checked=true;
   $('setupFields').append($('worldFields'));
   const autosave=$('interval').parentElement;
   const original=document.createComment('Autosave control');
