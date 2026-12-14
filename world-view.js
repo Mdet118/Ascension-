@@ -1,22 +1,41 @@
 'use strict';
 
-// Both maps use the same frontier actions. Only adjacent fog costs food.
+// Region selection does not reveal terrain; friendly vision does.
 function regionReachable(id,known,n){
   return known.has(id)||known.has(id-n)||known.has(id+n)||
     (id%n>0&&known.has(id-1))||(id%n<n-1&&known.has(id+1));
 }
-function visitRegion(id){
-  const f=frontier(),n=worldWidth(),known=new Set(f.known);
-  if(!Number.isInteger(id)||id<0||id>=n*n||!regionReachable(id,known,n))return false;
-  if(!known.has(id)){
-    if(!spend({food:2},regionNotice))return false;
-    f.known.push(id);
-    realm().explored++;
+// Known terrain persists in existing saves; sight is recomputed from friendly units.
+const armySightRadius=2.4, settlementSightRadius=1.65;
+function sightSources(){
+  const f=s.frontier, sources=[{id:capitalIndex(),radius:settlementSightRadius}];
+  for(const t of f?.towns||[])sources.push({id:t.id,radius:settlementSightRadius});
+  for(const id of f?.hubs||[])sources.push({id,radius:1});
+  if(s.realm?.army)for(const army of fieldArmies())if(forceSize(army)>0)
+    sources.push({id:forcePosition(army),radius:armySightRadius});
+  return sources;
+}
+function visibleRegions(n,sources){
+  const seen=new Set();
+  for(const {id,radius} of sources){
+    const x=id%n,y=Math.floor(id/n),reach=Math.ceil(radius);
+    for(let dy=-reach;dy<=reach;dy++)for(let dx=-reach;dx<=reach;dx++)
+      if(x+dx>=0&&x+dx<n&&y+dy>=0&&y+dy<n&&dx*dx+dy*dy<=radius*radius)
+        seen.add((y+dy)*n+x+dx);
   }
-  regionNotice();
-  f.position=id;
-  stats();
-  return true;
+  return seen;
+}
+function currentSight(){return visibleRegions(worldWidth(),sightSources())}
+function isRegionVisible(id){return currentSight().has(id)}
+function refreshWorldSight(){
+  const f=frontier(),known=new Set(f.known),visible=currentSight();
+  for(const id of visible)if(!known.has(id)){f.known.push(id);known.add(id);realm().explored++}
+  return visible;
+}
+function visitRegion(id){
+  const f=frontier(),n=worldWidth();refreshWorldSight();
+  if(!Number.isInteger(id)||id<0||id>=n*n||!f.known.includes(id))return false;
+  regionNotice();f.position=id;stats();return true;
 }
 
 // Region-space camera, independent of the city transform and save data.
@@ -56,35 +75,35 @@ function updateWorldView(force=false){
   const raid=s.realm?.battle;
   const cityLabel=raid&&raid.at>=0?'City · Raid':'City';
   if($('viewSwitch').textContent!==cityLabel)$('viewSwitch').textContent=cityLabel;
-  const f=s.frontier,capital=capitalIndex(),pos=f?.position??capital;
+  const visible=refreshWorldSight(),f=s.frontier,capital=capitalIndex(),pos=f?.position??capital;
   const towns=f?.towns||[],known=f?.known||[capital];
-  if(v.pending!==null&&known.includes(v.pending))v.pending=null;
-  const id=v.pending??pos,town=towns.find(t=>t.id===id);
+  if(v.pending!==null&&known.includes(v.pending)){f.position=v.pending;v.pending=null;}
+  const id=v.pending??f.position??pos,town=towns.find(t=>t.id===id);
   const count=known.length;
   let label;
   if(v.pending!==null){
-    label='Unexplored · '+(TEST_UNLIMITED?'Free in test mode':s.r.food<2?'Need 2 food':'Costs 2 food');
+    label='Unexplored · Move an army toward this area to reveal it';
   }else{
     const place=id===capital?(s.kingdom?.name||'Capital')+' · '+s.pop+' people':
       town?'Town '+id+' · '+town.pop+' people'+(town.road?' · Trade road':''):
       territory(id)?.name||'Region '+id;
     label=place+' · '+(s.generation?.cells[id]||'Region '+id);
-    if(count===1)label+=' · Tap ? to scout';
+    if(!visible.has(id))label+=' · Last explored; no current sight';
   }
-  if(v.scale<=36&&v.pending===null&&!town&&id!==capital)label=s.generation?.cells[id]||'Region '+id;
+  if(v.scale<=36&&v.pending===null&&!town&&id!==capital)label=(s.generation?.cells[id]||'Region '+id)+(visible.has(id)?'':' · Out of sight');
   label+=worldOrders(id);
   const bandLabel=banditInfo(id);
   if(bandLabel)label=bandLabel;
   const summary=$('regionSummary'),action=$('regionAction');
   if(summary.textContent!==label)summary.textContent=label;
   $('visitTown').hidden=!town||v.pending!==null;
-  const text=v.pending!==null?'Scout':id===capital?'City':town?'Manage':'Inspect';
+  const text=v.pending!==null?'Unexplored':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
-  action.disabled=v.pending!==null&&!TEST_UNLIMITED&&s.r.food<2;
-  const signature=[id,count,s.realm?.army,f?.armyAt,f?.goal,f?.second?.armyAt,f?.second?.goal,f?.second?.size,v.second,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
+  action.disabled=v.pending!==null;
+  const signature=[id,count,[...visible].join(','),s.realm?.army,f?.armyAt,f?.goal,f?.second?.armyAt,f?.second?.goal,f?.second?.size,v.second,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
-    v.known=new Set(known);
+    v.known=new Set(known);v.visible=visible;
     v.towns=new Map(towns.map(t=>[t.id,t]));
     requestWorldPaint();
   }
@@ -99,57 +118,73 @@ function requestWorldPaint(){
   });
 }
 
-// Small original terrain stamps. Cache only biome variants, never a world-sized bitmap.
-const terrainStamps=new Map();
-function terrainStamp(biome,variant){
-  const key=biome+variant;
-  if(terrainStamps.has(key))return terrainStamps.get(key);
-  const tile=document.createElement('canvas');
-  tile.width=tile.height=96;
-  const g=tile.getContext('2d');
-  g.scale(1.5,1.5);
-  const tone=g.createLinearGradient(0,0,30,64);
-  tone.addColorStop(0,regionColors[biome]||'#788863');
-  tone.addColorStop(1,({Forest:'#174437',Plains:'#567642',Mountains:'#434958',
-    Ocean:'#153850',Lake:'#1d5b79',Desert:'#966039',Tundra:'#638295'})[biome]||'#31647f');
-  g.fillStyle=tone;g.fillRect(0,0,64,64);
-  function path(color,d){
-    g.fillStyle=color;
-    g.fill(new Path2D(d));
+// A cached continuous raster, not a grid of square stamps. A small warped
+// bilinear field blends biome colors; never sample undiscovered biome data.
+const organicPalette={Plains:[122,144,79],Forest:[49,91,59],Mountains:[125,124,114],River:[64,126,140],Lake:[48,103,128],Ocean:[32,77,105],Tundra:[163,184,178],Desert:[191,153,91]};
+function organicNoise(x,y){const z=Math.sin(x*127.1+y*311.7)*43758.5453;return z-Math.floor(z)}
+function smoothstep(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+function terrainPixels(n,cells,known,sources,res=16){
+  const side=n*res,pixels=new Uint8ClampedArray(side*side*4),light=new Float32Array(side*side);
+  for(const {id,radius} of sources){
+    const cx=(id%n+.5)*res,cy=(Math.floor(id/n)+.5)*res,rr=(radius+.5)*res;
+    for(let y=Math.max(0,Math.floor(cy-rr));y<Math.min(side,Math.ceil(cy+rr));y++)
+      for(let x=Math.max(0,Math.floor(cx-rr));x<Math.min(side,Math.ceil(cx+rr));x++){
+        const d=Math.hypot(x+.5-cx,y+.5-cy)/res;
+        const v=1-smoothstep((d-radius+.30)/.80);
+        const i=y*side+x;if(v>light[i])light[i]=v;
+      }
   }
-  if(variant){g.translate(64,0);g.scale(-1,1)}
-  if(biome==='Mountains'){
-    path('#343e48','M2 52 21 19 31 31 42 9 63 52Z');
-    path('#a6adb3','M6 50 21 19 17 45 42 9 34 45Z');
-    path('#f5f3dd','M14 31 21 19 29 29 21 26 19 30 18 27ZM31 25 42 9 51 27 41 21 39 27 37 22Z');
-  }else if(biome==='Forest'){
-    for(const [x,y] of [[30,6],[44,14],[13,15],[24,25],[40,29]]){
-      g.save();g.translate(x,y);
-      path('#102e2c','M-3 31V27H-13L-6 17H-10L0 0 10 17H6L13 27H3V31Z');
-      path('#689455','M0 0 0 23 -12 26 -5 16 -9 17Z');
-      path('#37734b','M0 0 9 16 5 15 11 25 0 23Z');
-      g.restore();
+  const dark=[20,34,39];
+  for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+    const rx=(x+.5)/res-.5,ry=(y+.5)/res-.5;
+    const wx=rx+.17*Math.sin(ry*2.4+rx*.9)+.07*Math.sin(rx*5+ry*4),
+      wy=ry+.17*Math.sin(rx*2.1-ry*.8)+.07*Math.cos(ry*5-rx*4);
+    const ix=Math.floor(wx),iy=Math.floor(wy),u=smoothstep(wx-ix),v=smoothstep(wy-iy);
+    let red=0,green=0,blue=0,coverage=0;
+    for(const [dx,dy,w] of [[0,0,(1-u)*(1-v)],[1,0,u*(1-v)],[0,1,(1-u)*v],[1,1,u*v]]){
+      const a=Math.max(0,Math.min(n-1,ix+dx)),b=Math.max(0,Math.min(n-1,iy+dy)),id=b*n+a;
+      if(!known.has(id))continue;
+      const rgb=organicPalette[cells?.[id]]||organicPalette.Plains;
+      red+=rgb[0]*w;green+=rgb[1]*w;blue+=rgb[2]*w;coverage+=w;
     }
-  }else if(biome==='Desert'){
-    path('#f4ce83','M0 40Q20 19 40 27Q27 24 25 39ZM18 50Q45 27 64 35Q51 33 43 48Z');
-    path('#86532c','M25 39 40 27 48 33ZM43 48 57 36 64 46Z');
-  }else if(['River','Lake','Ocean'].includes(biome)){
-    for(let y=14;y<61;y+=14){
-      g.save();g.translate(y%4?4:19,y);
-      path('#bce9de99','M0 1 Q8 -4 18 0 T40 0 Q28 7 18 3 T0 1Z');
-      g.restore();
-    }
-  }else{
-    path('#ffffff1a','M0 14 Q23 38 64 10 V26 Q34 46 0 24Z');
-    path('#14291f24','M0 43 Q41 23 64 45 V62 Q38 37 0 58Z');
-    for(let i=1;i<9;i++){
-      g.save();g.translate(6+(i*23)%52,9+(i*37)%50);
-      path('#fff5b380','M0 0 -4 -5 0 -3 1 -8 2 -2 6 -4 3 0Z');
-      g.restore();
-    }
+    const index=y*side+x,offset=index*4,sight=light[index];
+    if(coverage>0){
+      const grain=(organicNoise(x,y)-.5)*9+Math.sin(wx*8+Math.sin(wy*6))*3;
+      const fade=smoothstep(coverage)*(.40+.60*sight);
+      pixels[offset]=dark[0]+(red/coverage+grain-dark[0])*fade;
+      pixels[offset+1]=dark[1]+(green/coverage+grain-dark[1])*fade;
+      pixels[offset+2]=dark[2]+(blue/coverage+grain-dark[2])*fade;
+    }else{const haze=(organicNoise(x,y)-.5)*3;pixels[offset]=dark[0]+haze;pixels[offset+1]=dark[1]+haze;pixels[offset+2]=dark[2]+haze}
+    pixels[offset+3]=255;
   }
-  terrainStamps.set(key,tile);
-  return tile;
+  return {side,pixels};
+}
+let terrainRaster=null,terrainRasterWorld=null,terrainRasterKey='';
+function worldTerrain(){
+  const sources=sightSources(),n=worldWidth(),known=strategic.known||new Set([capitalIndex()]);
+  const key=[...known].join(',')+'|'+sources.map(x=>x.id+':'+x.radius).join(',');
+  if(terrainRaster&&terrainRasterWorld===s&&terrainRasterKey===key)return terrainRaster;
+  const {side,pixels}=terrainPixels(n,s.generation?.cells,known,sources);
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=side;
+  const ctx=canvas.getContext('2d'),image=ctx.createImageData(side,side);image.data.set(pixels);ctx.putImageData(image,0,0);
+  terrainRaster=canvas;terrainRasterWorld=s;terrainRasterKey=key;return canvas;
+}
+function drawRelief(ctx,biome,cx,cy,k,id){
+  // A few compact landmarks, with no tile backgrounds or edge lines.
+  ctx.save();ctx.translate(cx,cy);ctx.scale(k/54,k/54);
+  const shift=(organicNoise(id,3)-.5)*14;ctx.translate(shift,shift*.5);
+  if(biome==='Forest'){
+    for(const [x,y] of [[-9,3],[4,-5],[11,9]]){
+      ctx.fillStyle='#244932';ctx.beginPath();ctx.moveTo(x,y-11);ctx.lineTo(x-6,y+7);ctx.lineTo(x+6,y+7);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#77935b';ctx.beginPath();ctx.moveTo(x,y-10);ctx.lineTo(x-5,y+5);ctx.lineTo(x,y+3);ctx.closePath();ctx.fill();
+    }
+  }else if(biome==='Mountains'){
+    ctx.fillStyle='#525b5c';ctx.beginPath();ctx.moveTo(-17,11);ctx.lineTo(-7,-10);ctx.lineTo(1,1);ctx.lineTo(10,-15);ctx.lineTo(20,11);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#b6b9b2';ctx.beginPath();ctx.moveTo(10,-15);ctx.lineTo(1,4);ctx.lineTo(10,-1);ctx.lineTo(16,0);ctx.closePath();ctx.fill();
+  }else if(['Ocean','Lake','River'].includes(biome)){
+    ctx.strokeStyle='#b1d6cd55';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-11,3);ctx.quadraticCurveTo(-4,-1,3,3);ctx.quadraticCurveTo(9,6,14,3);ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function paintWorld(){
@@ -167,31 +202,23 @@ function paintWorld(){
   const centerX=id=>left+(id%n+.5)*k,centerY=id=>top+(Math.floor(id/n)+.5)*k;
   ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold '+Math.round(k*.43)+'px system-ui';
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(worldTerrain(),left,top,n*k,n*k);
   const markers=[];
   for(let y=Math.max(0,Math.floor(-top/k));y<Math.min(n,(h-top)/k);y++){
     for(let x=Math.max(0,Math.floor(-left/k));x<Math.min(n,(w-left)/k);x++){
       const id=y*n+x,cx=centerX(id),cy=centerY(id);
-      const seen=v.known.has(id),near=!seen&&regionReachable(id,v.known,n);
+      const seen=v.known.has(id),live=v.visible.has(id);
       const biome=seen?s.generation?.cells[id]:null;
       const owned=id===capital||v.towns.has(id);
       if(seen){
-        ctx.drawImage(terrainStamp(biome||'Plains',(x+y)%2),cx-k/2,cy-k/2,k,k);
-      }else{
-        ctx.fillStyle=near?'#38565b':(x+y)%2?'#1b323b':'#1a3039';
-        ctx.fillRect(cx-k/2,cy-k/2,k,k);
-        ctx.fillStyle=near?'#eadbae':'#426069';
-        ctx.fillText(near?'?':'·',cx,cy);
-      }
-      ctx.lineWidth=1;ctx.strokeStyle='#0a1f2466';
-      ctx.strokeRect(cx-k/2,cy-k/2,k,k);
-      if(seen){
+        ctx.globalAlpha=live?1:.34;
+        drawRelief(ctx,biome,cx,cy,k,id);ctx.globalAlpha=1;
         const owner=territory(id);
-        if(k<=36&&owner){
-          ctx.fillStyle=owner.color;ctx.globalAlpha=.72;
-          ctx.fillRect(cx-k/2,cy-k/2,k,k);ctx.globalAlpha=1;
+        if(owner&&live&&!owned){
+          ctx.fillStyle=owner.color;ctx.beginPath();ctx.arc(cx,cy,Math.max(3,k*.10),0,Math.PI*2);ctx.fill();
         }
         const vein=s.generation?.deposits[id];
-        if(vein?.remaining&&!owned){
+        if(live&&vein?.remaining&&!owned){
           ctx.fillStyle=vein.kind==='gold'?'#ffe073':'#eef5ff';
           ctx.fillText(s.frontier?.hubs?.includes(id)?'⚒':'◆',cx,cy);
         }
@@ -216,7 +243,7 @@ function paintWorld(){
     ctx.fillText(split?(second?'II':'I'):'⚑',0,0);ctx.restore();
   }
   const band=s.frontier?.band;
-  if(band&&v.known.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
+  if(band&&v.visible.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
   for(const id of markers){
     const cx=centerX(id),cy=centerY(id);
     if(id===capital||v.towns.has(id)){
@@ -224,11 +251,11 @@ function paintWorld(){
       ctx.fillStyle='#fff4cb';
       ctx.fillText(id===capital?'♜':'⌂',cx,cy);
       ctx.strokeStyle=s.kingdom?.color||'#ffcf6a';ctx.lineWidth=4;
-      ctx.strokeRect(cx-k/2+3,cy-k/2+3,k-6,k-6);
+      ctx.beginPath();ctx.arc(cx,cy,k*.36,0,Math.PI*2);ctx.stroke();
     }
     if(selected===id){
       ctx.strokeStyle='white';ctx.lineWidth=2;
-      ctx.strokeRect(cx-k/2+1,cy-k/2+1,k-2,k-2);
+      ctx.beginPath();ctx.arc(cx,cy,k*.43,0,Math.PI*2);ctx.stroke();
     }
   }
 }
@@ -239,7 +266,7 @@ function setupWorldView(){
   toggle.id='viewSwitch';toggle.setAttribute('aria-label','Show World');
   bar.prepend(toggle);
   $('gameframe').insertAdjacentHTML('beforeend',
-    '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. Select a question mark to scout. Keyboard controls are in Kingdom, Frontier."></canvas>'+
+    '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. March armies to explore fog. Keyboard controls are in Kingdom, Frontier."></canvas>'+
     '<div id="armyControls"><button hidden id="selectArmy"></button><button hidden id="splitArmy"></button></div>'+
     '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Move</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
   $('splitArmy').onclick=reorganize;
@@ -267,7 +294,7 @@ function setupWorldView(){
   }
   $('regionAction').onclick=()=>{
     if(v.pending!==null){
-      visitRegion(v.pending);
+      return;
     }else if((s.frontier?.position??capitalIndex())===capitalIndex()){
       setWorldView(false);
     }else{
@@ -286,11 +313,8 @@ function setupWorldView(){
       if(v.towns.has(id)){visitRegion(id);openTown(id);return}
       if(id===(s.frontier?.position??capitalIndex()))updateWorldView();
       else visitRegion(id);
-    }else if(regionReachable(id,v.known,n)){
-      v.pending=id;updateWorldView();
     }else{
-      v.pending=null;updateWorldView();
-      $('regionSummary').textContent='Select a ? next to explored land.';
+      v.pending=id;updateWorldView();
     }
   }
   function offsets(x,y){
@@ -319,7 +343,7 @@ function setupWorldView(){
     moved=points.size>1;start();
     if(!moved)hold=setTimeout(()=>{
       const n=worldWidth(),x=Math.floor(anchor.wx),y=Math.floor(anchor.wy);
-      if(x<0||x>=n||y<0||y>=n||s.frontier?.band?.id!==y*n+x)return;
+      if(x<0||x>=n||y<0||y>=n||s.frontier?.band?.id!==y*n+x||!isRegionVisible(y*n+x))return;
       moved=true;
       pick(anchor.x,anchor.y);
     },500);
