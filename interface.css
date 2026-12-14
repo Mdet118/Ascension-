@@ -248,3 +248,13 @@ body:has(#townBoard[open]){overflow:hidden}
 #map .tile.built[title="Road"]>svg path[stroke="#dec89c"]{stroke:#bf9e6e}
 #map .tile.built[title="Road"]>svg rect[fill="#dec89c"]{fill:#bf9e6e}
 #townPlots{background-color:#688347;background-image:var(--terrain-tufts),var(--terrain-meadow),radial-gradient(ellipse at 24% 23%,#a3b26e99,transparent 66%),linear-gradient(145deg,#809756,#4f7040);background-size:60% auto,100% auto,100% 100%,100% 100%;background-repeat:repeat,repeat,no-repeat,no-repeat}
+
+/* 0.8 compact contextual controls; no animation required for navigation. */
+.sheet-close[hidden]{display:none!important}
+.map-first .gamepanel .sheet-close{display:block;margin:0 0 6px auto;min-height:44px;padding:5px 12px;background:#243e31;border:1px solid #a49c76;color:#f8e6bf}
+.map-first .gamepanel .sheet-close:focus-visible{outline:2px solid #f6d78c;outline-offset:2px}
+#buildingOverview button,#commanderDialog button{min-height:44px;touch-action:manipulation}
+#crew .wall-patrol svg{filter:drop-shadow(0 2px 1px #20312588)}
+#map .tile.built>svg{filter:drop-shadow(1px 2px 1px #23341f44)}
+@media(max-width:600px){.map-first .gamepanel{overscroll-behavior:contain}.map-first #mainnav button{min-height:44px;font-size:clamp(10px,2.9vw,13px)}.map-first #mapbar button{min-height:44px}.map-first #layoutHud button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){#crew *,#battleoverlay *,#map .plume{animation:none!important;transition:none!important}}

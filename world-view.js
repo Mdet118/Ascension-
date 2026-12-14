@@ -101,7 +101,7 @@ function updateWorldView(force=false){
   const text=v.pending!==null?'Unexplored':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null;
-  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,!!s.generation?.deposits[id]?.remaining].join('/');
+  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,towns.some(t=>t.road)?s.tick:Math.floor(s.tick/24),!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);v.visible=visible;
@@ -188,6 +188,30 @@ function drawRelief(ctx,biome,cx,cy,k,id){
   ctx.restore();
 }
 
+// Routes are presentation-only, follow known traversable regions and never reveal fog.
+let tradePathCache={world:null,key:'',paths:new Map()};
+function visibleTradePaths(capital,towns,known){
+  const key=[capital,[...known].sort((a,b)=>a-b).join(','),towns.map(t=>t.id).join(',')].join('/');
+  if(tradePathCache.world===s&&tradePathCache.key===key)return tradePathCache.paths;
+  const prev=new Map([[capital,null]]),queue=[capital];
+  for(const id of queue)for(const next of adjacentRegions(id)){
+    if(prev.has(next)||!known.has(next)||['Ocean','Lake'].includes(s.generation?.cells[next]))continue;
+    prev.set(next,id);queue.push(next);
+  }
+  const paths=new Map();
+  for(const t of towns){
+    if(!prev.has(t.id)||t.id===capital)continue;
+    const p=[];for(let j=t.id;j!==null;j=prev.get(j))p.unshift(j);paths.set(t.id,p);
+  }
+  tradePathCache={world:s,key,paths};return paths;
+}
+function caravanPosition(path,tick,offset){
+  if(path.length<2)return null;
+  const phase=((tick+offset)%24+24)%24/24;
+  const distance=(1-Math.abs(2*phase-1))*(path.length-1);
+  const i=Math.min(path.length-2,Math.floor(distance));
+  return {from:path[i],to:path[i+1],fraction:distance-i};
+}
 function paintWorld(){
   const canvas=$('strategicMap'),ctx=canvas.getContext('2d'),v=strategic;
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,devicePixelRatio);
@@ -204,7 +228,7 @@ function paintWorld(){
   ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold '+Math.round(k*.43)+'px system-ui';
   ctx.imageSmoothingEnabled=true;ctx.drawImage(worldTerrain(),left,top,n*k,n*k);
-  const markers=[];
+  const markers=[],rivalHomes=[];
   for(let y=Math.max(0,Math.floor(-top/k));y<Math.min(n,(h-top)/k);y++){
     for(let x=Math.max(0,Math.floor(-left/k));x<Math.min(n,(w-left)/k);x++){
       const id=y*n+x,cx=centerX(id),cy=centerY(id);
@@ -216,7 +240,9 @@ function paintWorld(){
         drawRelief(ctx,biome,cx,cy,k,id);ctx.globalAlpha=1;
         const owner=territory(id);
         if(owner&&live&&!owned){
-          ctx.fillStyle=owner.color;ctx.beginPath();ctx.arc(cx,cy,Math.max(3,k*.10),0,Math.PI*2);ctx.fill();
+          const ai=s.generation?.homes?.[id];
+          if(ai!=null&&s.factions[ai])rivalHomes.push({id,ai,owner});
+          else{ctx.fillStyle=owner.color;ctx.beginPath();ctx.arc(cx,cy,Math.max(3,k*.10),0,Math.PI*2);ctx.fill();}
         }
         const vein=s.generation?.deposits[id];
         if(live&&vein?.remaining&&!owned){
@@ -228,11 +254,34 @@ function paintWorld(){
     }
   }
   ctx.strokeStyle='#ffdd8e';ctx.lineWidth=2;ctx.setLineDash([5,4]);
-  for(const t of v.towns.values())if(t.road){
-    ctx.beginPath();ctx.moveTo(centerX(capital),centerY(capital));
-    ctx.lineTo(centerX(t.id),centerY(t.id));ctx.stroke();
+  const tradeTowns=[...v.towns.values()].filter(t=>t.road),paths=visibleTradePaths(capital,tradeTowns,v.known);
+  for(const path of paths.values()){
+    ctx.beginPath();
+    path.forEach((id,i)=>i?ctx.lineTo(centerX(id),centerY(id)):ctx.moveTo(centerX(id),centerY(id)));
+    ctx.stroke();
   }
   ctx.setLineDash([]);
+  // The wagon represents existing daily trade, not a separately attackable unit.
+  for(const t of tradeTowns.slice(0,24)){
+    const path=paths.get(t.id);if(!path||t.stock.wood<4)continue;
+    const p=caravanPosition(path,s.tick,t.id%12);
+    if(!p||!v.visible.has(p.from)||!v.visible.has(p.to))continue;
+    const x=centerX(p.from)+(centerX(p.to)-centerX(p.from))*p.fraction;
+    const y=centerY(p.from)+(centerY(p.to)-centerY(p.from))*p.fraction;
+    ctx.save();ctx.translate(x,y);const z=Math.max(.55,k/54);ctx.scale(z,z);
+    ctx.fillStyle='#9b7042';ctx.strokeStyle='#342e25';ctx.lineWidth=1.5;ctx.fillRect(-10,-5,14,9);ctx.strokeRect(-10,-5,14,9);
+    ctx.fillStyle='#e1d0a4';ctx.fillRect(-8,-7,10,5);
+    ctx.fillStyle='#4d3b2b';for(const dx of [-7,2]){ctx.beginPath();ctx.arc(dx,5,3,0,Math.PI*2);ctx.fill()}
+    ctx.fillStyle='#c6ae83';ctx.fillRect(5,-4,7,7);ctx.restore();
+  }
+  for(const {id,ai,owner} of rivalHomes){
+    const a=s.factions[ai],x=centerX(id),y=centerY(id),z=Math.max(.5,k/54);
+    ctx.save();ctx.translate(x,y);ctx.scale(z,z);ctx.fillStyle='#20382bdc';ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=owner.color;ctx.lineWidth=2;ctx.stroke();
+    const houses=Math.min(4,Math.max(1,Math.floor(Math.sqrt(a.land||1))));
+    for(let j=0;j<houses;j++){const dx=(j%2)*9-9,dy=Math.floor(j/2)*9-7;ctx.fillStyle='#b4aa90';ctx.fillRect(dx,dy,8,7);ctx.fillStyle='#695745';ctx.beginPath();ctx.moveTo(dx-1,dy);ctx.lineTo(dx+4,dy-5);ctx.lineTo(dx+9,dy);ctx.fill()}
+    ctx.fillStyle='#f1dfb6';ctx.font='bold 9px system-ui';ctx.fillText(String(a.land),0,20);ctx.restore();
+  }
   for(const army of fieldArmies()){
     if(!forceSize(army))continue;
     const pos=armyTravelPosition(army),offset=(army.id-2)*k*.32;
