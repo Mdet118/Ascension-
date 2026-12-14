@@ -346,14 +346,14 @@ function disband(){
   if(!type)return say('No troops.');
   const p=s.people.find(p=>p.service===type);
   if(p)delete p.service;
-  units[type]--;q.army--;stats();
+  units[type]--;q.army--;reconcileForces();stats();
 }
 function civilians(){return s.pop-(s.people||[]).filter(p=>p.service).length}
 function people(){
   s.people??=[];s.nextPerson??=s.people.length;
   while(s.people.length>s.pop){
     const p=s.people.pop();
-    if(p.service){troops()[p.service]--;realm().army--}
+    if(p.service){troops()[p.service]--;realm().army--;reconcileForces()}
   }
   while(s.people.length<s.pop){
     const id=s.nextPerson++;

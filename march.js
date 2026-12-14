@@ -21,8 +21,73 @@ function adjacentRegions(id){
   if(id%n<n-1)out.push(id+1);
   return out;
 }
-function marchPath(goal){
-  const start=s.frontier?.armyAt??capitalIndex(),land=new Set(s.frontier?.known||[]);
+// Army I retains the legacy frontier coordinates. Army II is an allocation
+// of the same roster, never an additional source of soldiers.
+function fieldArmies(){
+  const f=s.frontier;
+  return f?.second?[f,f.second]:[f];
+}
+function selectedArmy(){
+  return strategic.second&&s.frontier?.second||s.frontier;
+}
+function forceSize(force){
+  const detached=s.frontier?.second;
+  return detached&&force===detached?detached.size:(s.realm?.army||0)-(detached?.size||0);
+}
+function forcePosition(force){
+  return force?.armyAt??capitalIndex();
+}
+function engagedArmy(){
+  return s.frontier?.band?.force===2?s.frontier.second:s.frontier;
+}
+function stationed(id){
+  return fieldArmies().reduce((sum,a)=>sum+(forcePosition(a)===id?forceSize(a):0),0);
+}
+function reconcileForces(){
+  const f=s.frontier;
+  if(!f)return;
+  if(!s.realm.army){
+    delete f.armyAt;delete f.goal;
+    if(f.band){f.band.round=0;delete f.band.force}
+  }
+  if(!f.second)return;
+  if(s.realm.army>=2){
+    f.second.size=Math.min(f.second.size,s.realm.army-1);
+    return;
+  }
+  if(f.band?.force===2){f.band.round=0;delete f.band.force}
+  delete f.second;
+  strategic.second=false;
+}
+function canReorganize(){
+  const f=s.frontier;
+  return s.realm?.army>=2&&!marchBusy()&&!f?.band?.round&&f?.goal==null&&
+    (!f?.second||(f.second.goal==null&&forcePosition(f)===forcePosition(f.second)));
+}
+function reorganize(){
+  if(!canReorganize())return;
+  const f=frontier();
+  if(f.second)delete f.second;
+  else f.second={size:Math.floor(s.realm.army/2),armyAt:forcePosition(f)};
+  strategic.second=!!f.second;
+  updateWorldView(true);
+}
+function armyControls(){
+  const split=$('splitArmy'),select=$('selectArmy'),second=s.frontier?.second;
+  split.hidden=!(s.realm?.army>=2);
+  split.disabled=!canReorganize();
+  const action=second?'Reunite':'Split army';
+  if(split.textContent!==action)split.textContent=action;
+  select.hidden=!second;
+  if(second){
+    const a=selectedArmy();
+    const label=(a===second?'II':'I')+' · '+forceSize(a)+' ⇄';
+    if(select.textContent!==label)select.textContent=label;
+    select.setAttribute('aria-label','Army '+(a===second?'II':'I')+', '+forceSize(a)+' troops. Switch armies');
+  }
+}
+function marchPath(goal,force=selectedArmy()){
+  const start=forcePosition(force),land=new Set(s.frontier?.known||[]);
   const queue=[start],prev=new Map([[start,null]]);
   for(const id of queue){
     if(id===goal){
@@ -39,11 +104,11 @@ function marchPath(goal){
 }
 function marchBusy(){
   const q=s.realm;
-  return !q?.army||q.expedition||(q.battle&&!q.battle.done)||s.frontier?.band?.round;
+  return !q?.army||q.expedition||(q.battle&&!q.battle.done)||(s.frontier?.band?.round&&selectedArmy()===engagedArmy());
 }
 function orderMarch(id){
   if(marchBusy()||!marchPath(id))return;
-  const f=frontier();
+  const f=selectedArmy()||frontier();
   if(id===(f.armyAt??capitalIndex()))delete f.goal;
   else f.goal=id;
   updateWorldView(true);
@@ -51,17 +116,18 @@ function orderMarch(id){
 function advanceArmy(){
   const f=s.frontier;
   if(!f)return;
-  if(!s.realm.army||s.realm.expedition||s.realm.battle&&!s.realm.battle.done){
-    delete f.goal;delete f.armyAt;return;
+  const recall=!s.realm.army||s.realm.expedition||s.realm.battle&&!s.realm.battle.done;
+  for(const army of fieldArmies()){
+    if(recall){delete army.goal;delete army.armyAt;continue}
+    if(army.goal==null)continue;
+    const path=marchPath(army.goal,army);
+    if(path?.length)army.armyAt=path[0];
+    if(!path||path.length<=1)delete army.goal;
   }
-  if(f.goal==null)return;
-  const path=marchPath(f.goal);
-  if(path?.length)f.armyAt=path[0];
-  if(!path||path.length<=1)delete f.goal;
 }
 function placeHub(id){
   const f=s.frontier,vein=s.generation?.deposits[id];
-  if(!f||marchBusy()||f.armyAt!==id||!vein?.remaining||f.hubs?.includes(id)||
+  if(!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||
      f.towns.some(t=>t.id===id)||f.band?.id===id||s.generation.homes?.[id]!=null)return;
   if(!spend({wood:15,stone:5}))return;
   (f.hubs??=[]).push(id);
@@ -85,10 +151,11 @@ function territory(id){
   if(ai!=null)return {color:'hsl('+((ai*137+8)%360)+' 76% 59%)',name:s.factions[ai].name};
 }
 function worldOrders(id){
-  const f=s.frontier,army=f?.armyAt??capitalIndex(),local=id===army;
+  armyControls();
+  const f=s.frontier,army=selectedArmy(),local=id===forcePosition(army);
   const button=$('march'),hub=$('claimHub'),vein=s.generation?.deposits[id];
   const known=strategic.pending===null;
-  button.hidden=!known||!!marchBusy()||(local&&f?.goal==null)||id===f?.band?.id;
+  button.hidden=!known||!!marchBusy()||(local&&army?.goal==null)||id===f?.band?.id;
   if(!button.hidden){
     button.disabled=!marchPath(id);
     button.textContent=local?'Stop':button.disabled?'No route':'Move';
@@ -102,8 +169,8 @@ function worldOrders(id){
   const info=[];
   if(strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
   if(vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
-  if(s.realm?.army&&local)info.push('Army '+s.realm.army);
-  if(f?.goal===id)info.push('Marching');
+  if(s.realm?.army&&local)info.push('Army '+forceSize(army));
+  if(army?.goal===id)info.push('Marching');
   return info.length?' · '+info.join(' · '):'';
 }
 function validateMarch(v,check,region){
@@ -114,7 +181,11 @@ function validateMarch(v,check,region){
       check(String(Number(id))===id&&region(+id)&&Number.isInteger(ai)&&!!v.factions[ai]);
   }
   if(!f)return;
-  for(const id of [f.goal,f.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&!['Ocean','Lake'].includes(g?.cells[id]));
+  if(f.second!==undefined){
+    check(f.second&&Number.isSafeInteger(f.second.size)&&f.second.size>0&&f.second.size<v.realm?.army);
+  }
+  if(f.band?.force!==undefined)check(f.band.force===2&&!!f.second&&f.band.round>0);
+  for(const id of [f.goal,f.armyAt,f.second?.goal,f.second?.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&!['Ocean','Lake'].includes(g?.cells[id]));
   if(f.hubs!==undefined){
     check(Array.isArray(f.hubs)&&new Set(f.hubs).size===f.hubs.length);
     for(const id of f.hubs)check(region(id)&&f.known.includes(id)&&!!g?.deposits[id]&&g.homes?.[id]==null&&!f.towns.some(t=>t.id===id));

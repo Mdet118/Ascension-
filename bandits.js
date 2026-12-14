@@ -19,12 +19,14 @@ function engageBandits(id){
   const band=s.frontier?.band;
   if(!band||band.id!==id||!banditLand(id))return;
   if(band.round){
-    delete s.frontier.goal;
+    if(selectedArmy()!==engagedArmy())return;
+    delete engagedArmy().goal;delete band.force;
     band.round=0;
     note('Raids','Army withdrew from region '+id+'.');
   }else{
     if(banditBlock()||!spend({food:3}))return;
-    s.frontier.goal=id;
+    if(selectedArmy()===s.frontier.second)band.force=2;
+    selectedArmy().goal=id;
     band.round=1;
     note('Raids','Engaged bandits in region '+id+'.');
   }
@@ -45,21 +47,21 @@ function roamBandits(){
   }
   if(!banditLand(b.id)){delete f.band;return}
   if(b.round){
-    const q=realm();
+    const q=realm(),force=engagedArmy();
     if(!q.army||q.expedition||q.battle&&!q.battle.done){
-      b.round=0;note('Raids','Bandit pursuit interrupted.');return;
+      b.round=0;delete b.force;note('Raids','Bandit pursuit interrupted.');return;
     }
-    if(f.armyAt!==b.id){
-      if(f.goal==null)b.round=0;
+    if(force.armyAt!==b.id){
+      if(force.goal==null){b.round=0;delete b.force}
       return;
     }
-    b.hp-=Math.min(8,q.army*2);
+    b.hp-=Math.min(8,forceSize(force)*2);
     if(b.hp<=0){
       delete f.band;
       q.xp+=10;s.r.gold+=8;
       note('Raids','Bandits defeated in region '+b.id+'. Gained 8 gold and 10 XP.');
     }else if(b.round===3){
-      b.round=0;note('Raids','Bandits escaped wounded in region '+b.id+'.');
+      b.round=0;delete b.force;note('Raids','Bandits escaped wounded in region '+b.id+'.');
     }else b.round++;
     return;
   }
@@ -68,7 +70,7 @@ function roamBandits(){
     const town=f.towns.find(t=>adjacentRegions(b.id).includes(t.id));
     if(town){
       const guards=town.layout?.plots.filter(k=>k==='Watchtower').length||0;
-      const defense=town.pop+guards*5+(f.armyAt===town.id?realm().army*2:0);
+      const defense=town.pop+guards*5+stationed(town.id)*2;
       if(defense>=b.hp){
         note('Raids','Town '+town.id+' repelled the bandits. Defense '+defense+' against '+b.hp+'.');
         delete f.band;return;
@@ -90,9 +92,9 @@ function banditInfo(id){
   button.hidden=!b||b.id!==id;
   if(button.hidden)return '';
   const block=b.round?'':banditBlock();
-  button.disabled=!!block;
-  button.textContent=b.round?'Withdraw':TEST_UNLIMITED?'Attack':'Attack · 3 food';
-  return 'Bandits · '+b.hp+' HP'+(b.round?(s.frontier.armyAt===id?' · Round '+b.round+'/3':' · Marching'):block?' · '+block:'');
+  button.disabled=!!block||(!!b.round&&selectedArmy()!==engagedArmy());
+  button.textContent=b.round?(button.disabled?'Engaged':'Withdraw'):TEST_UNLIMITED?'Attack':'Attack · 3 food';
+  return 'Bandits · '+b.hp+' HP'+(b.round?(engagedArmy().armyAt===id?' · Round '+b.round+'/3':' · Marching'):block?' · '+block:'');
 }
 function drawBand(ctx,x,y,k){
   ctx.save();ctx.translate(x,y);ctx.scale(k/54,k/54);
