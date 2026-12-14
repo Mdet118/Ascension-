@@ -132,8 +132,8 @@ function showOriginals(){
           (1+Math.floor(backup.tick/24))+' · '+when.toLocaleString()+' ';
         button(row,'Restore',()=>readSave(key));
         button(row,'Export original',()=>downloadSave(raw,'ascension-original-'+when.getTime()));
-      }catch{row.textContent='Unreadable pre-expansion backup.'}
+      }catch{row.textContent='Unreadable original backup.'}
     }
-    if(!list.childElementCount)list.textContent='No pre-expansion backups yet.';
+    if(!list.childElementCount)list.textContent='No original backups yet.';
   }catch{list.textContent='Browser storage unavailable.'}
 }
