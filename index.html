@@ -632,7 +632,8 @@ function townDay(){
     if(biome)t.stock[landscapes[biome][1]]++;
     const vein=s.generation?.deposits[t.id];
     if(vein?.remaining>0){t.stock[vein.kind]++;if(--vein.remaining===0)note('Towns','Region '+t.id+' exhausted its '+vein.kind+' deposit.')}
-    t.stock.food+=t.farms*3-t.pop;
+    townProduction(t);
+    t.stock.food-=t.pop;
     if(t.stock.food<0){t.pop=Math.max(1,t.pop-1);t.stock.food=0}
     else if(t.stock.food>=10&&t.pop<12){t.pop++;t.stock.food-=5}
     if(t.pop!==previousPop)note('Population','Region '+t.id+(t.pop>previousPop?' grew to ':' fell to ')+t.pop+' residents.');
@@ -717,6 +718,7 @@ function atlas(){
   act('Farm · 6 local wood',()=>{if(t.stock.wood>=6){t.stock.wood-=6;t.farms++;note('Towns','Region '+i+' built a farm.')}else regionNotice('A farm requires 6 wood in this town.')});
   if(!t.road)act('Trade road · 12 stone',()=>{if(spend({stone:12},regionNotice)){t.road=true;note('Towns','Trade road opened to region '+i+'.')}});
   else info.append(' · Trading daily');
+  button(info,'Visit town',()=>openTown(t.id));
   for(const k of Object.keys(t.stock)){
     const n=t.road?10:5;
     act('Send '+n+' '+k,()=>{if(spend({[k]:n},regionNotice))t.stock[k]+=n});
@@ -750,6 +752,7 @@ function extras(){
   $('policy').value=s.policy||'';
   atlas();
   updateWorldView();
+  updateTown();
 }
 function bindTap(button,action,{followTarget=false}={}){
   // Rapid touch sequences can suppress the synthesized click after a drag.
@@ -1367,6 +1370,10 @@ function decodeSave(raw){
     }
     check(Array.isArray(f.towns)&&f.towns.every(t=>numbers(t,['pop','farms'])&&region(t.id)&&g?.cells[t.id]!=='Ocean'&&stock(t.stock)));
   }
+  if(f){
+    check(new Set(f.towns.map(t=>t.id)).size===f.towns.length);
+    for(const t of f.towns)validateTownPlots(t,check);
+  }
   validateRoster(v,check);
   return v;
 }
@@ -1403,6 +1410,7 @@ function replaceSettlement(next,initial=false){
   try{if(!initial)localStorage.setItem(recoveryKey,JSON.stringify(previous))}
   catch{return notice('Recovery copy failed. Settlement unchanged. Check browser storage.')}
   try{
+    if($('townBoard').open)$('townBoard').close();
     setWorldView(false);speed=0;s=next;worldPage=0;disarmTool();applyKingdom();draw();
     confirmManualSave=false;archiveInfo();notice('Settlement loaded and paused.');return true;
   }catch{
@@ -1749,11 +1757,22 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 </dialog>
 <script src="./bandits.js"></script>
 <script src="./orders.js"></script>
+<dialog id="townBoard" aria-labelledby="townTitle">
+  <div id="townContents">
+    <div id="townHeader"><strong id="townTitle"></strong><div id="townClock"></div><button id="townBack">Back</button></div>
+    <div id="townStock"></div>
+    <div id="townPlots" role="group" aria-label="Town plots"></div>
+    <div id="townTools" role="group" aria-label="Local construction"></div>
+    <div id="townMessage" role="status"></div>
+    <div id="townActions"><button id="townCancel">Cancel</button><button id="townConfirm">Confirm</button></div>
+  </div>
+</dialog>
+<script src="./towns.js"></script>
 <script src="./interface.js"></script>
 <script src="./title.js"></script>
 <script src="./world-view.js"></script>
 <script>
-tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTitle();
+tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();setupTitle();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
 let phase=0;
 setInterval(()=>{if(speed&&++phase>=3/speed){phase=0;step()}},2000/3);
