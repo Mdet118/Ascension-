@@ -68,6 +68,7 @@ function titleLoads(){
         const next=decodeSave(localStorage.getItem(key));
         if(!enterWorld(next,true))throw Error();
         if(key!==autoKey&&key!==recoveryKey)$('slot').value=key;
+        else confirmManualSave=true;
         archiveInfo();
       }catch{
         $('loadMessage').textContent='Could not open this save. Try another copy.';

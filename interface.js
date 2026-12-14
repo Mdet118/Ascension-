@@ -10,6 +10,7 @@ const mapFirst=()=>document.body.classList.contains('map-first');
 
 function openPanel(id){
   if(id!==null&&!panels.some(([key])=>key===id)&&!sheets.includes(id))return;
+  if(id==='build'||id==='fieldGuide')setWorldView(false);
   activePanel=id;
   for(const [key] of panels)$('panel-'+key).hidden=key!==id;
   for(const b of $('mainnav').children){
@@ -31,6 +32,7 @@ function openPanel(id){
 function closePanel(){openPanel(null)}
 function togglePanel(id){openPanel(activePanel===id?null:id)}
 function armTool(){
+  setWorldView(false);
   placing=true;
   $('finishBuild').textContent=selected+' · Done';
   $('finishBuild').hidden=false;

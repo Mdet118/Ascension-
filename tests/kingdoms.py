@@ -4,7 +4,13 @@ from subprocess import check_output
 from playwright.sync_api import sync_playwright
 from hosting import serve, enter_classic
 
-previous=check_output(['git','show','41ddd9a655a28589240f0117203d23da9aef7dab:index.html']).decode()
+baseline='41ddd9a655a28589240f0117203d23da9aef7dab'
+def historical(name):
+    return check_output(['git','show',baseline+':'+name]).decode()
+
+previous=historical('index.html')
+# A historical page must run its own UI, not today's interface against old scripts.
+previous_assets={name:historical(name) for name in ('interface.js','interface.css')}
 with sync_playwright() as w:
     browser=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
     for touch in (True,False):
@@ -17,7 +23,13 @@ with sync_playwright() as w:
         p.set_default_timeout(5000)
         html=previous
         serve(p,lambda:html)
+        def old_asset(route):
+            name=route.request.url.split('/')[-1]
+            mime='text/css' if name.endswith('.css') else 'application/javascript'
+            route.fulfill(content_type=mime,body=previous_assets[name])
+        p.route('**/interface.*',old_asset)
         p.goto('http://localhost/Ascension-/')
+        p.unroute('**/interface.*',old_asset)
         enter_classic(p)
         ev=p.evaluate
         tap=p.tap if touch else p.click
