@@ -34,11 +34,13 @@ function togglePanel(id){openPanel(activePanel===id?null:id)}
 function armTool(){
   setWorldView(false);
   placing=true;
+  document.body.classList.add('city-placement-active');
   $('finishBuild').textContent=selected+' · Done';
   $('finishBuild').hidden=false;
 }
 function disarmTool(){
   placing=false;
+  document.body.classList.remove('city-placement-active');
   clearPlan();
   setPan(false);
   $('finishBuild').hidden=true;
