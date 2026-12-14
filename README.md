@@ -11,3 +11,27 @@ Load, import and New game pause play and keep one recovery copy of the previous 
 Use **Export save** for a portable JSON file. Import accepts a single settlement up to 5 MB and leaves manual slots untouched until you save. Browser storage is local to this site and browser profile. Clearing site data removes local saves.
 
 Run `python tests/realms.py` and `python tests/archives.py` with Playwright and Chromium installed at `/usr/bin/chromium`.
+
+## Creating a world
+
+Open **Game → New world settings**, enter a seed or leave it blank for a random one, choose a frontier size, then press **New game** and confirm. The Game panel shows the current seed. Use the same seed and size to reproduce the starting terrain and deposits. Capital construction remains on a 12 × 12 grid.
+
+The frontier can be 14 × 14, 20 × 20 or 30 × 30. Scout adjacent regions to reveal their terrain. Forest towns gain wood, mountainous and tundra towns gain stone, desert towns gain gold and plains, river and lake towns gain food. This adds one unit each day. A settlement on a deposit extracts another unit of gold or stone daily until the deposit runs out. Open ocean can be scouted but cannot host towns.
+
+Saves include the generated map and remaining deposits. Legacy saves retain their existing tiles and original 20 × 20 frontier rules. Use a build with world generation to reopen seeded exports.
+
+Run `python tests/worlds.py` for reproducibility, frontier boundaries, town production and persistence checks.
+
+## Settlement terrain
+
+Water tiles share one riverbed, including diagonal bends. The terrain layer follows the map when zooming and panning. Ripples, chimney smoke, tree sway and walkers pause with the game and respect the browser's reduced-motion preference. Farm upgrades display the same banner as other upgraded producers.
+
+Run `python tests/terrain.py` to check river connections, motion states and rendering on desktop and touch-emulated Chromium. The test captures viewport images under `/tmp/terrain-False.png` (desktop) and `/tmp/terrain-True.png` (touch).
+
+## Moving and building
+
+Drag one finger across the settlement to move in any direction, even at starting zoom. Pinch to zoom, or use the zoom buttons. Reset view restores the starting view. Use **Pan only** to move without placing anything, including while planning a road or wall. Tap it again to resume. Choosing a building switches back to construction.
+
+Tap empty grass or forest to place a building. Road and wall tools accept taps or a continuous drag. The preview counts forest tiles to clear. Trees are cleared at no extra cost only when placement succeeds. Water, rock and occupied land still block new routes, except for compatible connections. Demolition leaves cleared land as grass.
+
+Hammers mark staffed sites and hourglasses mark queued sites. Site labels include the builder and remaining time. Up to 16 civilian figures illustrate work and trips from the Hall. Travel is visual and does not delay production. The figures respect pause, speed and reduced motion. Run `python tests/worksites.py` for touch and desktop coverage with both economy settings.
