@@ -235,7 +235,13 @@ function orderMarch(id,force=selectedArmy(),patrol=false){
   delete force.patrolFrom;
   if(patrol&&path.length)force.patrolFrom=forcePosition(force);
   if(id===forcePosition(force))clearMarch(force);
-  else if(force.goal!==id){delete force.blockade;force.goal=id;delete force.travel}
+  else if(force.goal!==id){
+    // Redirecting farther along the same road preserves partial travel.
+    const next=force.goal==null?null:marchPath(force.goal,force)?.[0];
+    if(next!==path[0])delete force.travel;
+    delete force.blockade;
+    force.goal=id;
+  }
   updateWorldView(true);return true;
 }
 function sendArmyChoices(id){
