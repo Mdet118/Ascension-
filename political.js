@@ -162,7 +162,6 @@ function paintPolitical(ctx,w,h){
   const provinces=provinceMap(sites);
   if(provinces)ctx.drawImage(provinces.layer,left,top,side,side);
 
-  const labels=[];
   chart.marks=[];
   for(const site of sites){
     const {id}=site,[u,t]=atlasPoint(id%n+.5,Math.floor(id/n)+.5,n);
@@ -174,26 +173,109 @@ function paintPolitical(ctx,w,h){
   const r=Math.max(5,Math.min(11,k*.68));
   ctx.imageSmoothingQuality='high';
   ctx.font='bold 12px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const {id,x,y,name,color,flag,kind,staffed} of marks){
+  const baseWidth=sites.length<=12?Math.max(22,r*3):r*(sites.length<=25?3:2.25);
+  layoutRealmBanners(marks,baseWidth,chart.selected);
+  // Selected sites get first choice of label and the last coat of paint.
+  for(let i=marks.length-1;i>=0;i--){
+    const {id,x,y,color,flag,kind,staffed,widthFlag}=marks[i];
     const selected=id===chart.selected;
-    const widthFlag=sites.length<=12?Math.max(22,r*3):r*(sites.length<=25?3:2.25);
     if(selected){
       ctx.strokeStyle='#fff3b6';ctx.lineWidth=2;
       ctx.strokeRect(x-widthFlag/2-1,y-widthFlag/3-1,widthFlag+2,widthFlag*2/3+2);
     }
     if(kind==='Camp'&&!staffed)ctx.globalAlpha=.5;
-    ctx.drawImage(realmFlag(flag,color),x-widthFlag/2,y-widthFlag/3,widthFlag,widthFlag*2/3);
+    const banner=realmFlag(flag,color);
+    if(widthFlag>=22)paintRealmSite(ctx,x,y,widthFlag,kind,color,banner);
+    else ctx.drawImage(banner,x-widthFlag/2,y-widthFlag/3,widthFlag,widthFlag*2/3);
     ctx.globalAlpha=1;
-    if(!selected&&k<12&&sites.length>25)continue;
-    const text=['Camp','Town','Hub'].includes(kind)?kind+' '+id:name;
-    const width=Math.min(124,ctx.measureText(text).width)+10,ty=y+r+13;
-    if(x-width/2<0||x+width/2>w||ty+9>h)continue;
-    if(labels.some(l=>Math.abs(l.x-x)<(l.width+width)/2&&Math.abs(l.ty-ty)<18)||
-       marks.some(m=>m.id!==id&&Math.abs(m.x-x)<width/2+r&&Math.abs(m.y-ty)<r+8))continue;
-    labels.push({x,ty,width});
-    ctx.fillStyle='#142323e6';ctx.fillRect(x-width/2,ty-9,width,18);
-    ctx.fillStyle=selected?'#ffe198':'#f6ecd0';ctx.fillText(text,x,ty,124);
+  }
+  for(const {x,y,width,text,selected} of realmLabels(ctx,marks,w,h,k,sites.length,chart.selected)){
+    ctx.fillStyle='#142323e6';ctx.fillRect(x-width/2,y-9,width,18);
+    ctx.fillStyle=selected?'#ffe198':'#f6ecd0';ctx.fillText(text,x,y,124);
   }
   campaignMarkers(ctx,left,top,k,n);
   ctx.restore();
+}
+
+// Stay inside the original 3:2 marker so label placement and taps still agree.
+function paintRealmSite(c,x,y,width,kind,color,banner){
+  c.save();
+  c.translate(x,y);
+  c.scale(width/30,width/30);
+  const ink='#241e1a',stone='#efd6a1',shade='#907458';
+  function box(a,b,w,h,fill){
+    c.fillStyle=fill;c.fillRect(a,b,w,h);
+  }
+  function roof(a,b,w,h,fill){
+    c.beginPath();c.moveTo(a,b);c.lineTo(a+w/2,b-h);c.lineTo(a+w,b);
+    c.closePath();c.fillStyle=fill;c.fill();
+  }
+  box(-15,7,30,3,ink);
+  box(-6,-10,2,18,ink);
+  box(-5,-10,1,17,'#e2c582');
+  box(-4,-10,19,13,ink);
+  c.drawImage(banner,-3,-9,17,11);
+  if(kind==='Camp'){
+    roof(-15,8,17,14,ink);roof(-13,7,13,10,stone);roof(-9,8,5,7,ink);
+  }else if(kind==='Town'||kind==='Hub'){
+    const house=(a,b,w)=>{
+      box(a,b,w,8-b,ink);box(a+1,b+1,w-2,7-b,stone);
+      box(a+w/2-1,5,2,3,ink);
+      roof(a-1,b,w+2,6,ink);roof(a,b,w,4,'#be6440');
+    };
+    if(kind==='Town'){house(-14,1,9);house(-6,3,8)}
+    else{
+      house(-14,0,13);
+      for(const a of [-12,-7])box(a,3,4,5,shade);
+      box(-10,3,1,5,ink);box(-5,3,1,5,ink);
+    }
+  }else{
+    box(-14,-1,16,10,ink);box(-13,0,14,8,shade);
+    for(const a of [-14,-4]){
+      box(a,-4,6,12,ink);box(a+1,-3,4,10,stone);
+      box(a+2,-2,2,3,ink);
+      if(kind==='Capital'){
+        roof(a-1,-4,8,6,ink);roof(a,-4,6,4,color);
+      }else for(const dx of [0,4])box(a+dx,-6,2,3,ink);
+    }
+    box(-8,3,4,6,ink);
+  }
+  box(3,5,11,2,ink);box(4,5,9,2,color);
+  c.restore();
+}
+
+function layoutRealmBanners(marks,base,selectedId){
+  for(const mark of marks){
+    mark.widthFlag=base;
+    if(mark.id===selectedId)continue;
+    for(const other of marks){
+      if(mark===other)continue;
+      // Flags have a 3:2 aspect ratio. Keep a small minimum for crowded areas.
+      const gap=Math.max(Math.abs(mark.x-other.x),1.5*Math.abs(mark.y-other.y));
+      const available=other.id===selectedId?2*gap-base-8:gap-2;
+      mark.widthFlag=Math.min(mark.widthFlag,Math.max(10,available));
+    }
+  }
+}
+
+function realmLabels(ctx,marks,w,h,scale,count,selectedId){
+  const placed=[];
+  for(const mark of marks){
+    const {id,kind,name,widthFlag}=mark,selected=id===selectedId;
+    if(!selected&&scale<12&&count>25)continue;
+    const text=['Camp','Town','Hub'].includes(kind)?kind+' '+id:name;
+    const width=Math.min(124,ctx.measureText(text).width)+10;
+    if(w<width+4)continue;
+    const dx=(width+widthFlag)/2+5,dy=widthFlag/3+14;
+    for(const [a,b] of [[0,dy],[0,-dy],[dx,0],[-dx,0]]){
+      const x=Math.max(width/2+2,Math.min(w-width/2-2,mark.x+a)),y=mark.y+b;
+      if(y<11||y>h-11)continue;
+      if(placed.some(p=>Math.abs(p.x-x)<(p.width+width)/2+2&&Math.abs(p.y-y)<20))continue;
+      if(marks.some(m=>Math.abs(m.x-x)<(width+m.widthFlag)/2+4&&
+        Math.abs(m.y-y)<m.widthFlag/3+13))continue;
+      placed.push({x,y,width,text,selected});
+      break;
+    }
+  }
+  return placed;
 }
