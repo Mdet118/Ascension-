@@ -47,5 +47,22 @@ marchBusy=()=>false;chartMarch=()=>{};
 army=s.frontier.armies[0];army.armyAt=capitalIndex();army.goal=army.armyAt+1;army.travel=2;
 orderMarch(army.armyAt+2,army);assert.equal(army.travel,2);
 orderMarch(army.armyAt-1,army);assert.equal(army.travel,undefined);
+setup();s.tick=6;conquestTick();
+const move=s.conquest.marches[0];
+assert.equal(move.eta,12);assert.equal(s.conquest.land[move.id],-1);
+validateConquest(JSON.parse(JSON.stringify(s)),check);
+const broken=JSON.parse(JSON.stringify(s));broken.conquest.marches[0].id=move.from;
+assert.throws(()=>validateConquest(broken,check));
+s.tick=11;conquestTick();assert.equal(s.conquest.land[move.id],-1);
+s.tick=12;conquestTick();assert.equal(s.conquest.land[move.id],move.key);
+for(const mode of ['intercept','reinforce','undefended']){
+ setup();s.tick=5;
+ const from=capitalIndex()+2,id=from-1;
+ s.conquest.land[from]=1;s.conquest.land[id]=0;
+ s.conquest.marches=[{from,id,key:1,eta:5,duration:12}];
+ if(mode!=='undefended')s.frontier.armies=[{...army,armyAt:mode==='intercept'?from:id,units:{Guard:10}}];
+ conquestTick();assert.equal(s.conquest.land[id],mode==='undefended'?1:0);
+ assert.equal(s.conquest.marches.length,0);
+}
 console.log('passed');
 `,env);
