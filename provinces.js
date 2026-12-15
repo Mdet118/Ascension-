@@ -84,6 +84,7 @@ function campaignMarkers(c,left,top,k,n){
     c.setLineDash([4,3]);c.lineWidth=1.5;c.strokeStyle='#ffe692';c.stroke();c.setLineDash([]);
     artPoly(c,[[x,y-7],[x+6,y+5],[x,y+2],[x-6,y+5]],'#fff2a9','#30211a',2);
   }
+  drawRivalMarches(c,strategic.visible,id=>screen(id%n+.5,Math.floor(id/n)+.5),k);
   const id=s.frontier?.band?.id;
   if(id!=null&&strategic.visible.has(id)){
     const [x,y]=screen(id%n+.5,Math.floor(id/n)+.5);
