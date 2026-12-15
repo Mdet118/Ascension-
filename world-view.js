@@ -578,6 +578,22 @@ function campaignFormation(units){
  }
  return types.flatMap(k=>Array(modelCounts[k]||0).fill(k));
 }
+// Presentation-only ranks: infantry front, ranged support behind, cavalry on the wings.
+function campaignRanks(models){
+ const ranks=[models.filter(t=>t==='Guard'),models.filter(t=>t==='Archer'||t==='Mage')];
+ const horses=models.filter(t=>t==='Cavalry');
+ const rows=[];
+ for(const rank of ranks)for(let i=0;i<rank.length;i+=4)rows.push(rank.slice(i,i+4));
+ const width=Math.max(1,...rows.map(row=>row.length));
+ const result=[];
+ rows.forEach((row,i)=>row.forEach((type,j)=>result.push({type,x:(j-(row.length-1)/2)*13,y:(i-(rows.length-1)/2)*15})));
+ horses.forEach((type,i)=>{
+   const side=i%2?1:-1;
+   const rank=Math.floor(i/2);
+   result.push({type,x:side*(width*6.5+8),y:(rank-(Math.ceil(horses.length/2)-1)/2)*16});
+ });
+ return result.sort((a,b)=>a.y-b.y||a.x-b.x);
+}
 function drawCampaignSoldier(ctx,x,y,type,color,step){
  ctx.save();ctx.translate(x,y);
  artShadow(ctx,0,6,type==='Cavalry'?8:5,2.4);
@@ -604,15 +620,17 @@ function drawCommander(ctx,x,y,k,a,selected){
    artPoly(ctx,[[0,-15],[12,-9],[10,8],[0,14],[-10,8],[-12,-9]],color,selected?'#fff0a3':'#b7aa8b',1.5);
    ctx.fillStyle='#f9e8bb';ctx.font='bold 11px system-ui';ctx.fillText(String(total),0,0);ctx.restore();return;
  }
- const cols=Math.min(4,Math.ceil(Math.sqrt(models.length))),rows=Math.ceil(models.length/cols);
- artShadow(ctx,0,3,cols*8+6,rows*7+7);
- if(selected){ctx.strokeStyle='#e4c77b';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,2,cols*8+8,rows*7+8,0,0,Math.PI*2);ctx.stroke()}
+ const positions=campaignRanks(models);
+ const extentX=Math.max(8,...positions.map(p=>Math.abs(p.x)))+9;
+ const extentY=Math.max(8,...positions.map(p=>Math.abs(p.y)))+9;
+ artShadow(ctx,0,3,extentX+4,extentY+4);
+ if(selected){ctx.strokeStyle='#e4c77b';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,2,extentX+6,extentY+6,0,0,Math.PI*2);ctx.stroke()}
  const marching=a.goal!=null,phase=marching?((s.tick+(a.travel||0))%2?1.5:-1.5):0;
- for(let j=0;j<models.length;j++){const row=Math.floor(j/cols),col=j%cols;drawCampaignSoldier(ctx,(col-(cols-1)/2)*13+(row%2?2:0),(row-(rows-1)/2)*13,models[j],color,(j%2?1:-1)*phase)}
- const flagX=cols*6-3,flagY=-rows*6-6;ctx.strokeStyle='#e1c99d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(flagX,flagY+22);ctx.lineTo(flagX,flagY-11);ctx.stroke();
+ for(let j=0;j<positions.length;j++){const p=positions[j];drawCampaignSoldier(ctx,p.x,p.y,p.type,color,(j%2?1:-1)*phase)}
+ const flagX=extentX-4,flagY=-extentY-3;ctx.strokeStyle='#e1c99d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(flagX,flagY+22);ctx.lineTo(flagX,flagY-11);ctx.stroke();
  artPoly(ctx,[[flagX+1,flagY-11],[flagX+18,flagY-9],[flagX+14,flagY-3],[flagX+18,flagY+3],[flagX+1,flagY+1]],color,'#d9c799',.8);
  ctx.fillStyle='#edcd7f';ctx.font='bold 9px system-ui';ctx.fillText(String(a.id),flagX+7,flagY-4);
- const labelY=rows*7+12;ctx.fillStyle='#192c2bea';ctx.fillRect(-27,labelY-7,54,14);ctx.strokeStyle=selected?'#e1bd76':'#6c7966';ctx.lineWidth=.7;ctx.strokeRect(-27,labelY-7,54,14);
+ const labelY=extentY+10;ctx.fillStyle='#192c2bea';ctx.fillRect(-27,labelY-7,54,14);ctx.strokeStyle=selected?'#e1bd76':'#6c7966';ctx.lineWidth=.7;ctx.strokeRect(-27,labelY-7,54,14);
  ctx.fillStyle='#f9e8bb';ctx.font='bold 10px system-ui';ctx.fillText('Lv'+a.level+' · '+total,0,labelY);
  ctx.restore();
 }
