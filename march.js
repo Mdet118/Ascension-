@@ -74,7 +74,7 @@ function reconcileForces(){
  const list=fieldArmies(),pool={...troops()};
  for(const a of list){
   for(const k of classes){a.units[k]=Math.min(a.units[k],Math.max(0,pool[k]));pool[k]-=a.units[k]}
-  if(!forceSize(a)){clearMarch(a);delete a.blockade;a.armyAt=capitalIndex();if(s.frontier?.band?.force===a.id){s.frontier.band.round=0;delete s.frontier.band.force}}
+  if(!forceSize(a)){clearMarch(a);delete a.blockade;a.armyAt=capitalIndex();if(s.frontier?.band?.force===a.id){s.frontier.band.round=0;delete s.frontier.band.surround;delete s.frontier.band.force}}
  }
 }
 function canManageArmy(a){return !!a&&fieldArmies().includes(a)&&forcePosition(a)===capitalIndex()&&a.goal==null&&!(s.frontier?.band?.round&&engagedArmy()===a)}
@@ -150,7 +150,7 @@ function marchHours(force){
   const u=armyComposition(force);
   return u.Cavalry>0&&!u.Guard&&!u.Archer&&!u.Mage?travelHours.cavalry:travelHours.infantry
 }
-function clearMarch(force){if(force){delete force.goal;delete force.travel}}
+function clearMarch(force){if(force){delete force.goal;delete force.travel;delete force.patrolFrom}}
 function marchETA(goal,force=selectedArmy()){
   const path=marchPath(goal,force);if(!path)return null;
   return Math.max(0,path.length*marchHours(force)-(force?.goal===goal?(force.travel||0):0))
@@ -227,11 +227,13 @@ function chartMarch(path){
   const f=frontier(),known=new Set(f.known);
   for(const id of path)if(!known.has(id))f.known.push(id);
 }
-function orderMarch(id,force=selectedArmy()){
+function orderMarch(id,force=selectedArmy(),patrol=false){
   if(!fieldArmies().includes(force)||marchBusy(force))return false;
   const path=marchPath(id,force);
   if(!path)return false;
   chartMarch(path);
+  delete force.patrolFrom;
+  if(patrol&&path.length)force.patrolFrom=forcePosition(force);
   if(id===forcePosition(force))clearMarch(force);
   else if(force.goal!==id){delete force.blockade;force.goal=id;delete force.travel}
   updateWorldView(true);return true;
@@ -307,7 +309,10 @@ function advanceArmy(){
     army.travel=(army.travel||0)+1;
     if(army.travel<marchHours(army))continue;
     delete army.travel;army.armyAt=path[0];
-    if(path.length<=1)clearMarch(army);
+    if(path.length===1){
+      if(army.patrolFrom==null)clearMarch(army);
+      else [army.goal,army.patrolFrom]=[army.patrolFrom,army.goal];
+    }
   }
 }
 function canReplaceCamp(id){
@@ -376,7 +381,7 @@ function worldOrders(id){
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
   if(visible&&vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
   if(army){const u=armyComposition(army);info.push(armyNames[army.id-1]+' · Lv '+army.level+' · '+forceSize(army)+'/'+commanderCapacity(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
-  if(army?.goal!=null)info.push('Marching · '+journeyLabel(marchETA(army.goal,army))+' remaining');
+  if(army?.goal!=null)info.push((army.patrolFrom!=null?'Patrolling · ':'Marching · ')+journeyLabel(marchETA(army.goal,army))+' remaining');
   else if(army&&hasWarCamp(forcePosition(army)))info.push('Camp defense '+forceDefense(army).toFixed(1)+' (+10%)');
   return info.length?' · '+info.join(' · '):'';
 }
@@ -405,9 +410,12 @@ function validateMarch(v,check,region){
   }
   for(const a of f.armies||[f,f.second])if(a){
     for(const id of [a.goal,a.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&worldPassable(id,g));
+    if(a.patrolFrom!==undefined)check(f.armies!==undefined&&a.goal!=null&&a.patrolFrom!==a.goal&&
+      region(a.patrolFrom)&&f.known.includes(a.patrolFrom)&&worldPassable(a.patrolFrom,g)&&forceSize(a)>0);
     if(a.travel!==undefined)check(a.goal!=null&&Number.isInteger(a.travel)&&a.travel>=0&&a.travel<6);
     if(a.blockade!==undefined)check(a.blockade===true&&a.goal==null&&forceSize(a)>0&&isChokepoint(a.armyAt,g));
   }
+  if(f.band?.surround!==undefined)check(f.band.surround===true&&f.band.round>0);
   if(f.intel!==undefined){
     const q=f.intel;check(q&&typeof q==='object'&&!Array.isArray(q)&&q.homes&&typeof q.homes==='object'&&!Array.isArray(q.homes));
     for(const [id,o] of Object.entries(q.homes))check(String(+id)===id&&region(+id)&&f.known.includes(+id)&&o&&typeof o.name==='string'&&o.name.length<=120&&Number.isSafeInteger(o.ai)&&o.ai>=0&&o.ai<(v.factions?.length||0)&&Number.isSafeInteger(o.tick)&&o.tick>=0&&o.tick<=v.tick);
