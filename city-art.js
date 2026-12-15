@@ -170,7 +170,7 @@ let localRoads=new Map();
 function deriveLocalRoads(tiles,width,hall){
  const roads=new Map(),prev=new Map([[hall,-1]]),queue=[hall],dist=new Map([[hall,0]]);
  const adjacent=i=>[i%width>0?i-1:-1,i%width<width-1?i+1:-1,i-width,i+width].filter(j=>j>=0&&j<tiles.length);
- const pass=i=>tiles[i].terrain==='grass'&&(!tiles[i].building||['Road','Gate'].includes(tiles[i].building));
+ const pass=i=>!battlefieldEdge(i,tiles.length,width)&&tiles[i].terrain==='grass'&&(!tiles[i].building||['Road','Gate'].includes(tiles[i].building));
  for(const i of queue)for(const j of adjacent(i))if(!prev.has(j)&&pass(j)){prev.set(j,i);dist.set(j,dist.get(i)+1);queue.push(j)}
  function edge(a,b,weight){
   for(const [i,j] of [[a,b],[b,a]]){
@@ -180,7 +180,7 @@ function deriveLocalRoads(tiles,width,hall){
  }
  for(let i=0;i<tiles.length;i++){
   const name=tiles[i].building;
-  if(i===hall||!name||['Road','Wall','Watchtower'].includes(name))continue;
+  if(i===hall||!name||['Road','Wall','Watchtower'].includes(name)||battlefieldEdge(i,tiles.length,width))continue;
   const weight=['Trade Post','Warehouse','Barracks','Stable','Forge','Gate'].includes(name)?3:1;
   const candidates=adjacent(i).filter(j=>dist.has(j)).sort((a,b)=>dist.get(a)-dist.get(b)||a-b);
   if(!candidates.length)continue;

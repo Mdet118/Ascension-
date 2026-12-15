@@ -10,7 +10,9 @@ function buildCityTiles(){
   s.tiles.forEach((t,i)=>{
     const tile=document.createElement('div');
     tile.className='tile '+(t.building?'built':t.terrain);
-    tile.title=t.building||t.terrain;
+    const border=battlefieldEdge(i,s.tiles.length,cityWidth);
+    if(border)tile.classList.add('battlefield-edge');
+    tile.title=t.building||(border?'Outer battlefield · no construction':t.terrain);
     tile.setAttribute('role','button');
     tile.setAttribute('aria-label',tile.title);
     tile.tabIndex=0;

@@ -23,3 +23,6 @@
 
 #map .tile.built:has(.reborn-model){background:none}
 #map .tile:has(.reborn-model)>svg{overflow:visible;filter:none}
+
+/* Open ground beyond the construction boundary; still walkable by armies. */
+#map .tile.battlefield-edge:not(.built){background:repeating-linear-gradient(135deg,#776d4922 0 3px,transparent 3px 11px);box-shadow:inset 0 0 0 1px #b6a16b55;border-color:#9c895d66}

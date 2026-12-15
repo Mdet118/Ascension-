@@ -515,6 +515,7 @@ function overlaps(a,b){return a.left<b.right-1e-7&&a.right>b.left+1e-7&&a.top<b.
 function placementAllowed(tiles,i,p=null,width=cityWidth,existing=false){
  const t=tiles[i];if(!t||t.building&&!existing||t.terrain==='water'||p&&!validPlacement(p))return false;
  const a=buildingFootprint(i,p,width);
+ if(!existing&&(battlefieldEdge(i,tiles.length,width)||a.left<1||a.top<1||a.right>width-1||a.bottom>tiles.length/width-1))return false;
  if(a.left<0||a.top<0||a.right>width||a.bottom>tiles.length/width)return false;
  for(let y=Math.max(0,Math.floor(a.top)-1);y<Math.min(tiles.length/width,Math.ceil(a.bottom)+1);y++){
   for(let x=Math.max(0,Math.floor(a.left)-1);x<Math.min(width,Math.ceil(a.right)+1);x++){
@@ -564,7 +565,7 @@ function preview(){
   for(const i of plan){
     const t=s.tiles[i],el=$('map').children[i];
     const connected=selected==='Wall'?walls.includes(t.building):['Gate','Road'].includes(t.building);
-    const bad=!connected&&!buildable(t);
+    const bad=battlefieldEdge(i,s.tiles.length,cityWidth)||!connected&&!buildable(t);
     if(!connected&&!bad)fresh.push(i);
     blocked||=bad;
     el.classList.add('planned');
@@ -1145,7 +1146,7 @@ function showSite(){
   if(pendingSite===null)return;
   const i=pendingSite,t=s.tiles[i],tile=$('map').children[i],cost=defs[selected].cost;
   const replace=t.building==='Wall'&&['Watchtower','Gate'].includes(selected);
-  const allowed=replace||placementAllowed(s.tiles,i,pendingPlacement);
+  const allowed=!battlefieldEdge(i,s.tiles.length,cityWidth)&&(replace||placementAllowed(s.tiles,i,pendingPlacement));
   const need=shortage(cost);
   const duration=replace&&selected==='Watchtower'?4:constructionDuration(selected);
   let ghost=tile.querySelector('.ghost');
@@ -1444,6 +1445,7 @@ function showBuilding(i,quick=false){
 }
 function place(i,confirmed=false,position=null){
   if(camera.pan)return;
+  if(battlefieldEdge(i,s.tiles.length,cityWidth)&&!s.tiles[i]?.building)return say('Outer battlefield · reserved for army assembly and movement, no construction.');
   if(!placing){
     const t=s.tiles[i];
     if(t.building){
@@ -1457,6 +1459,7 @@ function place(i,confirmed=false,position=null){
     return;
   }
   const t=s.tiles[i],d=defs[selected];
+  if(battlefieldEdge(i,s.tiles.length,cityWidth)&&selected!=='Demolish')return say('No construction in the outer battlefield.');
   if(d&&!activeBuildings.includes(selected))return say('This structure is no longer available for new construction.');
   if(lines.includes(selected))return extend(i);
   if(d&&!confirmed){
@@ -1643,12 +1646,12 @@ function route(start,end,friendly,planGates=false){
 function battleTick(){
   const q=realm();
   if(!q.battle&&s.tick%48===0){
-    const entry=s.tiles.findIndex((t,i)=>onBoundary(i)&&!walls.includes(t.building)&&t.terrain!=='water');
+    const entry=battlefieldEntry(s.tiles,cityWidth,Math.floor(s.tick/48));
     if(entry<0)return;
     const hp=5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2);
-    q.battle={hp,maxHp:hp,at:entry,home:cityHall,round:0,wounds:{},losses:0};
+    q.battle={hp,maxHp:hp,at:entry,home:cityHall,round:0,wounds:{},losses:0,musterUntil:2};
     normalizeRaidHP(q.battle);
-    q.raids++;q.last='Raid approaching!';note('Raids','Raid '+q.raids+' approaching the capital.');return;
+    q.raids++;q.last='Enemy assembling outside the city!';note('Raids','Raid '+q.raids+' assembling in the outer battlefield.');return;
   }
   const b=q.battle;if(!b)return;
   if(b.done){q.battle=null;return}
@@ -1658,6 +1661,12 @@ function battleTick(){
   if(!raidPassable(b.home,true))b.home=neighbors(b.home).find(i=>raidPassable(i,true))??b.home;
   b.from=b.at;b.allyFrom=b.home;
   const u=localRaidTroops(),local=classes.reduce((n,k)=>n+u[k],0);
+  if(b.round<=(b.musterUntil||0)){
+    b.hit=0;b.incoming=0;
+    if(local&&raidPassable(b.home,true)&&q.order==='Move')b.home=defenderStep(b,u,q);
+    q.last='Enemy forming up · '+(b.musterUntil-b.round+1)+' rounds before advance.';
+    return;
+  }
   const path=raiderPlan(b,local),enemyCount=Math.max(1,Math.ceil(b.hp/unitStats.Raider.hp));
   for(const k of classes)if(!u[k])delete b.wounds[k];
   delete b.gateTarget;delete b.gateHit;let breached=false;
@@ -1772,6 +1781,7 @@ function battleRender(){
   bar.hidden=false;
   $('raidReport').textContent=({Fallen:'Raid defeated',Retreat:'Raiders retreat',Breach:'Hall breached'})[b.done]||
     'Raid · Round '+b.round+' · Enemy '+Math.ceil(b.hp)+'/'+Math.ceil(b.maxHp||b.hp)+' HP · '+(b.losses||0)+' lost';
+  if(!b.done&&b.round<=(b.musterUntil??-1))$('raidReport').textContent+=' · Enemy forming up';
   if(b.gateTarget!=null&&b.gateHit)$('raidReport').textContent+=s.tiles[b.gateTarget]?.building==='Gate'?' · Gate under attack ('+Math.ceil(gateHP(s.tiles[b.gateTarget]))+' HP)':' · Gate breached';
   $('raidDamage').textContent=b.hit||b.incoming?'−'+Math.ceil(b.hit||0)+' enemy / −'+Math.ceil(b.incoming||0)+' ally':'';
   if(!b.done&&active.length){
