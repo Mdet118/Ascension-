@@ -144,6 +144,28 @@ assert.equal(route[nextStep],route[seat]-1);
 validateConquest(s,check);
 s.factions[0].objective=-1;
 assert.throws(()=>validateConquest(s,check));
+// At four hours infantry has travelled 4/6 and the rival has travelled 4/12.
+setup();
+const road=capitalIndex()+1,origin=road+1;
+const column={id:1,level:1,armyAt:road,units:{Guard:10}};
+s.realm={army:10,units:{Guard:10}};
+s.frontier.armies=[column];
+s.conquest.land[road]=0;s.conquest.land[origin]=1;
+s.conquest.marches=[{from:origin,id:road,key:1,duration:12,eta:13}];
+s.factions[0].fieldAt=origin;
+assert(pursueRival(column,1));
+for(s.tick=2;s.tick<=5;s.tick++){
+  advanceArmy();conquestTick();
+  if(s.tick<5)assert.equal(s.conquest.marches[0].def,undefined);
+}
+assert.equal(column.armyAt,road);
+assert.equal(column.goal,undefined);assert.equal(column.pursuit,undefined);
+assert.equal(s.conquest.marches[0].def,0);
+assert.equal(s.conquest.marches[0].eta,17);
+validateConquest(JSON.parse(JSON.stringify(s)),check);
+s.tick=17;conquestTick();
+assert.equal(s.conquest.land[road],0);
+assert.equal(s.conquest.marches.length,0);
 console.log('passed');
 `,env);
 const html=fs.readFileSync('index.html','utf8');
