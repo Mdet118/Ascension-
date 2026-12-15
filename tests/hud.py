@@ -18,7 +18,10 @@ def check(browser,width,height):
     tap('#titleNew')
     p.fill('#seed','Juniper')
     p.select_option('#kingdoms','100')
+    tap('#startGuide')
     tap('#beginWorld')
+    tap('#guideStop')
+    tap('#fieldGuideButton')
     assert ev('mapFirst() && TEST_UNLIMITED && TEST_RECRUIT && !speed'),errors
     assert ev("""()=>{const r=$('viewport').getBoundingClientRect();
         return r.width===innerWidth && r.height>=innerHeight*.75 &&
@@ -67,6 +70,7 @@ def check(browser,width,height):
     tap('#diplomacyNav')
     assert ev("activePanel==='realm' && $('worldpanel').open")
     tap('[data-panel=realm]')
+    ev('resetCamera(true)')
     tap('#map .tile:nth-child(79)')
     assert 'Hall' in p.inner_text('#buildingOverview h2')
     tap('#buildingOverview .disclosure')

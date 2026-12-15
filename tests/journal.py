@@ -17,7 +17,7 @@ with sync_playwright() as w:
         enter_classic(p)
         ev=p.evaluate
         click=p.tap if mobile else p.click
-        ev("""s=fresh('Willow');draw();selected='Road';extend(65);clearPlan();
+        ev("""s=fresh('Willow',20);draw();selected='Road';extend(65);clearPlan();
             selected='House';armTool();place(65);$('placeSite').click();step()""")
         assert ev("!s.events && $('recentEvent').textContent==='No events yet'")
         ev("while(s.tick<12)step()")
@@ -25,7 +25,7 @@ with sync_playwright() as w:
         ev("""$('atlas').open=true;atlas();$('regions').children[25].click();
             $('regionInfo').querySelector('button').click();$('atlas').open=false;
             while(s.tick<48)step();realm().battle.hp=1;
-            realm().ward=6;step();stats();stats()""")
+            s.tiles[1].building='Watchtower';step();stats();stats()""")
         assert ev("s.events.filter(e=>e.kind==='Raids'&&!/bandit/i.test(e.message)).length===2")
         click('#journal summary')
         p.wait_for_selector('#events li')

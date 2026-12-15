@@ -14,8 +14,8 @@ with sync_playwright() as w:
         serve(p,lambda:Path('index.html').read_text())
         p.goto('http://localhost/Ascension-/')
         ev=p.evaluate
-        ev("""$('titleNew').click();$('worldSize').value='30';$('kingdoms').value='100';
-            $('seed').value='Ridge';$('worldForm').requestSubmit();
+        ev("""$('titleNew').click();$('startGuide').checked=true;$('kingdoms').value='100';
+            $('seed').value='Ridge';$('worldForm').requestSubmit();endGuide();closePanel();
             for(let i=0;i<4;i++)expandCapital();
             for(const t of s.tiles)if(!t.building)t.terrain='forest';
             Object.assign(s.tiles[137],{building:'Forge',remaining:3});
@@ -24,7 +24,7 @@ with sync_playwright() as w:
             window.centerRow=y=>{
               const m=$('map'),v=$('viewport');
               camera.x=v.clientWidth/2-m.offsetWidth*camera.z/2;
-              camera.y=v.clientHeight/2-y*m.offsetHeight*camera.z/20;
+              camera.y=v.clientHeight/2-y*m.offsetHeight*camera.z/cityRows();
               cameraApply()
             };
             centerRow(11.5);
@@ -56,6 +56,6 @@ with sync_playwright() as w:
           }) && ghost.isConnected && pendingSite===138
         }""")
         assert ev('JSON.stringify(s)')==state
-        print('render pass',width,height,'mounted',ev('artCount()'),'of 240')
+        print('render pass',width,height,'mounted',ev('artCount()'),'of',ev('s.tiles.length'))
         assert not errors,errors
         p.close()

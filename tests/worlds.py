@@ -1,7 +1,7 @@
 """Seed, frontier and persistence checks. Run with python tests/worlds.py."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve, enter_classic
+from hosting import serve, enter_classic, load_frontier
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -23,12 +23,12 @@ with sync_playwright() as pw:
             const seed='Coast '+k, v=fresh(seed,n), c=n*(n+1)/2;
             if(JSON.stringify(v)!==JSON.stringify(fresh(seed,n)))return false;
             const cells=v.generation.cells;
-            if(cells.length!==n*n||cells[c-1]!=='Forest'||cells[c+1]!=='Mountains')return false;
+            if(cells.length!==n*n||cells[c-1]!=='Forest'||cells[c+1]!== (n===fixedWorldSize?'Plains':'Mountains'))return false;
             for(let y=4;y<=8;y++)for(let x=4;x<=8;x++)if(v.tiles[y*12+x].terrain!=='grass')return false;
-            if(!['rock','forest','water'].every(t=>v.tiles.some(a=>a.terrain===t)))return false;
+            if(v.tiles.some(t=>t.terrain==='water')||!['rock','forest'].every(t=>v.tiles.some(a=>a.terrain===t)))return false;
             seen.add(cells.join());
           }
-          return seen.size===300;
+          return seen.size===301;
         }"""
         )
         for n in (14,20,30):
@@ -36,8 +36,9 @@ with sync_playwright() as pw:
             if not ev("$('seed').closest('details').open"):
                 click('#panel-settings details summary')
             p.fill('#seed','Frostgate 🏔')
-            p.select_option('#worldSize',str(n))
             click('#controls button:nth-child(6)')
+            assert ev('worldWidth()===48')
+            load_frontier(p,n)
             assert ev("s.generation.seed==='Frostgate 🏔' && speed===0")
             assert ev('worldWidth()')==n
             assert ev('frontier().position')==n*(n+1)//2

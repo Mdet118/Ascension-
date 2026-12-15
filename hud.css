@@ -69,7 +69,7 @@
 .map-first #mapbar #overview{order:4}
 .map-first #mapbar #journalButton{order:-1}
 .map-first #mapbar #fieldGuideButton{order:-2}
-.map-first #gameframe #navigator{left:10px;top:10px;width:clamp(102px,16vw,162px);padding:5px;
+.map-first #gameframe #navigator{left:10px;top:10px;width:clamp(102px,16vw,162px);min-width:62px;padding:5px;
   background:var(--metal);border:1px solid #e3be7c;border-radius:5px;box-shadow:var(--shadow);z-index:11}
 .map-first #navigator .navhint{display:none}
 .map-first #navigator .navtitle{display:flex;justify-content:space-between;color:var(--brass);font:600 10px/1.25 Georgia,serif;letter-spacing:1px;margin:0 1px 4px}
@@ -150,8 +150,19 @@
   .map-first #mapbar #journalButton{margin-top:0}
   .map-first #mapbar #finishBuild{right:95px}
   .map-first #gameframe #navigator{max-width:calc((100dvh - 165px)*12/var(--city-rows,12));width:96px;padding:3px}
+  .map-first #gameframe #minimap{max-height:calc(100dvh - var(--top) - var(--bottom) - var(--hud) - var(--nav) - 30px)}
   .map-first #navigator .navtitle{display:none}
   .map-first #status{max-width:75%;font-size:11px}
   .map-first.world-view #mapbar{display:flex}
   .map-first .gamepanel{padding:6px}
+}
+/* Keep the map center and army selector clear when several actions appear. */
+@media(orientation:landscape) and (max-height:540px){
+  .map-first #worldInfo{max-width:900px;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain}
+  .map-first #worldInfo button{flex:none;padding-inline:6px}
+  .map-first #regionSummary{min-width:150px;max-height:3.6em;line-height:1.2;overflow-y:auto}
+}
+@media(orientation:landscape) and (max-height:540px) and (min-width:568px){
+  /* Leave the full minimap and the right-hand tools available during raids. */
+  .map-first :is(#raidBar,#proposal,#sitePlan){left:0;right:0;margin-inline:auto;width:min(540px,100% - 220px)}
 }

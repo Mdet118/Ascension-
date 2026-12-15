@@ -24,7 +24,15 @@ with sync_playwright() as pw:
         tap('[data-panel=settings]')
         p.set_input_files('#importFile',fixture)
         p.wait_for_function("s.tick===10 && !speed")
-        assert ev('JSON.stringify(s)')==fixture.read_text()
+        assert ev("""raw=>{
+          const old=JSON.parse(raw);
+          return originalKeys().some(k=>localStorage.getItem(k)===raw) &&
+            s.tiles.length===288 && old.tiles.length===144 &&
+            old.tiles.every((t,i)=>JSON.stringify({...t,terrain:t.terrain==='water'?'grass':t.terrain})===JSON.stringify(s.tiles[i])) &&
+            ['tick','people','pop','generation','factions','r','events','realm'].every(
+              k=>JSON.stringify(old[k])===JSON.stringify(s[k]));
+        }""",fixture.read_text())
+        ev('resetCamera(true)')
         assert ev('!TEST_UNLIMITED && !TEST_RECRUIT && world().length===99 && !realm().army')
         assert ev('localStorage.getItem(recoveryKey)')==start
         assert ev("""async paths=>{

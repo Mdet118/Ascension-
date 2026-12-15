@@ -50,8 +50,8 @@ with sync_playwright() as w:
         assert ev("!Object.hasOwn(realm(),'stance') && !needsCityMigration(s)")
         ev("step()")
         assert not p.is_visible('#raidView') and ev("!$('battleoverlay').firstChild")
-        for at,round_no,outcome in [(77,0,'breached'),(1,23,'retreat')]:
-            ev('b=>{realm().battle=b;step()}',dict(at=at,round=round_no,home=78,hp=9999))
+        for at,round_no,outcome in [(78,0,'breached'),(1,23,'retreat')]:
+            ev('b=>{realm().battle=b;step()}',dict(at=at,round=round_no,home=0,hp=9999))
             assert outcome in p.inner_text('#raidReport')
         ev("realm().battle.at=-1;stats()")
         assert not p.is_visible('#raidView')
@@ -67,12 +67,14 @@ with sync_playwright() as w:
         order.select_option('Defend Hall')
         assert ev("realm().battle.home===42 && !speed && $('muster').lastChild.textContent.includes('Defend Hall')")
         ev('step()')
-        assert ev('realm().battle.home===66'),ev('realm().battle')
+        assert ev('realm().battle.home===54'),ev('realm().battle')
         order.select_option('Hold')
         ev('step()')
-        assert ev('realm().battle.home===66')
+        assert ev('realm().battle.home===54')
         ev("$('muster').lastChild.click()")
         assert order.input_value()=='Defend Hall'
+        ev('step()')
+        assert ev('realm().battle.home===66')
         ev('step()')
         assert ev('realm().battle.home===78')
         assert 'At Hall' in p.inner_text('#raidReport')
@@ -90,7 +92,10 @@ with sync_playwright() as w:
         order.select_option('Defend Hall')
         ev('step()')
         assert ev('realm().battle.home===42')
-        ev('realm().battle.hp=1;step()')
+        # Encircled defenders lack line of sight. Let the raid resolve
+        # through movement or timeout instead of assuming an instant hit.
+        ev('for(let i=0;i<24 && !realm().battle.done;i++)step()')
+        assert ev("!!realm().battle.done")
         assert not order.is_visible()
         assert not errors,errors
         print('orders pass',mobile)

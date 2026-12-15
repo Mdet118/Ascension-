@@ -676,7 +676,11 @@ function setupWorldView(){
     if(!moved&&Math.hypot(p.x-anchor.x,p.y-anchor.y)<8)return;
     clearTimeout(hold);moved=true;
     const k=clamp(anchor.scale*p.span/anchor.span,18,108);
-    cameraAt(anchor.wx-p.x/k,anchor.wy-p.y/k,k);
+    const x=anchor.wx-p.x/k,y=anchor.wy-p.y/k;
+    cameraAt(x,y,k);
+    // Discard travel past an edge so reversing the same drag moves at once.
+    // Keep the original two-finger anchor for continuous pinch zoom.
+    if(points.size===1&&(x!==v.x||y!==v.y))start();
   };
   function end(e){
     if(!points.has(e.pointerId))return;
