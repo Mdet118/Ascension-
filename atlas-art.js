@@ -38,14 +38,28 @@ function atlasGeography(c,n,u){
   c.save();
   c.globalCompositeOperation='source-atop';
   const point=(x,y)=>atlasPoint(x,y,n).map(v=>v*u);
+  // Sort the whole woodland by ground position, including overlapping cells.
+  const trees=[];
   for(const [id,biome] of s.generation.cells.entries()){
     if(biome!=='Forest')continue;
     const [x,y]=point(id%n+.5,Math.floor(id/n)+.5);
     for(let i=0;i<11;i++){
       const a=x+(organicNoise(id,i)-.5)*u*1.9,b=y+(organicNoise(i,id)-.5)*u*1.7;
       const h=4+organicNoise(i+7,id)*8;
-      artPoly(c,[[a-h*.41,b],[a,b-h],[a+h*.5,b]],'#234533ab');
-      artPoly(c,[[a-h*.41,b],[a,b-h],[a-1,b-2]],'#779052b0');
+      trees.push({a,b,h,tone:organicNoise(id+81,i)});
+      c.fillStyle='#19342b35';
+      c.beginPath();c.ellipse(a+h*.18,b,h*.59,h*.21,.2,0,Math.PI*2);c.fill();
+    }
+  }
+  trees.sort((p,q)=>p.b-q.b);
+  for(const {a,b,h,tone} of trees){
+    if(tone<.32){
+      c.fillStyle='#294734';c.beginPath();c.ellipse(a,b-h*.45,h*.48,h*.49,0,0,Math.PI*2);c.fill();
+      c.fillStyle='#809954';c.beginPath();c.ellipse(a-h*.13,b-h*.65,h*.33,h*.3,0,0,Math.PI*2);c.fill();
+    }else{
+      const tip=b-h;
+      artPoly(c,[[a-h*.46,b],[a-h*.21,b-h*.46],[a-h*.34,b-h*.4],[a,tip],[a+h*.36,b-h*.4],[a+h*.2,b-h*.46],[a+h*.43,b]],tone>.7?'#193e34':'#30543a');
+      artPoly(c,[[a-h*.4,b-.5],[a,tip],[a-h*.06,b-h*.23]],tone>.7?'#587956':'#92a75f');
     }
   }
   for(const y of fixedMountainRows){
@@ -58,6 +72,9 @@ function atlasGeography(c,n,u){
         const spur=1.6*Math.sin(x*.52+y);
         artPeak(c,a-4,b+spur*u,h*.69,h*.57);
       }
+      // Cast foothill shadows away from the lit western faces.
+      c.fillStyle='#332e392e';
+      c.beginPath();c.ellipse(a+h*.32,b,h*.87,h*.18,.14,0,Math.PI*2);c.fill();
       artPeak(c,a,b,h,h*.76);
     }
   }
@@ -71,11 +88,26 @@ function atlasGeography(c,n,u){
     for(const [w,color] of [[13,'#ddcb97'],[10,'#254e58'],[7,'#418796'],[2,'#80bab6']]){
       c.lineWidth=w;c.strokeStyle=color;c.stroke();
     }
+    // Short water glints follow the same channel as the bridge anchors.
+    c.lineWidth=.85;c.strokeStyle='#e1f6e7b0';c.beginPath();
+    for(let j=0;j<n*2;j++){
+      const t=j*.5,dx=(organicNoise(j,col)-.5)*4;
+      const [x,y]=river(t),[ex,ey]=river(t+.09+organicNoise(col,j)*.17);
+      c.moveTo(x+dx,y);c.lineTo(ex+dx,ey);
+    }
+    c.stroke();
     for(const row of fixedStartAxis){
       const [x,y]=river(row+.5),[x2,y2]=river(row+.65);
       c.save();c.translate(x,y);c.rotate(Math.atan2(y2-y,x2-x)-Math.PI/2);
       c.fillStyle='#513f2b';c.fillRect(-10,-3,20,6);
-      c.fillStyle='#e9ce9a';c.fillRect(-10,-1.5,20,3);c.restore();
+      c.fillStyle='#e9ce9a';c.fillRect(-10,-1.5,20,3);
+      c.fillStyle='#795338';
+      for(let i=-8;i<=8;i+=2)c.fillRect(i,-1.5,.55,3);
+      for(const end of [-9,9])for(const rail of [-3,3]){
+        c.fillStyle='#3b3328';c.fillRect(end-1.5,rail-1.5,3,3);
+        c.fillStyle='#dfc395';c.fillRect(end-1,rail-1,1.8,1.6);
+      }
+      c.restore();
     }
   }
   c.restore();
