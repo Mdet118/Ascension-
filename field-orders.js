@@ -59,6 +59,16 @@ function setupFieldOrders(){
       };
       action('Move',eta>0,()=>move(false));
       action('Patrol',eta>0,()=>move(true));
+      if(s.conquest&&army&&!busy){
+        const visible=fogEnabled?currentSight():mapSight();
+        for(let key=1;key<=s.factions.length;key++){
+          const track=rivalTrack(key,visible);
+          if(!track||(id!==track.from&&id!==track.to))continue;
+          const route=marchPath(pursuitGoal(army,track),army);
+          action('Pursue '+conquestName(key),!!route?.length,()=>pursueRival(army,key));
+          help.push('Tracks visible movement. Stops if sight is lost.');
+        }
+      }
       if(eta>0)help.push(journeyLabel(eta)+' each way · Patrol repeats until redirected.');
       else if(!busy)help.push(at===id?'Already here.':'No known land route.');
     }
