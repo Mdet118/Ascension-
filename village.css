@@ -15,3 +15,8 @@
 #crew .builder svg{transform:translate(26%,6%) scale(.55)}
 #buildingOverview svg{overflow:visible}
 #tools .build-sample svg{overflow:visible}
+
+/* Avoid repeated circular foundations beneath the textured models. */
+#map .tile.built:has(.village){background:none}
+#map .tile:has(.village)>svg{overflow:visible}
+#map .tile.grass:not(.planned):not(.inspected):not(:has(.ghost)){border-color:transparent}
