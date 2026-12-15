@@ -204,3 +204,61 @@ function localRoadArt(i){
  }
  return '<g fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" class="auto-road">'+under+top+'</g>';
 }
+
+
+// First district visual prototype. Derived occupancy is presentation only;
+// existing housing, jobs, costs and military capacity remain authoritative.
+const districtNames={House:'Housing district',Farm:'Food district',Barracks:'Military district'};
+const districtLabel=name=>districtNames[name]||name;
+let districtVisuals=new Map();
+function deriveDistrictVisuals(world){
+ const result=new Map();
+ for(const type of Object.keys(districtNames)){
+  const sites=world.tiles.flatMap((t,i)=>t.building===type&&!t.remaining?[i]:[]);
+  const demand=Math.max(0,type==='Barracks'?(world.realm?.army||0):type==='House'?Math.max(0,world.pop-4):Math.ceil(world.pop/2));
+  for(const [n,i] of sites.entries()){
+   const load=Math.floor(demand/sites.length)+(n<demand%sites.length?1:0);
+   const level=Math.max(1,Math.min(3,world.tiles[i].level||1));
+   const count=Math.min(6,1+Math.floor(load/(type==='Barracks'?3:2)),2*level+2);
+   const quality=load>=8||level===3?3:load>=4||level===2?2:1;
+   result.set(i,{type,count,quality});
+  }
+ }
+ return result;
+}
+function districtVisualKey(d){return d?d.type+':'+d.count+':'+d.quality:''}
+function districtArt(d,i){
+ if(!d)return '';
+ const {type,count,quality}=d;
+ const offsets=[[15,23],[42,19],[29,40],[49,43],[12,46],[34,16]];
+ const roof=['#9b8051','#8c6346','#78473a'][quality-1];
+ const wall=['#9e865f','#b6a081','#d3c2a5'][quality-1];
+ const seed=(Math.imul(i+1,2654435761)>>>0);
+ const hut=(x,y,n)=>{
+  const w=type==='Barracks'?16:14,h=quality===3?10:8;
+  const p=(d,c)=>'<path d="'+d+'" fill="'+c+'" stroke="#514536" stroke-width=".65" stroke-linejoin="round"/>';
+  return '<g class="district-structure" transform="translate('+x+' '+y+')"><ellipse cx="2" cy="6" rx="11" ry="4" fill="#28362955"/>'+
+   p('M'+(-w/2)+' -1h'+w+'v'+h+'h-'+w+'Z',wall)+
+   p('M'+(w/2)+' -1l4 -3v'+h+'l-4 3Z','#796c55')+
+   p('M'+(-w/2-1)+' 0L0 -'+(quality===1?9:12)+'L'+(w/2+1)+' 0Z',roof)+
+   p('M0 -'+(quality===1?9:12)+'l4 -3L'+(w/2+5)+' -3L'+(w/2+1)+' 0Z','#6e543a')+
+   '<path d="M-2 '+h+'v-5h4v5" fill="#483b2e"/>'+
+   (quality>1?'<path d="M-5 2v3M5 2v3" stroke="#554333" stroke-width="1.5"/>':'')+
+   (type==='Barracks'?'<path d="M-5 -3v-10m0 0 6 2-6 2" fill="#af7650" stroke="#634835" stroke-width="1"/>':'')+'</g>';
+ };
+ let out='<g class="reborn-model district-model" pointer-events="none"><path d="M3 12Q22 4 47 10L60 25 56 56 21 61 4 46Z" fill="#8b7954" opacity=".6"/>';
+ if(type==='Farm'){
+  for(let n=0;n<count;n++){
+   const x=6+(n%3)*18,y=11+Math.floor(n/3)*25;
+   out+='<g class="district-structure"><rect x="'+x+'" y="'+y+'" width="15" height="19" rx="2" fill="#766246" stroke="#9c8960"/>';
+   for(let row=0;row<4;row++)out+='<path d="M'+(x+3+row*3)+' '+(y+2)+'v15" stroke="'+(quality===1?'#a7a36a':'#b9aa58')+'" stroke-width="1.6" stroke-dasharray="2 1"/>';
+   out+='</g>';
+  }
+  out+=hut(47,49,0);
+ }else{
+  out+='<path d="M5 32Q26 29 58 34M31 10Q26 35 34 61" stroke="#b3a078" stroke-width="4" fill="none"/>';
+  const positions=offsets.slice(0,count).map(([x,y],n)=>[x+((seed>>>n)%3)-1,y,n]).sort((a,b)=>a[1]-b[1]);
+  for(const [x,y,n] of positions)out+=hut(x,y,n);
+ }
+ return out+'</g>';
+}

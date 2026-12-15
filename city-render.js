@@ -5,6 +5,7 @@
 let paintedBounds=null;
 function buildCityTiles(){
   refreshLocalRoads();
+  districtVisuals=deriveDistrictVisuals(s);
   const fragment=document.createDocumentFragment();
   paintedBounds=null;
   s.tiles.forEach((t,i)=>{
@@ -76,4 +77,16 @@ function updateConstructionTiles(active){
     tile.querySelector(':scope > svg')?.remove();
     tile.insertAdjacentHTML('afterbegin',art(t,i));
   }
+}
+
+function refreshDistrictVisuals(){
+ const next=deriveDistrictVisuals(s),previous=districtVisuals;districtVisuals=next;
+ const tiles=$('map').children;
+ for(const i of new Set([...previous.keys(),...next.keys()])){
+  if(districtVisualKey(previous.get(i))===districtVisualKey(next.get(i)))continue;
+  if(s.capitalGrid&&!inBounds(paintedBounds,tileColumn(i),tileRow(i)))continue;
+  const tile=tiles[i];if(!tile||s.tiles[i].remaining)continue;
+  tile.querySelector(':scope > svg')?.remove();
+  tile.insertAdjacentHTML('afterbegin',art(s.tiles[i],i));
+ }
 }

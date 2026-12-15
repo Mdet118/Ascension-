@@ -1219,7 +1219,7 @@ bindTap($('placeSite'),()=>{
 </script>
 <script id="settlement-interface">
 'use strict';
-function stats(){refreshWorldSight();people();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
+function stats(){refreshWorldSight();people();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
 function renderRoster(){
   const roster=$('roster');
   const write=(el,value)=>{if(el.textContent!==String(value))el.textContent=String(value)};
@@ -1288,7 +1288,7 @@ function tools(){
   tabs();
   const el=$('tools'),term=$('buildingQuery').value.trim().toLowerCase();
   el.replaceChildren();
-  $('selectedBuildingName').textContent=selected;
+  $('selectedBuildingName').textContent=districtLabel(selected);
   $('selectedBuildingPurpose').textContent=buildingHelp(selected);
   function choose(n){
     setPan(false);clearPlan();selected=n;armTool();tools();if(mapFirst())closePanel();
@@ -1296,7 +1296,7 @@ function tools(){
     if(n==='Demolish')return say('Select a building to remove.');
     say(n+' · '+buildingPurpose(n)+' '+(lines.includes(n)?'Drag to draw, then confirm.':'Tap or drag to preview, rotate if needed, then confirm.'));
   }
-  const matches=activeBuildings.filter(n=>term?n.toLowerCase().includes(term):
+  const matches=activeBuildings.filter(n=>term?(n+' '+districtLabel(n)).toLowerCase().includes(term):
     buildTab==='All'||groups[buildTab].includes(n));
   if(term){
     const rank=n=>n.toLowerCase()===term?-1:n.toLowerCase().indexOf(term);
@@ -1308,7 +1308,7 @@ function tools(){
     const sample=document.createElement('span');
     sample.className='build-sample';sample.setAttribute('aria-hidden','true');
     sample.innerHTML=art({building:n,level:1},cityHall);
-    const label=document.createElement('strong');label.textContent=n;
+    const label=document.createElement('strong');label.textContent=districtLabel(n);
     const cost=document.createElement('span');cost.textContent=TEST_UNLIMITED?'Free':price(d.cost);
     b.append(sample,label,cost);
     b.dataset.building=n;
@@ -1374,7 +1374,7 @@ function peaks(i){
 }
 function art(t,i){
   const road=t===s.tiles[i]?localRoadArt(i):'';
-  let shape=villageArt(t,i);
+  let shape=(t===s.tiles[i]?districtArt(districtVisuals.get(i),i):'')||villageArt(t,i);
   if(!shape){
     if(t.building){
       shape=sprite(t,i);
@@ -1419,11 +1419,12 @@ function showBuilding(i,quick=false){
  d.dataset.site=i;
  d.dataset.queued=String(!!t.remaining);
  d.dataset.quick=String(quick);
- const heading=document.createElement('h2');heading.textContent=name+' · Tier '+tier(t);d.append(heading);
+ const heading=document.createElement('h2');heading.textContent=districtLabel(name)+' · Tier '+tier(t);d.append(heading);
  const description=document.createElement('p');description.id='buildingState';description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
  if(!quick){
  addDisclosure(d,'Building details');
  const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
+ if(districtVisuals.has(i)){const p=document.createElement('p');const v=districtVisuals.get(i);p.textContent='District development · '+v.count+' visible '+(name==='Farm'?'field sections':'structures')+' · visual prototype; capacity follows current building rules.';d.append(p)}
  if(role){const p=document.createElement('p');p.id='professionDetail';p.textContent=professionDetail(role);d.append(p)}
  if(name==='Wall'||name==='Gate'){const p=document.createElement('p');p.textContent=name==='Wall'?'Immune to ordinary troops. Siege weapons required.':'Gate integrity: '+Math.ceil(gateHP(t))+' / '+gateMaxHP(t)+' HP · 25% armor';d.append(p)}
  if(name==='Warehouse'&&!t.remaining){const p=document.createElement('p');p.textContent='Adds '+tier(t)*250+' storage per material.';d.append(p)}
