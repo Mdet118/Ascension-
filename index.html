@@ -1003,7 +1003,7 @@ function atlas(){
   const known=new Set(f.known);
   const visible=currentSight();
   updateAtlasScout();
-  const key=[i,fogEnabled,f.known.length,f.towns.length,visible.has(i)].join('/');
+  const key=[i,fogEnabled,f.known.length,f.towns.length,s.conquest?.land[i],visible.has(i)].join('/');
   if(el.frontier!==f||el.key!==key){
     const focused=el.contains(document.activeElement)?document.activeElement.dataset.region:null;
     el.frontier=f;el.key=key;
@@ -2499,7 +2499,7 @@ $('guideStop').onclick=endGuide;
 'use strict';
 function livingTick(){const citizens=people(),needs=civilizationNeeds(s,TEST_UNLIMITED),delta=civilizationCitizenDelta(needs,TEST_UNLIMITED),clinic=count('Clinic'),well=count('Well'),garden=count('Garden'),inn=levels('Inn');for(const [i,p] of citizens.entries()){let a=s.people[i];a.health=Math.max(1,Math.min(100,a.health+delta.health+(needs.foodSecure&&p.service?clinic*.1:0)));a.mood=Math.max(0,Math.min(100,a.mood+delta.mood+(needs.foodSecure?well*.05+garden*.05+inn*.05:0)));a.xp+=1+levels('Academy')*.1;if(p.job==='Gatherer')a.wealth+=.03;
 else if(p.service||p.job==='Builder')a.wealth+=.1;
-else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*levels('Academy')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(!s.conquest&&a.wealth>=100){a.wealth-=70;a.land++;}if(!s.conquest&&a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2*techBoost('Commerce')}
+else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*levels('Academy')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){fundRivalArmy(a);if(!s.conquest&&a.wealth>=100){a.wealth-=70;a.land++;}if(!s.conquest&&a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2*techBoost('Commerce')}
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18*techBoost('Commerce');q.last='Trade convoy sold supplies.'}}
 </script>
