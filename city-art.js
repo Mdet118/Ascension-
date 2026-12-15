@@ -170,7 +170,7 @@ let localRoads=new Map();
 function deriveLocalRoads(tiles,width,hall){
  const roads=new Map(),prev=new Map([[hall,-1]]),queue=[hall],dist=new Map([[hall,0]]);
  const adjacent=i=>[i%width>0?i-1:-1,i%width<width-1?i+1:-1,i-width,i+width].filter(j=>j>=0&&j<tiles.length);
- const pass=i=>!battlefieldEdge(i,tiles.length,width)&&tiles[i].terrain==='grass'&&(!tiles[i].building||['Road','Gate'].includes(tiles[i].building));
+ const pass=i=>!battlefieldEdge(i,tiles.length,width)&&tiles[i].districtOwner==null&&tiles[i].terrain==='grass'&&(!tiles[i].building||['Road','Gate'].includes(tiles[i].building));
  for(const i of queue)for(const j of adjacent(i))if(!prev.has(j)&&pass(j)){prev.set(j,i);dist.set(j,dist.get(i)+1);queue.push(j)}
  function edge(a,b,weight){
   for(const [i,j] of [[a,b],[b,a]]){
@@ -221,16 +221,20 @@ function deriveDistrictVisuals(world){
    const level=Math.max(1,Math.min(3,world.tiles[i].level||1));
    const count=Math.min(6,1+Math.floor(load/(type==='Barracks'?3:2)),2*level+2);
    const quality=load>=8||level===3?3:load>=4||level===2?2:1;
-   result.set(i,{type,count:Math.max(level,count),quality});
+   const total=Math.max(level,count);
+   if(world.tiles[i].districtPlot===2){
+    const cells=districtPlotCells(i,cityWidth,world.tiles.length);
+    for(const [part,j] of cells.entries())result.set(j,{type,count:Math.floor(total/4)+(part<total%4?1:0),quality,plot:part,owner:i,total});
+   }else result.set(i,{type,count:total,quality});
   }
  }
  return result;
 }
-function districtVisualKey(d){return d?d.type+':'+d.count+':'+d.quality:''}
+function districtVisualKey(d){return d?d.type+':'+d.count+':'+d.quality+':'+(d.plot??'-')+':'+(d.total??'-'):''}
 function districtArt(d,i){
  if(!d)return '';
  const {type,count,quality}=d;
- const offsets=[[15,23],[42,19],[29,40],[49,43],[12,46],[34,16]];
+ const offsets=d.plot==null?[[15,23],[42,19],[29,40],[49,43],[12,46],[34,16]]:[[22,28],[45,44]];
  const roof=['#9b8051','#8c6346','#78473a'][quality-1];
  const wall=['#9e865f','#b6a081','#d3c2a5'][quality-1];
  const seed=(Math.imul(i+1,2654435761)>>>0);
@@ -246,7 +250,9 @@ function districtArt(d,i){
    (quality>1?'<path d="M-5 2v3M5 2v3" stroke="#554333" stroke-width="1.5"/>':'')+
    (type==='Barracks'?'<path d="M-5 -3v-10m0 0 6 2-6 2" fill="#af7650" stroke="#634835" stroke-width="1"/>':'')+'</g>';
  };
- let out='<g class="reborn-model district-model" pointer-events="none"><path d="M3 12Q22 4 47 10L60 25 56 56 21 61 4 46Z" fill="#8b7954" opacity=".6"/>';
+ let out='<g class="reborn-model district-model" pointer-events="none"><path d="M3 12Q22 4 47 10L60 25 56 56 21 61 4 46Z" fill="#8b7954" opacity="'+(count?'.6':'.24')+'"/>';
+ if(d.plot!=null)out+='<path d="M32 0Q30 26 32 32T32 64M0 32Q20 31 32 32T64 32" fill="none" stroke="#a99670" stroke-width="3" opacity=".7"/>';
+ if(!count)return out+'</g>';
  if(type==='Farm'){
   for(let n=0;n<count;n++){
    const x=6+(n%3)*18,y=11+Math.floor(n/3)*25;
@@ -254,7 +260,7 @@ function districtArt(d,i){
    for(let row=0;row<4;row++)out+='<path d="M'+(x+3+row*3)+' '+(y+2)+'v15" stroke="'+(quality===1?'#a7a36a':'#b9aa58')+'" stroke-width="1.6" stroke-dasharray="2 1"/>';
    out+='</g>';
   }
-  out+=hut(47,49,0);
+  if(d.plot==null||d.plot===0)out+=hut(47,49,0);
  }else{
   out+='<path d="M5 32Q26 29 58 34M31 10Q26 35 34 61" stroke="#b3a078" stroke-width="4" fill="none"/>';
   const positions=offsets.slice(0,count).map(([x,y],n)=>[x+((seed>>>n)%3)-1,y,n]).sort((a,b)=>a[1]-b[1]);
@@ -302,4 +308,38 @@ function advanceDistrictGrowth(world,baseCosts,free,workers){
 function districtGrowthTick(){
  const events=advanceDistrictGrowth(s,Object.fromEntries(Object.keys(districtNames).map(k=>[k,defs[k].cost])),TEST_UNLIMITED,Math.max(0,civilians()-builders()));
  for(const {i,kind} of events){const t=s.tiles[i];note('Building',districtLabel(t.building)+(kind==='finished'?' developed to tier '+tier(t):' began expanding')+'.')}
+}
+
+
+function districtPlotCells(i,width,length){
+ if(!Number.isInteger(i)||i<0||i>=length||i%width===width-1||i+width+1>=length)return [];
+ return [i,i+1,i+width,i+width+1];
+}
+function districtPlotAllowed(tiles,i,width,canPlace){
+ const cells=districtPlotCells(i,width,tiles.length);
+ return cells.length===4&&cells.every(j=>tiles[j].districtOwner==null&&canPlace(tiles,j,null,width));
+}
+function reserveDistrictPlot(tiles,i,width){
+ const cells=districtPlotCells(i,width,tiles.length);
+ if(cells.length!==4)throw Error('Invalid district plot');
+ tiles[i].districtPlot=2;
+ for(const j of cells.slice(1)){tiles[j].districtOwner=i;tiles[j].terrain='grass'}
+}
+function releaseDistrictPlot(tiles,i,width){
+ for(const j of districtPlotCells(i,width,tiles.length).slice(1))if(tiles[j].districtOwner===i)delete tiles[j].districtOwner;
+ delete tiles[i].districtPlot;
+}
+function validateDistrictPlot(tiles,i,width){
+ const t=tiles[i];
+ if(t.districtPlot!=null){
+  if(t.districtPlot!==2||!Object.hasOwn(districtNames,t.building)||t.districtOwner!=null||t.placement!=null)return false;
+  const cells=districtPlotCells(i,width,tiles.length);
+  if(cells.length!==4||cells.some(j=>battlefieldEdge(j,tiles.length,width)))return false;
+  if(!cells.slice(1).every(j=>tiles[j].districtOwner===i&&!tiles[j].building))return false;
+ }
+ if(t.districtOwner!=null){
+  const owner=t.districtOwner,anchor=tiles[owner];
+  if(!Number.isInteger(owner)||owner===i||!anchor||anchor.districtPlot!==2||!Object.hasOwn(districtNames,anchor.building)||t.building||t.terrain!=='grass'||!districtPlotCells(owner,width,tiles.length).slice(1).includes(i))return false;
+ }
+ return true;
 }

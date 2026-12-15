@@ -13,7 +13,8 @@ function buildCityTiles(){
     tile.className='tile '+(t.building?'built':t.terrain);
     const border=battlefieldEdge(i,s.tiles.length,cityWidth);
     if(border)tile.classList.add('battlefield-edge');
-    tile.title=t.building||(border?'Outer battlefield · no construction':t.terrain);
+    if(t.districtOwner!=null||t.districtPlot===2)tile.classList.add('district-land');
+    tile.title=t.districtOwner!=null?districtLabel(s.tiles[t.districtOwner].building)+' · reserved land':t.building?districtLabel(t.building):border?'Outer battlefield · no construction':t.terrain;
     tile.setAttribute('role','button');
     tile.setAttribute('aria-label',tile.title);
     tile.tabIndex=0;

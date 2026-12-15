@@ -505,7 +505,7 @@ function economy(){
 const walls=['Wall','Gate','Watchtower'], lines=['Wall'];
 let plan=[];
 const fixedStructures=new Set(['Road','Wall','Gate','Watchtower','Hall']);
-const movableBuilding=b=>!!b&&!fixedStructures.has(b);
+const movableBuilding=b=>!!b&&!fixedStructures.has(b)&&!Object.hasOwn(districtNames,b);
 function validPlacement(p){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=.49&&Math.abs(p.y)<=.49&&[0,90,180,270].includes(p.angle)}
 function buildingFootprint(i,p,width=cityWidth){
  const h=p?.x!=null?.38:.5,x=i%width+.5+(p?.x||0),y=Math.floor(i/width)+.5+(p?.y||0);
@@ -513,14 +513,14 @@ function buildingFootprint(i,p,width=cityWidth){
 }
 function overlaps(a,b){return a.left<b.right-1e-7&&a.right>b.left+1e-7&&a.top<b.bottom-1e-7&&a.bottom>b.top+1e-7}
 function placementAllowed(tiles,i,p=null,width=cityWidth,existing=false){
- const t=tiles[i];if(!t||t.building&&!existing||t.terrain==='water'||p&&!validPlacement(p))return false;
+ const t=tiles[i];if(!t||t.districtOwner!=null||t.building&&!existing||t.terrain==='water'||p&&!validPlacement(p))return false;
  const a=buildingFootprint(i,p,width);
  if(!existing&&(battlefieldEdge(i,tiles.length,width)||a.left<1||a.top<1||a.right>width-1||a.bottom>tiles.length/width-1))return false;
  if(a.left<0||a.top<0||a.right>width||a.bottom>tiles.length/width)return false;
  for(let y=Math.max(0,Math.floor(a.top)-1);y<Math.min(tiles.length/width,Math.ceil(a.bottom)+1);y++){
   for(let x=Math.max(0,Math.floor(a.left)-1);x<Math.min(width,Math.ceil(a.right)+1);x++){
    const j=y*width+x,u=tiles[j];if(j===i||!u)continue;
-   if((u.building||u.terrain!=='grass')&&overlaps(a,buildingFootprint(j,u.building?u.placement:null,width)))return false;
+   if((u.building||u.districtOwner!=null||u.terrain!=='grass')&&overlaps(a,buildingFootprint(j,u.building?u.placement:null,width)))return false;
   }
  }return true
 }
@@ -1128,7 +1128,7 @@ $('panel-economy').append($('stock'));
 let pendingSite=null,pendingPlacement=null,netRates={};
 function placementTileAt(x,y){const rect=$('map').getBoundingClientRect(),col=Math.floor((x-rect.left)*cityWidth/rect.width),row=Math.floor((y-rect.top)*cityRows()/rect.height);return col>=0&&col<cityWidth&&row>=0&&row<cityRows()?row*cityWidth+col:-1}
 function pointPlacement(i,x,y,angle=0){const r=$('map').children[i].getBoundingClientRect(),clamp=v=>Math.max(-.49,Math.min(.49,v));return {x:clamp((x-r.left)/r.width-.5),y:clamp((y-r.top)/r.height-.5),angle}}
-function moveSite(i,p){cancelSite();pendingSite=i;pendingPlacement=p;showSite()}
+function moveSite(i,p){cancelSite();pendingSite=i;pendingPlacement=Object.hasOwn(districtNames,selected)?null:p;showSite()}
 function price(cost){
   return Object.entries(cost).map(([name,n])=>n+' '+name).join(', ');
 }
@@ -1141,12 +1141,15 @@ function cancelSite(){
   pendingSite=null;pendingPlacement=null;
   $('sitePlan').hidden=true;
   $('map').querySelector('.ghost')?.remove();
+  for(const el of $('map').querySelectorAll('.district-preview'))el.classList.remove('district-preview','district-invalid');
 }
 function showSite(){
   if(pendingSite===null)return;
   const i=pendingSite,t=s.tiles[i],tile=$('map').children[i],cost=defs[selected].cost;
   const replace=t.building==='Wall'&&['Watchtower','Gate'].includes(selected);
-  const allowed=!battlefieldEdge(i,s.tiles.length,cityWidth)&&(replace||placementAllowed(s.tiles,i,pendingPlacement));
+  const district=Object.hasOwn(districtNames,selected);
+  const allowed=district?districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!battlefieldEdge(i,s.tiles.length,cityWidth)&&(replace||placementAllowed(s.tiles,i,pendingPlacement));
+  if(district)for(const j of districtPlotCells(i,cityWidth,s.tiles.length)){const el=$('map').children[j];el.classList.add('district-preview');el.classList.toggle('district-invalid',!allowed)}
   const need=shortage(cost);
   const duration=replace&&selected==='Watchtower'?4:constructionDuration(selected);
   let ghost=tile.querySelector('.ghost');
@@ -1165,7 +1168,7 @@ function showSite(){
   const terrain=replace?'Replaces wall':t.terrain==='forest'?'Clears forest':t.terrain==='rock'?'Clears rock':'Grass';
   const result=!allowed?(t.building?'Occupied by '+t.building:t.terrain==='water'?'Blocked by water':'Blocked by nearby structures, terrain or map edge'):need?'Short '+need:
     camera.pan?'Turn off Pan only to build':terrain;
-  $('siteText').textContent=selected+' · '+result+' · '+(TEST_UNLIMITED?'Free in test mode':price(cost))+
+  $('siteText').textContent=districtLabel(selected)+(district?' · 2 × 2 land plot':'')+' · '+(district&&!allowed?'Requires four clear interior tiles':result)+' · '+(TEST_UNLIMITED?'Free in test mode':price(cost))+
     ' · '+(duration?duration+' work ticks':'Instant');
   const help=document.createElement('small');help.id='sitePurpose';help.textContent=buildingPurpose(selected);$('siteText').append(help);
 }
@@ -1424,7 +1427,7 @@ function showBuilding(i,quick=false){
  if(!quick){
  addDisclosure(d,'Building details');
  const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
- if(districtVisuals.has(i)){const p=document.createElement('p');const v=districtVisuals.get(i);p.textContent='District development · '+v.count+' visible '+(name==='Farm'?'field sections':'structures')+' · '+(t.districtWork?'Expansion: '+t.districtWork+' work ticks left':tier(t)>=3?'Fully developed':'Expands automatically when needed')+(name==='Farm'?' · '+tier(t)+' farmer jobs':name==='Barracks'?' · '+(4*tier(t))+' military slots':'');d.append(p)}
+ if(districtVisuals.has(i)){const p=document.createElement('p');const v=districtVisuals.get(i);p.textContent='District development · '+(t.districtPlot===2?'4 land tiles · ':'')+(v.total??v.count)+' visible '+(name==='Farm'?'field sections':'structures')+' · '+(t.districtWork?'Expansion: '+t.districtWork+' work ticks left':tier(t)>=3?'Fully developed':'Expands automatically when needed')+(name==='Farm'?' · '+tier(t)+' farmer jobs':name==='Barracks'?' · '+(4*tier(t))+' military slots':'');d.append(p)}
  if(role){const p=document.createElement('p');p.id='professionDetail';p.textContent=professionDetail(role);d.append(p)}
  if(name==='Wall'||name==='Gate'){const p=document.createElement('p');p.textContent=name==='Wall'?'Immune to ordinary troops. Siege weapons required.':'Gate integrity: '+Math.ceil(gateHP(t))+' / '+gateMaxHP(t)+' HP · 25% armor';d.append(p)}
  if(name==='Warehouse'&&!t.remaining){const p=document.createElement('p');p.textContent='Adds '+tier(t)*250+' storage per material.';d.append(p)}
@@ -1446,6 +1449,7 @@ function showBuilding(i,quick=false){
 }
 function place(i,confirmed=false,position=null){
   if(camera.pan)return;
+  if(s.tiles[i]?.districtOwner!=null&&(!placing||selected==='Demolish'||selected==='Upgrade'))i=s.tiles[i].districtOwner;
   if(battlefieldEdge(i,s.tiles.length,cityWidth)&&!s.tiles[i]?.building)return say('Outer battlefield · reserved for army assembly and movement, no construction.');
   if(!placing){
     const t=s.tiles[i];
@@ -1474,9 +1478,9 @@ if(selected==='Upgrade'){
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;delete t.wallPoint;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure or the map edge.');
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;releaseDistrictPlot(s.tiles,i,cityWidth);t.building=null;delete t.remaining;draw();return say('Building removed.');}if(Object.hasOwn(districtNames,selected)?!districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure, reserved district or the map edge.');
 if(!spend(d.cost))return;
-t.terrain='grass';t.building=selected;if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
+t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))reserveDistrictPlot(s.tiles,i,cityWidth);if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
 function step(){s.tick++;researchTick();realmTick();livingTick();let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
   const t=s.tiles[i];
   const work=(t.workFraction||0)+techBoost('Engineering');t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
@@ -1930,6 +1934,7 @@ function decodeSave(raw){
     check(record(t)&&['grass','forest','rock','water'].includes(t.terrain));
     check(t.building==null||t.building==='Hall'||(typeof t.building==='string'&&Object.hasOwn(defs,t.building)));
     check(t.remaining==null||natural(t.remaining));
+    check(validateDistrictPlot(v.tiles,v.tiles.indexOf(t),cityWidth));
     check(t.districtWork==null||Object.hasOwn(districtNames,t.building)&&!t.remaining&&tier(t)<3&&Number.isInteger(t.districtWork)&&t.districtWork>0&&t.districtWork<=16);
     check(t.level==null||Number.isInteger(t.level)&&t.level>=1&&t.level<=3);
     check(t.workFraction==null||Number.isFinite(t.workFraction)&&t.workFraction>=0&&t.workFraction<1);
