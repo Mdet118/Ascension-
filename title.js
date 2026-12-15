@@ -62,7 +62,9 @@ function foundKingdom(initial){
     difficulty:$('difficulty').value,
     testing:$('devMode').checked
   };
-  enterWorld(premadeTestingCity(world),initial,false);
+  // The guide teaches construction. The premade city already meets its goals.
+  const guide=$('startGuide').checked;
+  enterWorld(guide?world:premadeTestingCity(world),initial,guide);
 }
 
 function enterWorld(next,initial,guide=false,sourceRaw=null){
@@ -73,7 +75,7 @@ function enterWorld(next,initial,guide=false,sourceRaw=null){
     setLayout($('startMap').checked);
     window.scrollTo(0,0);
   }
-  resetCamera();
+  resetCamera(guide);
   if(guide){
     startTutorial();
     if(mapFirst())openPanel('fieldGuide');

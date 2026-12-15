@@ -41,7 +41,7 @@ def launch(browser,width,height,touch,difficulty):
     p.fill('#seed','Ridge')
     p.fill('#bannerColor','#2244bb')
     p.select_option('#difficulty',difficulty)
-    p.select_option('#worldSize','14')
+    assert p.input_value('#worldSize')=='48'
     p.select_option('#kingdoms','25')
     normal=difficulty!='Easy'
     if normal:
@@ -50,7 +50,9 @@ def launch(browser,width,height,touch,difficulty):
     tap('#beginWorld')
     assert ev("!$('titleScreen').open && !speed && s.tick===0"),errors
     assert ev("s.kingdom.name==='North & Vale' && s.kingdom.color==='#2244bb'")
-    assert ev("world().length===24 && worldWidth()===14 && s.generation.seed==='Ridge'")
+    assert ev("world().length===24 && worldWidth()===48 && s.generation.seed==='Ridge'")
+    assert ev("s.pop===4 && s.tiles[cityHall].building==='Hall' && !count('House') && !count('Farm')")
+    assert ev("$('guideProgress').value===0 && $('guideAction').textContent==='Select House'")
     assert ev("guideWorld===s && $('fieldGuide').open && $('interval').value==='5'")
     assert ev("TEST_UNLIMITED && TEST_RECRUIT")== (not normal)
     assert ev("localStorage.getItem(recoveryKey)==='broken'")
@@ -77,7 +79,7 @@ def launch(browser,width,height,touch,difficulty):
     else:
         assert not ev('mapFirst()')
     ev("s.tick=47;step();writeSave('ascension-v01-2')")
-    assert ev("realm().battle.hp")==dict(Easy=6,Normal=7,Hard=10)[difficulty]
+    assert ev("realm().battle.hp")==dict(Easy=160,Normal=160,Hard=240)[difficulty]
     saved=ev("JSON.stringify(s)")
     assert ev("""()=>{
       for(const [key,value] of Object.entries({color:'url(bad)',name:' ',testing:'true',difficulty:42})){

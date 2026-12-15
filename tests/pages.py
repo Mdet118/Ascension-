@@ -32,6 +32,7 @@ def check(browser, base, width, height, touch, testing):
         tap('#devMode')
     tap('#beginWorld')
     assert page.evaluate('mapFirst() && !speed && s.tick === 0')
+    assert page.evaluate("!guideWorld && s.pop===112 && s.realm.army===24 && s.tiles.length===288")
     assert page.evaluate('[TEST_UNLIMITED, TEST_RECRUIT]') == [testing, testing]
     snapshot = """() => [s.kingdom.name, s.generation, s.tick, s.pop, s.realm.army,
                          s.tiles, s.r, s.factions]"""

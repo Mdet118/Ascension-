@@ -18,6 +18,7 @@ with sync_playwright() as w:
             serve(p,lambda:html)
             p.goto('http://localhost/')
             enter_classic(p)
+            p.evaluate("s=fresh('Guide');draw()")
             def click(selector):
                 p.locator(selector).evaluate("el=>el.scrollIntoView({block:'center'})")
                 (p.tap if touch else p.click)(selector)

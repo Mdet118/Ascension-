@@ -83,11 +83,15 @@ function rememberCamera(){
   const v=$('viewport'),m=$('map');
   lastView={width:v.clientWidth,height:v.clientHeight,size:m.offsetWidth};
 }
-function resetCamera(){
+function resetCamera(centerHall=false){
   const v=$('viewport'),m=$('map');
   camera.z=1;
   camera.x=mapFirst()?(v.clientWidth-m.offsetWidth)/2:0;
   camera.y=mapFirst()?(v.clientHeight-m.offsetHeight)/2:0;
+  if(centerHall && mapFirst()){
+    camera.x=v.clientWidth/2-(tileColumn(cityHall)+.5)*m.offsetWidth/cityWidth;
+    camera.y=v.clientHeight/2-(tileRow(cityHall)+.5)*m.offsetHeight/cityRows();
+  }
   cameraApply();
 }
 function resizeCamera(){
