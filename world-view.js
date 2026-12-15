@@ -621,7 +621,15 @@ function campaignFormation(units){
  return types.flatMap(k=>Array(modelCounts[k]||0).fill(k));
 }
 // Presentation-only ranks: infantry front, ranged support behind, cavalry on the wings.
-function campaignRanks(models){
+function campaignRanks(models,stance){
+ if(stance==='Wedge')return models.map((type,i)=>({
+   type,x:(i%2?1:-1)*Math.ceil(i/2)*7,y:Math.ceil(i/2)*10-Math.floor(models.length/2)*5
+ }));
+ if(stance==='Square'){
+   const width=Math.ceil(Math.sqrt(models.length));
+   return models.map((type,i)=>({type,x:(i%width-(width-1)/2)*13,
+     y:(Math.floor(i/width)-(Math.ceil(models.length/width)-1)/2)*14}));
+ }
  const ranks=[models.filter(t=>t==='Guard'),models.filter(t=>t==='Archer'||t==='Mage')];
  const horses=models.filter(t=>t==='Cavalry');
  const rows=[];
@@ -662,7 +670,7 @@ function drawCommander(ctx,x,y,k,a,selected){
    artPoly(ctx,[[0,-15],[12,-9],[10,8],[0,14],[-10,8],[-12,-9]],color,selected?'#fff0a3':'#b7aa8b',1.5);
    ctx.fillStyle='#f9e8bb';ctx.font='bold 11px system-ui';ctx.fillText(String(total),0,0);ctx.restore();return;
  }
- const positions=campaignRanks(models);
+ const positions=campaignRanks(models,a.formation);
  const extentX=Math.max(8,...positions.map(p=>Math.abs(p.x)))+9;
  const extentY=Math.max(8,...positions.map(p=>Math.abs(p.y)))+9;
  artShadow(ctx,0,3,extentX+4,extentY+4);
@@ -711,7 +719,7 @@ function syncForceDock(){
     const at=forcePosition(a);
     const battle=s.conquest?.assaults?.find(b=>b.id===at)||
       s.conquest?.marches?.find(m=>m.def===0&&m.id===at);
-    const timer=battle&&hp&&a.goal==null?'Battle '+journeyLabel((battle.end??battle.eta)-s.tick):status;
+    const timer=battle&&hp&&a.goal==null?(fortifiedSite(s,at)?'Siege ':'R'+((battle.round||0)+1)+' ')+journeyLabel((battle.end??battle.eta)-s.tick):status;
     row.lastChild.textContent=timer+' · '+hp+' HP';
     const bar=row.children[1];bar.max=max||1;bar.value=hp;
     bar.setAttribute('aria-label',hp+' of '+max+' HP');
