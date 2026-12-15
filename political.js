@@ -22,7 +22,9 @@ function politicalSites(){
   const sites=new Set(player);
   for(const key of Object.keys(s.generation?.homes||{}))sites.add(Number(key));
   return [...sites].map(id=>{
-    const own=player.has(id),land=territory(camps.has(id)?capital:id);
+    const origin=s.generation?.homes?.[id];
+    const own=player.has(id)&&origin==null;
+    const land=origin!=null?{name:s.factions[origin].name,color:factionColor(origin)}:territory(camps.has(id)?capital:id);
     if(camps.has(id))return {id,own,kind:'Camp',flag:0,staffed:campStaffed(id),...land};
     const kind=id===capital?'Capital':!own?'Seat':f.towns.some(t=>t.id===id)?'Town':'Hub';
     return {id,own,kind,flag:own?0:s.generation.homes[id]+1,...land};
