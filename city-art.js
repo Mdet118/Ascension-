@@ -182,9 +182,11 @@ function deriveLocalRoads(tiles,width,hall){
   const name=tiles[i].building;
   if(i===hall||!name||['Road','Wall','Watchtower'].includes(name)||battlefieldEdge(i,tiles.length,width))continue;
   const weight=['Trade Post','Warehouse','Barracks','Stable','Forge','Gate'].includes(name)?3:1;
-  const candidates=adjacent(i).filter(j=>dist.has(j)).sort((a,b)=>dist.get(a)-dist.get(b)||a-b);
+  // A large parcel may have its entrance on any of its four cells.
+  const cells=tiles[i].districtPlot===2?districtPlotCells(i,width,tiles.length):[i];
+  const candidates=cells.flatMap(cell=>adjacent(cell).filter(j=>dist.has(j)).map(j=>({cell,j}))).sort((a,b)=>dist.get(a.j)-dist.get(b.j)||a.cell-b.cell||a.j-b.j);
   if(!candidates.length)continue;
-  let j=candidates[0];edge(i,j,weight);
+  const {cell,j:entry}=candidates[0];let j=entry;edge(cell,j,weight);
   while(prev.get(j)>=0){const k=prev.get(j);edge(j,k,weight);j=k}
  }
  return roads;
@@ -194,7 +196,7 @@ function localRoadWidth(n){return n>=6?20:n>=3?13:7}
 function localRoadArt(i){
  const links=localRoads.get(i);if(!links)return '';
  const t=s.tiles[i],building=t.building;
- if(building&&!['Gate','Road','Hall'].includes(building))return '';
+ if(building&&!['Gate','Road','Hall'].includes(building)&&t.districtPlot!==2)return '';
  let under='',top='';
  for(const [j,n] of links){
   const w=localRoadWidth(n),d='M32 32L'+(32+(j%cityWidth-i%cityWidth)*32)+' '+(32+(Math.floor(j/cityWidth)-Math.floor(i/cityWidth))*32);
@@ -232,7 +234,7 @@ function deriveDistrictVisuals(world){
 }
 function districtVisualKey(d){return d?d.type+':'+d.count+':'+d.quality+':'+(d.plot??'-')+':'+(d.total??'-'):''}
 // Deterministic, depth-sorted village parcels. All detail is original vector art.
-function districtArt(d,i){
+function districtArt(d,i,entrance=''){
  if(!d)return '';
  const {type,count,quality}=d,seed=Math.imul(i+1,2654435761)>>>0;
  const rnd=n=>((Math.imul(seed^(n+11),1597334677)>>>0)%1000)/1000;
@@ -271,6 +273,7 @@ function districtArt(d,i){
   const p=d.plot,ex=p%2===0?64:0,ey=p<2?64:0;
   out+=path('M'+ex+' 32Q32 30 32 32T32 '+ey,'none','#806a4860',5)+path('M'+ex+' 32Q32 30 32 32T32 '+ey,'none','#bca881',3);
  }
+ if(entrance)out+=entrance;
  if(!count)return out+'</g>';
  if(type==='Farm'){
   for(let n=0;n<count;n++){

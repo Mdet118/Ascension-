@@ -1377,7 +1377,8 @@ function peaks(i){
 }
 function art(t,i){
   const road=t===s.tiles[i]?localRoadArt(i):'';
-  let shape=(t===s.tiles[i]?districtArt(districtVisuals.get(i),i):'')||villageArt(t,i);
+  const district=t===s.tiles[i]?districtVisuals.get(i):null;
+  let shape=(district?districtArt(district,i,road):'')||villageArt(t,i);
   if(!shape){
     if(t.building){
       shape=sprite(t,i);
@@ -1390,7 +1391,7 @@ function art(t,i){
     else if(!road)return '';
   }
   if(t.building&&t.placement&&validPlacement(t.placement)){const p=t.placement;shape='<g style="pointer-events:visiblePainted" transform="translate('+64*p.x+' '+64*p.y+') translate(32 32) rotate('+p.angle+') scale(.76) translate(-32 -32)">'+shape+'</g>'}
-  return '<svg viewBox="0 0 64 64" aria-hidden="true">'+road+shape+'</svg>';
+  return '<svg viewBox="0 0 64 64" aria-hidden="true">'+(district?'':road)+shape+'</svg>';
 }
 function draw(){
   districtControls();
