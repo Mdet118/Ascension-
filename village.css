@@ -20,3 +20,6 @@
 #map .tile.built:has(.village){background:none}
 #map .tile:has(.village)>svg{overflow:visible}
 #map .tile.grass:not(.planned):not(.inspected):not(:has(.ghost)){border-color:transparent}
+
+#map .tile.built:has(.reborn-model){background:none}
+#map .tile:has(.reborn-model)>svg{overflow:visible;filter:none}
