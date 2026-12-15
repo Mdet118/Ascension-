@@ -30,16 +30,24 @@ function premadeTestingCity(world){
     }
   }
   put(6,6,'Hall',3);
-  const slots=(lo,hi)=>Array.from({length:hi-lo+1},(_,i)=>i+lo).flatMap(y=>Array.from({length:8},(_,i)=>i+2).map(x=>[x,y])).filter(([x,y])=>x!==6&&![6,12,18].includes(y)&&!world.tiles[y*w+x].building);
-  function district(cells,plan){
-    for(const [b,n,l] of plan)for(let j=0;j<n;j++){
-      const cell=cells.shift();if(!cell)throw Error('Testing district full');
-      put(...cell,b,l);
+  // Demonstrate actual four-cell zones instead of dense individual buildings.
+  function zone(x,y,type,level){
+    const i=y*w+x,cells=districtPlotCells(i,w,world.tiles.length);
+    if(cells.length!==4||cells.some(j=>world.tiles[j].building||world.tiles[j].districtOwner!=null||battlefieldEdge(j,world.tiles.length,w)))throw Error('Testing zone overlap');
+    put(x,y,type,level);reserveDistrictPlot(world.tiles,i,w);
+  }
+  for(const y of [2,4,8,10])for(const x of [2,7])zone(x,y,'House',3);
+  for(const x of [2,7])zone(x,13,'Barracks',3);
+  for(const y of [16,18,20])for(const x of [2,7])zone(x,y,'Farm',3);
+  // Leave the central lane and several cross streets open.
+  const slots=(lo,hi)=>Array.from({length:hi-lo+1},(_,i)=>i+lo).flatMap(y=>[5,y%2===0?4:9].map(x=>[x,y])).filter(([x,y])=>![6,7,12,15].includes(y)&&!world.tiles[y*w+x].building&&world.tiles[y*w+x].districtOwner==null);
+  function addServices(cells,plan){
+    for(const [type,n,level] of plan)for(let j=0;j<n;j++){
+      const cell=cells.shift();if(!cell)throw Error('Testing district full');put(...cell,type,level);
     }
   }
-  district(slots(2,5),[['House',16,2],['Well',2,1],['Garden',2,1],['Inn',2,1],['Clinic',2,1]]);
-  district(slots(7,11),[['Barracks',3,3],['Stable',2,2],['Forge',2,2],['Academy',2,2],['Mage Tower',1,2],['Temple',1,2],['Scout Post',2,1],['Trade Post',3,2],['Warehouse',3,2],['Clinic',2,1],['Well',2,1],['Garden',2,1],['Inn',2,1]]);
-  district(slots(13,21),[['Farm',20,2],['Lumbermill',5,2],['Quarry',5,2],['Mine',4,2],['Garden',2,1]]);
+  addServices(slots(2,11),[['Well',2,1],['Garden',2,1],['Inn',2,2],['Clinic',2,1]]);
+  addServices(slots(8,21),[['Stable',1,2],['Forge',1,2],['Academy',1,2],['Mage Tower',1,2],['Temple',1,2],['Scout Post',1,1],['Trade Post',2,2],['Warehouse',2,2],['Lumbermill',2,2],['Quarry',2,2],['Mine',2,2]]);
   world.pop=112;world.r={wood:1200,stone:1200,food:1500,gold:1000};
   const units={Guard:10,Archer:8,Cavalry:4,Mage:2},at=(world.generation.size+1)*world.generation.size/2;
   world.realm={army:24,units,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:world.kingdom.difficulty==='Hard',mana:100,ward:0,last:'Testing city ready.'};
