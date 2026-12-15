@@ -23,17 +23,19 @@ army.armyAt=first;s.frontier.armies.push({...army,units:{Guard:6}});
 conquestTick();s.tick+=17;conquestTick();assert.equal(s.conquest.land[first],1);
 s.tick++;conquestTick();assert.equal(s.conquest.land[first],0);
 assert.equal(army.victories,1);
+assert.equal(s.frontier.towns[0].id,first);
+assert.equal(s.factions[0].land,0);
 const check=x=>assert(x);
 validateConquest(JSON.parse(JSON.stringify(s)),check);
 s.conquest.winner=2;assert.throws(()=>validateConquest(s,check));
 for(const count of [10,25,50,100]){
 setup(count);speed=1;
-for(let i=6;i<=60000&&s.conquest.winner<0;i+=6){
+for(let i=6;i<=120000&&s.conquest.winner<0;i+=6){
  s.tick=i;conquestTick();
  if(i%24===0)for(const a of s.factions){
- a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}}
+ fundRivalArmy(a)}
 }
-console.log('AI simulation',s.tick,s.conquest.winner);
+console.log('AI simulation',s.tick,s.conquest.winner,s.factions.slice(0,5).map(a=>a.land));
 assert(s.conquest.winner>0);assert.equal(speed,0);
 validateConquest(JSON.parse(JSON.stringify(s)),check);
 }
@@ -79,6 +81,17 @@ for(const relief of [false,true]){
  if(relief)s.frontier.armies=[{...army,armyAt:id,units:{Guard:10}}];
  s.tick=19;conquestTick();assert.equal(s.conquest.land[id],relief?0:1);
 }
+setup();
+const recruit={wealth:0,land:1,power:16};
+fundRivalArmy(recruit);assert.equal(recruit.power,16);
+recruit.wealth=10;fundRivalArmy(recruit);assert.equal(recruit.power,18);assert.equal(recruit.wealth,8);
+const classes=['Guard'],troops=()=>s.realm.units;
+s.realm={army:6,units:{Guard:6}};
+s.frontier.armies=[{units:{Guard:6},armyAt:capitalIndex(),level:1}];
+fieldLosses(s.frontier.armies,2);
+s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+assert.equal(s.realm.army,4);assert.equal(s.realm.units.Guard,4);
+assert.equal(forceSize(s.frontier.armies[0]),4);
 console.log('passed');
 `,env);
 const html=fs.readFileSync('index.html','utf8');
