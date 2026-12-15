@@ -1687,6 +1687,11 @@ function raidFormation(units){
   for(const row of rows){const active=row.slice();for(let j=0;j<2&&row.length<3;j++)for(const type of active)if(row.length<3&&row.filter(k=>k===type).length<Math.ceil(Math.sqrt(units[type])))row.push(type)}
   return rows.flatMap((row,y)=>row.map((type,x)=>({type,dx:(x-(row.length-1)/2)*13,dy:y*13-13})));
 }
+function releaseBattleAnimations(layer){
+  // While paused, animations with zero playback rate never finish. Cancel
+  // them before detaching their SVG targets, including when the raid ends.
+  if(layer.firstChild)for(const motion of layer.getAnimations({subtree:true}))motion.cancel();
+}
 function battleRender(){
   const el=$('battleoverlay'),q=realm(),b=q.battle,m=$('map'),bar=$('raidView');
   const orders=$('raidOrder'),order=q.order||'Intercept';
@@ -1695,6 +1700,7 @@ function battleRender(){
   if(orders.value!==order)orders.value=order;
   orders.hidden=!b||b.at<0||!!b.done||!q.army;
   if(!b||b.at<0){
+    releaseBattleAnimations(el);
     if(el.firstChild)el.replaceChildren();
     el.frame=null;bar.hidden=true;return;
   }
@@ -1703,6 +1709,7 @@ function battleRender(){
   const tower=s.tiles.findIndex((t,i)=>t.building==='Watchtower'&&!t.remaining&&raidDistance(i,b.at)<=3&&raidSight(i,b.at));
   const signature=active.map(k=>k+u[k]).join(',')+'/'+tower+'/'+order+'/'+q.destination+'/'+q.army;
   if(el.frame===b&&el.round===b.round&&el.force===signature)return;
+  releaseBattleAnimations(el);
   el.frame=b;el.round=b.round;el.force=signature;
   bar.hidden=false;
   $('raidReport').textContent=({Fallen:'Raid defeated',Retreat:'Raiders retreat',Breach:'Hall breached'})[b.done]||
