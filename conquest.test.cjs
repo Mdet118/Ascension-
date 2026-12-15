@@ -65,7 +65,8 @@ for(const mode of ['intercept','reinforce','undefended']){
  s.conquest.land[from]=1;s.conquest.land[id]=0;
  s.conquest.marches=[{from,id,key:1,eta:5,duration:12}];
  if(mode!=='undefended')s.frontier.armies=[{...army,armyAt:mode==='intercept'?from:id,units:{Guard:10}}];
- conquestTick();assert.equal(s.conquest.land[id],mode==='undefended'?1:0);
+ conquestTick();assert.equal(s.conquest.land[id],0);
+ s.tick=17;conquestTick();assert.equal(s.conquest.land[id],mode==='undefended'?1:0);
  assert.equal(s.conquest.marches.length,0);
 }
 setup();s.frontier.armies=[{...army,armyAt:first}];conquestTick();
@@ -80,6 +81,29 @@ for(const relief of [false,true]){
  s.tick=18;conquestTick();assert.equal(s.conquest.land[id],0);
  if(relief)s.frontier.armies=[{...army,armyAt:id,units:{Guard:10}}];
  s.tick=19;conquestTick();assert.equal(s.conquest.land[id],relief?0:1);
+}
+setup();
+const field=capitalIndex()+1;
+s.conquest.land[field]=1;
+s.frontier.armies=[{...army,armyAt:field,units:{Guard:1}}];
+conquestTick();assert.equal(s.conquest.assaults[0].end,13);
+s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+s.tick=12;conquestTick();assert.equal(s.conquest.land[field],1);
+s.frontier.armies.push({...army,armyAt:field,units:{Guard:8}});
+s.tick=13;conquestTick();assert.equal(s.conquest.land[field],0);
+assert.equal(s.conquest.assaults.length,0);
+setup();
+for(const reinforce of [false,true]){
+ setup();s.tick=2;
+ const from=field+1;
+ s.conquest.land[from]=1;s.conquest.land[field]=0;
+ s.conquest.marches=[{key:1,from,id:field,eta:2,duration:12}];
+ conquestTick();
+ assert.equal(s.conquest.marches[0].eta,14);
+ s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+ s.tick=13;conquestTick();assert.equal(s.conquest.land[field],0);
+ if(reinforce)s.frontier.armies=[{...army,armyAt:field,units:{Guard:8}}];
+ s.tick=14;conquestTick();assert.equal(s.conquest.land[field],reinforce?0:1);
 }
 setup();
 const recruit={wealth:0,land:1,power:16};
