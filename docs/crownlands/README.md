@@ -10,8 +10,12 @@ The overview projects the original 48 × 48 Crownlands onto curved terrain. The 
 
 ## Review captures
 
-Chromium 156 on Linux, touch emulation at 390 × 844, paused on Day 1. These are gameplay captures from d09f3a7. Physical iPhone and Safari checks remain outstanding.
+Chromium 156 on Linux, touch emulation at 390 × 844, paused on Day 1. These are gameplay captures from edf4472. Physical iPhone and Safari checks remain outstanding.
 
 [10 kingdoms](10.png) · [100 kingdoms](100.png)
 
 Run `node tests/provinces.cjs` for influence and projection tests and `python -u tests/political.py` for browser checks.
+
+## Heraldry
+
+[View all 101 original flag designs](flags.png). The royal crown uses the player color. Each rival has one of ten field divisions and one of ten charges, assigned using its persistent faction index. Map banners, settlement flags and the diplomacy list share the same cached artwork. The designs require no external assets and add no fields to saves. The contact sheet includes the extra rival supported in legacy campaigns.
