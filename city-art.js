@@ -59,6 +59,15 @@ function rebornArchitecture(b,level,i){
  if(level>1)out+=path('M'+x+' '+(base-3)+'h'+w,'none','#b99a65',level===3?2.5:1.3);
  return out+'</g>';
 }
+// Cache only known static building/tier combinations; no world or camera data.
+const rebornModelCache=new Map();
+function cachedRebornModel(b,level){
+ const key=b+':'+level;
+ if(rebornModelCache.has(key))return rebornModelCache.get(key);
+ const model=rebornArchitecture(b,level,0);
+ if(model&&rebornModelCache.size<48)rebornModelCache.set(key,model);
+ return model;
+}
 function villageArt(t,i){
   if(t.remaining)return '';
   const variant=(Math.imul(i+11,2654435761)>>>12);
@@ -67,7 +76,7 @@ function villageArt(t,i){
   if(b){
     if(b==='House')asset='home'+(variant%3);
     else asset=villageModels[b];
-    if(!asset)return rebornArchitecture(b,tier(t),i);
+    if(!asset)return cachedRebornModel(b,tier(t));
     size=b==='Hall'?88:b==='House'?65:74;
   }else if(t.terrain==='forest'){
     asset='grove'+(variant%5);size=79;
