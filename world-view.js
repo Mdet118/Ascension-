@@ -450,6 +450,21 @@ function paintWorld(){
     ctx.fillStyle='#f1dfb6';ctx.font='bold 9px system-ui';ctx.fillText(String(a.land),0,20);ctx.restore();
   }
   for(const army of fieldArmies()){
+    if(army.goal==null||!forceSize(army))continue;
+    const path=marchPath(army.goal,army);
+    if(!path?.length)continue;
+    const pos=armyTravelPosition(army);
+    ctx.save();
+    ctx.globalAlpha=army===commandedArmy()?1:.72;
+    ctx.beginPath();ctx.moveTo(left+pos.x*k,top+pos.y*k);
+    for(const id of path)ctx.lineTo(centerX(id),centerY(id));
+    ctx.lineWidth=4;ctx.strokeStyle='#272119';ctx.stroke();
+    ctx.setLineDash([6,4]);ctx.lineWidth=2;ctx.strokeStyle='#ffdf83';ctx.stroke();
+    ctx.setLineDash([]);ctx.beginPath();
+    ctx.arc(centerX(army.goal),centerY(army.goal),6,0,Math.PI*2);
+    ctx.fillStyle='#242321';ctx.fill();ctx.stroke();ctx.restore();
+  }
+  for(const army of fieldArmies()){
     if(!armyVisible(army))continue;
     const pos=armyTravelPosition(army),offset=(army.id-2)*k*.32;
     drawCommander(ctx,left+pos.x*k+offset,top+pos.y*k-k*.28,k,army,army===commandedArmy());
@@ -691,9 +706,13 @@ function syncForceDock(){
     if(!a){row.style.display='none';continue}
     row.style.display='';
     const hp=armyHP(a),max=deployed(a)?Math.max(hp,a.departureHP||0):hp;
-    const status=!hp?'Empty':a.goal!=null?'→ '+a.goal:deployed(a)?'At '+forcePosition(a):active===a?'Ready':'Activate';
+    const status=!hp?'Empty':a.goal!=null?(a.pursuit?'Chase ':'→ ')+journeyLabel(marchETA(a.goal,a)):deployed(a)?'At '+forcePosition(a):active===a?'Ready':'Activate';
     row.firstChild.textContent=armyNames[a.id-1]+' · '+forceSize(a);
-    row.lastChild.textContent=status+' · '+hp+' HP';
+    const at=forcePosition(a);
+    const battle=s.conquest?.assaults?.find(b=>b.id===at)||
+      s.conquest?.marches?.find(m=>m.def===0&&m.id===at);
+    const timer=battle&&hp&&a.goal==null?'Battle '+journeyLabel((battle.end??battle.eta)-s.tick):status;
+    row.lastChild.textContent=timer+' · '+hp+' HP';
     const bar=row.children[1];bar.max=max||1;bar.value=hp;
     bar.setAttribute('aria-label',hp+' of '+max+' HP');
     row.setAttribute('aria-pressed',String(active===a));

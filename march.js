@@ -154,7 +154,7 @@ function marchHours(force){
   const u=armyComposition(force);
   return u.Cavalry>0&&!u.Guard&&!u.Archer&&!u.Mage?travelHours.cavalry:travelHours.infantry
 }
-function clearMarch(force){if(force){delete force.goal;delete force.travel;delete force.patrolFrom}}
+function clearMarch(force){if(force){delete force.goal;delete force.travel;delete force.patrolFrom;delete force.pursuit}}
 function marchETA(goal,force=selectedArmy()){
   const path=marchPath(goal,force);if(!path)return null;
   return Math.max(0,path.length*marchHours(force)-(force?.goal===goal?(force.travel||0):0))
@@ -238,6 +238,7 @@ function orderMarch(id,force=selectedArmy(),patrol=false){
   if(path.length&&!deployed(force))force.departureHP=armyHP(force);
   chartMarch(path);
   delete force.patrolFrom;
+  delete force.pursuit;
   if(patrol&&path.length)force.patrolFrom=forcePosition(force);
   if(id===forcePosition(force))clearMarch(force);
   else if(force.goal!==id){
@@ -307,6 +308,42 @@ function buildWarCamp(id){
   if(campBlock(id)||!spend(warCampCost))return false;
   (s.frontier.camps??=[]).push(id);note('Raids','War camp established in region '+id+' · stationed army defense +10%.');stats();return true;
 }
+// Track only flags visible under the same rules as drawRivalMarches.
+function rivalTrack(key,visible){
+  const ai=s.factions?.[key-1];
+  if(!ai?.power||!s.conquest)return null;
+  const m=s.conquest.marches?.find(move=>move.key===key);
+  const from=m?.from??ai.fieldAt,to=m?.id??from;
+  if(from==null||!visible.has(from)||!visible.has(to))return null;
+  return {from,to};
+}
+function pursuitGoal(a,track){
+  // Meet an oncoming column on its road rather than ordering a zero-length march.
+  return track.to===forcePosition(a)?track.from:track.to;
+}
+function pursueRival(a,key){
+  const track=rivalTrack(key,fogEnabled?currentSight():mapSight());
+  if(!track||!a)return false;
+  const goal=pursuitGoal(a,track);
+  if(goal===forcePosition(a)||!orderMarch(goal,a))return false;
+  a.pursuit=key;
+  return true;
+}
+function interceptMarch(a,next){
+  const war=s.conquest,at=forcePosition(a);
+  if(!war||war.land[at]!==0)return false;
+  const m=war.marches?.find(r=>r.def===undefined&&r.from===next&&r.id===at&&
+    war.land[next]===r.key&&s.factions[r.key-1].power>=2);
+  if(!m)return false;
+  // Opposite directions on one edge. Compare combined progress without rounding.
+  if(a.travel*m.duration<(m.eta-s.tick)*marchHours(a))return false;
+  // Conquest resolves arrivals immediately after movement. Anchor contact on
+  // friendly ground so the normal defense and reinforcement rules apply.
+  m.eta=s.tick;
+  clearMarch(a);
+  say(armyNames[a.id-1]+' intercepted '+conquestName(m.key)+' at '+at);
+  return true;
+}
 function advanceArmy(){
   const f=s.frontier;
   if(!f)return;
@@ -315,9 +352,24 @@ function advanceArmy(){
     if(recall||!forceSize(army)){clearMarch(army);delete army.blockade;army.armyAt=capitalIndex();continue}
     if(army.goal==null){delete army.travel;continue}
     delete army.blockade;
+    if(army.pursuit!=null){
+      const track=rivalTrack(army.pursuit,fogEnabled?currentSight():mapSight());
+      if(!track){
+        clearMarch(army);say(armyNames[army.id-1]+' lost sight of the target. Holding position.');continue;
+      }
+      const target=pursuitGoal(army,track);
+      if(target!==army.goal){
+        const path=marchPath(target,army);
+        if(!path?.length){clearMarch(army);continue}
+        if(marchPath(army.goal,army)?.[0]!==path[0])delete army.travel;
+        chartMarch(path);
+        army.goal=target;
+      }
+    }
     const path=marchPath(army.goal,army);
     if(!path?.length){clearMarch(army);continue}
     army.travel=(army.travel||0)+1;
+    if(interceptMarch(army,path[0]))continue;
     if(army.travel<marchHours(army))continue;
     delete army.travel;army.armyAt=path[0];
     if(path.length===1){
@@ -410,7 +462,7 @@ function worldOrders(id){
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
   if(visible&&vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
   if(army){const u=armyComposition(army);info.push(armyNames[army.id-1]+' · Lv '+army.level+' · '+forceSize(army)+'/'+commanderCapacity(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
-  if(army?.goal!=null)info.push((army.patrolFrom!=null?'Patrolling · ':'Marching · ')+journeyLabel(marchETA(army.goal,army))+' remaining');
+  if(army?.goal!=null)info.push((army.pursuit!=null?'Pursuing · ':army.patrolFrom!=null?'Patrolling · ':'Marching · ')+journeyLabel(marchETA(army.goal,army))+' remaining');
   else if(army&&hasWarCamp(forcePosition(army)))info.push('Camp defense '+forceDefense(army).toFixed(1)+' (+10%)');
   return info.length?' · '+info.join(' · '):'';
 }
@@ -440,6 +492,7 @@ function validateMarch(v,check,region){
   }
   for(const a of f.armies||[f,f.second])if(a){
     for(const id of [a.goal,a.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&worldPassable(id,g));
+    if(a.pursuit!==undefined)check(Number.isInteger(a.pursuit)&&a.pursuit>0&&a.pursuit<=v.factions.length&&a.goal!=null&&a.patrolFrom==null);
     if(a.patrolFrom!==undefined)check(f.armies!==undefined&&a.goal!=null&&a.patrolFrom!==a.goal&&
       region(a.patrolFrom)&&f.known.includes(a.patrolFrom)&&worldPassable(a.patrolFrom,g)&&forceSize(a)>0);
     if(a.travel!==undefined)check(a.goal!=null&&Number.isInteger(a.travel)&&a.travel>=0&&a.travel<6);
