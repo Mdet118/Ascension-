@@ -5,6 +5,15 @@
 const villageModels={
   Hall:'hall',Farm:'farm',Lumbermill:'mill',Warehouse:'store',Barracks:'barracks'
 };
+// Decorative plots are deterministic and do not alter placement or saves.
+function villagePlot(b,i){
+ if(!['House','Hall','Farm','Lumbermill','Warehouse','Barracks'].includes(b))return '';
+ const shift=(Math.imul(i+17,1597334677)>>>0)%7-3;
+ let out='<g pointer-events="none" transform="translate('+shift+' 0)"><path d="M5 43Q12 34 27 36L55 40Q63 48 57 59L13 62Q3 56 5 43Z" fill="#8e7852" opacity=".55"/>';
+ if(b==='House'||b==='Hall')out+='<path d="M31 47Q28 54 34 64" fill="none" stroke="#b6a17b" stroke-width="5"/><path d="M5 46v12l17 2M5 50l17 2" stroke="#65523a" stroke-width="1.1" fill="none"/>';
+ else for(let j=0;j<5;j++)out+='<path d="M'+(8+j*10)+' 46l-2 14" stroke="#6f5939" stroke-width="2" opacity=".7"/>';
+ return out+'</g>';
+}
 function villageArt(t,i){
   if(t.remaining)return '';
   const variant=(Math.imul(i+11,2654435761)>>>12);
@@ -27,7 +36,7 @@ function villageArt(t,i){
   const stars=level===1?'':'<path d="M48 41h12v16l-6 4-6-4Z" stroke="#e3bf6d" fill="#482524"/>'+
     '<path d="M50 50l4-3 4 3m-8 5 4-3 4 3'+(level===3?'M50 45l4-3 4 3':'')+'" stroke="#ffda88" stroke-width="1.7" fill="none"/>';
   const banner=b==='Hall'?'<path d="M31 23h6v10l-3 3-3-3Z" style="fill:var(--banner,#efbd54)" stroke="#432d14"/>':'';
-  return '<image class="village" x="'+(32-size/2)+'" y="'+y+'" width="'+size+'" height="'+size+
+  return villagePlot(b,i)+'<image class="village" x="'+(32-size/2)+'" y="'+y+'" width="'+size+'" height="'+size+
       '" href="./village/'+asset+'.webp"/>'+banner+stars;
 }
 
