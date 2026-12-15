@@ -8,9 +8,9 @@ function canMarch(from,to){
 }
 
 function canSurround(q,b){
-  if(q.order!=='Surround'||q.army<2||b.at<0)return false;
+  if(q.order!=='Surround'||Object.values(localRaidTroops()).reduce((a,n)=>a+n,0)<2||b.at<0)return false;
   const adjacent=neighbors(b.at);
-  return (b.home===b.at||adjacent.includes(b.home))&&
+  return raidContact(b)&&
     adjacent.filter(i=>s.tiles[i].terrain!=='water'&&!walls.includes(s.tiles[i].building)).length>=2;
 }
 
