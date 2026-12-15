@@ -39,15 +39,8 @@ function premadeTestingCity(world){
   for(const y of [2,4,8,10])for(const x of [2,7])zone(x,y,'House',3);
   for(const x of [2,7])zone(x,13,'Barracks',3);
   for(const y of [16,18,20])for(const x of [2,7])zone(x,y,'Farm',3);
-  // Leave the central lane and several cross streets open.
-  const slots=(lo,hi)=>Array.from({length:hi-lo+1},(_,i)=>i+lo).flatMap(y=>[5,y%2===0?4:9].map(x=>[x,y])).filter(([x,y])=>![6,7,12,15].includes(y)&&!world.tiles[y*w+x].building&&world.tiles[y*w+x].districtOwner==null);
-  function addServices(cells,plan){
-    for(const [type,n,level] of plan)for(let j=0;j<n;j++){
-      const cell=cells.shift();if(!cell)throw Error('Testing district full');put(...cell,type,level);
-    }
-  }
-  addServices(slots(2,11),[['Well',2,1],['Garden',2,1],['Inn',2,2],['Clinic',2,1]]);
-  addServices(slots(8,21),[['Stable',1,2],['Forge',1,2],['Academy',1,2],['Mage Tower',1,2],['Temple',1,2],['Scout Post',1,1],['Trade Post',2,2],['Warehouse',2,2],['Lumbermill',2,2],['Quarry',2,2],['Mine',2,2]]);
+  // Handcrafted service locations preserve connected access to every district.
+  for(const [x,y,type,level] of [[4,2,"Well",1],[5,2,"Well",1],[5,3,"Garden",1],[9,3,"Garden",1],[5,4,"Inn",2],[5,5,"Inn",2],[5,8,"Clinic",1],[9,8,"Clinic",1],[4,8,"Forge",2],[5,9,"Stable",2],[4,9,"Academy",2],[9,9,"Mage Tower",2],[5,10,"Scout Post",1],[5,11,"Temple",2],[5,13,"Trade Post",2],[9,13,"Trade Post",2],[4,13,"Warehouse",2],[9,14,"Warehouse",2],[4,14,"Lumbermill",2],[5,14,"Lumbermill",2],[4,16,"Quarry",2],[5,16,"Quarry",2],[5,17,"Mine",2],[9,17,"Mine",2]])put(x,y,type,level);
   world.pop=112;world.r={wood:1200,stone:1200,food:1500,gold:1000};
   const units={Guard:10,Archer:8,Cavalry:4,Mage:2},at=(world.generation.size+1)*world.generation.size/2;
   world.realm={army:24,units,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:world.kingdom.difficulty==='Hard',mana:100,ward:0,last:'Testing city ready.'};
