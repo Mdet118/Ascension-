@@ -22,7 +22,7 @@ function politicalSites(){
   return [...sites].map(id=>{
     const own=player.has(id),land=territory(id);
     const kind=id===capital?'Capital':!own?'Seat':f.towns.some(t=>t.id===id)?'Town':'Hub';
-    return {id,own,kind,...land};
+    return {id,own,kind,flag:own?0:s.generation.homes[id]+1,...land};
   });
 }
 
@@ -41,7 +41,12 @@ function refreshPolitical(){
   const map=provinceMap(sites);
   const caption=map?map.sizes[map.owners[sites.indexOf(site)]]+' regions · Stripes contested':count+' mapped '+(count===1?'realm':'realms')+' · Colors show control';
   if($('chartKey').textContent!==caption)$('chartKey').textContent=caption;
-  $('chartSeal').style.backgroundColor=site.color;
+  const seal=$('chartSeal'),flag=realmFlag(site.flag,site.color);
+  if(seal.banner!==flag){
+    seal.getContext('2d').drawImage(flag,0,0);
+    seal.banner=flag;
+    seal.setAttribute('aria-label',site.name+' flag');
+  }
 }
 
 function setupPolitical(bar,canvas,cameraAt){
@@ -64,7 +69,7 @@ function setupPolitical(bar,canvas,cameraAt){
   const all=button(bar,'Fit World',fit);
   all.id='fitWorld';all.className='worldControl';
   $('worldLayer').insertAdjacentHTML('beforeend',
-    '<div id="chartLegend" hidden><div><label><span id="chartSeal"></span>'+
+    '<div id="chartLegend" hidden><div><label><canvas id="chartSeal" width="96" height="64" role="img"></canvas>'+
     '<select id="realmIndex" aria-label="Mapped kingdoms and holdings"></select></label>'+
     '<small id="chartKey"></small></div><button id="chartVisit">Locate</button></div>');
   $('realmIndex').onchange=e=>{
@@ -163,23 +168,16 @@ function paintPolitical(ctx,w,h){
   }
   const marks=chart.marks.sort((a,b)=>Number(b.id===chart.selected)-Number(a.id===chart.selected));
   const r=Math.max(5,Math.min(11,k*.68));
+  ctx.imageSmoothingQuality='high';
   ctx.font='bold 12px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const {id,x,y,name,color,own,kind} of marks){
+  for(const {id,x,y,name,color,flag,kind} of marks){
     const selected=id===chart.selected;
+    const widthFlag=sites.length<=12?Math.max(22,r*3):r*(sites.length<=25?3:2.25);
     if(selected){
-      ctx.strokeStyle='#fff3b6';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r+4,0,2*Math.PI);ctx.stroke();
+      ctx.strokeStyle='#fff3b6';ctx.lineWidth=2;
+      ctx.strokeRect(x-widthFlag/2-1,y-widthFlag/3-1,widthFlag+2,widthFlag*2/3+2);
     }
-    artPoly(ctx,[[x-r,y-r],[x+r,y-r],[x+r*.8,y+r*.4],[x,y+r],[x-r*.8,y+r*.4]],color,'#1b2422',1.6);
-    ctx.fillStyle=own?'#fff6ce':'#2b2522';
-    if(own){
-      artPoly(ctx,[[-.6,-.42],[-.23,-.1],[0,-.57],[.23,-.1],[.6,-.42],[.4,.32],[-.4,.32]]
-        .map(([a,b])=>[x+r*a,y+r*b]),ctx.fillStyle);
-    }else if(id%2){
-      artPoly(ctx,[[x,y-r*.65],[x+r*.46,y],[x,y+r*.55],[x-r*.46,y]],ctx.fillStyle);
-    }else{
-      ctx.fillRect(x-r*.47,y-r*.37,r*.94,r*.24);
-      ctx.fillRect(x-r*.13,y-r*.58,r*.26,r*1.1);
-    }
+    ctx.drawImage(realmFlag(flag,color),x-widthFlag/2,y-widthFlag/3,widthFlag,widthFlag*2/3);
     if(!selected&&k<12&&sites.length>25)continue;
     const text=kind==='Town'||kind==='Hub'?kind+' '+id:name;
     const width=Math.min(124,ctx.measureText(text).width)+10,ty=y+r+13;

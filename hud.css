@@ -202,7 +202,8 @@
 #chartLegend select{min-width:0;width:100%;font:15px Georgia,serif;background:#222b29;color:#ffedb5;padding:3px;min-height:44px}
 #chartLegend button{margin:0;min-height:44px}
 #chartKey{font-size:11px;color:#d6d3c0}
-#chartSeal{flex:0 0 14px;height:16px;clip-path:polygon(0 0,100% 0,90% 70%,50% 100%,10% 70%)}
+#chartSeal{display:block;flex:0 0 39px;width:39px;height:26px}
+
 .map-first.world-view #mapbar :is(#politicalToggle,#fitWorld){font-size:13px;padding:0 5px}
 #politicalToggle[aria-pressed=true]{outline:1px solid #ebcb75}
 @media(max-width:640px){.map-first.world-view #armyControls{top:57px}}

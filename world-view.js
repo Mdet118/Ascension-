@@ -302,7 +302,7 @@ function drawCampaignCastle(ctx,x,y,k,color,capital){
  ctx.fillStyle='#5f6a63';ctx.fillRect(-14,9,28,5);
  ctx.fillStyle='#3c453c';ctx.beginPath();ctx.arc(0,10,4,Math.PI,0);ctx.lineTo(4,15);ctx.lineTo(-4,15);ctx.closePath();ctx.fill();
  ctx.strokeStyle='#dec28d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(1,-24);ctx.lineTo(1,-37);ctx.stroke();
- artPoly(ctx,[[2,-37],[17,-34],[14,-26],[2,-28]],color,'#dfcda4',.8);
+ ctx.drawImage(realmFlag(0,color),2,-38,21,14);
  ctx.restore();
 }
 
@@ -396,6 +396,7 @@ function paintWorld(){
     ctx.strokeStyle=owner.color;ctx.lineWidth=2;ctx.stroke();
     const houses=Math.min(4,Math.max(1,Math.floor(Math.sqrt(a.land||1))));
     for(let j=0;j<houses;j++){const dx=(j%2)*9-9,dy=Math.floor(j/2)*9-7;ctx.fillStyle='#b4aa90';ctx.fillRect(dx,dy,8,7);ctx.fillStyle='#695745';ctx.beginPath();ctx.moveTo(dx-1,dy);ctx.lineTo(dx+4,dy-5);ctx.lineTo(dx+9,dy);ctx.fill()}
+    ctx.drawImage(realmFlag(ai+1,owner.color),-12,-27,24,16);
     ctx.fillStyle='#f1dfb6';ctx.font='bold 9px system-ui';ctx.fillText(String(a.land),0,20);ctx.restore();
   }
   for(const army of fieldArmies()){

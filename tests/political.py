@@ -77,6 +77,8 @@ def check(browser, width, height, total, legacy=False):
     (page.touchscreen.tap if touch else page.mouse.click)(box['x']+target['x'],box['y']+target['y'])
     assert ev("chart.selected")==target['id']
     assert ev("JSON.stringify(s)") == state
+    flag=ev("$('chartSeal').toDataURL()")
+    assert ev("realmFlag(chart.marks.find(o=>o.id===chart.selected).flag).toDataURL()")==flag
     tap('#chartVisit')
     assert ev("strategic.scale===54 && !$('chartLegend').getClientRects().length")
     assert ev('strategic.pending')==target['id']
@@ -99,6 +101,13 @@ def check(browser, width, height, total, legacy=False):
     assert ev("strategic.scale===54 && !speed")
     ev("writeSave('ascension-v01');readSave('ascension-v01')")
     assert ev('!strategic.open && !speed && s.tick===0 && world().length') == total-1
+    assert ev("realmFlag(s.generation.homes[chart.selected]+1).toDataURL()")==flag
+    if total==100:
+        assert ev("""()=>{
+            const flags=Array.from({length:101},(_,i)=>realmFlag(i,'#306b98').toDataURL());
+            return new Set(flags).size===101 && politicalSites().every(o=>
+                realmFlag(o.flag,o.color).toDataURL()===realmFlag(o.flag).toDataURL());
+        }""")
     if not legacy and total==10:
         assert ev("""()=>{
             const before=provinceMap(politicalSites()),id=capitalIndex()+1;
