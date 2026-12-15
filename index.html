@@ -992,7 +992,7 @@ function extras(){
     });
   }
   for(const [i,type] of classes.entries()){
-    military.children[i].querySelector('span').textContent=type+' × '+troops()[type]+' · '+({Guard:'Shield',Archer:'Volley',Cavalry:'Charge',Mage:'Arc lightning'})[type]+' ';
+    military.children[i].querySelector('span').textContent=type+' × '+troops()[type]+' · '+unitStats[type].hp+' HP · '+unitStats[type].damage+' DMG · '+unitStats[type].armor+'% armor · '+({Guard:'Shield',Archer:'Volley',Cavalry:'Charge',Mage:'Arc lightning'})[type]+' ';
   }
   military.lastChild.textContent='Orders · '+(realm().order||'Intercept');
   $('policy').value=s.policy||'';
@@ -1363,6 +1363,7 @@ function showBuilding(i,quick=false){
  addDisclosure(d,'Building details');
  const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
  if(role){const p=document.createElement('p');p.id='professionDetail';p.textContent=professionDetail(role);d.append(p)}
+ if(name==='Wall'||name==='Gate'){const p=document.createElement('p');p.textContent=name==='Wall'?'Immune to ordinary troops. Siege weapons required.':'Gate integrity: '+Math.ceil(gateHP(t))+' / '+gateMaxHP(t)+' HP · 25% armor';d.append(p)}
  if(name==='Warehouse'&&!t.remaining){const p=document.createElement('p');p.textContent='Adds '+tier(t)*250+' storage per material.';d.append(p)}
  if(['House','Inn'].includes(name)){const p=document.createElement('p');p.textContent='Housing capacity: '+beds(t);d.append(p)}
  }
@@ -1407,7 +1408,7 @@ if(selected==='Upgrade'){
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;delete t.wallPoint;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure or the map edge.');
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure or the map edge.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
 function step(){s.tick++;researchTick();realmTick();livingTick();let e=economy();for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
@@ -1419,8 +1420,8 @@ if(s.tick%12===0&&(TEST_UNLIMITED||s.r.food>20)&&s.pop<housing()){s.pop++;note('
 
 function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:s.kingdom?.difficulty==='Hard',last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
-function defense(){return Math.max(0,realm().army-(realm().expedition?1:0))*(4+Math.floor(realm().xp/50))*(1+.05*levels('Forge'))*techBoost('Reinforced Armor')+levels('Wall')+levels('Gate')+levels('Watchtower')*4+realm().ward}
-function realmStats(){let q=realm();$('realm').textContent='Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+' strength, round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
+function defense(){const u=localRaidTroops();return Math.round(classes.reduce((n,k)=>n+u[k]*unitStats[k].hp*raidArmor(k)/100,0)/10)+levels('Wall')+levels('Gate')+levels('Watchtower')*4+realm().ward}
+function realmStats(){let q=realm();$('realm').textContent='Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+(q.battle.statVersion===1?' HP':' strength')+', round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
 function spend(cost,report=say){
   if(TEST_UNLIMITED)return true;
   const missing=shortage(cost);
@@ -1442,7 +1443,30 @@ function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.
 </script>
 <script id="battle">
 'use strict';
-const raidUnitHP={Guard:100,Archer:70,Cavalry:130,Mage:80};
+// Base stats are shared by the roster and capital raid simulation.
+const unitStats=Object.freeze({
+  Guard:Object.freeze({hp:100,damage:18,armor:35,range:1}),
+  Archer:Object.freeze({hp:70,damage:14,armor:12,range:4}),
+  Cavalry:Object.freeze({hp:130,damage:24,armor:45,range:1}),
+  Mage:Object.freeze({hp:80,damage:26,armor:8,range:3}),
+  Raider:Object.freeze({hp:80,damage:16,armor:15,range:1})
+});
+const raidUnitHP=Object.fromEntries(classes.map(k=>[k,unitStats[k].hp]));
+function damageAfterArmor(raw,armor){return Math.max(0,raw)*(1-Math.max(0,Math.min(80,armor))/100)}
+function raidAttack(u,distance){
+  return classes.reduce((n,k)=>n+(distance<=unitStats[k].range?u[k]*unitStats[k].damage:0),0);
+}
+// Migrate pre-stat raid strength to HP without resetting progress.
+function normalizeRaidHP(b){
+  if(b.statVersion===1)return;
+  const before=Math.max(1,b.maxHp||b.hp,b.hp);
+  const max=Math.max(1,Math.ceil(before/4))*unitStats.Raider.hp;
+  b.hp=Math.max(0,Math.min(max,max*b.hp/before));b.maxHp=max;b.statVersion=1;
+  if(b.hit!=null)b.hit=Math.max(0,b.hit*max/before);
+}
+function raidArmor(type){
+  return Math.min(80,unitStats[type].armor+levels('Forge')*2+(techBoost('Reinforced Armor')-1)*100);
+}
 function localRaidTroops(){
   const u={...troops()};
   for(const a of fieldArmies())if(forcePosition(a)!==capitalIndex()||a.goal!=null)
@@ -1454,25 +1478,91 @@ function raidPassable(i,friendly){
   return !!t&&t.terrain!=='water'&&(!walls.includes(t.building)||(friendly&&t.building==='Gate'));
 }
 function raidDistance(a,b){return Math.abs(tileColumn(a)-tileColumn(b))+Math.abs(tileRow(a)-tileRow(b))}
+// A gate is the only fortification an ordinary raider can damage.
+function gateMaxHP(t){return 240*tier(t)}
+function gateHP(t){return Math.max(0,gateMaxHP(t)-(t.gateDamage||0))}
+function strikeGate(i,raw){
+  const t=s.tiles[i];if(t?.building!=='Gate'||t.remaining||raw<=0)return {damage:0,destroyed:false};
+  const damage=Math.min(gateHP(t),Math.max(0,damageAfterArmor(raw,25)));
+  t.gateDamage=(t.gateDamage||0)+damage;
+  if(gateHP(t)>0)return {damage,destroyed:false};
+  delete t.gateDamage;delete t.level;delete t.placement;delete t.wallPoint;delete t.remaining;delete t.workFraction;
+  t.building=null;t.terrain='grass';
+  note('Raids','Gate breached at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');
+  return {damage,destroyed:true};
+}
+// Trace center-to-center. At diagonal corners, a blocked side prevents
+// shooting through wall junctions; tower/defender origin is exempt.
+function raidSight(a,b){
+  if(!s.tiles[a]||!s.tiles[b])return false;
+  if(a===b)return raidPassable(b,true);
+  const x0=tileColumn(a),y0=tileRow(a),x1=tileColumn(b),y1=tileRow(b);
+  const dx=x1-x0,dy=y1-y0,sx=Math.sign(dx),sy=Math.sign(dy),nx=Math.abs(dx),ny=Math.abs(dy);
+  let x=x0,y=y0,ix=0,iy=0;
+  const clear=(x,y)=>raidPassable(y*cityWidth+x,false)&&x>=0&&x<cityWidth;
+  while(ix<nx||iy<ny){
+    const decision=(1+2*ix)*ny-(1+2*iy)*nx;
+    if(decision===0){if(!clear(x+sx,y)||!clear(x,y+sy))return false;x+=sx;y+=sy;ix++;iy++}
+    else if(decision<0){x+=sx;ix++}else{y+=sy;iy++}
+    if(!clear(x,y))return false;
+  }
+  return true;
+}
+function raidContact(b){return raidDistance(b.home,b.at)<=1&&raidPassable(b.home,false)&&raidSight(b.home,b.at)}
+function raiderPlan(b,local){
+  // Nearby defenders are a threat; otherwise find an open route first,
+  // then plan through gates without actually stepping through them.
+  if(local&&raidPassable(b.home,false)){
+    const intercept=route(b.at,b.home,false);
+    if(intercept.length>1&&intercept.length<=4)return intercept;
+    if(b.at===b.home)return [b.at];
+  }
+  const open=route(b.at,cityHall,false);
+  return open.length>1||b.at===cityHall?open:route(b.at,cityHall,false,true);
+}
+function defenderStep(b,u,q){
+  if(q.order==='Hold')return b.home;
+  const target=q.order==='Move'?q.destination:q.order==='Defend Hall'?cityHall:b.at;
+  if(!Number.isInteger(target)||target<0)return b.home;
+  const ordered=q.order==='Move'||q.order==='Defend Hall';
+  if(ordered&&target===b.home)return b.home;
+  const path=route(b.home,target,true);
+  if(!ordered){
+    const frontline=u.Guard+u.Cavalry;
+    const distance=raidDistance(b.home,b.at),range=u.Mage?unitStats.Mage.range:unitStats.Archer.range;
+    if(frontline&&distance<=1&&raidSight(b.home,b.at))return b.home;
+    if(!frontline&&u.Archer+u.Mage>0){
+      if(distance<=1){
+        const retreat=neighbors(b.home).filter(i=>raidPassable(i,true)&&raidDistance(i,b.at)>distance&&raidSight(i,b.at));
+        if(retreat.length)return retreat.sort((a,c)=>raidDistance(c,b.at)-raidDistance(a,b.at))[0];
+      }
+      if(distance<=range&&raidSight(b.home,b.at))return b.home;
+    }
+  }
+  return path[1]??b.home;
+}
 function raidWound(b,u,damage){
   b.wounds??={};b.losses??=0;
   const k=['Guard','Cavalry','Archer','Mage'].find(k=>u[k]>0);
-  if(!k||damage<=0)return;
-  b.wounds[k]=(b.wounds[k]||0)+Math.min(raidUnitHP[k]*.4,damage);
-  if(b.wounds[k]<raidUnitHP[k])return;
+  if(!k||damage<=0)return 0;
+  const received=Math.min(raidUnitHP[k]*.4,damageAfterArmor(damage,raidArmor(k)));
+  b.wounds[k]=(b.wounds[k]||0)+received;
+  if(b.wounds[k]<raidUnitHP[k])return received;
   const reserves=reserveUnits();
   if(!reserves[k]){
     const a=fieldArmies().find(a=>forcePosition(a)===capitalIndex()&&a.goal==null&&a.units[k]>0);
-    if(!a){b.wounds[k]=0;return}
+    if(!a){b.wounds[k]=0;return 0}
     a.units[k]--;
   }
   troops()[k]--;realm().army--;b.losses++;b.wounds[k]-=raidUnitHP[k];
   const serving=(s.people||[]).filter(p=>p.service===k);
   if(serving.length>troops()[k]){const p=serving[0];delete p.service;p.health=Math.min(p.health??100,30)}
   reconcileForces();
+  return received;
 }
-function route(start,end,friendly){
-  if(!raidPassable(start,friendly)||!raidPassable(end,friendly))return [start];
+function route(start,end,friendly,planGates=false){
+  const pass=i=>raidPassable(i,friendly)||planGates&&s.tiles[i]?.building==='Gate'&&!s.tiles[i].remaining;
+  if(!raidPassable(start,friendly)||!pass(end))return [start];
   const queue=[start],prev=new Map([[start,null]]);
   for(const i of queue){
     if(i===end){
@@ -1482,7 +1572,7 @@ function route(start,end,friendly){
     }
     for(const j of neighbors(i)){
       const t=s.tiles[j];
-      if(prev.has(j)||!raidPassable(j,friendly))continue;
+      if(prev.has(j)||!pass(j))continue;
       prev.set(j,i);queue.push(j);
     }
   }
@@ -1495,40 +1585,47 @@ function battleTick(){
     if(entry<0)return;
     const hp=5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2);
     q.battle={hp,maxHp:hp,at:entry,home:cityHall,round:0,wounds:{},losses:0};
+    normalizeRaidHP(q.battle);
     q.raids++;q.last='Raid approaching!';note('Raids','Raid '+q.raids+' approaching the capital.');return;
   }
   const b=q.battle;if(!b)return;
   if(b.done){q.battle=null;return}
   b.round++;b.at??=0;b.home??=cityHall;
-  b.maxHp=Math.max(1,b.maxHp||b.hp,b.hp);b.wounds??={};b.losses??=0;
+  normalizeRaidHP(b);b.maxHp=Math.max(1,b.maxHp||b.hp,b.hp);b.wounds??={};b.losses??=0;
   if(!raidPassable(b.at,false)){b.done='Retreat';q.last='Raiders blocked by fortifications.';q.ward=0;return}
-  if(!raidPassable(b.home,true))b.home=cityHall;
+  if(!raidPassable(b.home,true))b.home=neighbors(b.home).find(i=>raidPassable(i,true))??b.home;
   b.from=b.at;b.allyFrom=b.home;
-  const path=route(b.at,cityHall,false),u=localRaidTroops(),local=classes.reduce((n,k)=>n+u[k],0);
+  const u=localRaidTroops(),local=classes.reduce((n,k)=>n+u[k],0);
+  const path=raiderPlan(b,local),enemyCount=Math.max(1,Math.ceil(b.hp/unitStats.Raider.hp));
   for(const k of classes)if(!u[k])delete b.wounds[k];
-  const pinned=local>0&&raidDistance(b.home,b.at)<=1;
-  if(path.length>1&&!pinned)b.at=path[1];
-  if(local&&q.order!=='Hold'){
-    const target=q.order==='Move'?q.destination:q.order==='Defend Hall'?cityHall:b.at;
-    if(target>=0&&target!==b.home){
-      const allies=route(b.home,target,true);
-      b.home=allies[Math.min(allies.length-1,1)];
+  delete b.gateTarget;delete b.gateHit;let breached=false;
+  const pinned=local>0&&raidContact(b);
+  if(path.length>1&&!pinned){
+    const next=path[1];
+    if(raidPassable(next,false))b.at=next;
+    else if(s.tiles[next]?.building==='Gate'){
+      b.gateTarget=next;
+      const strike=strikeGate(next,Math.min(80,enemyCount*unitStats.Raider.damage));
+      b.gateHit=strike.damage;breached=strike.destroyed;
+      // Enter only on a later movement tick, after the breach is visible.
     }
   }
-  const contact=local>0&&raidDistance(b.home,b.at)<=1;
-  const range=raidDistance(b.home,b.at)<=3;
-  const towers=s.tiles.reduce((n,t,i)=>n+(t.building==='Watchtower'&&!t.remaining&&raidDistance(i,b.at)<=3?tier(t):0),0);
-  const attack=(contact?(u.Guard*2+u.Cavalry*3+u.Archer+u.Mage*2):range?(u.Archer+u.Mage*2):0)*(1+.05*levels('Forge'))*techBoost('Weaponry')+towers*2+(contact?q.ward/4:0);
-  b.hit=Math.min(b.hp,Math.max(0,Math.min(b.maxHp/4,attack*.18)));
-  b.incoming=contact?Math.max(5,Math.min(45,12+b.hp*1.5)/techBoost('Reinforced Armor')):0;
-  if(b.incoming)raidWound(b,u,b.incoming);
+  if(local&&raidPassable(b.home,true))b.home=defenderStep(b,u,q);
+  const contact=local>0&&raidContact(b),distance=raidDistance(b.home,b.at),sight=raidSight(b.home,b.at);
+  const towers=s.tiles.reduce((n,t,i)=>n+(t.building==='Watchtower'&&!t.remaining&&raidDistance(i,b.at)<=3&&raidSight(i,b.at)?tier(t):0),0);
+  const attackers=contact?u:{...u,Guard:0,Cavalry:0};
+  const attack=(sight?raidAttack(attackers,distance):0)*(1+.05*levels('Forge'))*techBoost('Weaponry')+towers*12+(contact?q.ward:0);
+  // Limit burst damage so even a much larger force has a visible battle.
+  b.hit=Math.min(b.hp,b.maxHp/4,damageAfterArmor(attack,unitStats.Raider.armor));
+  b.incoming=contact?raidWound(b,u,enemyCount*unitStats.Raider.damage):0;
   b.hp=Math.max(0,b.hp-b.hit);
   const holding=contact&&classes.some(k=>localRaidTroops()[k]>0);
-  if(b.hp<=.00001||(!holding&&path.length<=1)||(!holding&&b.at===cityHall)||b.round>=24){
+  const blocked=!holding&&path.length<=1&&b.at!==cityHall&&route(b.at,cityHall,false,true).length<=1;
+  if(b.hp<=.00001||blocked||(!holding&&b.at===cityHall)||b.round>=24){
     b.done=b.hp<=.00001?'Fallen':b.at===cityHall&&!holding?'Breach':'Retreat';
     if(b.done==='Fallen')b.hp=0;
     if(b.done==='Breach'){
-      const loss=TEST_UNLIMITED?0:Math.min(s.r.food,Math.ceil(b.hp));
+      const loss=TEST_UNLIMITED?0:Math.min(s.r.food,Math.ceil(b.hp/20));
       s.r.food-=loss;q.last='Defenses breached. Lost '+loss+' food.';
     }else{
       q.wins++;q.xp+=20;q.last='Raid repelled · '+b.done;for(const a of fieldArmies())if(forcePosition(a)===capitalIndex()&&forceSize(a)>0)commanderVictory(a);
@@ -1537,9 +1634,10 @@ function battleTick(){
     const result=b.done==='Breach'?q.last:
       b.done==='Retreat'?'Raiders retreated. Gained 20 XP.':'Raid repelled. Gained 20 XP.';
     const defenders=fieldArmies().filter(a=>forcePosition(a)===capitalIndex()&&forceSize(a)>0);
-    note('Raids','Raid '+q.raids+' · '+result+' · '+b.round+' rounds · '+Math.ceil(b.hp)+' enemy strength remaining · '+(b.done==='Breach'?'No commander victory.':defenders.length+' local commanders credited.')+' Defenders lost: '+b.losses+'.');
+    note('Raids','Raid '+q.raids+' · '+result+' · '+b.round+' rounds · '+Math.ceil(b.hp)+(b.statVersion===1?' enemy HP remaining · ':' enemy strength remaining · ')+(b.done==='Breach'?'No commander victory.':defenders.length+' local commanders credited.')+' Defenders lost: '+b.losses+'.');
     q.ward=0;
   }
+  if(breached){const tile=$('map')?.children[b.gateTarget];if(tile){tile.className='tile grass';tile.title='grass';tile.setAttribute('aria-label','grass');tile.querySelector(':scope > svg')?.remove();tile.insertAdjacentHTML('afterbegin',art(s.tiles[b.gateTarget],b.gateTarget));} }
 }
 function setArmyOrder(order){
   if(order!=='Move')delete realm().destination;
@@ -1598,13 +1696,14 @@ function battleRender(){
   }
   el.style.cssText='transform-origin:0 0;width:'+m.offsetWidth+'px;height:'+m.offsetHeight+'px;transform:'+m.style.transform;
   const u=localRaidTroops(),active=classes.filter(k=>u[k]);
-  const tower=s.tiles.findIndex((t,i)=>t.building==='Watchtower'&&!t.remaining&&raidDistance(i,b.at)<=3);
+  const tower=s.tiles.findIndex((t,i)=>t.building==='Watchtower'&&!t.remaining&&raidDistance(i,b.at)<=3&&raidSight(i,b.at));
   const signature=active.map(k=>k+u[k]).join(',')+'/'+tower+'/'+order+'/'+q.destination+'/'+q.army;
   if(el.frame===b&&el.round===b.round&&el.force===signature)return;
   el.frame=b;el.round=b.round;el.force=signature;
   bar.hidden=false;
   $('raidReport').textContent=({Fallen:'Raid defeated',Retreat:'Raiders retreat',Breach:'Hall breached'})[b.done]||
     'Raid · Round '+b.round+' · Enemy '+Math.ceil(b.hp)+'/'+Math.ceil(b.maxHp||b.hp)+' HP · '+(b.losses||0)+' lost';
+  if(b.gateTarget!=null&&b.gateHit)$('raidReport').textContent+=s.tiles[b.gateTarget]?.building==='Gate'?' · Gate under attack ('+Math.ceil(gateHP(s.tiles[b.gateTarget]))+' HP)':' · Gate breached';
   $('raidDamage').textContent=b.hit||b.incoming?'−'+Math.ceil(b.hit||0)+' enemy / −'+Math.ceil(b.incoming||0)+' ally':'';
   if(!b.done&&active.length){
     const defending=order==='Defend Hall';
@@ -1642,7 +1741,7 @@ function battleRender(){
     const first=!seen[type];seen[type]=true;
     return unit(type,type==='Cavalry'?'ally cavalry':'ally',b.home,dx-(same?9:0),dy,formation.length===1?30:19,first?1-(b.wounds?.[type]||0)/raidUnitHP[type]:1);
   }).join('');
-  const maximum=Math.max(1,b.maxHp||b.hp),count=Math.max(2,Math.min(9,Math.ceil(maximum/3)));
+  const maximum=Math.max(1,b.maxHp||b.hp),count=Math.max(1,Math.min(9,Math.ceil(maximum/(b.statVersion===1?unitStats.Raider.hp:4))));
   const foes=Array.from({length:count},(_,j)=>{
     const hp=Math.min(1,Math.max(0,b.hp*count/maximum-j));
     return hp>0||b.done==='Fallen'&&j===0?unit('Raider','foe',b.at,(same?9:0)+(j%3)*11-11,Math.floor(j/3)*12-12,20,hp):'';
@@ -1650,12 +1749,13 @@ function battleRender(){
 
   const label=b.done==='Retreat'?'↩':b.done==='Fallen'?'✦':b.hit?'−'+Math.ceil(b.hit):'';
   el.innerHTML='<svg viewBox="0 0 600 '+cityRows()*50+'" width="100%" height="100%">'+
-    (b.hit&&u.Archer&&raidDistance(b.home,b.at)<=3?shot(b.home,'#ffd688','volley'):'')+
+    (b.hit&&u.Archer&&raidSight(b.home,b.at)&&raidDistance(b.home,b.at)<=unitStats.Archer.range?shot(b.home,'#ffd688','volley'):'')+
     (b.hit&&tower>=0?shot(tower,'#fff0bc','tower'):'')+
-    (b.hit&&u.Mage&&raidDistance(b.home,b.at)<=3?shot(b.home,'#d8a7ff','spell'):'')+
+    (b.hit&&u.Mage&&raidSight(b.home,b.at)&&raidDistance(b.home,b.at)<=3?shot(b.home,'#d8a7ff','spell'):'')+
     (order==='Move'?'<circle cx="'+x(q.destination)+'" cy="'+y(q.destination)+'" r="19" fill="none" stroke="#ffe087" stroke-width="3" stroke-dasharray="6 3"/>':'')+
     (canSurround(q,b)?'<circle cx="'+x(b.at)+'" cy="'+y(b.at)+'" r="23" fill="none" stroke="#65efda" stroke-width="3" stroke-dasharray="9 4"/>':'')+
     squad+foes+
+    (b.gateTarget!=null&&b.gateHit?'<g class="gate-impact" transform="translate('+x(b.gateTarget)+' '+y(b.gateTarget)+')"><rect x="-20" y="-30" width="40" height="6" rx="2" fill="#211b19" stroke="#e7c391"/><rect x="-19" y="-29" width="'+(s.tiles[b.gateTarget]?.building==='Gate'?38*gateHP(s.tiles[b.gateTarget])/gateMaxHP(s.tiles[b.gateTarget]):0)+'" height="4" fill="#ed9453"/><text text-anchor="middle" y="-35" fill="#ffe6a5" stroke="#2c2019" paint-order="stroke" stroke-width="2" font-size="13">−'+Math.ceil(b.gateHit)+'</text></g>':'')+
     (b.incoming?'<text class="clash" x="'+((x(b.at)+x(b.home))/2)+'" y="'+((y(b.at)+y(b.home))/2)+'" font-size="20" text-anchor="middle" fill="#fff1a4" stroke="#512f22" paint-order="stroke" stroke-width="2">✦</text>':'')+
     (label?'<text class="effect" text-anchor="middle" x="'+x(b.at)+'" y="'+(y(b.at)+(b.at<12?32:-18))+'" fill="#ffedb6" stroke="#302124" paint-order="stroke" stroke-width="4" font-size="20" font-weight="bold">'+label+'</text>':'')+
     '</svg>';
@@ -1729,6 +1829,7 @@ function decodeSave(raw){
     check(t.workFraction==null||Number.isFinite(t.workFraction)&&t.workFraction>=0&&t.workFraction<1);
     check(t.placement==null||movableBuilding(t.building)&&validPlacement(t.placement)&&placementAllowed(v.tiles,v.tiles.indexOf(t),t.placement,cityWidth,true));
     check(t.wallPoint==null||t.building==='Wall'&&validWallPoint(t.wallPoint));
+    check(t.gateDamage==null||t.building==='Gate'&&Number.isFinite(t.gateDamage)&&t.gateDamage>=0&&t.gateDamage<gateMaxHP(t));
   }
   if(v.people!=null){
     check(Array.isArray(v.people)&&v.people.length<=10000);
@@ -1755,6 +1856,9 @@ function decodeSave(raw){
       check(b.hit==null||Number.isFinite(b.hit));
       for(const k of ['maxHp','incoming'])check(b[k]==null||Number.isFinite(b[k])&&b[k]>=0);
       check(b.losses==null||natural(b.losses));
+      check(b.statVersion==null||b.statVersion===1);
+      check(b.gateTarget==null||natural(b.gateTarget)&&b.gateTarget<v.tiles.length);
+      check(b.gateHit==null||Number.isFinite(b.gateHit)&&b.gateHit>=0);
       if(b.wounds!=null)check(record(b.wounds)&&Object.entries(b.wounds).every(([k,n])=>classes.includes(k)&&Number.isFinite(n)&&n>=0&&n<raidUnitHP[k]));
     }
   }
