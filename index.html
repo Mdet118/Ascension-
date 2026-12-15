@@ -634,16 +634,23 @@ function citizenFigure(builder,id,job){
   el.className=builder?'builder':'traveler';
   el.dataset.person=id;
   el.dataset.job=job;
-  const coat=builder?'#bd9253':({Farmer:'#9e9763',Woodcutter:'#806344',Miner:'#707b7b',Trader:'#956d4a',Innkeeper:'#8d665e'})[job]||['#788b92','#a87960','#b7ac7f','#849478'][id%4];
-  el.innerHTML='<svg viewBox="0 0 64 64"><ellipse cx="32" cy="54" rx="11" ry="3" fill="#16261b88"/>'+
-    '<path d="M29 46L28 54M35 46L36 54" stroke="#372923" stroke-width="4"/>'+
-    '<path fill="'+coat+'" stroke="#43332b" stroke-width="2" d="M24 47L27 34H37L40 47Z"/>'+
-    '<circle cx="32" cy="30" r="6" fill="#f3c092" stroke="#52352c" stroke-width="1.5"/>'+
-    '<path fill="'+(builder?'#f4a836':'#60402c')+'" stroke="#49332a" d="M24 30Q26 17 38 25L42 30Z"/>'+
-    (builder?'<g class="tool"><path d="M36 39L45 33L45 20" fill="none" stroke="#653820" stroke-width="3"/><path fill="#bcc9cb" stroke="#303438" d="M39 19H51V25H39Z"/></g>':
+  const coat=builder?'#bd9253':({Farmer:'#9e9763',Woodcutter:'#806344',Miner:'#707b7b',Trader:'#956d4a',Innkeeper:'#8d665e'})[job]||['#788b92','#a87960','#b7ac7f','#849478'][Math.abs(Number(id)||0)%4];
+  const skin=['#e4b58c','#bc8965','#d5a17b','#94684d'][Math.abs(Number(id)||0)%4];
+  const tool=builder?'<g class="tool"><path d="M36 39L45 33L45 20" fill="none" stroke="#653820" stroke-width="3"/><path fill="#bcc9cb" stroke="#303438" d="M39 19H51V25H39Z"/></g>':
     job==='Farmer'?'<g class="tool"><path d="M38 39L49 25" stroke="#75502d" stroke-width="2.5"/><path d="M49 25l5 5" stroke="#bac0ab" stroke-width="3"/></g>':
-    job==='Miner'||job==='Woodcutter'?'<g class="tool"><path d="M37 42L47 26" stroke="#75502d" stroke-width="3"/><path d="M41 22q9 0 13 8" stroke="#b2b6ad" fill="none" stroke-width="3"/></g>':
-    '<path fill="#bd8552" stroke="#482f26" d="M21 35H28V44H21Z"/>')+'</svg>';
+    job==='Miner'?'<g class="tool"><path d="M37 42L47 26" stroke="#75502d" stroke-width="3"/><path d="M41 22q9 0 13 8" stroke="#b2b6ad" fill="none" stroke-width="3"/></g>':
+    job==='Woodcutter'?'<g class="tool"><path d="M37 42L47 24" stroke="#75502d" stroke-width="3"/><path d="M44 23L53 21L55 29L47 30Z" fill="#aab7b3" stroke="#39413c"/></g>':
+    '<g stroke="#634831" stroke-width="1"><path d="M20 36Q24 30 29 36" fill="none"/><path fill="#b38b59" d="M19 36H30L28 45H21Z"/><path d="M20 39H29M21 42H28" fill="none"/></g>';
+  el.innerHTML='<svg viewBox="0 0 64 64"><ellipse cx="32" cy="54" rx="10" ry="3" fill="#16261b77"/>'+
+    '<g class="citizen-leg left"><path d="M29 45L27 53" stroke="#514136" stroke-width="4" stroke-linecap="round"/><path d="M26 53h4" stroke="#302821" stroke-width="3" stroke-linecap="round"/></g>'+
+    '<g class="citizen-leg right"><path d="M35 45L37 53" stroke="#514136" stroke-width="4" stroke-linecap="round"/><path d="M36 53h4" stroke="#302821" stroke-width="3" stroke-linecap="round"/></g>'+
+    '<path fill="'+coat+'" stroke="#43332b" stroke-width="1.4" d="M25 34Q32 31 39 34L41 47Q32 50 23 47Z"/>'+
+    '<path fill="#ffffff22" d="M27 35L32 34L31 46L25 47Z"/><path d="M24 43H40" stroke="#534230" stroke-width="2"/><rect x="30" y="42" width="3" height="2.5" fill="#bf9e63"/>'+
+    '<path d="M25 35L21 41M39 35L42 40" stroke="'+coat+'" stroke-width="4" stroke-linecap="round"/>'+
+    '<path d="M21 41l1 2M42 40l-1 2" stroke="'+skin+'" stroke-width="3" stroke-linecap="round"/>'+
+    '<ellipse cx="32" cy="29.5" rx="5" ry="6" fill="'+skin+'" stroke="#52352c" stroke-width="1"/>'+
+    '<path fill="'+(builder?'#a9854e':'#60402c')+'" stroke="#49332a" stroke-width="1" d="M25 29Q25 21 32 21Q39 21 39 29L42 30L24 30Z"/>'+
+    tool+'</svg>';
   return el;
 }
 function crewPosition(i){
@@ -717,6 +724,12 @@ function renderCrew(){
       frames.unshift({transform:crewPosition(path[0]),offset:0});
       frames.push({transform:crewPosition(target),offset:1});
       figure.animate(frames,{duration:Math.max(2800,1200*(path.length-1)),iterations:Infinity,direction:'alternate',delay:-(p.id%7)*610,easing:'linear'});
+      // Walking limb motion follows the existing pause and speed controller.
+      for(const [leg,phase] of [...figure.querySelectorAll('.citizen-leg')].map((leg,i)=>[leg,i])){
+        leg.style.transformOrigin='32px 45px';
+        leg.animate([{transform:'rotate(-12deg)'},{transform:'rotate(12deg)'}],
+          {duration:330,iterations:Infinity,direction:'alternate',easing:'ease-in-out',delay:phase?-330:0});
+      }
     }
     if(!builder&&path.length===1&&figure.querySelector('.tool')){
       figure.querySelector('.tool').animate([{transform:'rotate(-15deg)'},{transform:'rotate(30deg)'}],
