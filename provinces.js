@@ -33,7 +33,10 @@ function provinceField(n,sites,passable){
 let provinceCache=null;
 function provinceMap(sites){
   const g=s.generation;
-  if(g?.mapId!==fixedWorldId)return null;
+  const fixed=g?.mapId===fixedWorldId;
+  // Older frontier maps have no Crownlands projection. Only show influence
+  // when there is a rival seat, so a lone capital never paints the whole map.
+  if(!fixed&&(!g||!sites.some(site=>!site.own&&site.staffed!==false)))return null;
   const key=JSON.stringify(sites);
   if(provinceCache?.source===g&&provinceCache.key===key)return provinceCache;
   const n=worldWidth(),unit=12,layer=document.createElement('canvas');
@@ -42,8 +45,8 @@ function provinceMap(sites){
   const owners=sites.map((site,i)=>site.own?0:i);
   const sizes=new Uint16Array(sites.length);
   for(const i of reach)if(i>=0)sizes[owners[i]]++;
-  const hit=provinceInk(c,n,reach,sites,owners);
-  projectAtlas(layer);
+  const hit=fixed?provinceInk(c,n,reach,sites,owners):frontierInk(c,n,unit,reach,sites);
+  if(fixed)projectAtlas(layer);
   provinceCache={source:g,key,layer,reach,sites,sizes,owners,hit};
   return provinceCache;
 }
@@ -85,4 +88,24 @@ function campaignMarkers(c,left,top,k,n){
     c.fillStyle='#fff5cf';c.font='bold 11px sans-serif';c.fillText('!',x,y);
   }
   c.restore();
+}
+
+ // Frontier charts use square coordinates and have no Crownlands coastline.
+function frontierInk(c,n,unit,reach,sites){
+  const side=n*unit,hit=new Int16Array(side*side).fill(-1);
+  c.save();
+  c.globalAlpha=.48;
+  reach.forEach((index,id)=>{
+    if(index===-1)return;
+    const x=id%n*unit,y=Math.floor(id/n)*unit;
+    c.fillStyle=index===-2?'#efdbac':sites[index].color;
+    c.fillRect(x,y,unit,unit);
+    if(index===-2){
+      c.fillStyle='#685028';
+      for(let i=0;i<unit;i++)c.fillRect(x+i,y+unit-1-i,1,1);
+    }
+    for(let row=y;row<y+unit;row++)hit.fill(index,row*side+x,row*side+x+unit);
+  });
+  c.restore();
+  return hit;
 }
