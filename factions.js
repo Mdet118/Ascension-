@@ -73,6 +73,13 @@ function worldRender(){
     const row=document.createElement('div');
     row.className='person';
     row.textContent=label;
+    const flag=realmFlag(first+i+1);
+    flag.uri??=flag.toDataURL();
+    row.style.paddingLeft='44px';
+    row.style.backgroundImage='url('+flag.uri+')';
+    row.style.backgroundRepeat='no-repeat';
+    row.style.backgroundPosition='3px 6px';
+    row.style.backgroundSize='36px 24px';
     button(row,'Send envoy (5 gold)',()=>{
       if(!spend({gold:5}))return;
       a.relation=Math.min(100,a.relation+10);

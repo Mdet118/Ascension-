@@ -227,16 +227,26 @@ function drawRelief(ctx,biome,cx,cy,k,id){
  const detailed=k>=32,shift=(organicNoise(id,3)-.5)*10;
  const fixed=s.generation?.mapId===fixedWorldId;
  if(biome==='Forest'){
-   for(const [x,y,h] of (detailed?[[-13,-5,19],[4,-7,22],[14,1,18],[-10,11,20],[8,13,19]]:[[-9,2,22],[9,10,25]]))artPine(ctx,x+shift*.35,y,h);
+   for(let j=0;j<(detailed?6:3);j++){
+     const x=(organicNoise(id,j)-.5)*36,y=-6+j*4+(organicNoise(j,id)-.5)*7;
+     artPine(ctx,x,y,14+organicNoise(id,j+12)*10);
+   }
  }else if(biome==='Mountains'){
    if(detailed){artPeak(ctx,-15,6,26,18);artPeak(ctx,14,8,31,17)}
-   artPeak(ctx,0,16,40,24);
+   artPeak(ctx,shift,15+shift,31+organicNoise(id,9)*12,22);
  }else if(fixed&&(biome==='River'||biome==='Bridge')){
-   ctx.lineCap='butt';ctx.lineJoin='round';
-   for(const [width,color] of [[28,'#8b9a70'],[24,'#5d806d'],[19,'#285d70'],[13,'#478e9e'],[2,'#b3d4c088']]){
-     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(0,-27);ctx.bezierCurveTo(-8,-12,8,12,0,27);ctx.stroke();
+   const bend=y=>54*riverBend(Math.floor(id/worldWidth())+.5+y/54,id%worldWidth());
+   ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(bend(-36),-36);
+   for(let y=-33;y<=36;y+=3)ctx.lineTo(bend(y),y);
+   for(const [width,color] of [[26,'#8b9a70'],[22,'#5d806d'],[18,'#285d70'],[13,'#478e9e'],[2,'#b3d4c088']]){
+     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
    }
-   if(detailed){ctx.strokeStyle='#c0e0d18c';ctx.lineWidth=.8;for(const y of [-19,-5,11,20]){ctx.beginPath();ctx.moveTo(-6,y);ctx.quadraticCurveTo(0,y-2,6,y+1);ctx.stroke()}}
+   if(detailed){
+     ctx.strokeStyle='#c0e0d18c';ctx.lineWidth=.8;
+     for(const y of [-19,-5,11,20]){
+       const x=bend(y);ctx.beginPath();ctx.moveTo(x-5,y);ctx.quadraticCurveTo(x,y-2,x+5,y+1);ctx.stroke();
+     }
+   }
    if(biome==='Bridge'){
      ctx.fillStyle='#20323588';ctx.fillRect(-27,-7,54,20);
      ctx.fillStyle='#907a5c';ctx.fillRect(-27,-10,54,19);
@@ -292,7 +302,7 @@ function drawCampaignCastle(ctx,x,y,k,color,capital){
  ctx.fillStyle='#5f6a63';ctx.fillRect(-14,9,28,5);
  ctx.fillStyle='#3c453c';ctx.beginPath();ctx.arc(0,10,4,Math.PI,0);ctx.lineTo(4,15);ctx.lineTo(-4,15);ctx.closePath();ctx.fill();
  ctx.strokeStyle='#dec28d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(1,-24);ctx.lineTo(1,-37);ctx.stroke();
- artPoly(ctx,[[2,-37],[17,-34],[14,-26],[2,-28]],color,'#dfcda4',.8);
+ ctx.drawImage(realmFlag(0,color),2,-38,21,14);
  ctx.restore();
 }
 
@@ -386,6 +396,7 @@ function paintWorld(){
     ctx.strokeStyle=owner.color;ctx.lineWidth=2;ctx.stroke();
     const houses=Math.min(4,Math.max(1,Math.floor(Math.sqrt(a.land||1))));
     for(let j=0;j<houses;j++){const dx=(j%2)*9-9,dy=Math.floor(j/2)*9-7;ctx.fillStyle='#b4aa90';ctx.fillRect(dx,dy,8,7);ctx.fillStyle='#695745';ctx.beginPath();ctx.moveTo(dx-1,dy);ctx.lineTo(dx+4,dy-5);ctx.lineTo(dx+9,dy);ctx.fill()}
+    ctx.drawImage(realmFlag(ai+1,owner.color),-12,-27,24,16);
     ctx.fillStyle='#f1dfb6';ctx.font='bold 9px system-ui';ctx.fillText(String(a.land),0,20);ctx.restore();
   }
   for(const army of fieldArmies()){
@@ -612,7 +623,14 @@ function setupWorldView(){
     v.scale=scale;updateWorldView();requestWorldPaint();
   }
   const zoomScale=value=>clamp(value,politicalFit(canvas).scale,108);
-  const zoom=amount=>cameraAt(v.x,v.y,zoomScale(v.scale*amount));
+  function zoomAt(x,y,from,k,dx=0,dy=0){
+    if((from<=politicalLimit)!==(k<=politicalLimit)){
+      const n=worldWidth();
+      [x,y]=atlasPoint(clamp(x,0,n),clamp(y,0,n),n,k>politicalLimit);
+    }
+    cameraAt(x-dx/k,y-dy/k,k);
+  }
+  const zoom=amount=>zoomAt(v.x,v.y,v.scale,zoomScale(v.scale*amount));
   for(const [name,fn] of [['+',()=>zoom(1.25)],['−',()=>zoom(.8)],['Capital',()=>{
     const c=capitalIndex(),n=worldWidth();
     v.pending=null;visitRegion(c);
@@ -688,7 +706,7 @@ function setupWorldView(){
     clearTimeout(hold);moved=true;
     const k=zoomScale(anchor.scale*p.span/anchor.span);
     const x=anchor.wx-p.x/k,y=anchor.wy-p.y/k;
-    cameraAt(x,y,k);
+    zoomAt(anchor.wx,anchor.wy,anchor.scale,k,p.x,p.y);
     // Discard travel past an edge so reversing the same drag moves at once.
     // Keep the original two-finger anchor for continuous pinch zoom.
     if(points.size===1&&(x!==v.x||y!==v.y))start();
@@ -704,7 +722,7 @@ function setupWorldView(){
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();
     const p=offsets(e.clientX,e.clientY),k=zoomScale(v.scale*Math.exp(-Math.sign(e.deltaY)*.16));
-    cameraAt(v.x+p.x/v.scale-p.x/k,v.y+p.y/v.scale-p.y/k,k);
+    zoomAt(v.x+p.x/v.scale,v.y+p.y/v.scale,v.scale,k,p.x,p.y);
   },{passive:false});
   new ResizeObserver(requestWorldPaint).observe(canvas);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLivingMap();else if(strategic.open){requestWorldPaint();startLivingMap()}});
