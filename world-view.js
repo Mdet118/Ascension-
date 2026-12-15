@@ -138,6 +138,7 @@ function updateWorldView(force=false){
   if(v.scale<=36&&v.pending===null&&!town&&id!==capital&&!f.intel?.homes[id])label=(s.generation?.cells[id]||'Region '+id)+(visible.has(id)?'':' · Out of sight');
   if((!fogEnabled||v.pending===null)&&worldLandmark(id))label+=' · '+worldLandmark(id)+(worldPassable(id)?' · Crossing':'');
   label+=worldOrders(id)+scoutOrders(id);
+  syncForceDock();
   const bandLabel=banditInfo(id);
   if(bandLabel)label=bandLabel;
   else if(!visible.has(id)&&lastSeenEnemy(f)?.id===id)label+=' · Enemy last seen · '+f.intel.band.hp+' HP at sighting · '+journeyLabel(s.tick-f.intel.band.tick)+' ago';
@@ -449,9 +450,9 @@ function paintWorld(){
     ctx.fillStyle='#f1dfb6';ctx.font='bold 9px system-ui';ctx.fillText(String(a.land),0,20);ctx.restore();
   }
   for(const army of fieldArmies()){
-    if(!forceSize(army))continue;
+    if(!armyVisible(army))continue;
     const pos=armyTravelPosition(army),offset=(army.id-2)*k*.32;
-    drawCommander(ctx,left+pos.x*k+offset,top+pos.y*k-k*.28,k,army,army===selectedArmy());
+    drawCommander(ctx,left+pos.x*k+offset,top+pos.y*k-k*.28,k,army,army===commandedArmy());
   }
   for(const scout of s.frontier?.scouts||[]){
     const x=centerX(scout.at),y=centerY(scout.at)+k*.23;
@@ -661,6 +662,56 @@ function drawCommander(ctx,x,y,k,a,selected){
  ctx.restore();
 }
 
+// Selection is local to this map session. A saved march resumes independently.
+function commandedArmy(){
+  const a=strategic.commanding;
+  return a&&forceSize(a)&&a===selectedArmy()?a:null;
+}
+function armyVisible(a){
+  return forceSize(a)>0&&(deployed(a)||a===commandedArmy());
+}
+function commandArmy(a){
+  strategic.commanding=a;
+  strategic.wasDeployed=false;
+  if(a)strategic.armyId=a.id;
+  updateWorldView(true);
+}
+function syncForceDock(){
+  const selected=commandedArmy();
+  if(!selected||(!deployed(selected)&&strategic.wasDeployed))strategic.commanding=null;
+  strategic.wasDeployed=!!selected&&deployed(selected);
+  const dock=$('forceDock');
+  if(!dock)return;
+  dock.hidden=strategic.scale>politicalLimit;
+  if(dock.hidden)return;
+  const list=fieldArmies(),active=commandedArmy();
+  for(const row of dock.querySelectorAll('button[data-force]')){
+    const a=list.find(u=>u.id===Number(row.dataset.force));
+    row.hidden=!a;
+    if(!a){row.style.display='none';continue}
+    row.style.display='';
+    const hp=armyHP(a),max=deployed(a)?Math.max(hp,a.departureHP||0):hp;
+    const status=!hp?'Empty':a.goal!=null?'→ '+a.goal:deployed(a)?'At '+forcePosition(a):active===a?'Ready':'Activate';
+    row.firstChild.textContent=armyNames[a.id-1]+' · '+forceSize(a);
+    row.lastChild.textContent=status+' · '+hp+' HP';
+    const bar=row.children[1];bar.max=max||1;bar.value=hp;
+    bar.setAttribute('aria-label',hp+' of '+max+' HP');
+    row.setAttribute('aria-pressed',String(active===a));
+  }
+  dock.lastChild.textContent=active?'Tap map to move · Hold for orders · Tap again to deselect':list.length?'Select an army':'No armies yet';
+}
+function armyHit(x,y){
+  const v=strategic,k=v.scale,political=k<=politicalLimit;
+  let hit=null,best=political?13:Math.max(17,k*.36);
+  for(const a of fieldArmies()){
+    if(!armyVisible(a))continue;
+    const p=armyTravelPosition(a);
+    const [u,t]=political?atlasPoint(p.x,p.y,worldWidth()):[p.x+(a.id-2)*.32,p.y-.28];
+    const distance=Math.hypot(x-(u-v.x)*k,y-(t-v.y)*k);
+    if(distance<best){best=distance;hit=a}
+  }
+  return hit;
+}
 function setupWorldView(){
   setupFog();
   const v=strategic,bar=$('mapbar');
@@ -671,9 +722,23 @@ function setupWorldView(){
     '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. March armies to explore fog. Keyboard controls are in Kingdom, Frontier."></canvas>'+
     '<canvas id="livingMap" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div id="armyControls"><button hidden id="selectArmy"></button><button hidden id="splitArmy"></button></div>'+
     '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Send Army</button><button id="blockadeCrossing" style="min-height:44px" hidden>Blockade Crossing</button><button id="buildWarCamp" style="min-height:44px" hidden>Build War Camp</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
+  const dock=document.createElement('aside');
+  dock.id='forceDock';dock.hidden=true;dock.setAttribute('aria-label','Field armies');
+  $('worldLayer').append(dock);
+  for(let i=1;i<=armyLimit;i++){
+    const row=button(dock,'',()=>{
+      const a=fieldArmies().find(u=>u.id===i);
+      if(!forceSize(a))return reorganize();
+      commandArmy(commandedArmy()===a?null:a);
+    });
+    row.dataset.force=i;
+    row.append(document.createElement('span'),document.createElement('progress'),document.createElement('small'));
+  }
+  button(dock,'Manage armies',reorganize);
+  dock.append(document.createElement('small'));
   $('splitArmy').onclick=reorganize;
   $('selectArmy').onclick=()=>{
-    selectNextArmy();
+    selectNextArmy();commandArmy(selectedArmy());
   };
   $('march').onclick=()=>showSendArmy(v.pending??s.frontier?.position??capitalIndex());
   $('blockadeCrossing').onclick=()=>toggleBlockade(s.frontier?.position);
@@ -725,6 +790,18 @@ function setupWorldView(){
     }
   };
   function pick(x,y){
+    const hit=armyHit(x,y),a=commandedArmy();
+    if(hit&&hit!==a)return commandArmy(hit);
+    if(a){
+      const n=worldWidth(),wx=v.x+x/v.scale,wy=v.y+y/v.scale;
+      const [u,t]=v.scale<=politicalLimit?atlasPoint(wx,wy,n,true):[wx,wy];
+      if(u<0||t<0||u>=n||t>=n)return;
+      const id=Math.floor(t)*n+Math.floor(u);
+      if(id===forcePosition(a))return commandArmy(null);
+      if(s.frontier.band?.id===id&&(!fogEnabled||isRegionVisible(id)))return orders.open(id);
+      if(!orderMarch(id,a))orders.open(id);
+      return;
+    }
     if(v.scale<=politicalLimit)return pickPolitical(x+canvas.clientWidth/2,y+canvas.clientHeight/2);
     const n=worldWidth(),col=Math.floor(v.x+x/v.scale),row=Math.floor(v.y+y/v.scale);
     if(col<0||col>=n||row<0||row>=n)return;
@@ -756,7 +833,7 @@ function setupWorldView(){
   const orders=setupFieldOrders();
   let hold;
   $('fightBand').onclick=()=>engageBandits(s.frontier?.position);
-  v.cancel=()=>{clearTimeout(hold);points.clear();orders.close()};
+  v.cancel=()=>{v.commanding=null;clearTimeout(hold);points.clear();orders.close()};
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
     if(e.button!==0||points.size>=2)return;
@@ -772,7 +849,9 @@ function setupWorldView(){
       if(x<0||x>=n||y<0||y>=n||!v.open)return;
       moved=true;
       points.clear();
-      orders.open(y*n+x);
+      const hit=armyHit(anchor.x,anchor.y);
+      if(hit)commandArmy(hit);
+      orders.open(hit?forcePosition(hit):y*n+x);
     },500);
   };
   canvas.onpointermove=e=>{

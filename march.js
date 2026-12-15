@@ -64,6 +64,10 @@ function selectedArmy(){
  const list=fieldArmies();return list.find(a=>a.id===strategic.armyId)||list[0]
 }
 function forceSize(force){return force?Object.values(force.units||{}).reduce((n,x)=>n+x,0):0}
+function armyHP(a){
+  return Object.entries(a.units).reduce((sum,[type,count])=>sum+unitStats[type].hp*count,0);
+}
+function deployed(a){return a.goal!=null||forcePosition(a)!==capitalIndex()}
 function forcePosition(force){return force?.armyAt??capitalIndex()}
 function engagedArmy(){const f=s.frontier;return fieldArmies().find(a=>a.id===(f?.band?.force||1))}
 function stationed(id){return fieldArmies().reduce((sum,a)=>sum+(forcePosition(a)===id?forceSize(a):0),0)}
@@ -231,6 +235,7 @@ function orderMarch(id,force=selectedArmy(),patrol=false){
   if(!fieldArmies().includes(force)||marchBusy(force))return false;
   const path=marchPath(id,force);
   if(!path)return false;
+  if(path.length&&!deployed(force))force.departureHP=armyHP(force);
   chartMarch(path);
   delete force.patrolFrom;
   if(patrol&&path.length)force.patrolFrom=forcePosition(force);
@@ -422,6 +427,7 @@ function validateMarch(v,check,region){
     const sum=emptyArmyUnits(),ids=new Set();
     for(const a of f.armies){
       check(a&&[1,2,3].includes(a.id)&&!ids.has(a.id)&&Number.isInteger(a.level)&&a.level>=1&&a.level<=10&&Number.isSafeInteger(a.victories)&&a.victories>=0&&a.units&&classes.every(k=>Number.isSafeInteger(a.units[k])&&a.units[k]>=0)&&Object.keys(a.units).length===4);
+      if(a.departureHP!==undefined)check(Number.isSafeInteger(a.departureHP)&&a.departureHP>0&&a.departureHP<=13000);
       ids.add(a.id);check(forceSize(a)<=commanderCapacity(a));for(const k of classes)sum[k]+=a.units[k];
     }
     const roster=v.realm?.units||{Guard:v.realm?.army||0,Archer:0,Cavalry:0,Mage:0};
