@@ -31,9 +31,11 @@ function townProduction(t){
 
 const townView={id:null,tool:'Farm',site:null};
 function currentTown(){
+  if(s.conquest?.land[townView.id]>0)return;
   return s.frontier?.towns.find(t=>t.id===townView.id);
 }
 function openTown(id){
+  if(s.conquest?.land[id]>0)return;
   if(!s.frontier?.towns.some(t=>t.id===id))return;
   Object.assign(townView,{id,tool:'Farm',site:null});
   $('townTitle').textContent='Town '+id;
