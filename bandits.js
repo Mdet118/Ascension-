@@ -66,6 +66,7 @@ function roamBandits(){
     return;
   }
   if(s.tick%6)return;
+  if(repelBanditAtPosition(b))return;
   if(s.tick%24===0){
     const town=f.towns.find(t=>adjacentRegions(b.id).includes(t.id));
     if(town){
@@ -85,7 +86,15 @@ function roamBandits(){
   if(id%n)next.push(id-1);
   if(id%n<n-1)next.push(id+1);
   const choices=next.filter(banditLand);
-  if(choices.length)b.id=choices[Math.floor(s.tick/6)%choices.length];
+  if(choices.length){b.id=choices[Math.floor(s.tick/6)%choices.length];repelBanditAtPosition(b)}
+}
+function repelBanditAtPosition(b){
+  const defenders=stationedForces(b.id);if(!defenders.length)return false;
+  const defense=defenders.reduce((n,a)=>n+forceDefense(a),0);
+  if(defense+1e-9<b.hp)return false;
+  for(const a of defenders)commanderVictory(a);
+  note('Raids','Stationed army repelled bandits in region '+b.id+(hasWarCamp(b.id)?' from a war camp':'')+' · defense '+defense.toFixed(1)+' vs '+b.hp+'.');
+  delete s.frontier.band;return true;
 }
 
 function banditInfo(id){

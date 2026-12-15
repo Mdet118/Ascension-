@@ -949,7 +949,9 @@ function atlas(){
   if(!visible.has(i))return;
   if(!t&&s.generation?.homes?.[i]!=null){info.append(' This kingdom already owns the region.');return}
   if(!t){
+    if(hasWarCamp(i)){info.append(' War Camp · +10% stationed army defense.');return}
     act('Found town · 40 wood, 20 stone',()=>{
+      if(hasWarCamp(i))return;
       if(spend({wood:40,stone:20},regionNotice)){
         if(f.band?.id===i)delete f.band;
         if(f.hubs?.includes(i))f.hubs=f.hubs.filter(id=>id!==i);

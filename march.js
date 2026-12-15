@@ -216,16 +216,58 @@ function scoutOrders(id){
   return ' · Scouts '+active.length+'/'+cap+' · '+active.map(a=>(a.returning?'Returning':'Outbound')+' ~'+journeyLabel(Math.max(0,(scoutTravelETA(a.at,a.returning?capitalIndex():a.goal)||0)-(a.progress||0)/2))).join(', ')
 }
 
-function marchBusy(){
+function marchBusy(force=selectedArmy()){
   const q=s.realm;
-  return !forceSize(selectedArmy())||q?.expedition||(q.battle&&!q.battle.done)||(s.frontier?.band?.round&&selectedArmy()===engagedArmy());
+  return !forceSize(force)||q?.expedition||(q?.battle&&!q.battle.done)||(s.frontier?.band?.round&&force===engagedArmy());
 }
-function orderMarch(id){
-  if(marchBusy()||!marchPath(id))return;
-  const f=selectedArmy();if(!f)return;
-  if(id===(f.armyAt??capitalIndex()))clearMarch(f);
-  else if(f.goal!==id){f.goal=id;delete f.travel}
-  updateWorldView(true);
+function orderMarch(id,force=selectedArmy()){
+  if(!fieldArmies().includes(force)||marchBusy(force)||!marchPath(id,force))return false;
+  if(id===forcePosition(force))clearMarch(force);
+  else if(force.goal!==id){force.goal=id;delete force.travel}
+  updateWorldView(true);return true;
+}
+function sendArmyChoices(id){
+  return fieldArmies().filter(a=>!marchBusy(a)&&marchPath(id,a)&&(forcePosition(a)!==id||a.goal!=null));
+}
+function showSendArmy(id){
+  const world=s;let dialog=$('sendArmyDialog');
+  if(!dialog){dialog=document.createElement('dialog');dialog.id='sendArmyDialog';dialog.setAttribute('aria-label','Send army');dialog.style.cssText='width:min(92vw,420px);max-height:80vh;overflow:auto;background:#20352b;color:#f3e6c9;border:1px solid #89906b;border-radius:12px;padding:14px';document.body.append(dialog)}
+  dialog.replaceChildren();
+  const title=document.createElement('h2');title.textContent='Send army · Region '+id;dialog.append(title);
+  const choices=sendArmyChoices(id);
+  for(const a of fieldArmies()){
+    const available=choices.includes(a),eta=marchETA(id,a);
+    const label=armyNames[a.id-1]+' · '+forceSize(a)+' troops · '+(available?(forcePosition(a)===id?'Halt here':journeyLabel(eta)):forcePosition(a)===id&&a.goal==null?'Already here':marchBusy(a)?'Unavailable':'No route');
+    const control=button(dialog,label,()=>{if(s!==world){dialog.close();return}if(!sendArmyChoices(id).includes(a))return showSendArmy(id);strategic.armyId=a.id;if(orderMarch(id,a))dialog.close()});
+    control.style.cssText='display:block;width:100%;min-height:44px;margin:6px 0';control.disabled=!available;
+  }
+  if(!choices.length){const msg=document.createElement('p');msg.textContent='No available army has a known land route to this region.';dialog.append(msg)}
+  button(dialog,'Cancel',()=>dialog.close());if(!dialog.open)dialog.showModal();
+}
+const warCampCost={wood:30,stone:15};
+const warCampDefenseMultiplier=1.1;
+function hasWarCamp(id){return (s.frontier?.camps||[]).includes(id)}
+function stationedForces(id){return fieldArmies().filter(a=>forceSize(a)>0&&forcePosition(a)===id&&a.goal==null)}
+function forceDefense(force){
+  const base=Object.entries(force?.units||{}).reduce((n,[type,count])=>n+count*unitStats[type].hp*raidArmor(type)/100/10,0);
+  return base*(force?.goal==null&&hasWarCamp(forcePosition(force))?warCampDefenseMultiplier:1);
+}
+function openCampLand(id){
+  const f=s.frontier,biome=s.generation?.cells[id];
+  return !!f&&f.known.includes(id)&&id!==capitalIndex()&&!!biome&&!['Ocean','Lake'].includes(biome)&&!f.towns.some(t=>t.id===id)&&!f.hubs?.includes(id)&&s.generation?.homes?.[id]==null;
+}
+function campBlock(id){
+  if(!openCampLand(id))return 'Choose unoccupied explored land';
+  if(hasWarCamp(id))return 'War camp already built';
+  if(!isRegionVisible(id))return 'Scout or send an army first';
+  if(s.frontier.band?.id===id)return 'Clear hostile troops first';
+  if(!stationedForces(id).length)return 'Station an army here first';
+  if(!TEST_UNLIMITED&&(s.r.wood<warCampCost.wood||s.r.stone<warCampCost.stone))return 'Need 30 wood and 15 stone';
+  return '';
+}
+function buildWarCamp(id){
+  if(campBlock(id)||!spend(warCampCost))return false;
+  (s.frontier.camps??=[]).push(id);note('Raids','War camp established in region '+id+' · stationed army defense +10%.');stats();return true;
 }
 function advanceArmy(){
   const f=s.frontier;
@@ -244,7 +286,7 @@ function advanceArmy(){
 }
 function placeHub(id){
   const f=s.frontier,vein=s.generation?.deposits[id];
-  if(!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||
+  if(!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||hasWarCamp(id)||
      f.towns.some(t=>t.id===id)||f.band?.id===id||s.generation.homes?.[id]!=null)return;
   if(!spend({wood:15,stone:5}))return;
   (f.hubs??=[]).push(id);
@@ -270,12 +312,17 @@ function territory(id){
 function worldOrders(id){
   armyControls();
   const f=s.frontier,army=selectedArmy(),local=id===forcePosition(army);
-  const button=$('march'),hub=$('claimHub'),vein=s.generation?.deposits[id];
+  const button=$('march'),hub=$('claimHub'),camp=$('buildWarCamp'),vein=s.generation?.deposits[id];
   const known=strategic.pending===null, visible=isRegionVisible(id);
-  button.hidden=!known||!!marchBusy()||(local&&army?.goal==null)||(visible&&id===f?.band?.id);
-  if(!button.hidden){
-    button.disabled=!marchPath(id);
-    button.textContent=local?'Stop':button.disabled?'No route':'Move · '+journeyLabel(marchETA(id,army));
+  const land=known&&!['Ocean','Lake'].includes(s.generation?.cells[id]);
+  button.hidden=!land||(visible&&id===f?.band?.id);
+  if(!button.hidden){button.disabled=false;button.textContent='Send Army'}
+  const block=campBlock(id);
+  camp.hidden=!known||(!hasWarCamp(id)&&!openCampLand(id));
+  if(!camp.hidden){
+    camp.disabled=!!block;
+    camp.textContent=hasWarCamp(id)?'War Camp · +10% defense':'Build War Camp';
+    camp.title=block||'30 wood, 15 stone · +10% stationed army defense';
   }
   hub.hidden=!known||!visible||!local||!vein?.remaining||!!territory(id)||!!marchBusy()||id===f?.band?.id;
   if(!hub.hidden){
@@ -284,10 +331,13 @@ function worldOrders(id){
   }
   if(!known)return '';
   const info=[];
+  if(hasWarCamp(id))info.push('War Camp · +10% stationed army defense');
+  else if(!camp.hidden&&block)info.push('Camp: '+block);
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
   if(visible&&vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
   if(army){const u=armyComposition(army);info.push(armyNames[army.id-1]+' · Lv '+army.level+' · '+forceSize(army)+'/'+commanderCapacity(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
   if(army?.goal!=null)info.push('Marching · '+journeyLabel(marchETA(army.goal,army))+' remaining');
+  else if(army&&hasWarCamp(forcePosition(army)))info.push('Camp defense '+forceDefense(army).toFixed(1)+' (+10%)');
   return info.length?' · '+info.join(' · '):'';
 }
 function validateMarch(v,check,region){
@@ -328,6 +378,10 @@ function validateMarch(v,check,region){
   }
   if(f.scouts!==undefined){check(Array.isArray(f.scouts)&&f.scouts.length<=12);
     for(const a of f.scouts)check(a&&region(a.at)&&region(a.goal)&&f.known.includes(a.at)&&!['Ocean','Lake'].includes(g?.cells[a.at])&&typeof a.returning==='boolean'&&[3,3.25,3.5].includes(a.radius)&&(a.progress==null||Number.isInteger(a.progress)&&a.progress>=0&&a.progress<3));}
+  if(f.camps!==undefined){
+    check(Array.isArray(f.camps)&&new Set(f.camps).size===f.camps.length);
+    for(const id of f.camps)check(region(id)&&f.known.includes(id)&&id!==(g?.size?((g.size+1)*g.size/2):210)&&!!g?.cells[id]&&!['Ocean','Lake'].includes(g.cells[id])&&g.homes?.[id]==null&&!f.towns.some(t=>t.id===id)&&!f.hubs?.includes(id));
+  }
   if(f.hubs!==undefined){
     check(Array.isArray(f.hubs)&&new Set(f.hubs).size===f.hubs.length);
     for(const id of f.hubs)check(region(id)&&f.known.includes(id)&&!!g?.deposits[id]&&g.homes?.[id]==null&&!f.towns.some(t=>t.id===id));

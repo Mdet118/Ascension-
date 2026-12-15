@@ -119,7 +119,7 @@ function updateWorldView(force=false){
   const text=v.pending!==null?'Unexplored':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null;
-  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,f?.band?.id,JSON.stringify(f.intel),towns.length,towns.filter(t=>t.road).length,towns.some(t=>t.road)?s.tick:Math.floor(s.tick/24),!!s.generation?.deposits[id]?.remaining].join('/');
+  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,JSON.stringify(f.camps||[]),f?.band?.id,JSON.stringify(f.intel),towns.length,towns.filter(t=>t.road).length,towns.some(t=>t.road)?s.tick:Math.floor(s.tick/24),!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);v.visible=visible;
@@ -271,6 +271,12 @@ function paintWorld(){
           ctx.strokeText(symbol,cx,cy);ctx.fillText(symbol,cx,cy);ctx.restore();
         }
       }
+      if(seen&&hasWarCamp(id)){
+        ctx.save();ctx.translate(cx,cy);ctx.globalAlpha=.95;
+        const z=Math.max(8,k*.30);ctx.fillStyle='#283a32';ctx.strokeStyle='#d8bc74';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,z,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#dfc18b';ctx.beginPath();ctx.moveTo(-z*.68,z*.42);ctx.lineTo(0,-z*.65);ctx.lineTo(z*.68,z*.42);ctx.closePath();ctx.fill();ctx.strokeStyle='#58452f';ctx.beginPath();ctx.moveTo(0,-z*.65);ctx.lineTo(0,z*.42);ctx.stroke();
+        if(k>=40){ctx.font='bold 9px system-ui';ctx.fillStyle='#ffe5ad';ctx.fillText('WAR CAMP',0,z+7)}ctx.restore();
+      }
       if(owned||selected===id)markers.push(id);
     }
   }
@@ -366,12 +372,13 @@ function setupWorldView(){
   $('gameframe').insertAdjacentHTML('beforeend',
     '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. March armies to explore fog. Keyboard controls are in Kingdom, Frontier."></canvas>'+
     '<div id="armyControls"><button hidden id="selectArmy"></button><button hidden id="splitArmy"></button></div>'+
-    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Move</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
+    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Send Army</button><button id="buildWarCamp" style="min-height:44px" hidden>Build War Camp</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
   $('splitArmy').onclick=reorganize;
   $('selectArmy').onclick=()=>{
     selectNextArmy();
   };
-  $('march').onclick=()=>orderMarch(s.frontier?.position??capitalIndex());
+  $('march').onclick=()=>showSendArmy(s.frontier?.position??capitalIndex());
+  $('buildWarCamp').onclick=()=>{const id=s.frontier?.position;if(!campBlock(id)&&confirm('Build War Camp? '+(TEST_UNLIMITED?'Free in test mode.':'30 wood and 15 stone.')+' Stationed armies gain 10% defense.'))buildWarCamp(id)};
   $('sendScout').onclick=()=>{const goal=v.pending??s.frontier?.position??capitalIndex(),eta=scoutETA(goal);
     if(eta&&confirm('Send a scout? Estimated '+journeyLabel(eta)+' outbound; returns automatically. '+(TEST_UNLIMITED?'Free in test mode.':'Costs 5 food and 5 gold.')))sendScout(goal);
   };
