@@ -362,6 +362,24 @@ function worldOrders(id){
   const button=$('march'),hub=$('claimHub'),camp=$('buildWarCamp'),blockade=$('blockadeCrossing'),vein=s.generation?.deposits[id];
   const known=strategic.pending===null, visible=!fogEnabled||isRegionVisible(id);
   const land=(known||!fogEnabled)&&worldPassable(id);
+  for(const slot of ['attack','defend']){
+    const aidId='support-'+slot;
+    let control=$(aidId);
+    if(!control){
+      control=document.createElement('button');control.id=aidId;
+      control.className=button.className;button.parentNode.append(control);
+    }
+    const battle=visible&&s.conquest?.marches?.find(m=>m.id===id&&m.def>0);
+    control.hidden=!battle;
+    if(!battle)continue;
+    const side=slot==='attack'?battle.key:battle.def;
+    control.textContent='Help '+conquestName(side)+' · '+(battle.eta-s.tick)+'h';
+    control.onclick=()=>{
+      const ok=offerSupport(battle,selectedArmy(),side);
+      say(ok?'Support committed. Hold position.':'Use an available army on adjacent friendly land with enough time to arrive.');
+      updateWorldView(true);
+    };
+  }
   button.hidden=!land||(visible&&id===f?.band?.id);
   if(!button.hidden){button.disabled=false;button.textContent='Send Army'}
   if(blockade){blockade.hidden=!known||!isChokepoint(id);if(!blockade.hidden){const active=isBlockaded(id);blockade.textContent=active?'Lift Blockade':'Blockade Crossing';blockade.disabled=!stationedForces(id).length||(!active&&f?.band?.id===id);blockade.title=blockade.disabled?'Station an army here and clear hostiles first':'Blocks hostile passage; friendly armies can cross';}}
