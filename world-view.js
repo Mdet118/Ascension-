@@ -73,6 +73,7 @@ function setWorldView(open){
     if(mapFirst())closePanel();
     setMini(false);
     if(strategic.source!==s){
+      chart.selected=capitalIndex();chart.fitted=false;chart.marks=[];
       const n=worldWidth(),id=s.frontier?.position??capitalIndex();
       Object.assign(strategic,{source:s,armyId:strategic.armyId||null,scale:54,x:id%n+.5,y:Math.floor(id/n)+.5,pending:null});
     }
@@ -80,6 +81,7 @@ function setWorldView(open){
     startLivingMap();
   }else{
     stopLivingMap();
+    syncPolitical();
     strategic.cancel();
     if(mapFirst())setMini(miniVisible);
     if(mapFirst())closePanel();
@@ -92,6 +94,7 @@ function updateWorldView(force=false){
     if(v.source&&v.source!==s)Object.assign(v,{source:null,known:null,towns:null});
     return;
   }
+  syncPolitical();
   labelViewButton();
   const visible=refreshWorldSight(),f=s.frontier,capital=capitalIndex(),pos=f?.position??capital;
   const towns=f?.towns||[],known=f?.known||[capital];
@@ -326,6 +329,8 @@ function paintWorld(){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(chart.fitted)Object.assign(v,politicalFit(canvas));
+  if(v.scale<=politicalLimit)return paintPolitical(ctx,w,h);
   ctx.fillStyle='#0e2028';ctx.fillRect(0,0,w,h);
   const n=worldWidth(),k=v.scale,capital=capitalIndex();
   const selected=v.pending??s.frontier?.position??capital;
@@ -458,7 +463,7 @@ function prepareLivingMap(scene){
 }
 function livingAnimationAllowed(open,hidden,reduced,gameSpeed){return !!open&&!hidden&&!reduced&&gameSpeed>0}
 function startLivingMap(){
- if(livingMapState.timer!==null||livingMotion.matches||document.hidden||!strategic.open)return;
+ if(strategic.scale<=politicalLimit||livingMapState.timer!==null||livingMotion.matches||document.hidden||!strategic.open)return;
  livingMapState.timer=setInterval(()=>{
    if(!livingAnimationAllowed(strategic.open,document.hidden,livingMotion.matches,speed))return;
    livingMapState.phase+=.1;drawLivingMap();
@@ -599,11 +604,15 @@ function setupWorldView(){
   $('claimHub').onclick=()=>placeHub(s.frontier?.position);
   const canvas=$('strategicMap'),points=new Map();
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
-  function cameraAt(x,y,scale){
+  function cameraAt(x,y,scale,fit=false){
+    const min=politicalFit(canvas);
+    chart.fitted=fit||(scale<=min.scale&&scale<v.scale);
+    if(chart.fitted)({x,y,scale}=min);
     v.x=clamp(x,.5,worldWidth()-.5);v.y=clamp(y,.5,worldWidth()-.5);
     v.scale=scale;updateWorldView();requestWorldPaint();
   }
-  const zoom=amount=>cameraAt(v.x,v.y,clamp(v.scale*amount,18,108));
+  const zoomScale=value=>clamp(value,politicalFit(canvas).scale,108);
+  const zoom=amount=>cameraAt(v.x,v.y,zoomScale(v.scale*amount));
   for(const [name,fn] of [['+',()=>zoom(1.25)],['−',()=>zoom(.8)],['Capital',()=>{
     const c=capitalIndex(),n=worldWidth();
     v.pending=null;visitRegion(c);
@@ -625,6 +634,7 @@ function setupWorldView(){
     }
   };
   function pick(x,y){
+    if(v.scale<=politicalLimit)return pickPolitical(x+canvas.clientWidth/2,y+canvas.clientHeight/2);
     const n=worldWidth(),col=Math.floor(v.x+x/v.scale),row=Math.floor(v.y+y/v.scale);
     if(col<0||col>=n||row<0||row>=n)return;
     const id=row*n+col;
@@ -638,6 +648,7 @@ function setupWorldView(){
       v.pending=id;updateWorldView();
     }
   }
+  setupPolitical(bar,canvas,cameraAt);
   function offsets(x,y){
     const r=canvas.getBoundingClientRect();
     return {x:x-r.left-r.width/2,y:y-r.top-r.height/2};
@@ -662,7 +673,7 @@ function setupWorldView(){
     canvas.setPointerCapture(e.pointerId);
     clearTimeout(hold);
     moved=points.size>1;start();
-    if(!moved)hold=setTimeout(()=>{
+    if(!moved&&v.scale>politicalLimit)hold=setTimeout(()=>{
       const n=worldWidth(),x=Math.floor(anchor.wx),y=Math.floor(anchor.wy);
       if(x<0||x>=n||y<0||y>=n||s.frontier?.band?.id!==y*n+x||!isRegionVisible(y*n+x))return;
       moved=true;
@@ -675,7 +686,7 @@ function setupWorldView(){
     const p=measure();
     if(!moved&&Math.hypot(p.x-anchor.x,p.y-anchor.y)<8)return;
     clearTimeout(hold);moved=true;
-    const k=clamp(anchor.scale*p.span/anchor.span,18,108);
+    const k=zoomScale(anchor.scale*p.span/anchor.span);
     const x=anchor.wx-p.x/k,y=anchor.wy-p.y/k;
     cameraAt(x,y,k);
     // Discard travel past an edge so reversing the same drag moves at once.
@@ -692,7 +703,7 @@ function setupWorldView(){
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=end;
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();
-    const p=offsets(e.clientX,e.clientY),k=clamp(v.scale*Math.exp(-Math.sign(e.deltaY)*.16),18,108);
+    const p=offsets(e.clientX,e.clientY),k=zoomScale(v.scale*Math.exp(-Math.sign(e.deltaY)*.16));
     cameraAt(v.x+p.x/v.scale-p.x/k,v.y+p.y/v.scale-p.y/k,k);
   },{passive:false});
   new ResizeObserver(requestWorldPaint).observe(canvas);
