@@ -2,7 +2,7 @@
 
 // Append whole rows to preserve all existing flat tile references. The original
 // 12-column stride is a storage contract, independent of frontier world size.
-const cityWidth=12,initialRows=12,cityHall=78,districtRows=2,maxRows=20;
+const cityWidth=12,initialRows=12,cityHall=78,districtRows=2,maxRows=44;
 const districtPrice={wood:40,stone:20};
 const cityRows=(state=s)=>state.capitalGrid?.height??initialRows;
 const tileColumn=i=>i%cityWidth;
@@ -34,13 +34,11 @@ function validateCapital(state,check){
 function districtTiles(state){
   const tiles=[],rows=cityRows(state);
   const rand=randomStream((state.generation?.seed??'legacy')+'/south/'+rows);
-  // Continue one river from the old edge. Leave the central avenue passable.
-  const previous=state.tiles.slice(-cityWidth);
-  const river=previous.findIndex((t,x)=>t.terrain==='water'&&Math.abs(x-6)>1);
+  // Dry capital terrain; campaign water is unchanged.
   for(let y=0;y<districtRows;y++){
     for(let x=0;x<cityWidth;x++){
       const roll=rand();
-      const terrain=x===river?'water':Math.abs(x-6)<=1?'grass':
+      const terrain=Math.abs(x-6)<=1?'grass':
         roll<.1?'rock':roll<.38?'forest':'grass';
       tiles.push({terrain,building:null});
     }
@@ -48,6 +46,19 @@ function districtTiles(state){
   return tiles;
 }
 
+// Preserve the original 12-column stride and every saved tile index.
+function dryCapital(state){
+  for(const t of state.tiles)if(t.terrain==='water')t.terrain='grass';
+  if(state.capitalGrid?.dry===true)return state;
+  const target=Math.min(maxRows,cityRows(state)*2);
+  while(cityRows(state)<target){
+    const rows=cityRows(state);
+    state.tiles.push(...districtTiles(state));
+    state.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:cityHall};
+  }
+  state.capitalGrid.dry=true;
+  return state;
+}
 function districtControls(){
   const rows=cityRows(),expand=$('expandCity');
   if(expand.world===s&&expand.rows===rows)return;
@@ -78,7 +89,7 @@ function expandCapital(){
     const original=JSON.stringify(s);
     next=decodeSave(original);
     next.tiles.push(...districtTiles(next));
-    next.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:cityHall};
+    next.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:cityHall,dry:true};
     if(!TEST_UNLIMITED)for(const [key,n] of Object.entries(districtPrice))next.r[key]-=n;
     decodeSave(JSON.stringify(next));
     if(rows===initialRows)keepOriginal(original);
