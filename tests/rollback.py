@@ -27,20 +27,26 @@ with sync_playwright() as w:
         tap('#beginWorld')
         tap('[data-panel=settings]')
         p.select_option('#interval','1')
-        ev("s.tick=47;step();writeSave('ascension-v01')")
+        # Load a pre-expansion save twice with different stock, exercising
+        # the real migration and the independent original-kingdom archive.
+        ev("""s=fresh('Alder',20);s.tiles.length=144;delete s.capitalGrid;
+            draw();s.tick=47;step();writeSave('ascension-v01')""")
         original=ev('JSON.stringify(s)')
+        ev("readSave('ascension-v01')")
+        migrated=ev('JSON.stringify(s)')
+        assert ev("cityRows()===24 && originalKeys().length===1")
         tap('[data-panel=realm]')
         tap('#expandCity')
-        assert 'Export the original' in prompts[0] and 'Autosave' in prompts[0]
-        assert ev('originalKeys().length===1 && cityRows()===14')
+        assert 'Recovery' in prompts[0] and 'Autosave' in prompts[0]
+        assert ev('originalKeys().length===1 && cityRows()===26')
         ev('setSpeed(1)')
         p.clock.fast_forward(61000)
         ev('setSpeed(0)')
-        assert ev('decodeSave(localStorage.getItem(autoKey)).capitalGrid.height===14')
+        assert ev('decodeSave(localStorage.getItem(autoKey)).capitalGrid.height===26')
         ev('expandCapital()')
-        assert ev('decodeSave(localStorage.getItem(recoveryKey)).capitalGrid.height===14')
+        assert ev('decodeSave(localStorage.getItem(recoveryKey)).capitalGrid.height===26')
         assert ev("localStorage['ascension-v01']")==original
-        ev("readSave('ascension-v01');s.r.gold+=1;expandCapital()")
+        ev("const copy=JSON.parse(localStorage['ascension-v01']);copy.r.gold+=1;localStorage['ascension-v01-2']=JSON.stringify(copy);readSave('ascension-v01-2');expandCapital()")
         assert ev('originalKeys().length===2')
         p.reload()
         tap('#titleLoad')
@@ -53,8 +59,8 @@ with sync_playwright() as w:
             tap('#originalList p:last-child button:last-child')
         assert download.value.path().read_text()==original
         tap('#originalList p:last-child button:first-child')
-        assert ev('JSON.stringify(s)')==original
-        assert ev('!speed && confirmManualSave && cityRows()===12 && originalKeys().length===2')
+        assert ev('JSON.stringify(s)')==migrated
+        assert ev('!speed && confirmManualSave && cityRows()===24 && originalKeys().length===2')
         ev('expandCapital()')
         assert ev('originalKeys().length===2')
         assert not errors,errors

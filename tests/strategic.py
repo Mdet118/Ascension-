@@ -1,13 +1,15 @@
 """Connected world and city cameras, exploration, economy and settlement actions."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, load_frontier
 
 def check(browser,width,height,touch,normal):
     p=browser.new_page(viewport=dict(width=width,height=height),has_touch=touch,is_mobile=touch)
     p.set_default_timeout(4000)
-    p.add_init_script("""window.timers=0;const schedule=window.setInterval;
-      window.setInterval=(...args)=>{timers++;return schedule(...args)}""")
+    p.add_init_script("""// Count live timers. Switching away clears the World animation timer.
+      window.timers=new Set();const schedule=window.setInterval,clear=window.clearInterval;
+      window.clearInterval=id=>{timers.delete(id);clear(id)};
+      window.setInterval=(...args)=>{const id=schedule(...args);timers.add(id);return id}""")
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
@@ -23,6 +25,7 @@ def check(browser,width,height,touch,normal):
         tap('#devMode')
     p.fill('#seed','Tarn')
     tap('#beginWorld')
+    load_frontier(p)
     assert ev('mapFirst()')==touch,errors
     tap('#zin')
     city=ev('({...camera})')
@@ -116,7 +119,7 @@ def check(browser,width,height,touch,normal):
     assert ev(pose)==previous
     assert ev('JSON.stringify(s)')==state
     ev("setSpeed(3);step()")
-    assert ev("()=>{const n=timers,t=s.tick;for(let i=0;i<25;i++){setWorldView(false);setWorldView(true)}return speed===3&&timers===n&&t===s.tick}")
+    assert ev("()=>{const n=timers.size,t=s.tick;for(let i=0;i<25;i++){setWorldView(false);setWorldView(true)}return speed===3&&timers.size===n&&t===s.tick}")
     ev("setSpeed(0);writeSave('ascension-v01');readSave('ascension-v01')")
     assert ev("!strategic.open && frontier().towns[0].road && frontier().known.includes(211)")
     ev("setWorldView(true)")

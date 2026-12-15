@@ -1,7 +1,7 @@
 """Independent frontier construction, town stores and save validation."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, load_frontier
 
 def check(browser,width,height,touch,normal):
     p=browser.new_page(viewport=dict(width=width,height=height),has_touch=touch,is_mobile=touch)
@@ -21,6 +21,7 @@ def check(browser,width,height,touch,normal):
         tap('#devMode')
     p.fill('#seed','Tarn')
     tap('#beginWorld')
+    load_frontier(p)
     tap('#viewSwitch')
     ev("s.r.wood=150;s.r.stone=120")
     for region in [209,211]:

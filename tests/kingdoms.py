@@ -46,7 +46,11 @@ with sync_playwright() as w:
         # The original predates commander rosters and automatic capital sight.
         assert ev("""raw=>{
             const old=JSON.parse(raw);
-            return ['tiles','generation','r','factions','tick','pop'].every(key=>
+            return s.tiles.length===288 && old.tiles.length===144 &&
+                old.tiles.every((t,i)=>s.tiles[i].building===t.building &&
+                    s.tiles[i].terrain===(t.terrain==='water'?'grass':t.terrain)) &&
+                originalKeys().some(k=>localStorage.getItem(k)===raw) &&
+                ['generation','r','factions','tick','pop'].every(key=>
                 JSON.stringify(s[key])===JSON.stringify(old[key])) &&
                 localStorage.getItem('ascension-v01')===raw
         }""",legacy)
@@ -96,8 +100,8 @@ with sync_playwright() as w:
                 $('atlas').open=true;atlas();$('atlas').open=false;
                 world().at(-1).wealth=347;writeSave('ascension-v01-2')""")
             assert ev("$('regionInfo').textContent.includes('Previously explored')")
-            ev("frontier().position=211;$('atlas').open=true;atlas();$('atlas').open=false;frontier().position=399")
-            assert ev("$('regionInfo').textContent.includes(world()[211%world().length].name)")
+            ev("frontier().position=capitalIndex()+1;$('atlas').open=true;atlas();$('atlas').open=false;frontier().position=399")
+            assert ev("$('regionInfo').textContent.includes(world()[(capitalIndex()+1)%world().length].name)")
             saved=ev('JSON.stringify(s)')
             ev("world().at(-1).wealth=0;readSave('ascension-v01-2')")
             assert ev('JSON.stringify(s)')==saved

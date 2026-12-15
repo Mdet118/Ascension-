@@ -41,7 +41,7 @@ with sync_playwright() as w:
           riverTexture=render;
           if(!map.style.getPropertyValue('--riverbed').includes('data:image/png'))return false;
           return !uri.includes('M736 32h64') && uri.includes('M32 288l64 64')
-            && uri.includes('M416 480h64v64h-64Z') && map.children.length===144;
+            && uri.includes('M416 480h64v64h-64Z') && map.children.length===288;
         }""")
         ev("s=fresh('Hill');draw();s.tiles.forEach(t=>t.terrain='grass');draw()")
         assert ev("$('map').style.getPropertyValue('--riverbed')==='none'")
