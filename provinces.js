@@ -75,14 +75,19 @@ function campaignMarkers(c,left,top,k,n){
   };
   c.save();
   for(const army of s.frontier?.armies||[]){
-    if(army.goal==null||!forceSize(army))continue;
+    if(!armyVisible(army))continue;
     const pos=armyTravelPosition(army),[x,y]=screen(pos.x,pos.y);
+    if(army.goal!=null){
     c.beginPath();c.moveTo(x,y);
     for(const id of marchPath(army.goal,army)||[])
       c.lineTo(...screen(id%n+.5,Math.floor(id/n)+.5));
     c.lineWidth=3;c.strokeStyle='#2d251f';c.stroke();
     c.setLineDash([4,3]);c.lineWidth=1.5;c.strokeStyle='#ffe692';c.stroke();c.setLineDash([]);
-    artPoly(c,[[x,y-7],[x+6,y+5],[x,y+2],[x-6,y+5]],'#fff2a9','#30211a',2);
+    }
+    c.beginPath();c.arc(x,y,10,0,Math.PI*2);
+    c.fillStyle='#183c52';c.fill();c.strokeStyle=commandedArmy()===army?'#ffce54':'#fcf4dc';
+    c.lineWidth=2;c.stroke();c.fillStyle='#fff';c.font='bold 13px system-ui';
+    c.textAlign='center';c.textBaseline='middle';c.fillText(String(army.id),x,y);
   }
   drawRivalMarches(c,strategic.visible,id=>screen(id%n+.5,Math.floor(id/n)+.5),k);
   const id=s.frontier?.band?.id;
