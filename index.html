@@ -55,7 +55,7 @@
 <label>Difficulty <select id="difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option></select></label>
 <small>Difficulty changes how quickly raids grow stronger.</small>
 <label>Seed <input id="seed" maxlength="64" placeholder="Blank for random" style="max-width:100%;font:inherit"></label>
-<label>Frontier <select id="worldSize"><option value="14">Small · 14²</option><option value="20" selected>Medium · 20²</option><option value="30">Large · 30²</option></select></label>
+<label>Frontier <select id="worldSize"><option value="48" selected>The Crownlands · 48² fixed map</option></select></label>
 <label>Kingdoms <select id="kingdoms"></select></label>
 <label><input type="checkbox" id="startGuide"> Tutorial</label>
 <label><input type="checkbox" id="devMode"> Free player testing</label>
@@ -129,14 +129,14 @@
   </div>
 </dialog>
 <script src="./city-art.js"></script>
-<script src="./city-render.js"></script><script src="./march.js"></script><script src="./districts.js"></script><script src="./factions.js"></script><script>
+<script src="./city-render.js"></script><script src="./march.js"></script><script src="./districts.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
-const worldSizes=[14,20,30];
+const worldSizes=[14,20,30,fixedWorldSize];
 const landscapes={
   Plains:['🌾','food'],Forest:['🌲','wood'],Mountains:['⛰','stone'],
-  River:['≈','food'],Lake:['◉','food'],Ocean:['🌊',null],
+  River:['≈','food'],Lake:['◉','food'],Ocean:['🌊',null],Bridge:['═',null],
   Tundra:['❄','stone'],Desert:['☀','gold']
 };
 // Version 1 uses integer hashing and fixed draw order. Persist all generated cells.
@@ -171,12 +171,13 @@ function generateRegions(n,rand){
   cells[capital-n]='Plains';cells[capital+n]='Plains';
   return cells;
 }
-function fresh(seed='',size=20,kingdoms=kingdomTotals[0]){
+function fresh(seed='',size=fixedWorldSize,kingdoms=kingdomTotals[0]){
   seed=seed.trim()||crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
   const rand=randomStream(seed);
-  const cells=generateRegions(size,rand);
-  const deposits={};
-  cells.forEach((biome,id)=>{
+  const fixed=size===fixedWorldSize?fixedWorld(kingdoms):null;
+  const cells=fixed?.cells||generateRegions(size,rand);
+  const deposits=fixed?.deposits||{};
+  if(!fixed)cells.forEach((biome,id)=>{
     if(biome==='Ocean'||id===(size+1)*size/2||rand()>.18)return;
     deposits[id]={kind:rand()<.35?'gold':'stone',remaining:8+Math.floor(rand()*17)};
   });
@@ -194,7 +195,7 @@ function fresh(seed='',size=20,kingdoms=kingdomTotals[0]){
     }
   }
   tiles[39].terrain='forest';tiles[45].terrain='rock';
-  return dryCapital({factions:newRoster(kingdoms),generation:{version:1,seed,size,cells,deposits,kingdoms,homes:seedHomes(cells,size,kingdoms-1,rand)},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles});
+  return dryCapital({factions:newRoster(kingdoms),generation:{version:1,seed,size,cells,deposits,kingdoms,homes:fixed?.homes||seedHomes(cells,size,kingdoms-1,rand),...(fixed?{mapId:fixed.mapId,landmarks:fixed.landmarks}:{})},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles});
 }
 function worldWidth(){return s.generation?.size??20}
 function capitalIndex(){return (worldWidth()+1)*worldWidth()/2}
@@ -941,10 +942,10 @@ function atlas(){
   if(i===capital)return;
   if(cells){
     const biome=cells[i],bonus=landscapes[biome][1];
-    info.append(biome+(bonus?' · Town gains +1 '+bonus+' daily. ':' · Cannot settle open water. '));
+    info.append((worldLandmark(i)?worldLandmark(i)+' · ':'')+biome+(bonus&&worldPassable(i)?' · Town gains +1 '+bonus+' daily. ':' · Cannot settle this terrain. '));
     const vein=s.generation.deposits[i];
     if(vein&&visible.has(i))info.append(' Deposit · '+vein.remaining+' '+vein.kind+' left. Towns mine one daily. ');
-    if(!bonus)return;
+    if(!bonus||!worldPassable(i))return;
   }
   if(!visible.has(i))return;
   if(!t&&s.generation?.homes?.[i]!=null){info.append(' This kingdom already owns the region.');return}
@@ -1333,7 +1334,7 @@ function draw(){
   districtControls();
   riverbed();
   const g=s.generation;
-  $('originWorld').textContent=g?'Seed '+g.seed+' · '+g.size+' × '+g.size+' frontier':'Original world · 20 × 20 frontier';
+  $('originWorld').textContent=g?(g.mapId===fixedWorldId?'The Crownlands · ':'Seed '+g.seed+' · ')+g.size+' × '+g.size+' frontier':'Original world · 20 × 20 frontier';
   $('originWorld').append(' · '+kingdomLabel());
   if(s.kingdom)$('originWorld').prepend(s.kingdom.name+' · ');
   buildCityTiles();
@@ -1806,6 +1807,13 @@ function decodeSave(raw){
     check(typeof g.seed==='string'&&g.seed.length>0&&g.seed.length<=64);
     check(Array.isArray(g.cells)&&g.cells.length===g.size*g.size&&
       g.cells.every(k=>typeof k==='string'&&Object.hasOwn(landscapes,k)));
+    if(g.mapId!==undefined){
+      check(g.mapId===fixedWorldId&&g.size===fixedWorldSize&&kingdomTotals.includes(g.kingdoms));
+      const layout=fixedWorld(g.kingdoms);
+      check(g.cells.every((k,i)=>k===layout.cells[i]));
+      check(record(g.landmarks)&&JSON.stringify(g.landmarks)===JSON.stringify(layout.landmarks));
+      check(record(g.homes)&&JSON.stringify(g.homes)===JSON.stringify(layout.homes));
+    }else check(g.size!==fixedWorldSize);
   }
   const region=i=>natural(i)&&i<(g?.size??20)**2;
   function check(ok){if(!ok)throw Error('Invalid settlement')}

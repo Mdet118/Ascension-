@@ -4,7 +4,7 @@
 // a marker. Spawning and movement happen exclusively on the simulation clock.
 function banditLand(id){
   return id!==capitalIndex()&&s.frontier.known.includes(id)&&
-    !['Ocean','Lake'].includes(s.generation?.cells[id])&&
+    worldPassable(id)&&
     !s.frontier.towns.some(t=>t.id===id);
 }
 function banditBlock(){

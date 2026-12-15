@@ -60,7 +60,7 @@ function visitRegion(id){
 // Region-space camera, independent of the city transform and save data.
 const strategic={open:false,source:null,pending:null,scale:54,x:0,y:0,frame:0};
 const regionColors={Plains:'#83965c',Forest:'#35674c',Mountains:'#737882',
-  River:'#508eaa',Lake:'#357594',Ocean:'#20516e',Tundra:'#a6bec0',Desert:'#c4a363'};
+  River:'#508eaa',Lake:'#357594',Ocean:'#20516e',Tundra:'#a6bec0',Desert:'#c4a363',Bridge:'#b69868'};
 
 function setWorldView(open){
   if(open===strategic.open)return;
@@ -107,6 +107,7 @@ function updateWorldView(force=false){
     if(!visible.has(id))label+=' · Last explored; no current sight';
   }
   if(v.scale<=36&&v.pending===null&&!town&&id!==capital&&!f.intel?.homes[id])label=(s.generation?.cells[id]||'Region '+id)+(visible.has(id)?'':' · Out of sight');
+  if(v.pending===null&&worldLandmark(id))label+=' · '+worldLandmark(id)+(worldPassable(id)?' · Crossing':'');
   label+=worldOrders(id)+scoutOrders(id);
   const bandLabel=banditInfo(id);
   if(bandLabel)label=bandLabel;
@@ -139,7 +140,7 @@ function requestWorldPaint(){
 
 // A cached continuous raster, not a grid of square stamps. A small warped
 // bilinear field blends biome colors; never sample undiscovered biome data.
-const organicPalette={Plains:[122,144,79],Forest:[49,91,59],Mountains:[125,124,114],River:[64,126,140],Lake:[48,103,128],Ocean:[32,77,105],Tundra:[163,184,178],Desert:[191,153,91]};
+const organicPalette={Plains:[122,144,79],Forest:[49,91,59],Mountains:[125,124,114],River:[64,126,140],Lake:[48,103,128],Ocean:[32,77,105],Tundra:[163,184,178],Desert:[191,153,91],Bridge:[171,143,96]};
 function organicNoise(x,y){const z=Math.sin(x*127.1+y*311.7)*43758.5453;return z-Math.floor(z)}
 function smoothstep(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 function terrainPixels(n,cells,known,sources,res=16){
@@ -183,7 +184,7 @@ function worldTerrain(){
   const sources=sightSources(),n=worldWidth(),known=strategic.known||new Set([capitalIndex()]);
   const key=[...known].join(',')+'|'+sources.map(x=>x.id+':'+x.radius).join(',');
   if(terrainRaster&&terrainRasterWorld===s&&terrainRasterKey===key)return terrainRaster;
-  const {side,pixels}=terrainPixels(n,s.generation?.cells,known,sources);
+  const {side,pixels}=terrainPixels(n,s.generation?.cells,known,sources,Math.min(16,Math.floor(480/n)));
   const canvas=document.createElement('canvas');canvas.width=canvas.height=side;
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(side,side);image.data.set(pixels);ctx.putImageData(image,0,0);
   terrainRaster=canvas;terrainRasterWorld=s;terrainRasterKey=key;return canvas;
@@ -200,6 +201,8 @@ function drawRelief(ctx,biome,cx,cy,k,id){
   }else if(biome==='Mountains'){
     ctx.fillStyle='#525b5c';ctx.beginPath();ctx.moveTo(-17,11);ctx.lineTo(-7,-10);ctx.lineTo(1,1);ctx.lineTo(10,-15);ctx.lineTo(20,11);ctx.closePath();ctx.fill();
     ctx.fillStyle='#b6b9b2';ctx.beginPath();ctx.moveTo(10,-15);ctx.lineTo(1,4);ctx.lineTo(10,-1);ctx.lineTo(16,0);ctx.closePath();ctx.fill();
+  }else if(biome==='Bridge'){
+    ctx.translate(-shift,-shift*.5);ctx.fillStyle='#4c808c';ctx.fillRect(-12,-27,24,54);ctx.fillStyle='#b79b73';ctx.fillRect(-26,-7,52,14);ctx.strokeStyle='#6c563d';ctx.lineWidth=2;ctx.strokeRect(-26,-7,52,14);for(let x=-22;x<=22;x+=7){ctx.beginPath();ctx.moveTo(x,-7);ctx.lineTo(x,7);ctx.stroke()}
   }else if(['Ocean','Lake','River'].includes(biome)){
     ctx.strokeStyle='#b1d6cd55';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-11,3);ctx.quadraticCurveTo(-4,-1,3,3);ctx.quadraticCurveTo(9,6,14,3);ctx.stroke();
   }
@@ -213,7 +216,7 @@ function visibleTradePaths(capital,towns,known){
   if(tradePathCache.world===s&&tradePathCache.key===key)return tradePathCache.paths;
   const prev=new Map([[capital,null]]),queue=[capital];
   for(const id of queue)for(const next of adjacentRegions(id)){
-    if(prev.has(next)||!known.has(next)||['Ocean','Lake'].includes(s.generation?.cells[next]))continue;
+    if(prev.has(next)||!known.has(next)||!worldPassable(next))continue;
     prev.set(next,id);queue.push(next);
   }
   const paths=new Map();
@@ -256,6 +259,7 @@ function paintWorld(){
       if(seen){
         ctx.globalAlpha=live?1:.34;
         drawRelief(ctx,biome,cx,cy,k,id);ctx.globalAlpha=1;
+        if(worldLandmark(id)&&biome!=='Bridge'){ctx.save();ctx.fillStyle='#e9c77b';ctx.strokeStyle='#303b2c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,Math.max(3,k*.10),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore()}
         const owner=territory(id);
         if(owner&&live&&!owned){
           const ai=s.generation?.homes?.[id];
