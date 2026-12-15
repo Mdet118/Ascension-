@@ -313,20 +313,45 @@ function drawCampaignCamp(ctx,x,y,k){
 }
 function drawCampaignCastle(ctx,x,y,k,color,capital){
  ctx.save();ctx.translate(x,y);ctx.scale(k/54,k/54);
- artShadow(ctx,0,9,23,13);
- const tower=(x,y,h,w)=>{
-   ctx.fillStyle='#6c746d';ctx.fillRect(x-w/2,y-h,w,h);
-   ctx.fillStyle='#b0b0a0';ctx.fillRect(x-w/2,y-h,w*.53,h);
-   for(let xx=x-w/2;xx<x+w/2;xx+=4){ctx.fillStyle='#d3c5ab';ctx.fillRect(xx,y-h-3,2.5,4)}
-   ctx.fillStyle='#394641';ctx.fillRect(x-1,y-h+5,2,5);
- };
  const size=capital?1:.83;ctx.scale(size,size);
- tower(-14,9,19,10);tower(14,9,19,10);tower(0,4,27,15);
- ctx.fillStyle='#959689';ctx.fillRect(-14,0,28,14);
- ctx.fillStyle='#5f6a63';ctx.fillRect(-14,9,28,5);
- ctx.fillStyle='#3c453c';ctx.beginPath();ctx.arc(0,10,4,Math.PI,0);ctx.lineTo(4,15);ctx.lineTo(-4,15);ctx.closePath();ctx.fill();
- ctx.strokeStyle='#dec28d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(1,-24);ctx.lineTo(1,-37);ctx.stroke();
- ctx.drawImage(realmFlag(0,color),2,-38,21,14);
+ artShadow(ctx,2,11,25,13);
+ // Oblique stone surfaces and roofs convey depth without changing the world tile.
+ const stone=(x,y,w,h,d=4)=>{
+   artPoly(ctx,[[x,y],[x+w,y],[x+w,y-h],[x,y-h]],'#b6b2a0','#555b53',.5);
+   artPoly(ctx,[[x+w,y],[x+w+d,y-d],[x+w+d,y-h-d],[x+w,y-h]],'#757c72','#555b53',.5);
+   artPoly(ctx,[[x,y-h],[x+d,y-h-d],[x+w+d,y-h-d],[x+w,y-h]],'#d4c9ae','#555b53',.5);
+   if(k>=36){
+     ctx.strokeStyle='#78796d66';ctx.lineWidth=.55;
+     for(let row=1;row<h/4;row++){const yy=y-row*4;ctx.beginPath();ctx.moveTo(x+.5,yy);ctx.lineTo(x+w-.5,yy);ctx.stroke();
+       for(let col=x+2+(row%2)*2;col<x+w-1;col+=5){ctx.beginPath();ctx.moveTo(col,yy);ctx.lineTo(col,yy+3);ctx.stroke()}}
+   }
+ };
+ const tower=(x,y,h,w,roof=false)=>{
+   stone(x-w/2,y,w,h);
+   const top=y-h;
+   if(roof){
+     artPoly(ctx,[[x-w/2-2,top],[x,top-11],[x+w/2+5,top-3],[x+w/2+2,top+1]],'#884d3a','#533f34',.7);
+     artPoly(ctx,[[x,top-11],[x+w/2+5,top-3],[x+w/2+2,top+1],[x,top]],'#613b31');
+   }else{
+     stone(x-w/2-1,top+2,w+2,4,4);
+     for(let xx=x-w/2-1;xx<x+w/2;xx+=4){ctx.fillStyle='#d7cdb6';ctx.fillRect(xx,top-5,2.5,5)}
+   }
+   ctx.fillStyle='#394641';ctx.fillRect(x-1,top+7,2,5);
+ };
+ // Keep the rear keep behind the walls, then draw the foreground gatehouse.
+ tower(-2,2,24,13,capital);
+ tower(-15,8,17,9,false);
+ tower(13,6,19,9,false);
+ stone(-13,13,28,12);
+ ctx.fillStyle='#4a4b40';ctx.beginPath();ctx.arc(1,9,4,Math.PI,0);ctx.lineTo(5,14);ctx.lineTo(-3,14);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#d9cbb1';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(1,9,4.7,Math.PI,0);ctx.stroke();
+ if(k>=36){
+   for(const xx of [-9,8]){ctx.fillStyle='#3b4941';ctx.fillRect(xx,4,2,4)}
+   artPoly(ctx,[[-4,15],[6,15],[10,22],[-7,22]],'#b19a75');
+ }
+ const flagX=capital?3:0,flagTop=capital?-37:-33;
+ ctx.strokeStyle='#dec28d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(flagX,-22);ctx.lineTo(flagX,flagTop);ctx.stroke();
+ ctx.drawImage(realmFlag(0,color),flagX+1,flagTop,21,14);
  ctx.restore();
 }
 
@@ -578,6 +603,22 @@ function campaignFormation(units){
  }
  return types.flatMap(k=>Array(modelCounts[k]||0).fill(k));
 }
+// Presentation-only ranks: infantry front, ranged support behind, cavalry on the wings.
+function campaignRanks(models){
+ const ranks=[models.filter(t=>t==='Guard'),models.filter(t=>t==='Archer'||t==='Mage')];
+ const horses=models.filter(t=>t==='Cavalry');
+ const rows=[];
+ for(const rank of ranks)for(let i=0;i<rank.length;i+=4)rows.push(rank.slice(i,i+4));
+ const width=Math.max(1,...rows.map(row=>row.length));
+ const result=[];
+ rows.forEach((row,i)=>row.forEach((type,j)=>result.push({type,x:(j-(row.length-1)/2)*13,y:(i-(rows.length-1)/2)*15})));
+ horses.forEach((type,i)=>{
+   const side=i%2?1:-1;
+   const rank=Math.floor(i/2);
+   result.push({type,x:side*(width*6.5+8),y:(rank-(Math.ceil(horses.length/2)-1)/2)*16});
+ });
+ return result.sort((a,b)=>a.y-b.y||a.x-b.x);
+}
 function drawCampaignSoldier(ctx,x,y,type,color,step){
  ctx.save();ctx.translate(x,y);
  artShadow(ctx,0,6,type==='Cavalry'?8:5,2.4);
@@ -604,15 +645,17 @@ function drawCommander(ctx,x,y,k,a,selected){
    artPoly(ctx,[[0,-15],[12,-9],[10,8],[0,14],[-10,8],[-12,-9]],color,selected?'#fff0a3':'#b7aa8b',1.5);
    ctx.fillStyle='#f9e8bb';ctx.font='bold 11px system-ui';ctx.fillText(String(total),0,0);ctx.restore();return;
  }
- const cols=Math.min(4,Math.ceil(Math.sqrt(models.length))),rows=Math.ceil(models.length/cols);
- artShadow(ctx,0,3,cols*8+6,rows*7+7);
- if(selected){ctx.strokeStyle='#e4c77b';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,2,cols*8+8,rows*7+8,0,0,Math.PI*2);ctx.stroke()}
+ const positions=campaignRanks(models);
+ const extentX=Math.max(8,...positions.map(p=>Math.abs(p.x)))+9;
+ const extentY=Math.max(8,...positions.map(p=>Math.abs(p.y)))+9;
+ artShadow(ctx,0,3,extentX+4,extentY+4);
+ if(selected){ctx.strokeStyle='#e4c77b';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,2,extentX+6,extentY+6,0,0,Math.PI*2);ctx.stroke()}
  const marching=a.goal!=null,phase=marching?((s.tick+(a.travel||0))%2?1.5:-1.5):0;
- for(let j=0;j<models.length;j++){const row=Math.floor(j/cols),col=j%cols;drawCampaignSoldier(ctx,(col-(cols-1)/2)*13+(row%2?2:0),(row-(rows-1)/2)*13,models[j],color,(j%2?1:-1)*phase)}
- const flagX=cols*6-3,flagY=-rows*6-6;ctx.strokeStyle='#e1c99d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(flagX,flagY+22);ctx.lineTo(flagX,flagY-11);ctx.stroke();
+ for(let j=0;j<positions.length;j++){const p=positions[j];drawCampaignSoldier(ctx,p.x,p.y,p.type,color,(j%2?1:-1)*phase)}
+ const flagX=extentX-4,flagY=-extentY-3;ctx.strokeStyle='#e1c99d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(flagX,flagY+22);ctx.lineTo(flagX,flagY-11);ctx.stroke();
  artPoly(ctx,[[flagX+1,flagY-11],[flagX+18,flagY-9],[flagX+14,flagY-3],[flagX+18,flagY+3],[flagX+1,flagY+1]],color,'#d9c799',.8);
  ctx.fillStyle='#edcd7f';ctx.font='bold 9px system-ui';ctx.fillText(String(a.id),flagX+7,flagY-4);
- const labelY=rows*7+12;ctx.fillStyle='#192c2bea';ctx.fillRect(-27,labelY-7,54,14);ctx.strokeStyle=selected?'#e1bd76':'#6c7966';ctx.lineWidth=.7;ctx.strokeRect(-27,labelY-7,54,14);
+ const labelY=extentY+10;ctx.fillStyle='#192c2bea';ctx.fillRect(-27,labelY-7,54,14);ctx.strokeStyle=selected?'#e1bd76':'#6c7966';ctx.lineWidth=.7;ctx.strokeRect(-27,labelY-7,54,14);
  ctx.fillStyle='#f9e8bb';ctx.font='bold 10px system-ui';ctx.fillText('Lv'+a.level+' · '+total,0,labelY);
  ctx.restore();
 }

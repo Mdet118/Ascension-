@@ -11,7 +11,27 @@
 #map .tile.inspected{z-index:4;outline:2px solid #ffdc81;outline-offset:-2px}
 #map .tile:has(.ghost),#map .tile.planned{z-index:5}
 #map .tile.water .current{stroke:#d2f4df;stroke-width:1;opacity:.45}
-#crew .traveler svg{transform:translateY(17%) scale(.52)}
-#crew .builder svg{transform:translate(26%,6%) scale(.55)}
+#crew .traveler svg{transform:translateY(12%) scale(.78)}
+#crew .builder svg{transform:translate(22%,4%) scale(.80)}
 #buildingOverview svg{overflow:visible}
 #tools .build-sample svg{overflow:visible}
+
+/* Avoid repeated circular foundations beneath the textured models. */
+#map .tile.built:has(.village){background:none}
+#map .tile:has(.village)>svg{overflow:visible}
+#map .tile.grass:not(.planned):not(.inspected):not(:has(.ghost)){border-color:transparent}
+
+#map .tile.built:has(.reborn-model){background:none}
+#map .tile:has(.reborn-model)>svg{overflow:visible;filter:none}
+
+/* Open ground beyond the construction boundary; still walkable by armies. */
+#map .tile.battlefield-edge:not(.built){background:repeating-linear-gradient(135deg,#776d4922 0 3px,transparent 3px 11px);box-shadow:inset 0 0 0 1px #b6a16b55;border-color:#9c895d66}
+
+/* Reserved district land and four-cell construction preview. */
+#map .tile.district-land{box-shadow:inset 0 0 0 1px #b5a16a38}
+#map .tile.district-preview{outline:2px solid #cbb77a;outline-offset:-2px;background-color:#b3ac6555!important}
+#map .tile.district-preview.district-invalid{outline-color:#d57c66;background-color:#a34d4655!important}
+
+/* Wildlife shares the bounded crew layer and pause/reduced-motion behavior. */
+#crew .wildlife svg{transform:translateY(12%) scale(.74)}
+#crew .wildlife.hare svg{transform:translateY(12%) scale(.57)}

@@ -27,19 +27,20 @@ function premadeTestingCity(world){
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
     if(x===1||x===w-2||y===1||y===h-2){
       put(x,y,(x===6&&(y===1||y===h-2))||(y===12&&(x===1||x===w-2))?'Gate':(x===1||x===w-2)&&(y===1||y===h-2)?'Watchtower':'Wall',2);
-    }else if((x===6||[6,12,18].includes(y))&&y*w+x!==cityHall)put(x,y,'Road');
-  }
-  put(6,6,'Hall',3);
-  const slots=(lo,hi)=>Array.from({length:hi-lo+1},(_,i)=>i+lo).flatMap(y=>Array.from({length:8},(_,i)=>i+2).map(x=>[x,y])).filter(([x,y])=>!world.tiles[y*w+x].building);
-  function district(cells,plan){
-    for(const [b,n,l] of plan)for(let j=0;j<n;j++){
-      const cell=cells.shift();if(!cell)throw Error('Testing district full');
-      put(...cell,b,l);
     }
   }
-  district(slots(2,5),[['House',16,2],['Well',2,1],['Garden',2,1],['Inn',2,1],['Clinic',2,1]]);
-  district(slots(7,11),[['Barracks',3,3],['Stable',2,2],['Forge',2,2],['Academy',2,2],['Mage Tower',1,2],['Temple',1,2],['Scout Post',2,1],['Trade Post',3,2],['Warehouse',3,2],['Clinic',2,1],['Well',2,1],['Garden',2,1],['Inn',2,1]]);
-  district(slots(13,21),[['Farm',20,2],['Lumbermill',5,2],['Quarry',5,2],['Mine',4,2],['Garden',2,1]]);
+  put(6,6,'Hall',3);
+  // Demonstrate actual four-cell zones instead of dense individual buildings.
+  function zone(x,y,type,level){
+    const i=y*w+x,cells=districtPlotCells(i,w,world.tiles.length);
+    if(cells.length!==4||cells.some(j=>world.tiles[j].building||world.tiles[j].districtOwner!=null||battlefieldEdge(j,world.tiles.length,w)))throw Error('Testing zone overlap');
+    put(x,y,type,level);reserveDistrictPlot(world.tiles,i,w);
+  }
+  for(const y of [2,4,8,10])for(const x of [2,7])zone(x,y,'House',3);
+  for(const x of [2,7])zone(x,13,'Barracks',3);
+  for(const y of [16,18,20])for(const x of [2,7])zone(x,y,'Farm',3);
+  // Handcrafted service locations preserve connected access to every district.
+  for(const [x,y,type,level] of [[4,2,"Well",1],[5,2,"Well",1],[5,3,"Garden",1],[9,3,"Garden",1],[5,4,"Inn",2],[5,5,"Inn",2],[5,8,"Clinic",1],[9,8,"Clinic",1],[4,8,"Forge",2],[5,9,"Stable",2],[4,9,"Academy",2],[9,9,"Mage Tower",2],[5,10,"Scout Post",1],[5,11,"Temple",2],[5,13,"Trade Post",2],[9,13,"Trade Post",2],[4,13,"Warehouse",2],[9,14,"Warehouse",2],[4,14,"Lumbermill",2],[5,14,"Lumbermill",2],[4,16,"Quarry",2],[5,16,"Quarry",2],[5,17,"Mine",2],[9,17,"Mine",2]])put(x,y,type,level);
   world.pop=112;world.r={wood:1200,stone:1200,food:1500,gold:1000};
   const units={Guard:10,Archer:8,Cavalry:4,Mage:2},at=(world.generation.size+1)*world.generation.size/2;
   world.realm={army:24,units,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:world.kingdom.difficulty==='Hard',mana:100,ward:0,last:'Testing city ready.'};

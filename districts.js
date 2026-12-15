@@ -7,6 +7,18 @@ const districtPrice={wood:40,stone:20};
 const cityRows=(state=s)=>state.capitalGrid?.height??initialRows;
 const tileColumn=i=>i%cityWidth;
 const tileRow=i=>Math.floor(i/cityWidth);
+function battlefieldEdge(i,length,width){
+ if(!Number.isInteger(i)||i<0||i>=length)return false;
+ const x=i%width,y=Math.floor(i/width);
+ return x===0||x===width-1||y===0||y===length/width-1;
+}
+function battlefieldEntry(tiles,width,raidNumber){
+ const rows=tiles.length/width,mid=Math.floor(rows/2),col=Math.floor(width/2);
+ const points=[col,mid*width+width-1,(rows-1)*width+col,mid*width];
+ const side=((raidNumber-1)%4+4)%4;
+ const open=i=>battlefieldEdge(i,tiles.length,width)&&tiles[i].terrain==='grass'&&!tiles[i].building;
+ return open(points[side])?points[side]:tiles.findIndex((t,i)=>open(i));
+}
 function onBoundary(i){
   return i<cityWidth||i>=s.tiles.length-cityWidth||tileColumn(i)===0||tileColumn(i)===cityWidth-1;
 }
@@ -38,7 +50,7 @@ function districtTiles(state){
   for(let y=0;y<districtRows;y++){
     for(let x=0;x<cityWidth;x++){
       const roll=rand();
-      const terrain=Math.abs(x-6)<=1?'grass':
+      const terrain=x===0||x===cityWidth-1||y===districtRows-1||Math.abs(x-6)<=1?'grass':
         roll<.1?'rock':roll<.38?'forest':'grass';
       tiles.push({terrain,building:null});
     }
@@ -57,6 +69,7 @@ function dryCapital(state){
     state.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:cityHall};
   }
   state.capitalGrid.dry=true;
+  for(let i=0;i<state.tiles.length;i++)if(battlefieldEdge(i,state.tiles.length,cityWidth)&&!state.tiles[i].building)state.tiles[i].terrain='grass';
   return state;
 }
 function districtControls(){

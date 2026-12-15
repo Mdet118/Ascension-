@@ -4,12 +4,17 @@
 // redraw during a gesture never moves the pointer target or resets focus.
 let paintedBounds=null;
 function buildCityTiles(){
+  refreshLocalRoads();
+  districtVisuals=deriveDistrictVisuals(s);
   const fragment=document.createDocumentFragment();
   paintedBounds=null;
   s.tiles.forEach((t,i)=>{
     const tile=document.createElement('div');
     tile.className='tile '+(t.building?'built':t.terrain);
-    tile.title=t.building||t.terrain;
+    const border=battlefieldEdge(i,s.tiles.length,cityWidth);
+    if(border)tile.classList.add('battlefield-edge');
+    if(t.districtOwner!=null||t.districtPlot===2)tile.classList.add('district-land');
+    tile.title=t.districtOwner!=null?districtLabel(s.tiles[t.districtOwner].building)+' · reserved land':t.building?districtLabel(t.building):border?'Outer battlefield · no construction':t.terrain;
     tile.setAttribute('role','button');
     tile.setAttribute('aria-label',tile.title);
     tile.tabIndex=0;
@@ -73,4 +78,16 @@ function updateConstructionTiles(active){
     tile.querySelector(':scope > svg')?.remove();
     tile.insertAdjacentHTML('afterbegin',art(t,i));
   }
+}
+
+function refreshDistrictVisuals(){
+ const next=deriveDistrictVisuals(s),previous=districtVisuals;districtVisuals=next;
+ const tiles=$('map').children;
+ for(const i of new Set([...previous.keys(),...next.keys()])){
+  if(districtVisualKey(previous.get(i))===districtVisualKey(next.get(i)))continue;
+  if(s.capitalGrid&&!inBounds(paintedBounds,tileColumn(i),tileRow(i)))continue;
+  const tile=tiles[i];if(!tile||s.tiles[i].remaining)continue;
+  tile.querySelector(':scope > svg')?.remove();
+  tile.insertAdjacentHTML('afterbegin',art(s.tiles[i],i));
+ }
 }
