@@ -313,20 +313,45 @@ function drawCampaignCamp(ctx,x,y,k){
 }
 function drawCampaignCastle(ctx,x,y,k,color,capital){
  ctx.save();ctx.translate(x,y);ctx.scale(k/54,k/54);
- artShadow(ctx,0,9,23,13);
- const tower=(x,y,h,w)=>{
-   ctx.fillStyle='#6c746d';ctx.fillRect(x-w/2,y-h,w,h);
-   ctx.fillStyle='#b0b0a0';ctx.fillRect(x-w/2,y-h,w*.53,h);
-   for(let xx=x-w/2;xx<x+w/2;xx+=4){ctx.fillStyle='#d3c5ab';ctx.fillRect(xx,y-h-3,2.5,4)}
-   ctx.fillStyle='#394641';ctx.fillRect(x-1,y-h+5,2,5);
- };
  const size=capital?1:.83;ctx.scale(size,size);
- tower(-14,9,19,10);tower(14,9,19,10);tower(0,4,27,15);
- ctx.fillStyle='#959689';ctx.fillRect(-14,0,28,14);
- ctx.fillStyle='#5f6a63';ctx.fillRect(-14,9,28,5);
- ctx.fillStyle='#3c453c';ctx.beginPath();ctx.arc(0,10,4,Math.PI,0);ctx.lineTo(4,15);ctx.lineTo(-4,15);ctx.closePath();ctx.fill();
- ctx.strokeStyle='#dec28d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(1,-24);ctx.lineTo(1,-37);ctx.stroke();
- ctx.drawImage(realmFlag(0,color),2,-38,21,14);
+ artShadow(ctx,2,11,25,13);
+ // Oblique stone surfaces and roofs convey depth without changing the world tile.
+ const stone=(x,y,w,h,d=4)=>{
+   artPoly(ctx,[[x,y],[x+w,y],[x+w,y-h],[x,y-h]],'#b6b2a0','#555b53',.5);
+   artPoly(ctx,[[x+w,y],[x+w+d,y-d],[x+w+d,y-h-d],[x+w,y-h]],'#757c72','#555b53',.5);
+   artPoly(ctx,[[x,y-h],[x+d,y-h-d],[x+w+d,y-h-d],[x+w,y-h]],'#d4c9ae','#555b53',.5);
+   if(k>=36){
+     ctx.strokeStyle='#78796d66';ctx.lineWidth=.55;
+     for(let row=1;row<h/4;row++){const yy=y-row*4;ctx.beginPath();ctx.moveTo(x+.5,yy);ctx.lineTo(x+w-.5,yy);ctx.stroke();
+       for(let col=x+2+(row%2)*2;col<x+w-1;col+=5){ctx.beginPath();ctx.moveTo(col,yy);ctx.lineTo(col,yy+3);ctx.stroke()}}
+   }
+ };
+ const tower=(x,y,h,w,roof=false)=>{
+   stone(x-w/2,y,w,h);
+   const top=y-h;
+   if(roof){
+     artPoly(ctx,[[x-w/2-2,top],[x,top-11],[x+w/2+5,top-3],[x+w/2+2,top+1]],'#884d3a','#533f34',.7);
+     artPoly(ctx,[[x,top-11],[x+w/2+5,top-3],[x+w/2+2,top+1],[x,top]],'#613b31');
+   }else{
+     stone(x-w/2-1,top+2,w+2,4,4);
+     for(let xx=x-w/2-1;xx<x+w/2;xx+=4){ctx.fillStyle='#d7cdb6';ctx.fillRect(xx,top-5,2.5,5)}
+   }
+   ctx.fillStyle='#394641';ctx.fillRect(x-1,top+7,2,5);
+ };
+ // Keep the rear keep behind the walls, then draw the foreground gatehouse.
+ tower(-2,2,24,13,capital);
+ tower(-15,8,17,9,false);
+ tower(13,6,19,9,false);
+ stone(-13,13,28,12);
+ ctx.fillStyle='#4a4b40';ctx.beginPath();ctx.arc(1,9,4,Math.PI,0);ctx.lineTo(5,14);ctx.lineTo(-3,14);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#d9cbb1';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(1,9,4.7,Math.PI,0);ctx.stroke();
+ if(k>=36){
+   for(const xx of [-9,8]){ctx.fillStyle='#3b4941';ctx.fillRect(xx,4,2,4)}
+   artPoly(ctx,[[-4,15],[6,15],[10,22],[-7,22]],'#b19a75');
+ }
+ const flagX=capital?3:0,flagTop=capital?-37:-33;
+ ctx.strokeStyle='#dec28d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(flagX,-22);ctx.lineTo(flagX,flagTop);ctx.stroke();
+ ctx.drawImage(realmFlag(0,color),flagX+1,flagTop,21,14);
  ctx.restore();
 }
 
