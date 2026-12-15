@@ -4,6 +4,7 @@
 // redraw during a gesture never moves the pointer target or resets focus.
 let paintedBounds=null;
 function buildCityTiles(){
+  refreshLocalRoads();
   const fragment=document.createDocumentFragment();
   paintedBounds=null;
   s.tiles.forEach((t,i)=>{

@@ -139,7 +139,7 @@
     </section>
     <section hidden id="titleInstructions">
       <h2>First steps</h2>
-      <p>New Game starts with a fortified city. Check Tutorial to start with four settlers and a Hall, then learn to build houses, farms and roads.</p>
+      <p>New Game starts with a fortified city. Check Tutorial to start with four settlers and a Hall, then learn to build houses and farms. Local roads form automatically.</p>
       <p>Drag to pan. Pinch or use the wheel to zoom. Choose Build to start construction. Select 1× to let time pass.</p>
       <p>Save before leaving. Use Load Game for local saves or import a file from Settings in play.</p>
     </section>
@@ -502,7 +502,7 @@ function economy(){
 <script id="construction">
 'use strict';
 // Construction plans are transient. Only confirmed tiles enter the save.
-const walls=['Wall','Gate','Watchtower'], lines=['Road','Wall'];
+const walls=['Wall','Gate','Watchtower'], lines=['Wall'];
 let plan=[];
 const fixedStructures=new Set(['Road','Wall','Gate','Watchtower','Hall']);
 const movableBuilding=b=>!!b&&!fixedStructures.has(b);
@@ -1269,7 +1269,7 @@ let buildTab='Housing';
 const groups={
   Housing:['House','Inn','Clinic','Garden'],Food:['Farm','Well'],
   Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],
-  Infrastructure:['Road','Trade Post'],Defense:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],
+  Infrastructure:['Trade Post'],Defense:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],
   Government:['Academy','Temple']
 };
 const activeBuildings=Object.values(groups).flat();
@@ -1372,6 +1372,7 @@ function peaks(i){
     '<path fill="#afa994" d="M3 52L15 44L25 49L20 56H9ZM38 56L44 48L55 51L52 57Z"/></g>';
 }
 function art(t,i){
+  const road=t===s.tiles[i]?localRoadArt(i):'';
   let shape=villageArt(t,i);
   if(!shape){
     if(t.building){
@@ -1382,10 +1383,10 @@ function art(t,i){
     }else if(t.terrain==='forest')shape=woodland(i);
     else if(t.terrain==='rock')shape=peaks(i);
     else if(t.terrain==='water')shape=waterArt(i);
-    else return '';
+    else if(!road)return '';
   }
   if(t.building&&t.placement&&validPlacement(t.placement)){const p=t.placement;shape='<g style="pointer-events:visiblePainted" transform="translate('+64*p.x+' '+64*p.y+') translate(32 32) rotate('+p.angle+') scale(.76) translate(-32 -32)">'+shape+'</g>'}
-  return '<svg viewBox="0 0 64 64" aria-hidden="true">'+shape+'</svg>';
+  return '<svg viewBox="0 0 64 64" aria-hidden="true">'+road+shape+'</svg>';
 }
 function draw(){
   districtControls();
@@ -1998,7 +1999,7 @@ function writeSave(key){
     decodeSave(raw);
     localStorage.setItem(key,raw);
     if(key!==autoKey)confirmManualSave=false;
-    if(key!==autoKey&&guideWorld===s&&$('guideProgress').value===3){
+    if(key!==autoKey&&guideWorld===s&&$('guideProgress').value===2){
       guideSaved=true;updateGuide();
     }
     archiveInfo();
@@ -2246,18 +2247,18 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
   <section>
     <div id="guideIntro">
       <h3>Build your first settlement</h3>
-      <p>Learn housing, food, roads and saving in your current world. Existing buildings count. You can stop at any time.</p>
+      <p>Learn housing, food and saving in your current world. Existing buildings count. You can stop at any time.</p>
       <button id="guideStart">Start tutorial</button>
     </div>
     <div id="guideRun" hidden>
-      <progress id="guideProgress" max="4" value="0" aria-label="Tutorial progress"></progress>
+      <progress id="guideProgress" max="3" value="0" aria-label="Tutorial progress"></progress>
       <div aria-live="polite"><h3 id="guideTitle"></h3><p id="guideTip"></p></div>
       <button id="guideAction"></button><button id="guideStop">End tutorial</button>
     </div>
     <div id="guideFacts">
       <label>Building help <select id="guideSelect"></select></label>
       <p id="guideEffect"></p><p id="guideCost"></p><button id="researchOpen">Academy research</button>
-      <p>Drag to pan and pinch to zoom. With Road or Wall selected, use Pan only to move without drawing. Building on forest clears trees.</p>
+      <p>Drag to pan and pinch to zoom. With Wall selected, use Pan only to move without drawing. Building on forest clears trees.</p>
     </div>
   </section>
 </details>
@@ -2286,7 +2287,7 @@ const guideEffects={
   Watchtower:'Adds 4 defense and ranged support. Can replace a wall.',
   Wall:'Adds 1 defense per section. Blocks movement. Drag a route, then confirm.',
   Gate:'Adds 1 defense and lets friendly units pass. Can replace a wall.',
-  Road:'Drag or tap connected tiles and confirm the route. Local roads are separate from frontier trade roads.',
+  Road:'Local paths form automatically and widen as more buildings use them. Frontier trade roads are separate.',
   Upgrade:'Eligible completed buildings upgrade to tier III. Staffed producers gain 25% base output per tier above I.',
   Demolish:'Removes an eligible building after confirmation. Returns half its material cost, rounded down.'
 };
@@ -2350,30 +2351,28 @@ function endGuide(){
 function updateGuide(){
   if(!guideWorld)return;
   if(guideWorld!==s){endGuide();return}
-  const connected=s.tiles.some((t,i)=>t.building==='Road'&&neighbors(i).some(j=>s.tiles[j].building==='Road'));
-  const next=!count('House')?'House':!count('Farm')?'Farm':!connected?'Road':!guideSaved?'Save':'Done';
-  const stage=['House','Farm','Road','Save','Done'].indexOf(next);
-  if(stage<3)guideSaved=false;
+  const next=!count('House')?'House':!count('Farm')?'Farm':!guideSaved?'Save':'Done';
+  const stage=['House','Farm','Save','Done'].indexOf(next);
+  if(stage<2)guideSaved=false;
   const queued=s.tiles.find(t=>t.building===next&&t.remaining>0);
   const preview=stage<2;
-  const activePlan=next==='Road'&&selected==='Road'&&plan.length>0;
+  const activePlan=false;
   const tips={
     House:'Select House, then tap empty grass or forest. A finished house adds four beds.',
     Farm:'Select Farm, then tap grass or forest. A farmer produces food once construction finishes.',
-    Road:'Select Road and drag across at least two adjacent open tiles. Tap Confirm to build.',
     Save:'Open Settings, choose a slot and tap Save. Saving replaces that slot. Export first if you need a backup.',
-    Done:'Your settlement has housing, food production, a connected road and a manual save. Visit Economy to check supplies.'
+    Done:'Your settlement has housing, food production, automatic paths and a manual save. Visit Economy to check supplies.'
   };
-  const titles=['Make room for settlers','Grow food','Connect two road tiles','Save your settlement','Settlement established'];
+  const titles=['Make room for settlers','Grow food','Save your settlement','Settlement established'];
   const action=$('guideAction');
   $('guideProgress').value=stage;
-  $('guideBadge').textContent=stage===4?'Complete':'Step '+(stage+1)+' of 4';
+  $('guideBadge').textContent=stage===3?'Complete':'Step '+(stage+1)+' of 3';
   let tip=queued?(speed?'Builders are working. ':'Open Settings and choose 1× or 3×. ')+
     queued.remaining+' work ticks remaining. A waiting site needs an available builder.':tips[next];
   if(!queued&&preview)tip+=' Confirm the preview with Build here.';
   if(activePlan)tip=$('accept').disabled?'Adjust the highlighted route, or cancel and try again.':
     'Connect at least two neighboring road tiles, then tap Confirm.';
-  if(!queued&&stage<3&&!TEST_UNLIMITED){
+  if(!queued&&stage<2&&!TEST_UNLIMITED){
     const missing=Object.entries(defs[next].cost).filter(([k,n])=>s.r[k]<n);
     if(missing.length)tip+=' Low on '+missing.map(([k])=>k).join(' and ')+'. Check Economy for production.';
   }

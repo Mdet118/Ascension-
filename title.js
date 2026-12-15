@@ -27,10 +27,10 @@ function premadeTestingCity(world){
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
     if(x===1||x===w-2||y===1||y===h-2){
       put(x,y,(x===6&&(y===1||y===h-2))||(y===12&&(x===1||x===w-2))?'Gate':(x===1||x===w-2)&&(y===1||y===h-2)?'Watchtower':'Wall',2);
-    }else if((x===6||[6,12,18].includes(y))&&y*w+x!==cityHall)put(x,y,'Road');
+    }
   }
   put(6,6,'Hall',3);
-  const slots=(lo,hi)=>Array.from({length:hi-lo+1},(_,i)=>i+lo).flatMap(y=>Array.from({length:8},(_,i)=>i+2).map(x=>[x,y])).filter(([x,y])=>!world.tiles[y*w+x].building);
+  const slots=(lo,hi)=>Array.from({length:hi-lo+1},(_,i)=>i+lo).flatMap(y=>Array.from({length:8},(_,i)=>i+2).map(x=>[x,y])).filter(([x,y])=>x!==6&&![6,12,18].includes(y)&&!world.tiles[y*w+x].building);
   function district(cells,plan){
     for(const [b,n,l] of plan)for(let j=0;j<n;j++){
       const cell=cells.shift();if(!cell)throw Error('Testing district full');

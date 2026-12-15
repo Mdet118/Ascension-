@@ -163,3 +163,44 @@ function roadGrain(i){
     '<path d="'+gravel.join('')+'" stroke="#684f3c72"/>'+
     '<path d="'+dust.join('')+'" stroke="#f1d7a769"/></g>';
 }
+
+
+// Auto paths are presentation derived from building demand, never purchased.
+let localRoads=new Map();
+function deriveLocalRoads(tiles,width,hall){
+ const roads=new Map(),prev=new Map([[hall,-1]]),queue=[hall],dist=new Map([[hall,0]]);
+ const adjacent=i=>[i%width>0?i-1:-1,i%width<width-1?i+1:-1,i-width,i+width].filter(j=>j>=0&&j<tiles.length);
+ const pass=i=>tiles[i].terrain==='grass'&&(!tiles[i].building||['Road','Gate'].includes(tiles[i].building));
+ for(const i of queue)for(const j of adjacent(i))if(!prev.has(j)&&pass(j)){prev.set(j,i);dist.set(j,dist.get(i)+1);queue.push(j)}
+ function edge(a,b,weight){
+  for(const [i,j] of [[a,b],[b,a]]){
+   let links=roads.get(i);if(!links)roads.set(i,links=new Map());
+   links.set(j,(links.get(j)||0)+weight);
+  }
+ }
+ for(let i=0;i<tiles.length;i++){
+  const name=tiles[i].building;
+  if(i===hall||!name||['Road','Wall','Watchtower'].includes(name))continue;
+  const weight=['Trade Post','Warehouse','Barracks','Stable','Forge','Gate'].includes(name)?3:1;
+  const candidates=adjacent(i).filter(j=>dist.has(j)).sort((a,b)=>dist.get(a)-dist.get(b)||a-b);
+  if(!candidates.length)continue;
+  let j=candidates[0];edge(i,j,weight);
+  while(prev.get(j)>=0){const k=prev.get(j);edge(j,k,weight);j=k}
+ }
+ return roads;
+}
+function refreshLocalRoads(){localRoads=deriveLocalRoads(s.tiles,cityWidth,cityHall)}
+function localRoadWidth(n){return n>=6?20:n>=3?13:7}
+function localRoadArt(i){
+ const links=localRoads.get(i);if(!links)return '';
+ const t=s.tiles[i],building=t.building;
+ if(building&&!['Gate','Road','Hall'].includes(building))return '';
+ let under='',top='';
+ for(const [j,n] of links){
+  const w=localRoadWidth(n),d='M32 32L'+(32+(j%cityWidth-i%cityWidth)*32)+' '+(32+(Math.floor(j/cityWidth)-Math.floor(i/cityWidth))*32);
+  under+='<path d="'+d+'" stroke="#765d3e88" stroke-width="'+(w+3)+'"/>';
+  top+='<path d="'+d+'" stroke="'+(n>=6?'#b7aa8e':n>=3?'#b29a70':'#a58b60')+'" stroke-width="'+w+'"/>';
+  if(n>=6)top+='<path d="'+d+'" stroke="#dfd2b066" stroke-width="1.2" stroke-dasharray="3 3"/>';
+ }
+ return '<g fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" class="auto-road">'+under+top+'</g>';
+}
