@@ -190,3 +190,24 @@
   .map-first #panel-build #tools{grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}
   .map-first #panel-build{scroll-padding-block:8px}
 }
+
+/* The political chart shares the campaign camera and the existing HUD. */
+.political :is(#livingMap,#worldInfo,#armyControls){display:none}
+#chartLegend{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:min(420px,96%);
+  display:flex;align-items:center;gap:6px;color:#ffe9b4;background:#182120f5;border:1px solid #c5a562;
+  padding:5px 8px;border-radius:6px;box-shadow:0 3px 12px #0006}
+#chartLegend[hidden]{display:none}
+#chartLegend>div{flex:1;min-width:0}
+#chartLegend label{display:flex;align-items:center;gap:5px}
+#chartLegend select{min-width:0;width:100%;font:15px Georgia,serif;background:#222b29;color:#ffedb5;padding:3px;min-height:44px}
+#chartLegend button{margin:0;min-height:44px}
+#chartKey{font-size:11px;color:#d6d3c0}
+#chartSeal{flex:0 0 14px;height:16px;clip-path:polygon(0 0,100% 0,90% 70%,50% 100%,10% 70%)}
+.map-first.world-view #mapbar :is(#politicalToggle,#fitWorld){font-size:13px;padding:0 5px}
+#politicalToggle[aria-pressed=true]{outline:1px solid #ebcb75}
+@media(max-width:640px){.map-first.world-view #armyControls{top:57px}}
+@media(orientation:landscape) and (min-width:520px){
+  .political #chartLegend{left:auto;right:6px;top:8px;bottom:auto;transform:none;width:150px;flex-direction:column;align-items:stretch}
+  .political.map-first #mapbar{max-width:155px;flex-wrap:wrap}
+  #chartKey{display:block;margin-top:5px}
+}
