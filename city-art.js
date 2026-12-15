@@ -231,44 +231,75 @@ function deriveDistrictVisuals(world){
  return result;
 }
 function districtVisualKey(d){return d?d.type+':'+d.count+':'+d.quality+':'+(d.plot??'-')+':'+(d.total??'-'):''}
+// Deterministic, depth-sorted village parcels. All detail is original vector art.
 function districtArt(d,i){
  if(!d)return '';
- const {type,count,quality}=d;
- const offsets=d.plot==null?[[15,23],[42,19],[29,40],[49,43],[12,46],[34,16]]:[[22,28],[45,44]];
- const roof=['#9b8051','#8c6346','#78473a'][quality-1];
- const wall=['#9e865f','#b6a081','#d3c2a5'][quality-1];
- const seed=(Math.imul(i+1,2654435761)>>>0);
+ const {type,count,quality}=d,seed=Math.imul(i+1,2654435761)>>>0;
+ const rnd=n=>((Math.imul(seed^(n+11),1597334677)>>>0)%1000)/1000;
+ const path=(d,fill,stroke='none',sw=.65)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-linejoin="round"/>';
+ const rect=(x,y,w,h,fill)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
+ const ellipse=(x,y,rx,ry,fill)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+fill+'"/>';
  const hut=(x,y,n)=>{
-  const w=type==='Barracks'?16:14,h=quality===3?10:8;
-  const p=(d,c)=>'<path d="'+d+'" fill="'+c+'" stroke="#514536" stroke-width=".65" stroke-linejoin="round"/>';
-  return '<g class="district-structure" transform="translate('+x+' '+y+')"><ellipse cx="2" cy="6" rx="11" ry="4" fill="#28362955"/>'+
-   p('M'+(-w/2)+' -1h'+w+'v'+h+'h-'+w+'Z',wall)+
-   p('M'+(w/2)+' -1l4 -3v'+h+'l-4 3Z','#796c55')+
-   p('M'+(-w/2-1)+' 0L0 -'+(quality===1?9:12)+'L'+(w/2+1)+' 0Z',roof)+
-   p('M0 -'+(quality===1?9:12)+'l4 -3L'+(w/2+5)+' -3L'+(w/2+1)+' 0Z','#6e543a')+
-   '<path d="M-2 '+h+'v-5h4v5" fill="#483b2e"/>'+
-   (quality>1?'<path d="M-5 2v3M5 2v3" stroke="#554333" stroke-width="1.5"/>':'')+
-   (type==='Barracks'?'<path d="M-5 -3v-10m0 0 6 2-6 2" fill="#af7650" stroke="#634835" stroke-width="1"/>':'')+'</g>';
+  const military=type==='Barracks',variant=Math.floor(rnd(n)*3);
+  const w=(military?19:15)+variant*2,h=quality===3?12:8+quality,roofH=quality===1?8:11+variant,dx=4,dy=-3;
+  const roof=quality===1?['#aa925a','#99834e','#b29a65'][variant]:quality===2?['#8b6c50','#9d7954','#79684f'][variant]:['#8d5340','#786050','#625e53'][variant];
+  const wall=quality===1?'#ad9669':quality===2?'#c6b58d':'#dbceb0';
+  const left=-w/2,right=w/2;
+  let out='<g class="district-structure" transform="translate('+x+' '+y+')">'+ellipse(3,h, w*.72,4,'#23322650');
+  out+=path('M'+left+' 0H'+right+'V'+h+'H'+left+'Z',wall,'#514535');
+  out+=path('M'+right+' 0l'+dx+' '+dy+'v'+h+'l-'+dx+' '+(-dy)+'Z','#908269','#514535');
+  out+=path('M'+(left-1)+' 0L0 -'+roofH+'L'+(right+1)+' 0Z',roof,'#594a37');
+  out+=path('M0 -'+roofH+'l'+dx+' '+dy+'L'+(right+dx+1)+' '+dy+'L'+(right+1)+' 0Z',roof,'#594a37');
+  for(let k=1;k<=3;k++){
+   const t=k/4,xx=(right+1)*t,yy=-roofH*(1-t);
+   out+=path('M'+xx+' '+yy+'l'+dx+' '+dy,'none',quality===1?'#c7b27c':'#c7ab86',.45);
+  }
+  out+=rect(-2,h-5,4,5,'#514030');
+  if(quality>1){
+   out+=path('M'+(left+1)+' 1V'+h+'M'+(right-1)+' 1V'+h+'M'+left+' '+(h-1)+'H'+right+'M'+left+' 1L-3 '+(h-1)+'M'+right+' 1L3 '+(h-1),'none','#6e5741',.75);
+   out+=rect(left+3,2,3,3,'#514c40')+rect(right-6,2,3,3,'#514c40');
+   if(quality===3)out+=path('M'+(right-3)+' -4v-8h3v9Z','#928678','#615747',.6);
+  }else for(let k=2;k<h;k+=2)out+=path('M'+left+' '+k+'H'+right,'none','#806d4c',.4);
+  if(military)out+=path('M'+left+' -1v-12m0 0 8 3-8 3','#a67b52','#634835',1);
+  return out+'</g>';
  };
- let out='<g class="reborn-model district-model" pointer-events="none"><path d="M3 12Q22 4 47 10L60 25 56 56 21 61 4 46Z" fill="#8b7954" opacity="'+(count?'.6':'.24')+'"/>';
- if(d.plot!=null)out+='<path d="M32 0Q30 26 32 32T32 64M0 32Q20 31 32 32T64 32" fill="none" stroke="#a99670" stroke-width="3" opacity=".7"/>';
+ const grass=['#829160','#899665','#778958'][Math.floor(rnd(1)*3)];
+ let out='<g class="reborn-model district-model" pointer-events="none">'+path('M2 9Q20 3 44 7L60 17 59 49 51 60 17 61 3 49Z',grass,'#6d7b5038');
+ // Quiet surface detail, not a rectangular tile border.
+ for(let j=0;j<9;j++){const x=5+Math.floor(rnd(j+20)*54),y=7+Math.floor(rnd(j+40)*50);out+=ellipse(x,y,1.5, .6,j%2?'#c0b58a70':'#586c4570')}
+ if(d.plot!=null){
+  const p=d.plot,ex=p%2===0?64:0,ey=p<2?64:0;
+  out+=path('M'+ex+' 32Q32 30 32 32T32 '+ey,'none','#806a4860',5)+path('M'+ex+' 32Q32 30 32 32T32 '+ey,'none','#bca881',3);
+ }
  if(!count)return out+'</g>';
  if(type==='Farm'){
   for(let n=0;n<count;n++){
-   const x=6+(n%3)*18,y=11+Math.floor(n/3)*25;
-   out+='<g class="district-structure"><rect x="'+x+'" y="'+y+'" width="15" height="19" rx="2" fill="#766246" stroke="#9c8960"/>';
-   for(let row=0;row<4;row++)out+='<path d="M'+(x+3+row*3)+' '+(y+2)+'v15" stroke="'+(quality===1?'#a7a36a':'#b9aa58')+'" stroke-width="1.6" stroke-dasharray="2 1"/>';
+   const x=d.plot==null?5+(n%3)*18:6+n*27,y=d.plot==null?12+Math.floor(n/3)*25:9;
+   const w=d.plot==null?15:23,h=d.plot==null?19:31;
+   out+='<g class="district-structure">'+path('M'+x+' '+y+'l'+w+' -2 2 '+h+' -'+w+' 2Z','#796443','#a89a6a');
+   for(let row=0;row<Math.floor(w/3);row++){const xx=x+3+row*3;out+=path('M'+xx+' '+(y+2)+'l1 '+(h-4),'none',quality===1?'#a5a56a':'#c0af61',1.5);for(let k=0;k<3;k++)out+=ellipse(xx+1,y+5+k*(h-6)/3,1.1,1.6,'#a7a865')}
    out+='</g>';
   }
   if(d.plot==null||d.plot===0)out+=hut(47,49,0);
+  out+=path('M5 51h11m-11 3h11m-10-5v7m9-7v7','none','#82704d',.8);
  }else{
-  out+='<path d="M5 32Q26 29 58 34M31 10Q26 35 34 61" stroke="#b3a078" stroke-width="4" fill="none"/>';
-  const positions=offsets.slice(0,count).map(([x,y],n)=>[x+((seed>>>n)%3)-1,y,n]).sort((a,b)=>a[1]-b[1]);
-  for(const [x,y,n] of positions)out+=hut(x,y,n);
+  const military=type==='Barracks',positions=d.plot==null?[[14,22],[43,19],[29,39],[49,43],[12,46],[34,14]]:[[20,23],[44,43]];
+  if(d.plot==null)out+=path('M4 32Q26 29 60 34M31 8Q26 35 34 62','none','#b4a17b',3);
+  if(military){
+   out+=path('M5 38l15-3 1 17-15 3Z','#a08c65','#746849');
+   for(let j=0;j<3;j++)out+=path('M'+(7+j*5)+' 45v6m-2-5h4','none','#67533a',.9);
+   out+=path('M53 18v12m-3-10h6','none','#67533a',1.2);
+  }else{
+   out+=path('M5 42l11-2 2 13-11 2Z','#6e8151','#9c9569');
+   for(let k=0;k<4;k++)out+=ellipse(8+(k%2)*5,44+Math.floor(k/2)*5,1.8,1.4,k%2?'#a69c63':'#4e6c45');
+   out+=path('M4 39l13-2m-12 3v14m11-17v15','none','#796748',.8);
+   if(quality>1)out+=ellipse(55,54,3,2,'#78684e')+rect(52,50,5,4,'#ac976d');
+  }
+  const ordered=positions.slice(0,count).map(([x,y],n)=>[x+Math.floor(rnd(n+5)*5)-2,y+Math.floor(rnd(n+10)*3),n]).sort((a,b)=>a[1]-b[1]);
+  for(const [x,y,n] of ordered)out+=hut(x,y,n);
  }
  return out+'</g>';
 }
-
 
 // Timed, demand-driven expansion. One district grows at a time.
 function districtTier(t){return Math.max(1,Math.min(3,Number.isInteger(t.level)?t.level:1))}
