@@ -4,9 +4,10 @@
 // a marker. Spawning and movement happen exclusively on the simulation clock.
 function banditLand(id){
   return id!==capitalIndex()&&s.frontier.known.includes(id)&&
-    !['Ocean','Lake'].includes(s.generation?.cells[id])&&
+    worldPassable(id)&&
     !s.frontier.towns.some(t=>t.id===id);
 }
+function banditOpenRoute(id){return banditLand(id)&&!isBlockaded(id)}
 function banditBlock(){
   const q=realm();
   if(!forceSize(selectedArmy()))return 'Create and staff an army at the Town Hall first';
@@ -26,7 +27,7 @@ function engageBandits(id){
   }else{
     if(banditBlock()||!spend({food:3}))return;
     band.force=selectedArmy().id;
-    selectedArmy().goal=id;delete selectedArmy().travel;
+    delete selectedArmy().blockade;selectedArmy().goal=id;delete selectedArmy().travel;
     band.round=1;
     note('Raids','Engaged bandits in region '+id+'.');
   }
@@ -38,7 +39,7 @@ function roamBandits(){
   const b=f.band;
   if(!b){
     if(s.tick%24!==6)return;
-    const land=f.known.filter(banditLand);
+    const land=f.known.filter(banditOpenRoute);
     if(!land.length)return;
     const id=land[Math.floor(s.tick/24)%land.length];
     f.band={id,hp:6+Math.floor(s.tick/24)%5,round:0};
@@ -85,7 +86,7 @@ function roamBandits(){
   const id=b.id,n=worldWidth(),next=[id-n,id+n];
   if(id%n)next.push(id-1);
   if(id%n<n-1)next.push(id+1);
-  const choices=next.filter(banditLand);
+  const choices=next.filter(banditOpenRoute);
   if(choices.length){b.id=choices[Math.floor(s.tick/6)%choices.length];repelBanditAtPosition(b)}
 }
 function repelBanditAtPosition(b){

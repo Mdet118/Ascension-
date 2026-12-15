@@ -74,7 +74,7 @@ function reconcileForces(){
  const list=fieldArmies(),pool={...troops()};
  for(const a of list){
   for(const k of classes){a.units[k]=Math.min(a.units[k],Math.max(0,pool[k]));pool[k]-=a.units[k]}
-  if(!forceSize(a)){clearMarch(a);a.armyAt=capitalIndex();if(s.frontier?.band?.force===a.id){s.frontier.band.round=0;delete s.frontier.band.force}}
+  if(!forceSize(a)){clearMarch(a);delete a.blockade;a.armyAt=capitalIndex();if(s.frontier?.band?.force===a.id){s.frontier.band.round=0;delete s.frontier.band.force}}
  }
 }
 function canManageArmy(a){return !!a&&fieldArmies().includes(a)&&forcePosition(a)===capitalIndex()&&a.goal==null&&!(s.frontier?.band?.round&&engagedArmy()===a)}
@@ -137,7 +137,7 @@ function marchPath(goal,force=selectedArmy()){
       return path.reverse();
     }
     for(const next of adjacentRegions(id)){
-      if(!land.has(next)||prev.has(next)||['Ocean','Lake'].includes(s.generation?.cells[next]))continue;
+      if(!land.has(next)||prev.has(next)||!worldPassable(next))continue;
       prev.set(next,id);queue.push(next);
     }
   }
@@ -174,7 +174,7 @@ function scoutPath(start,goal){
   for(const id of queue){
     if(id===goal){const out=[];for(let j=id;j!==start;j=prev.get(j))out.push(j);return out.reverse()}
     for(const next of adjacentRegions(id)){
-      if(prev.has(next)||known.has(next)&&['Ocean','Lake'].includes(s.generation?.cells[next]))continue;
+      if(prev.has(next)||known.has(next)&&!worldPassable(next))continue;
       prev.set(next,id);queue.push(next)
     }
   }
@@ -199,7 +199,7 @@ function advanceScouts(){
     let path=scoutPath(scout.at,scout.returning?home:scout.goal);
     if(!path){scout.returning=true;path=scoutPath(scout.at,home)}
     if(!path?.length){if(scout.at===home)finish();continue}
-    const next=path[0];if(['Ocean','Lake'].includes(s.generation?.cells[next])){scout.returning=true;continue}
+    const next=path[0];if(!worldPassable(next)){scout.returning=true;continue}
     scout.progress=(scout.progress||0)+1;
     if(scout.progress<travelHours.scout*2)continue;
     scout.progress=0;scout.at=next;refreshWorldSight();
@@ -223,7 +223,7 @@ function marchBusy(force=selectedArmy()){
 function orderMarch(id,force=selectedArmy()){
   if(!fieldArmies().includes(force)||marchBusy(force)||!marchPath(id,force))return false;
   if(id===forcePosition(force))clearMarch(force);
-  else if(force.goal!==id){force.goal=id;delete force.travel}
+  else if(force.goal!==id){delete force.blockade;force.goal=id;delete force.travel}
   updateWorldView(true);return true;
 }
 function sendArmyChoices(id){
@@ -248,13 +248,25 @@ const warCampCost={wood:30,stone:15};
 const warCampDefenseMultiplier=1.1;
 function hasWarCamp(id){return (s.frontier?.camps||[]).includes(id)}
 function stationedForces(id){return fieldArmies().filter(a=>forceSize(a)>0&&forcePosition(a)===id&&a.goal==null)}
+function blockadingForces(id){
+  return isChokepoint(id)?stationedForces(id).filter(a=>a.blockade===true):[];
+}
+function isBlockaded(id){return blockadingForces(id).length>0}
+function toggleBlockade(id){
+  if(!isChokepoint(id)||!s.frontier?.known.includes(id))return false;
+  const armies=stationedForces(id),active=isBlockaded(id);
+  if(!armies.length||(!active&&s.frontier.band?.id===id))return false;
+  for(const a of armies){if(active)delete a.blockade;else a.blockade=true}
+  note('Raids',worldLandmark(id)+(active?' blockade lifted.':' blockaded by stationed armies.'));
+  stats();return true;
+}
 function forceDefense(force){
   const base=Object.entries(force?.units||{}).reduce((n,[type,count])=>n+count*unitStats[type].hp*raidArmor(type)/100/10,0);
   return base*(force?.goal==null&&hasWarCamp(forcePosition(force))?warCampDefenseMultiplier:1);
 }
 function openCampLand(id){
   const f=s.frontier,biome=s.generation?.cells[id];
-  return !!f&&f.known.includes(id)&&id!==capitalIndex()&&!!biome&&!['Ocean','Lake'].includes(biome)&&!f.towns.some(t=>t.id===id)&&!f.hubs?.includes(id)&&s.generation?.homes?.[id]==null;
+  return !!f&&f.known.includes(id)&&id!==capitalIndex()&&!!biome&&worldPassable(id)&&biome!=='Bridge'&&!f.towns.some(t=>t.id===id)&&!f.hubs?.includes(id)&&s.generation?.homes?.[id]==null;
 }
 function campBlock(id){
   if(!openCampLand(id))return 'Choose unoccupied explored land';
@@ -274,8 +286,9 @@ function advanceArmy(){
   if(!f)return;
   const recall=!s.realm.army||s.realm.expedition||s.realm.battle&&!s.realm.battle.done;
   for(const army of fieldArmies()){
-    if(recall||!forceSize(army)){clearMarch(army);army.armyAt=capitalIndex();continue}
+    if(recall||!forceSize(army)){clearMarch(army);delete army.blockade;army.armyAt=capitalIndex();continue}
     if(army.goal==null){delete army.travel;continue}
+    delete army.blockade;
     const path=marchPath(army.goal,army);
     if(!path?.length){clearMarch(army);continue}
     army.travel=(army.travel||0)+1;
@@ -312,11 +325,12 @@ function territory(id){
 function worldOrders(id){
   armyControls();
   const f=s.frontier,army=selectedArmy(),local=id===forcePosition(army);
-  const button=$('march'),hub=$('claimHub'),camp=$('buildWarCamp'),vein=s.generation?.deposits[id];
+  const button=$('march'),hub=$('claimHub'),camp=$('buildWarCamp'),blockade=$('blockadeCrossing'),vein=s.generation?.deposits[id];
   const known=strategic.pending===null, visible=isRegionVisible(id);
-  const land=known&&!['Ocean','Lake'].includes(s.generation?.cells[id]);
+  const land=known&&worldPassable(id);
   button.hidden=!land||(visible&&id===f?.band?.id);
   if(!button.hidden){button.disabled=false;button.textContent='Send Army'}
+  if(blockade){blockade.hidden=!known||!isChokepoint(id);if(!blockade.hidden){const active=isBlockaded(id);blockade.textContent=active?'Lift Blockade':'Blockade Crossing';blockade.disabled=!stationedForces(id).length||(!active&&f?.band?.id===id);blockade.title=blockade.disabled?'Station an army here and clear hostiles first':'Blocks hostile passage; friendly armies can cross';}}
   const block=campBlock(id);
   camp.hidden=!known||(!hasWarCamp(id)&&!openCampLand(id));
   if(!camp.hidden){
@@ -324,13 +338,14 @@ function worldOrders(id){
     camp.textContent=hasWarCamp(id)?'War Camp · +10% defense':'Build War Camp';
     camp.title=block||'30 wood, 15 stone · +10% stationed army defense';
   }
-  hub.hidden=!known||!visible||!local||!vein?.remaining||!!territory(id)||!!marchBusy()||id===f?.band?.id;
+  hub.hidden=!known||!visible||!local||!vein?.remaining||hasWarCamp(id)||!!territory(id)||!!marchBusy()||id===f?.band?.id;
   if(!hub.hidden){
     hub.disabled=!TEST_UNLIMITED&&(s.r.wood<15||s.r.stone<5);
     hub.textContent=TEST_UNLIMITED?'Claim hub':'Hub · 15 wood + 5 stone';
   }
   if(!known)return '';
   const info=[];
+  if(isChokepoint(id))info.push(isBlockaded(id)?'BLOCKADED · hostile passage closed':'Strategic crossing · '+(stationedForces(id).length?'Ready to blockade':'Station an army to blockade'));
   if(hasWarCamp(id))info.push('War Camp · +10% stationed army defense');
   else if(!camp.hidden&&block)info.push('Camp: '+block);
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
@@ -364,8 +379,9 @@ function validateMarch(v,check,region){
     if(f.band?.force!==undefined)check(f.band.force===2&&!!f.second&&f.band.round>0);
   }
   for(const a of f.armies||[f,f.second])if(a){
-    for(const id of [a.goal,a.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&!['Ocean','Lake'].includes(g?.cells[id]));
+    for(const id of [a.goal,a.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&worldPassable(id,g));
     if(a.travel!==undefined)check(a.goal!=null&&Number.isInteger(a.travel)&&a.travel>=0&&a.travel<6);
+    if(a.blockade!==undefined)check(a.blockade===true&&a.goal==null&&forceSize(a)>0&&isChokepoint(a.armyAt,g));
   }
   if(f.intel!==undefined){
     const q=f.intel;check(q&&typeof q==='object'&&!Array.isArray(q)&&q.homes&&typeof q.homes==='object'&&!Array.isArray(q.homes));
@@ -377,10 +393,10 @@ function validateMarch(v,check,region){
     if(q.band!=null)check(region(q.band.id)&&f.known.includes(q.band.id)&&Number.isSafeInteger(q.band.tick)&&q.band.tick>=0&&q.band.tick<=v.tick&&Number.isFinite(q.band.hp)&&q.band.hp>0);
   }
   if(f.scouts!==undefined){check(Array.isArray(f.scouts)&&f.scouts.length<=12);
-    for(const a of f.scouts)check(a&&region(a.at)&&region(a.goal)&&f.known.includes(a.at)&&!['Ocean','Lake'].includes(g?.cells[a.at])&&typeof a.returning==='boolean'&&[3,3.25,3.5].includes(a.radius)&&(a.progress==null||Number.isInteger(a.progress)&&a.progress>=0&&a.progress<3));}
+    for(const a of f.scouts)check(a&&region(a.at)&&region(a.goal)&&f.known.includes(a.at)&&worldPassable(a.at,g)&&typeof a.returning==='boolean'&&[3,3.25,3.5].includes(a.radius)&&(a.progress==null||Number.isInteger(a.progress)&&a.progress>=0&&a.progress<3));}
   if(f.camps!==undefined){
     check(Array.isArray(f.camps)&&new Set(f.camps).size===f.camps.length);
-    for(const id of f.camps)check(region(id)&&f.known.includes(id)&&id!==(g?.size?((g.size+1)*g.size/2):210)&&!!g?.cells[id]&&!['Ocean','Lake'].includes(g.cells[id])&&g.homes?.[id]==null&&!f.towns.some(t=>t.id===id)&&!f.hubs?.includes(id));
+    for(const id of f.camps)check(region(id)&&f.known.includes(id)&&id!==(g?.size?((g.size+1)*g.size/2):210)&&!!g?.cells[id]&&worldPassable(id,g)&&g.cells[id]!=='Bridge'&&g.homes?.[id]==null&&!f.towns.some(t=>t.id===id)&&!f.hubs?.includes(id));
   }
   if(f.hubs!==undefined){
     check(Array.isArray(f.hubs)&&new Set(f.hubs).size===f.hubs.length);

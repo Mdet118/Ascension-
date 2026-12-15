@@ -60,7 +60,7 @@ function visitRegion(id){
 // Region-space camera, independent of the city transform and save data.
 const strategic={open:false,source:null,pending:null,scale:54,x:0,y:0,frame:0};
 const regionColors={Plains:'#83965c',Forest:'#35674c',Mountains:'#737882',
-  River:'#508eaa',Lake:'#357594',Ocean:'#20516e',Tundra:'#a6bec0',Desert:'#c4a363'};
+  River:'#508eaa',Lake:'#357594',Ocean:'#20516e',Tundra:'#a6bec0',Desert:'#c4a363',Bridge:'#b69868'};
 
 function setWorldView(open){
   if(open===strategic.open)return;
@@ -77,7 +77,9 @@ function setWorldView(open){
       Object.assign(strategic,{source:s,armyId:strategic.armyId||null,scale:54,x:id%n+.5,y:Math.floor(id/n)+.5,pending:null});
     }
     updateWorldView(true);
+    startLivingMap();
   }else{
+    stopLivingMap();
     strategic.cancel();
     if(mapFirst())setMini(miniVisible);
     if(mapFirst())closePanel();
@@ -107,19 +109,21 @@ function updateWorldView(force=false){
     if(!visible.has(id))label+=' · Last explored; no current sight';
   }
   if(v.scale<=36&&v.pending===null&&!town&&id!==capital&&!f.intel?.homes[id])label=(s.generation?.cells[id]||'Region '+id)+(visible.has(id)?'':' · Out of sight');
+  if(v.pending===null&&worldLandmark(id))label+=' · '+worldLandmark(id)+(worldPassable(id)?' · Crossing':'');
   label+=worldOrders(id)+scoutOrders(id);
   const bandLabel=banditInfo(id);
   if(bandLabel)label=bandLabel;
   else if(!visible.has(id)&&lastSeenEnemy(f)?.id===id)label+=' · Enemy last seen · '+f.intel.band.hp+' HP at sighting · '+journeyLabel(s.tick-f.intel.band.tick)+' ago';
   const rememberedDeposit=!visible.has(id)&&f.intel?.deposits?.[id];
   if(rememberedDeposit)label+=' · Known '+rememberedDeposit.kind+' deposit · '+(rememberedDeposit.remaining?'Last recorded '+rememberedDeposit.remaining:'Last recorded depleted');
+  label+=' · '+livingDayLabel(s.tick)+' · '+livingWeather(s.tick);
   const summary=$('regionSummary'),action=$('regionAction');
   if(summary.textContent!==label)summary.textContent=label;
   $('visitTown').hidden=!town||v.pending!==null;
   const text=v.pending!==null?'Unexplored':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null;
-  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,JSON.stringify(f.camps||[]),f?.band?.id,JSON.stringify(f.intel),towns.length,towns.filter(t=>t.road).length,towns.some(t=>t.road)?s.tick:Math.floor(s.tick/24),!!s.generation?.deposits[id]?.remaining].join('/');
+  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,JSON.stringify(f.camps||[]),f?.band?.id,JSON.stringify(f.intel),towns.length,towns.filter(t=>t.road).length,s.tick,!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);v.visible=visible;
@@ -139,7 +143,7 @@ function requestWorldPaint(){
 
 // A cached continuous raster, not a grid of square stamps. A small warped
 // bilinear field blends biome colors; never sample undiscovered biome data.
-const organicPalette={Plains:[122,144,79],Forest:[49,91,59],Mountains:[125,124,114],River:[64,126,140],Lake:[48,103,128],Ocean:[32,77,105],Tundra:[163,184,178],Desert:[191,153,91]};
+const organicPalette={Plains:[122,144,79],Forest:[49,91,59],Mountains:[125,124,114],River:[64,126,140],Lake:[48,103,128],Ocean:[32,77,105],Tundra:[163,184,178],Desert:[191,153,91],Bridge:[171,143,96]};
 function organicNoise(x,y){const z=Math.sin(x*127.1+y*311.7)*43758.5453;return z-Math.floor(z)}
 function smoothstep(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 function terrainPixels(n,cells,known,sources,res=16){
@@ -183,28 +187,112 @@ function worldTerrain(){
   const sources=sightSources(),n=worldWidth(),known=strategic.known||new Set([capitalIndex()]);
   const key=[...known].join(',')+'|'+sources.map(x=>x.id+':'+x.radius).join(',');
   if(terrainRaster&&terrainRasterWorld===s&&terrainRasterKey===key)return terrainRaster;
-  const {side,pixels}=terrainPixels(n,s.generation?.cells,known,sources);
+  const {side,pixels}=terrainPixels(n,s.generation?.cells,known,sources,Math.min(16,Math.floor(480/n)));
   const canvas=document.createElement('canvas');canvas.width=canvas.height=side;
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(side,side);image.data.set(pixels);ctx.putImageData(image,0,0);
   terrainRaster=canvas;terrainRasterWorld=s;terrainRasterKey=key;return canvas;
 }
-function drawRelief(ctx,biome,cx,cy,k,id){
-  // A few compact landmarks, with no tile backgrounds or edge lines.
-  ctx.save();ctx.translate(cx,cy);ctx.scale(k/54,k/54);
-  const shift=(organicNoise(id,3)-.5)*14;ctx.translate(shift,shift*.5);
-  if(biome==='Forest'){
-    for(const [x,y] of [[-9,3],[4,-5],[11,9]]){
-      ctx.fillStyle='#244932';ctx.beginPath();ctx.moveTo(x,y-11);ctx.lineTo(x-6,y+7);ctx.lineTo(x+6,y+7);ctx.closePath();ctx.fill();
-      ctx.fillStyle='#77935b';ctx.beginPath();ctx.moveTo(x,y-10);ctx.lineTo(x-5,y+5);ctx.lineTo(x,y+3);ctx.closePath();ctx.fill();
-    }
-  }else if(biome==='Mountains'){
-    ctx.fillStyle='#525b5c';ctx.beginPath();ctx.moveTo(-17,11);ctx.lineTo(-7,-10);ctx.lineTo(1,1);ctx.lineTo(10,-15);ctx.lineTo(20,11);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#b6b9b2';ctx.beginPath();ctx.moveTo(10,-15);ctx.lineTo(1,4);ctx.lineTo(10,-1);ctx.lineTo(16,0);ctx.closePath();ctx.fill();
-  }else if(['Ocean','Lake','River'].includes(biome)){
-    ctx.strokeStyle='#b1d6cd55';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-11,3);ctx.quadraticCurveTo(-4,-1,3,3);ctx.quadraticCurveTo(9,6,14,3);ctx.stroke();
-  }
-  ctx.restore();
+// Original layered campaign artwork, drawn in world coordinates.
+// No external artwork or network dependencies. Bounded detail at low zoom.
+function artPoly(ctx,points,fill,stroke=null,width=1){
+ ctx.beginPath();for(const [i,p] of points.entries())i?ctx.lineTo(...p):ctx.moveTo(...p);ctx.closePath();
+ ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}
 }
+function artShadow(ctx,x,y,rx,ry){ctx.fillStyle='#172a2455';ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
+function artPine(ctx,x,y,h){
+ artShadow(ctx,x,y+4,h*.44,h*.17);
+ ctx.fillStyle='#766146';ctx.fillRect(x-1,y-1,2,7);
+ for(const [top,wide,base] of [[.8,.32,.12],[.60,.42,.22],[.39,.49,.36]].reverse()){
+   const a=y-h*top,b=y+h*base*.5,r=h*wide;
+   artPoly(ctx,[[x,a],[x-r,b],[x+r,b]],'#244d39');
+   artPoly(ctx,[[x,a],[x-r,b],[x-1,b-3]],'#71915b');
+ }
+}
+function artPeak(ctx,x,y,h,r){
+ artShadow(ctx,x+3,y,r+4,7);
+ artPoly(ctx,[[x-r,y],[x-7,y-h*.68],[x,y-h],[x+r*.40,y-h*.43],[x+r,y]],'#4e5d59','#3c4b47',.65);
+ artPoly(ctx,[[x-r,y],[x-7,y-h*.68],[x,y-h],[x-3,y-h*.30]],'#899388');
+ artPoly(ctx,[[x-7,y-h*.68],[x,y-h],[x+r*.40,y-h*.43],[x+2,y-h*.59],[x-1,y-h*.50],[x-4,y-h*.70]],'#e0dfd1');
+ artPoly(ctx,[[x,y-h],[x+r*.40,y-h*.43],[x+r,y],[x+4,y-5]],'#5d6864');
+ ctx.strokeStyle='#a1a396';ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x-4,y-h*.53);ctx.lineTo(x-10,y-h*.23);ctx.stroke();
+}
+function drawRelief(ctx,biome,cx,cy,k,id){
+ if(!biome)return;
+ ctx.save();ctx.translate(cx,cy);ctx.scale(k/54,k/54);
+ // Clip at tile edge so artwork cannot reveal unexplored neighboring tiles.
+ ctx.beginPath();ctx.rect(-27,-27,54,54);ctx.clip();
+ const detailed=k>=32,shift=(organicNoise(id,3)-.5)*10;
+ const fixed=s.generation?.mapId===fixedWorldId;
+ if(biome==='Forest'){
+   for(const [x,y,h] of (detailed?[[-13,-5,19],[4,-7,22],[14,1,18],[-10,11,20],[8,13,19]]:[[-9,2,22],[9,10,25]]))artPine(ctx,x+shift*.35,y,h);
+ }else if(biome==='Mountains'){
+   if(detailed){artPeak(ctx,-15,6,26,18);artPeak(ctx,14,8,31,17)}
+   artPeak(ctx,0,16,40,24);
+ }else if(fixed&&(biome==='River'||biome==='Bridge')){
+   ctx.lineCap='butt';ctx.lineJoin='round';
+   for(const [width,color] of [[28,'#8b9a70'],[24,'#5d806d'],[19,'#285d70'],[13,'#478e9e'],[2,'#b3d4c088']]){
+     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(0,-27);ctx.bezierCurveTo(-8,-12,8,12,0,27);ctx.stroke();
+   }
+   if(detailed){ctx.strokeStyle='#c0e0d18c';ctx.lineWidth=.8;for(const y of [-19,-5,11,20]){ctx.beginPath();ctx.moveTo(-6,y);ctx.quadraticCurveTo(0,y-2,6,y+1);ctx.stroke()}}
+   if(biome==='Bridge'){
+     ctx.fillStyle='#20323588';ctx.fillRect(-27,-7,54,20);
+     ctx.fillStyle='#907a5c';ctx.fillRect(-27,-10,54,19);
+     ctx.fillStyle='#c3ab83';ctx.fillRect(-27,-8,54,13);
+     ctx.strokeStyle='#58483c';ctx.lineWidth=1.2;
+     for(let x=-25;x<27;x+=7){ctx.beginPath();ctx.moveTo(x,-8);ctx.lineTo(x,5);ctx.stroke()}
+     ctx.fillStyle='#e4cfaa';ctx.fillRect(-27,-11,54,3);ctx.fillRect(-27,6,54,3);
+     for(const x of [-23,-11,11,23]){ctx.fillStyle='#706450';ctx.fillRect(x-2,-13,4,24);ctx.fillStyle='#d4c7a8';ctx.fillRect(x-2,-14,4,4)}
+   }
+ }else if(biome==='Bridge'){
+   ctx.fillStyle='#4c808c';ctx.fillRect(-12,-27,24,54);ctx.fillStyle='#c6ac86';ctx.fillRect(-27,-8,54,16);
+ }else if(['Ocean','Lake','River'].includes(biome)){
+   ctx.strokeStyle='#a5ccca66';ctx.lineWidth=.8;
+   for(const y of [-10,6,18]){ctx.beginPath();ctx.moveTo(-22,y);ctx.quadraticCurveTo(-12,y-3,0,y);ctx.quadraticCurveTo(12,y+3,22,y);ctx.stroke()}
+ }else if(fixed&&isChokepoint(id)){
+   ctx.strokeStyle='#686c53';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(0,-27);ctx.quadraticCurveTo(5,0,0,27);ctx.stroke();
+   ctx.strokeStyle='#b6a17a';ctx.lineWidth=8;ctx.stroke();
+   if(detailed)for(const x of [-15,15]){artShadow(ctx,x,10,7,3);ctx.fillStyle='#7b8074';ctx.fillRect(x-4,-6,8,15);ctx.fillStyle='#c4bba0';ctx.fillRect(x-5,-9,10,4)}
+ }else if(detailed&&biome==='Plains'){
+   ctx.strokeStyle='#bdc18b70';ctx.lineWidth=1;
+   for(const [x,y] of [[-13,-8],[9,2],[-6,15]]){ctx.beginPath();ctx.moveTo(x-4,y+2);ctx.quadraticCurveTo(x,y-3,x+4,y+2);ctx.stroke()}
+ }else if(detailed&&biome==='Tundra'){
+   artPoly(ctx,[[-18,8],[-8,-5],[4,1],[14,-7],[24,11]],'#d8ded285');
+ }else if(detailed&&biome==='Desert'){
+   ctx.strokeStyle='#e4c68c9c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-23,4);ctx.quadraticCurveTo(-6,-11,23,8);ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawCampaignCamp(ctx,x,y,k){
+ ctx.save();ctx.translate(x,y);ctx.scale(k/54,k/54);artShadow(ctx,0,5,24,19);
+ ctx.strokeStyle='#b79d6a';ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.beginPath();ctx.ellipse(0,1,23,18,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+ for(const [tx,ty] of [[-12,-6],[12,-5],[-10,9],[12,11]]){
+   artPoly(ctx,[[tx-8,ty+5],[tx,ty-9],[tx+8,ty+5]],'#c4ad81','#5d4f3c',.7);
+   artPoly(ctx,[[tx,ty-9],[tx+8,ty+5],[tx,ty+5]],'#8f7657');
+ }
+ ctx.fillStyle='#f2a849';ctx.beginPath();ctx.arc(0,2,3.2,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ffe1a0';ctx.beginPath();ctx.arc(0,1,1.7,0,Math.PI*2);ctx.fill();
+ if(k>=45){ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.strokeStyle='#24332b';ctx.lineWidth=3;ctx.strokeText('WAR CAMP',0,24);ctx.fillStyle='#ffe5ad';ctx.fillText('WAR CAMP',0,24)}
+ ctx.restore();
+}
+function drawCampaignCastle(ctx,x,y,k,color,capital){
+ ctx.save();ctx.translate(x,y);ctx.scale(k/54,k/54);
+ artShadow(ctx,0,9,23,13);
+ const tower=(x,y,h,w)=>{
+   ctx.fillStyle='#6c746d';ctx.fillRect(x-w/2,y-h,w,h);
+   ctx.fillStyle='#b0b0a0';ctx.fillRect(x-w/2,y-h,w*.53,h);
+   for(let xx=x-w/2;xx<x+w/2;xx+=4){ctx.fillStyle='#d3c5ab';ctx.fillRect(xx,y-h-3,2.5,4)}
+   ctx.fillStyle='#394641';ctx.fillRect(x-1,y-h+5,2,5);
+ };
+ const size=capital?1:.83;ctx.scale(size,size);
+ tower(-14,9,19,10);tower(14,9,19,10);tower(0,4,27,15);
+ ctx.fillStyle='#959689';ctx.fillRect(-14,0,28,14);
+ ctx.fillStyle='#5f6a63';ctx.fillRect(-14,9,28,5);
+ ctx.fillStyle='#3c453c';ctx.beginPath();ctx.arc(0,10,4,Math.PI,0);ctx.lineTo(4,15);ctx.lineTo(-4,15);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#dec28d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(1,-24);ctx.lineTo(1,-37);ctx.stroke();
+ artPoly(ctx,[[2,-37],[17,-34],[14,-26],[2,-28]],color,'#dfcda4',.8);
+ ctx.restore();
+}
+
 
 // Routes are presentation-only, follow known traversable regions and never reveal fog.
 let tradePathCache={world:null,key:'',paths:new Map()};
@@ -213,7 +301,7 @@ function visibleTradePaths(capital,towns,known){
   if(tradePathCache.world===s&&tradePathCache.key===key)return tradePathCache.paths;
   const prev=new Map([[capital,null]]),queue=[capital];
   for(const id of queue)for(const next of adjacentRegions(id)){
-    if(prev.has(next)||!known.has(next)||['Ocean','Lake'].includes(s.generation?.cells[next]))continue;
+    if(prev.has(next)||!known.has(next)||!worldPassable(next))continue;
     prev.set(next,id);queue.push(next);
   }
   const paths=new Map();
@@ -246,16 +334,19 @@ function paintWorld(){
   ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold '+Math.round(k*.43)+'px system-ui';
   ctx.imageSmoothingEnabled=true;ctx.drawImage(worldTerrain(),left,top,n*k,n*k);
-  const markers=[],rivalHomes=[];
+  const markers=[],rivalHomes=[],ambientTiles=[];
   for(let y=Math.max(0,Math.floor(-top/k));y<Math.min(n,(h-top)/k);y++){
     for(let x=Math.max(0,Math.floor(-left/k));x<Math.min(n,(w-left)/k);x++){
       const id=y*n+x,cx=centerX(id),cy=centerY(id);
       const seen=v.known.has(id),live=v.visible.has(id);
       const biome=seen?s.generation?.cells[id]:null;
       const owned=id===capital||v.towns.has(id);
+      if(live&&seen)ambientTiles.push({id,x:cx,y:cy,biome,settled:owned||s.generation?.homes?.[id]!=null,camp:hasWarCamp(id)});
       if(seen){
         ctx.globalAlpha=live?1:.34;
         drawRelief(ctx,biome,cx,cy,k,id);ctx.globalAlpha=1;
+        if(isChokepoint(id)&&k>=48){ctx.save();ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#182c29';ctx.fillStyle='#f3d9a3';const label=worldLandmark(id).replace(' Bridge ',' B. ').replace(' Pass ',' P. ');ctx.strokeText(label,cx,cy+k*.40);ctx.fillText(label,cx,cy+k*.40);ctx.restore()}
+        if(isBlockaded(id)){ctx.save();ctx.translate(cx,cy);const r=Math.max(8,k*.25);ctx.strokeStyle='#f2c96b';ctx.fillStyle='#513a2b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-r*.6,-r*.6);ctx.lineTo(r*.6,r*.6);ctx.moveTo(r*.6,-r*.6);ctx.lineTo(-r*.6,r*.6);ctx.stroke();ctx.restore()}
         const owner=territory(id);
         if(owner&&live&&!owned){
           const ai=s.generation?.homes?.[id];
@@ -271,12 +362,7 @@ function paintWorld(){
           ctx.strokeText(symbol,cx,cy);ctx.fillText(symbol,cx,cy);ctx.restore();
         }
       }
-      if(seen&&hasWarCamp(id)){
-        ctx.save();ctx.translate(cx,cy);ctx.globalAlpha=.95;
-        const z=Math.max(8,k*.30);ctx.fillStyle='#283a32';ctx.strokeStyle='#d8bc74';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,z,0,Math.PI*2);ctx.fill();ctx.stroke();
-        ctx.fillStyle='#dfc18b';ctx.beginPath();ctx.moveTo(-z*.68,z*.42);ctx.lineTo(0,-z*.65);ctx.lineTo(z*.68,z*.42);ctx.closePath();ctx.fill();ctx.strokeStyle='#58452f';ctx.beginPath();ctx.moveTo(0,-z*.65);ctx.lineTo(0,z*.42);ctx.stroke();
-        if(k>=40){ctx.font='bold 9px system-ui';ctx.fillStyle='#ffe5ad';ctx.fillText('WAR CAMP',0,z+7)}ctx.restore();
-      }
+      if(seen&&hasWarCamp(id))drawCampaignCamp(ctx,cx,cy,k);
       if(owned||selected===id)markers.push(id);
     }
   }
@@ -288,19 +374,7 @@ function paintWorld(){
     ctx.stroke();
   }
   ctx.setLineDash([]);
-  // The wagon represents existing daily trade, not a separately attackable unit.
-  for(const t of tradeTowns.slice(0,24)){
-    const path=paths.get(t.id);if(!path||t.stock.wood<4)continue;
-    const p=caravanPosition(path,s.tick,t.id%12);
-    if(!p||!v.visible.has(p.from)||!v.visible.has(p.to))continue;
-    const x=centerX(p.from)+(centerX(p.to)-centerX(p.from))*p.fraction;
-    const y=centerY(p.from)+(centerY(p.to)-centerY(p.from))*p.fraction;
-    ctx.save();ctx.translate(x,y);const z=Math.max(.55,k/54);ctx.scale(z,z);
-    ctx.fillStyle='#9b7042';ctx.strokeStyle='#342e25';ctx.lineWidth=1.5;ctx.fillRect(-10,-5,14,9);ctx.strokeRect(-10,-5,14,9);
-    ctx.fillStyle='#e1d0a4';ctx.fillRect(-8,-7,10,5);
-    ctx.fillStyle='#4d3b2b';for(const dx of [-7,2]){ctx.beginPath();ctx.arc(dx,5,3,0,Math.PI*2);ctx.fill()}
-    ctx.fillStyle='#c6ae83';ctx.fillRect(5,-4,7,7);ctx.restore();
-  }
+  const ambientTrade=tradeTowns.slice(0,24).filter(t=>t.stock.wood>=4&&paths.has(t.id)).map(t=>({id:t.id,path:paths.get(t.id)}));
   for(const {id,ai,owner} of rivalHomes){
     const a=s.factions[ai],x=centerX(id),y=centerY(id),z=Math.max(.5,k/54);
     ctx.save();ctx.translate(x,y);ctx.scale(z,z);ctx.fillStyle='#20382bdc';ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.fill();
@@ -340,30 +414,169 @@ function paintWorld(){
   for(const id of markers){
     const cx=centerX(id),cy=centerY(id);
     if(id===capital||v.towns.has(id)){
-      ctx.fillStyle='#16282bd9';ctx.beginPath();ctx.arc(cx,cy,k*.33,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#fff4cb';
-      ctx.fillText(id===capital?'♜':'⌂',cx,cy);
-      ctx.strokeStyle=s.kingdom?.color||'#ffcf6a';ctx.lineWidth=4;
-      ctx.beginPath();ctx.arc(cx,cy,k*.36,0,Math.PI*2);ctx.stroke();
+      drawCampaignCastle(ctx,cx,cy,k,s.kingdom?.color||'#c49c55',id===capital);
     }
     if(selected===id){
       ctx.strokeStyle='white';ctx.lineWidth=2;
       ctx.beginPath();ctx.arc(cx,cy,k*.43,0,Math.PI*2);ctx.stroke();
     }
   }
+  prepareLivingMap({w,h,dpr,k,n,left,top,tiles:ambientTiles,trade:ambientTrade,visible:v.visible,world:s});
 }
 
-function drawCommander(ctx,x,y,k,a,selected){
- ctx.save();ctx.translate(x,y);const scale=Math.max(.56,k/48);ctx.scale(scale,scale);
- const colors=['#275c7d','#705099','#347360'];ctx.shadowColor='#152522';ctx.shadowBlur=5;
- const shield=new Path2D('M0-21L18-13 16 7Q14 18 0 23Q-14 18-16 7L-18-13Z');
- ctx.fillStyle=colors[a.id-1];ctx.fill(shield);ctx.strokeStyle=selected?'#fff0a3':'#d4c49a';ctx.lineWidth=selected?3:1.4;ctx.stroke(shield);ctx.shadowBlur=0;
- ctx.fillStyle='#dce4d9';ctx.fill(new Path2D('M-10-5V-10Q0-19 10-10V-5L7 1H-7Z'));
- ctx.fillStyle='#30454d';ctx.fill(new Path2D('M-8-7H8V-3H-8ZM-1-13H1V0H-1Z'));
- ctx.fillStyle='#e7b961';ctx.fill(new Path2D('M-10 4L0 1 10 4 6 14 0 17-6 14Z'));
- ctx.fillStyle='#293d42';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(String(a.id),0,12);
- ctx.fillStyle='#182b2d';ctx.fillRect(-18,21,36,12);ctx.fillStyle='#ffe9aa';ctx.font='bold 10px system-ui';ctx.fillText('Lv'+a.level+' · '+forceSize(a),0,30);ctx.restore()
+
+// Cosmetic animation is independent of simulation RNG, stock and saved state.
+const livingMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+const livingMapState={scene:null,timer:null,phase:0,lastTick:-1,tickTime:0};
+const livingHash=(id,salt=0)=>((Math.imul((id+1)^Math.imul(salt+17,0x9e3779b1),0x85ebca6b)>>>0)%10000)/10000;
+function livingDayLabel(tick){const h=tick%24;return h<5?'Night':h<8?'Dawn':h<17?'Daylight':h<20?'Dusk':'Night'}
+function livingWeather(tick){return ['Clear','Breezy','Cloudy','Clear','Light rain','Clear','Breezy','Cloudy'][Math.floor(livingHash(Math.floor(tick/24),7)*8)]}
+function livingNight(tick){const h=tick%24;return h<5||h>=21?.25:h<8?.25*(8-h)/3:h>=17?.25*(h-17)/4:0}
+function livingWildlife(tiles,k){
+ if(k<30)return [];
+ const out=[];
+ for(const t of tiles){
+   if(t.settled||t.camp)continue;
+   const h=livingHash(t.id,1);let kind=null;
+   if(t.biome==='Forest'&&h<.24)kind=h<.08?'wolf':'deer';
+   else if(t.biome==='Plains'&&h<.13)kind='deer';
+   else if(['Mountains','River','Lake','Bridge','Ocean'].includes(t.biome)&&h<.11)kind='bird';
+   if(kind)out.push({...t,kind,phase:livingHash(t.id,2)*Math.PI*2});
+ }
+ return out.sort((a,b)=>livingHash(a.id,4)-livingHash(b.id,4)).slice(0,18);
 }
+function prepareLivingMap(scene){
+ const c=$('livingMap');if(!c)return;const st=livingMapState;
+ if(st.scene?.world!==scene.world){st.phase=0;st.lastTick=-1;st.tickTime=0}
+ st.scene={...scene,wildlife:livingWildlife(scene.tiles,scene.k),
+ settlements:scene.tiles.filter(t=>t.settled||t.camp).slice(0,16),
+ water:scene.tiles.filter(t=>['River','Bridge','Lake','Ocean'].includes(t.biome)).slice(0,24)};
+ const width=Math.round(scene.w*scene.dpr),height=Math.round(scene.h*scene.dpr);
+ if(c.width!==width||c.height!==height){c.width=width;c.height=height}
+ if(st.lastTick!==s.tick){st.lastTick=s.tick;st.tickTime=st.phase}
+ drawLivingMap();
+}
+function livingAnimationAllowed(open,hidden,reduced,gameSpeed){return !!open&&!hidden&&!reduced&&gameSpeed>0}
+function startLivingMap(){
+ if(livingMapState.timer!==null||livingMotion.matches||document.hidden||!strategic.open)return;
+ livingMapState.timer=setInterval(()=>{
+   if(!livingAnimationAllowed(strategic.open,document.hidden,livingMotion.matches,speed))return;
+   livingMapState.phase+=.1;drawLivingMap();
+ },100);
+}
+function stopLivingMap(){if(livingMapState.timer!==null)clearInterval(livingMapState.timer);livingMapState.timer=null}
+function livingAnimal(ctx,t,k,time){
+ const p=t.phase+time*(t.kind==='bird'?.66:t.kind==='wolf'?.9:.48);
+ const x=t.x+Math.sin(p)*k*.20,y=t.y+Math.cos(p*1.6)*k*.17;
+ const z=Math.max(.45,k/80),step=Math.sin(time*10+t.phase)*1.4;
+ ctx.save();ctx.beginPath();ctx.rect(t.x-k/2,t.y-k/2,k,k);ctx.clip();ctx.translate(x,y);ctx.scale(Math.cos(p)>=0?z:-z,z);
+ if(t.kind==='bird'){
+   ctx.strokeStyle='#e4dfbf';ctx.lineWidth=1.35;ctx.beginPath();ctx.moveTo(-5,step);ctx.quadraticCurveTo(-2,-3,0,0);ctx.quadraticCurveTo(2,-3,5,step);ctx.stroke();
+ }else{
+   artShadow(ctx,0,5,6,2);const deer=t.kind==='deer',fur=deer?'#ba8c56':'#9a9f98';
+   artPoly(ctx,[[-7,-2],[-4,-5],[4,-4],[7,-7],[10,-5],[8,-1],[4,2],[-5,2]],fur,'#473c30',.65);
+   ctx.strokeStyle=deer?'#735138':'#4c524d';ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(-4,1);ctx.lineTo(-4+step,6);ctx.moveTo(3,1);ctx.lineTo(3-step,6);ctx.stroke();
+   if(deer){ctx.strokeStyle='#b4a180';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(7,-6);ctx.lineTo(7,-12);ctx.lineTo(4,-14);ctx.moveTo(7,-10);ctx.lineTo(10,-13);ctx.stroke()}
+   else artPoly(ctx,[[6,-6],[7,-10],[9,-6]],'#777d76');
+   ctx.strokeStyle=fur;ctx.beginPath();ctx.moveTo(-6,-1);ctx.lineTo(-10,-3);ctx.stroke();
+ }ctx.restore();
+}
+function livingSettlement(ctx,t,k,time,night){
+ const z=Math.max(.45,k/54);ctx.save();ctx.translate(t.x,t.y);ctx.scale(z,z);
+ const sx=t.camp?0:-13,sy=t.camp?0:-17;
+ for(let i=0;i<3;i++){const p=(time*.25+i/3+livingHash(t.id,8))%1;ctx.fillStyle='rgba(206,210,190,'+(.22*(1-p))+')';ctx.beginPath();ctx.arc(sx+6*p,sy-8-13*p,2+p*3,0,Math.PI*2);ctx.fill()}
+ if(night>0){
+   const glow=ctx.createRadialGradient(t.camp?0:2,t.camp?2:7,1,t.camp?0:2,t.camp?2:7,11);
+   glow.addColorStop(0,'rgba(255,191,85,'+(.32+night)+')');glow.addColorStop(1,'rgba(255,191,85,0)');ctx.fillStyle=glow;ctx.fillRect(-12,-10,26,30);
+ }
+ if(k>=45&&night<.22&&!t.camp)for(let j=0;j<2;j++){
+   const p=time*.65+livingHash(t.id,j+11)*Math.PI*2,x=Math.sin(p)*15,y=17+Math.cos(p)*4;
+   artShadow(ctx,x,y+3,2,1);ctx.fillStyle=j?'#b9a17b':'#8eab94';ctx.fillRect(x-1.3,y-4,2.6,4);ctx.fillStyle='#d8bd95';ctx.beginPath();ctx.arc(x,y-5,1.2,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+}
+function livingWater(ctx,t,k,time){
+ if(k<28)return;const phase=(time*.2+livingHash(t.id,12))%1,y=t.y+(phase-.5)*k*.65;
+ ctx.save();ctx.strokeStyle='rgba(177,220,215,'+(.13+.15*Math.sin(phase*Math.PI))+')';ctx.lineWidth=Math.max(.65,k*.013);ctx.beginPath();ctx.moveTo(t.x-k*.09,y);ctx.quadraticCurveTo(t.x,y-2,t.x+k*.09,y+1);ctx.stroke();ctx.restore();
+}
+function livingWagon(ctx,x,y,k){
+ ctx.save();ctx.translate(x,y);ctx.scale(Math.max(.45,k/54),Math.max(.45,k/54));artShadow(ctx,0,5,13,4);ctx.fillStyle='#9b7042';ctx.strokeStyle='#342e25';ctx.lineWidth=1;ctx.fillRect(-10,-5,14,9);ctx.strokeRect(-10,-5,14,9);ctx.fillStyle='#e1d0a4';ctx.fillRect(-8,-7,10,5);
+ ctx.fillStyle='#4d3b2b';for(const dx of [-7,2]){ctx.beginPath();ctx.arc(dx,5,2.7,0,Math.PI*2);ctx.fill()}
+ artPoly(ctx,[[5,-4],[11,-4],[13,-7],[15,-5],[13,3],[5,3]],'#bca07a','#4d3b2b',.7);ctx.restore();
+}
+function drawLivingMap(){
+ const st=livingMapState,a=st.scene,c=$('livingMap');
+ if(!a||!c||a.world!==s||!strategic.open)return;const ctx=c.getContext('2d');if(!ctx)return;
+ const {w,h,dpr,k,n,left,top}=a,time=livingMotion.matches?0:st.phase;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const night=livingNight(s.tick),weather=livingWeather(s.tick);
+ if(night){ctx.fillStyle='rgba(15,28,57,'+night+')';ctx.fillRect(0,0,w,h)}
+ else if(weather==='Cloudy'||weather==='Light rain'){ctx.fillStyle='rgba(57,76,82,.07)';ctx.fillRect(0,0,w,h)}
+ for(const t of a.water)livingWater(ctx,t,k,time);
+ for(const t of a.wildlife)livingAnimal(ctx,t,k,time);
+ for(const t of a.settlements)livingSettlement(ctx,t,k,time,night);
+ const fraction=livingMotion.matches?0:Math.min(.95,Math.max(0,(st.phase-st.tickTime)*.5*Math.max(0,speed)));
+ for(const t of a.trade){
+   const p=caravanPosition(t.path,s.tick+fraction,t.id%12);if(!p||!a.visible.has(p.from)||!a.visible.has(p.to))continue;
+   const x=left+(p.from%n+.5+(p.to%n-p.from%n)*p.fraction)*k,y=top+(Math.floor(p.from/n)+.5+(Math.floor(p.to/n)-Math.floor(p.from/n))*p.fraction)*k;
+   if(x>=-k&&y>=-k&&x<=w+k&&y<=h+k)livingWagon(ctx,x,y,k);
+ }
+ if(weather==='Light rain'&&k>=28){ctx.strokeStyle='rgba(185,211,211,.20)';ctx.lineWidth=.7;for(let i=0;i<32;i++){const x=(livingHash(i,23)*w+time*17)%w,y=(livingHash(i,24)*h+time*80)%h;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-3,y+9);ctx.stroke()}}
+}
+
+// Scaled, composition-aware original army miniatures. At most 12 models.
+function campaignFormation(units){
+ const types=['Guard','Cavalry','Archer','Mage'],total=types.reduce((n,k)=>n+(units[k]||0),0);
+ if(!total)return [];
+ const count=Math.min(12,Math.max(1,Math.ceil(total/5)));
+ const present=types.filter(k=>units[k]>0);
+ const n=Math.min(12,Math.max(count,present.length));
+ const modelCounts=Object.fromEntries(present.map(k=>[k,1]));
+ while(Object.values(modelCounts).reduce((a,b)=>a+b,0)<n){
+   const k=present.reduce((a,b)=>units[a]/modelCounts[a]>=units[b]/modelCounts[b]?a:b);
+   modelCounts[k]++;
+ }
+ return types.flatMap(k=>Array(modelCounts[k]||0).fill(k));
+}
+function drawCampaignSoldier(ctx,x,y,type,color,step){
+ ctx.save();ctx.translate(x,y);
+ artShadow(ctx,0,6,type==='Cavalry'?8:5,2.4);
+ if(type==='Cavalry'){
+   artPoly(ctx,[[-9,1],[-6,-5],[5,-5],[8,-11],[11,-8],[8,0],[6,4],[-7,4]],'#a48964','#493f32',.8);
+   ctx.strokeStyle='#443e34';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-6,3);ctx.lineTo(-7+step,8);ctx.moveTo(5,3);ctx.lineTo(6-step,8);ctx.stroke();
+   ctx.translate(0,-7);
+ }
+ ctx.strokeStyle='#303e39';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,1);ctx.lineTo(-2+step,7);ctx.moveTo(2,1);ctx.lineTo(2-step,7);ctx.stroke();
+ artPoly(ctx,[[-4,-6],[4,-6],[5,2],[-5,2]],type==='Mage'?'#88749f':type==='Archer'?'#6e8054':'#859696','#333e3b',.6);
+ artPoly(ctx,[[-4,-5],[-1,-7],[1,0],[-5,2]],color);
+ ctx.fillStyle='#c8b99c';ctx.beginPath();ctx.arc(0,-8,2.8,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=type==='Mage'?'#57456d':'#bac5bd';ctx.beginPath();ctx.arc(0,-9,3.0,Math.PI,0);ctx.fill();
+ ctx.strokeStyle='#dccba5';ctx.lineWidth=1.1;
+ if(type==='Archer'){ctx.beginPath();ctx.arc(4,-4,4,-1.4,1.4);ctx.stroke();ctx.beginPath();ctx.moveTo(4,-8);ctx.lineTo(4,0);ctx.stroke()}
+ else if(type==='Mage'){ctx.beginPath();ctx.moveTo(5,5);ctx.lineTo(5,-13);ctx.stroke();ctx.fillStyle='#a6e3e6';ctx.fillRect(3.5,-14,3,3)}
+ else{artPoly(ctx,[[-6,-3],[-1,-4],[0,2],[-4,5],[-7,2]],color,'#d4c29a',.65);ctx.strokeStyle='#d7d8cb';ctx.beginPath();ctx.moveTo(5,2);ctx.lineTo(6,-12);ctx.stroke()}
+ ctx.restore();
+}
+function drawCommander(ctx,x,y,k,a,selected){
+ const total=forceSize(a),models=campaignFormation(a.units||{}),color=['#37678d','#7956a0','#468369'][a.id-1]||'#a99162';
+ ctx.save();ctx.translate(x,y);const scale=Math.max(.45,k/54);ctx.scale(scale,scale);
+ if(k<28){
+   artPoly(ctx,[[0,-15],[12,-9],[10,8],[0,14],[-10,8],[-12,-9]],color,selected?'#fff0a3':'#b7aa8b',1.5);
+   ctx.fillStyle='#f9e8bb';ctx.font='bold 11px system-ui';ctx.fillText(String(total),0,0);ctx.restore();return;
+ }
+ const cols=Math.min(4,Math.ceil(Math.sqrt(models.length))),rows=Math.ceil(models.length/cols);
+ artShadow(ctx,0,3,cols*8+6,rows*7+7);
+ if(selected){ctx.strokeStyle='#e4c77b';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,2,cols*8+8,rows*7+8,0,0,Math.PI*2);ctx.stroke()}
+ const marching=a.goal!=null,phase=marching?((s.tick+(a.travel||0))%2?1.5:-1.5):0;
+ for(let j=0;j<models.length;j++){const row=Math.floor(j/cols),col=j%cols;drawCampaignSoldier(ctx,(col-(cols-1)/2)*13+(row%2?2:0),(row-(rows-1)/2)*13,models[j],color,(j%2?1:-1)*phase)}
+ const flagX=cols*6-3,flagY=-rows*6-6;ctx.strokeStyle='#e1c99d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(flagX,flagY+22);ctx.lineTo(flagX,flagY-11);ctx.stroke();
+ artPoly(ctx,[[flagX+1,flagY-11],[flagX+18,flagY-9],[flagX+14,flagY-3],[flagX+18,flagY+3],[flagX+1,flagY+1]],color,'#d9c799',.8);
+ ctx.fillStyle='#edcd7f';ctx.font='bold 9px system-ui';ctx.fillText(String(a.id),flagX+7,flagY-4);
+ const labelY=rows*7+12;ctx.fillStyle='#192c2bea';ctx.fillRect(-27,labelY-7,54,14);ctx.strokeStyle=selected?'#e1bd76':'#6c7966';ctx.lineWidth=.7;ctx.strokeRect(-27,labelY-7,54,14);
+ ctx.fillStyle='#f9e8bb';ctx.font='bold 10px system-ui';ctx.fillText('Lv'+a.level+' · '+total,0,labelY);
+ ctx.restore();
+}
+
 function setupWorldView(){
   const v=strategic,bar=$('mapbar');
   const toggle=button(bar,'World',()=>setWorldView(!v.open));
@@ -371,13 +584,14 @@ function setupWorldView(){
   bar.prepend(toggle);
   $('gameframe').insertAdjacentHTML('beforeend',
     '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. March armies to explore fog. Keyboard controls are in Kingdom, Frontier."></canvas>'+
-    '<div id="armyControls"><button hidden id="selectArmy"></button><button hidden id="splitArmy"></button></div>'+
-    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Send Army</button><button id="buildWarCamp" style="min-height:44px" hidden>Build War Camp</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
+    '<canvas id="livingMap" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div id="armyControls"><button hidden id="selectArmy"></button><button hidden id="splitArmy"></button></div>'+
+    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Send Army</button><button id="blockadeCrossing" style="min-height:44px" hidden>Blockade Crossing</button><button id="buildWarCamp" style="min-height:44px" hidden>Build War Camp</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
   $('splitArmy').onclick=reorganize;
   $('selectArmy').onclick=()=>{
     selectNextArmy();
   };
   $('march').onclick=()=>showSendArmy(s.frontier?.position??capitalIndex());
+  $('blockadeCrossing').onclick=()=>toggleBlockade(s.frontier?.position);
   $('buildWarCamp').onclick=()=>{const id=s.frontier?.position;if(!campBlock(id)&&confirm('Build War Camp? '+(TEST_UNLIMITED?'Free in test mode.':'30 wood and 15 stone.')+' Stationed armies gain 10% defense.'))buildWarCamp(id)};
   $('sendScout').onclick=()=>{const goal=v.pending??s.frontier?.position??capitalIndex(),eta=scoutETA(goal);
     if(eta&&confirm('Send a scout? Estimated '+journeyLabel(eta)+' outbound; returns automatically. '+(TEST_UNLIMITED?'Free in test mode.':'Costs 5 food and 5 gold.')))sendScout(goal);
@@ -478,4 +692,6 @@ function setupWorldView(){
     cameraAt(v.x+p.x/v.scale-p.x/k,v.y+p.y/v.scale-p.y/k,k);
   },{passive:false});
   new ResizeObserver(requestWorldPaint).observe(canvas);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLivingMap();else if(strategic.open){requestWorldPaint();startLivingMap()}});
+  livingMotion.addEventListener?.('change',()=>{if(strategic.open){drawLivingMap();if(!livingMotion.matches)startLivingMap();else stopLivingMap()}});
 }
