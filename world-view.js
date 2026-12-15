@@ -469,6 +469,7 @@ function paintWorld(){
     if(k>=40){ctx.font='10px system-ui';ctx.fillText(o.name,0,rad+8)}ctx.restore();
   }
   const band=s.frontier?.band,remembered=lastSeenEnemy(s.frontier);
+  drawRivalMarches(ctx,v.visible,id=>[centerX(id),centerY(id)],k);
   if(band&&v.visible.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
   else if(remembered&&v.known.has(remembered.id)&&!v.visible.has(remembered.id)){
     const x=centerX(remembered.id),y=centerY(remembered.id);
