@@ -37,11 +37,14 @@ function provinceMap(sites){
   // Older frontier maps have no Crownlands projection. Only show influence
   // when there is a rival seat, so a lone capital never paints the whole map.
   if(!fixed&&(!g||!sites.some(site=>!site.own&&site.staffed!==false)))return null;
-  const key=JSON.stringify(sites);
+  const war=s.conquest;
+  const key=JSON.stringify([sites,war?.land]);
   if(provinceCache?.source===g&&provinceCache.key===key)return provinceCache;
   const n=worldWidth(),unit=12,layer=document.createElement('canvas');
   layer.width=layer.height=n*unit;
-  const c=layer.getContext('2d',{willReadFrequently:true}),reach=provinceField(n,sites,id=>worldPassable(id,g));
+  const c=layer.getContext('2d',{willReadFrequently:true}),indices=new Map();
+  sites.forEach((site,i)=>{if(!indices.has(site.flag))indices.set(site.flag,i)});
+  const reach=war?Int32Array.from(war.land,key=>indices.get(key)??-1):provinceField(n,sites,id=>worldPassable(id,g));
   const owners=sites.map((site,i)=>site.own?0:i);
   const sizes=new Uint16Array(sites.length);
   for(const i of reach)if(i>=0)sizes[owners[i]]++;
