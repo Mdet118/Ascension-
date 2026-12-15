@@ -38,6 +38,9 @@ function fixedWorld(kingdoms){
    deposits[id+1]={kind:'gold',remaining:16};
    deposits[id+n]={kind:'stone',remaining:16};
  }
+ // Hand-placed compensation sites equalize access within four traversable moves.
+ for(const [x,y,kind] of [[4,6,'gold'],[2,12,'gold'],[4,18,'gold'],[4,26,'gold'],[2,32,'gold'],[4,38,'gold'],[6,4,'stone'],[14,4,'stone'],[22,4,'stone'],[28,2,'stone'],[34,4,'stone'],[40,2,'stone']])
+   deposits[at(x,y)]={kind,remaining:16};
  // Fewer kingdoms use a deterministic farthest-first subset, avoiding a
  // privileged cluster near the player. All unused start plots remain land.
  const capital=at(n/2,n/2),selected=[capital],pool=sites.filter(id=>id!==capital),homes={};
@@ -55,3 +58,5 @@ function worldPassable(id,g=s.generation){
  return !(g?.mapId===fixedWorldId?['Ocean','Lake','Mountains','River']:['Ocean','Lake']).includes(biome);
 }
 function worldLandmark(id,g=s.generation){return g?.landmarks?.[id]||''}
+
+function isChokepoint(id,g=s.generation){return g?.mapId===fixedWorldId&&worldPassable(id,g)&&!!worldLandmark(id,g)}

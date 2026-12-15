@@ -74,7 +74,7 @@ function reconcileForces(){
  const list=fieldArmies(),pool={...troops()};
  for(const a of list){
   for(const k of classes){a.units[k]=Math.min(a.units[k],Math.max(0,pool[k]));pool[k]-=a.units[k]}
-  if(!forceSize(a)){clearMarch(a);a.armyAt=capitalIndex();if(s.frontier?.band?.force===a.id){s.frontier.band.round=0;delete s.frontier.band.force}}
+  if(!forceSize(a)){clearMarch(a);delete a.blockade;a.armyAt=capitalIndex();if(s.frontier?.band?.force===a.id){s.frontier.band.round=0;delete s.frontier.band.force}}
  }
 }
 function canManageArmy(a){return !!a&&fieldArmies().includes(a)&&forcePosition(a)===capitalIndex()&&a.goal==null&&!(s.frontier?.band?.round&&engagedArmy()===a)}
@@ -223,7 +223,7 @@ function marchBusy(force=selectedArmy()){
 function orderMarch(id,force=selectedArmy()){
   if(!fieldArmies().includes(force)||marchBusy(force)||!marchPath(id,force))return false;
   if(id===forcePosition(force))clearMarch(force);
-  else if(force.goal!==id){force.goal=id;delete force.travel}
+  else if(force.goal!==id){delete force.blockade;force.goal=id;delete force.travel}
   updateWorldView(true);return true;
 }
 function sendArmyChoices(id){
@@ -248,6 +248,18 @@ const warCampCost={wood:30,stone:15};
 const warCampDefenseMultiplier=1.1;
 function hasWarCamp(id){return (s.frontier?.camps||[]).includes(id)}
 function stationedForces(id){return fieldArmies().filter(a=>forceSize(a)>0&&forcePosition(a)===id&&a.goal==null)}
+function blockadingForces(id){
+  return isChokepoint(id)?stationedForces(id).filter(a=>a.blockade===true):[];
+}
+function isBlockaded(id){return blockadingForces(id).length>0}
+function toggleBlockade(id){
+  if(!isChokepoint(id)||!s.frontier?.known.includes(id))return false;
+  const armies=stationedForces(id),active=isBlockaded(id);
+  if(!armies.length||(!active&&s.frontier.band?.id===id))return false;
+  for(const a of armies){if(active)delete a.blockade;else a.blockade=true}
+  note('Raids',worldLandmark(id)+(active?' blockade lifted.':' blockaded by stationed armies.'));
+  stats();return true;
+}
 function forceDefense(force){
   const base=Object.entries(force?.units||{}).reduce((n,[type,count])=>n+count*unitStats[type].hp*raidArmor(type)/100/10,0);
   return base*(force?.goal==null&&hasWarCamp(forcePosition(force))?warCampDefenseMultiplier:1);
@@ -274,8 +286,9 @@ function advanceArmy(){
   if(!f)return;
   const recall=!s.realm.army||s.realm.expedition||s.realm.battle&&!s.realm.battle.done;
   for(const army of fieldArmies()){
-    if(recall||!forceSize(army)){clearMarch(army);army.armyAt=capitalIndex();continue}
+    if(recall||!forceSize(army)){clearMarch(army);delete army.blockade;army.armyAt=capitalIndex();continue}
     if(army.goal==null){delete army.travel;continue}
+    delete army.blockade;
     const path=marchPath(army.goal,army);
     if(!path?.length){clearMarch(army);continue}
     army.travel=(army.travel||0)+1;
@@ -312,11 +325,12 @@ function territory(id){
 function worldOrders(id){
   armyControls();
   const f=s.frontier,army=selectedArmy(),local=id===forcePosition(army);
-  const button=$('march'),hub=$('claimHub'),camp=$('buildWarCamp'),vein=s.generation?.deposits[id];
+  const button=$('march'),hub=$('claimHub'),camp=$('buildWarCamp'),blockade=$('blockadeCrossing'),vein=s.generation?.deposits[id];
   const known=strategic.pending===null, visible=isRegionVisible(id);
   const land=known&&worldPassable(id);
   button.hidden=!land||(visible&&id===f?.band?.id);
   if(!button.hidden){button.disabled=false;button.textContent='Send Army'}
+  if(blockade){blockade.hidden=!known||!isChokepoint(id);if(!blockade.hidden){const active=isBlockaded(id);blockade.textContent=active?'Lift Blockade':'Blockade Crossing';blockade.disabled=!stationedForces(id).length||(!active&&f?.band?.id===id);blockade.title=blockade.disabled?'Station an army here and clear hostiles first':'Blocks hostile passage; friendly armies can cross';}}
   const block=campBlock(id);
   camp.hidden=!known||(!hasWarCamp(id)&&!openCampLand(id));
   if(!camp.hidden){
@@ -331,6 +345,7 @@ function worldOrders(id){
   }
   if(!known)return '';
   const info=[];
+  if(isChokepoint(id))info.push(isBlockaded(id)?'BLOCKADED · hostile passage closed':'Strategic crossing · '+(stationedForces(id).length?'Ready to blockade':'Station an army to blockade'));
   if(hasWarCamp(id))info.push('War Camp · +10% stationed army defense');
   else if(!camp.hidden&&block)info.push('Camp: '+block);
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
@@ -366,6 +381,7 @@ function validateMarch(v,check,region){
   for(const a of f.armies||[f,f.second])if(a){
     for(const id of [a.goal,a.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&worldPassable(id,g));
     if(a.travel!==undefined)check(a.goal!=null&&Number.isInteger(a.travel)&&a.travel>=0&&a.travel<6);
+    if(a.blockade!==undefined)check(a.blockade===true&&a.goal==null&&forceSize(a)>0&&isChokepoint(a.armyAt,g));
   }
   if(f.intel!==undefined){
     const q=f.intel;check(q&&typeof q==='object'&&!Array.isArray(q)&&q.homes&&typeof q.homes==='object'&&!Array.isArray(q.homes));

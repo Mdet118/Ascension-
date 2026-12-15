@@ -259,7 +259,8 @@ function paintWorld(){
       if(seen){
         ctx.globalAlpha=live?1:.34;
         drawRelief(ctx,biome,cx,cy,k,id);ctx.globalAlpha=1;
-        if(worldLandmark(id)&&biome!=='Bridge'){ctx.save();ctx.fillStyle='#e9c77b';ctx.strokeStyle='#303b2c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,Math.max(3,k*.10),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore()}
+        if(isChokepoint(id)&&k>=48){ctx.save();ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#182c29';ctx.fillStyle='#f3d9a3';const label=worldLandmark(id).replace(' Bridge ',' B. ').replace(' Pass ',' P. ');ctx.strokeText(label,cx,cy+k*.40);ctx.fillText(label,cx,cy+k*.40);ctx.restore()}
+        if(isBlockaded(id)){ctx.save();ctx.translate(cx,cy);const r=Math.max(8,k*.25);ctx.strokeStyle='#f2c96b';ctx.fillStyle='#513a2b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-r*.6,-r*.6);ctx.lineTo(r*.6,r*.6);ctx.moveTo(r*.6,-r*.6);ctx.lineTo(-r*.6,r*.6);ctx.stroke();ctx.restore()}
         const owner=territory(id);
         if(owner&&live&&!owned){
           const ai=s.generation?.homes?.[id];
@@ -376,12 +377,13 @@ function setupWorldView(){
   $('gameframe').insertAdjacentHTML('beforeend',
     '<section id="worldLayer" hidden><canvas id="strategicMap" aria-label="World map. March armies to explore fog. Keyboard controls are in Kingdom, Frontier."></canvas>'+
     '<div id="armyControls"><button hidden id="selectArmy"></button><button hidden id="splitArmy"></button></div>'+
-    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Send Army</button><button id="buildWarCamp" style="min-height:44px" hidden>Build War Camp</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
+    '<div id="worldInfo"><span id="regionSummary" aria-live="polite"></span><button id="march" hidden>Send Army</button><button id="blockadeCrossing" style="min-height:44px" hidden>Blockade Crossing</button><button id="buildWarCamp" style="min-height:44px" hidden>Build War Camp</button><button id="sendScout" hidden>Send scout</button><button id="claimHub" hidden>Claim hub</button><button id="fightBand" hidden></button><button id="visitTown" hidden>Visit</button><button id="regionAction"></button></div></section>');
   $('splitArmy').onclick=reorganize;
   $('selectArmy').onclick=()=>{
     selectNextArmy();
   };
   $('march').onclick=()=>showSendArmy(s.frontier?.position??capitalIndex());
+  $('blockadeCrossing').onclick=()=>toggleBlockade(s.frontier?.position);
   $('buildWarCamp').onclick=()=>{const id=s.frontier?.position;if(!campBlock(id)&&confirm('Build War Camp? '+(TEST_UNLIMITED?'Free in test mode.':'30 wood and 15 stone.')+' Stationed armies gain 10% defense.'))buildWarCamp(id)};
   $('sendScout').onclick=()=>{const goal=v.pending??s.frontier?.position??capitalIndex(),eta=scoutETA(goal);
     if(eta&&confirm('Send a scout? Estimated '+journeyLabel(eta)+' outbound; returns automatically. '+(TEST_UNLIMITED?'Free in test mode.':'Costs 5 food and 5 gold.')))sendScout(goal);
