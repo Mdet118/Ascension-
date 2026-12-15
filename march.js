@@ -320,6 +320,10 @@ function validateMarch(v,check,region){
   if(f.intel!==undefined){
     const q=f.intel;check(q&&typeof q==='object'&&!Array.isArray(q)&&q.homes&&typeof q.homes==='object'&&!Array.isArray(q.homes));
     for(const [id,o] of Object.entries(q.homes))check(String(+id)===id&&region(+id)&&f.known.includes(+id)&&o&&typeof o.name==='string'&&o.name.length<=120&&Number.isSafeInteger(o.ai)&&o.ai>=0&&o.ai<(v.factions?.length||0)&&Number.isSafeInteger(o.tick)&&o.tick>=0&&o.tick<=v.tick);
+    if(q.deposits!==undefined){
+      check(q.deposits&&typeof q.deposits==='object'&&!Array.isArray(q.deposits));
+      for(const [id,o] of Object.entries(q.deposits))check(String(+id)===id&&region(+id)&&f.known.includes(+id)&&o&&['gold','stone'].includes(o.kind)&&Number.isSafeInteger(o.remaining)&&o.remaining>=0&&o.remaining<=24&&Number.isSafeInteger(o.tick)&&o.tick>=0&&o.tick<=v.tick);
+    }
     if(q.band!=null)check(region(q.band.id)&&f.known.includes(q.band.id)&&Number.isSafeInteger(q.band.tick)&&q.band.tick>=0&&q.band.tick<=v.tick&&Number.isFinite(q.band.hp)&&q.band.hp>0);
   }
   if(f.scouts!==undefined){check(Array.isArray(f.scouts)&&f.scouts.length<=12);

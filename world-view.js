@@ -29,16 +29,21 @@ function visibleRegions(n,sources){
 function currentSight(){return visibleRegions(worldWidth(),sightSources())}
 function isRegionVisible(id){return currentSight().has(id)}
 // Remember observations, never the hidden current position of an enemy.
+const enemyIntelLifetime=7*24; // one tick per game hour
+function lastSeenEnemy(f,tick=s.tick){const b=f?.intel?.band;return b&&tick-b.tick<enemyIntelLifetime?b:null}
 function rememberIntel(f,visible){
   const intel=f.intel??={homes:{},band:null};
+  intel.deposits??={};
   for(const id of visible){
     const ai=s.generation?.homes?.[id],a=s.factions?.[ai];
     if(a)intel.homes[id]={ai,name:a.name,tick:s.tick};
     else delete intel.homes[id];
+    const vein=s.generation?.deposits?.[id];
+    if(vein)intel.deposits[id]={kind:vein.kind,remaining:vein.remaining,tick:s.tick};
   }
   const band=f.band;
   if(band&&visible.has(band.id))intel.band={id:band.id,tick:s.tick,hp:band.hp};
-  else if(intel.band&&visible.has(intel.band.id))intel.band=null;
+  else if(intel.band&&(visible.has(intel.band.id)||!lastSeenEnemy(f)))intel.band=null;
 }
 function refreshWorldSight(){
   const f=frontier(),known=new Set(f.known),visible=currentSight();
@@ -105,7 +110,9 @@ function updateWorldView(force=false){
   label+=worldOrders(id)+scoutOrders(id);
   const bandLabel=banditInfo(id);
   if(bandLabel)label=bandLabel;
-  else if(!visible.has(id)&&f.intel?.band?.id===id)label+=' · Enemy last seen · '+f.intel.band.hp+' HP at sighting · '+journeyLabel(s.tick-f.intel.band.tick)+' ago';
+  else if(!visible.has(id)&&lastSeenEnemy(f)?.id===id)label+=' · Enemy last seen · '+f.intel.band.hp+' HP at sighting · '+journeyLabel(s.tick-f.intel.band.tick)+' ago';
+  const rememberedDeposit=!visible.has(id)&&f.intel?.deposits?.[id];
+  if(rememberedDeposit)label+=' · Known '+rememberedDeposit.kind+' deposit · '+(rememberedDeposit.remaining?'Last recorded '+rememberedDeposit.remaining:'Last recorded depleted');
   const summary=$('regionSummary'),action=$('regionAction');
   if(summary.textContent!==label)summary.textContent=label;
   $('visitTown').hidden=!town||v.pending!==null;
@@ -255,10 +262,13 @@ function paintWorld(){
           if(ai!=null&&s.factions[ai])rivalHomes.push({id,ai,owner});
           else{ctx.fillStyle=owner.color;ctx.beginPath();ctx.arc(cx,cy,Math.max(3,k*.10),0,Math.PI*2);ctx.fill();}
         }
-        const vein=s.generation?.deposits[id];
-        if(live&&vein?.remaining&&!owned){
-          ctx.fillStyle=vein.kind==='gold'?'#ffe073':'#eef5ff';
-          ctx.fillText(s.frontier?.hubs?.includes(id)?'⚒':'◆',cx,cy);
+        const vein=live?s.generation?.deposits[id]:s.frontier?.intel?.deposits?.[id];
+        if(vein&&!owned){
+          ctx.save();ctx.globalAlpha=live?1:.8;
+          ctx.fillStyle=vein.remaining?(vein.kind==='gold'?'#ffe073':'#eef5ff'):'#a6a9a4';
+          ctx.strokeStyle='#192522';ctx.lineWidth=3;
+          const symbol=s.frontier?.hubs?.includes(id)?'⚒':vein.remaining?'◆':'◇';
+          ctx.strokeText(symbol,cx,cy);ctx.fillText(symbol,cx,cy);ctx.restore();
         }
       }
       if(owned||selected===id)markers.push(id);
@@ -313,13 +323,13 @@ function paintWorld(){
     ctx.fillStyle='#e6d3a5';ctx.font='bold '+Math.max(11,k*.32)+'px system-ui';ctx.fillText('⌂',0,0);
     if(k>=40){ctx.font='10px system-ui';ctx.fillText(o.name,0,rad+8)}ctx.restore();
   }
-  const band=s.frontier?.band,remembered=s.frontier?.intel?.band;
+  const band=s.frontier?.band,remembered=lastSeenEnemy(s.frontier);
   if(band&&v.visible.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
   else if(remembered&&v.known.has(remembered.id)&&!v.visible.has(remembered.id)){
     const x=centerX(remembered.id),y=centerY(remembered.id);
-    ctx.save();ctx.globalAlpha=.68;drawBand(ctx,x,y,k);ctx.globalAlpha=1;
-    ctx.strokeStyle='#f2c58a';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.arc(x,y,Math.max(14,k*.42),0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-    ctx.font='bold 10px system-ui';ctx.fillStyle='#ffe1ad';ctx.fillText('LAST SEEN',x,y+Math.max(19,k*.5));ctx.restore();
+    ctx.save();const radius=Math.max(10,k*.27);ctx.fillStyle='#422c29';ctx.strokeStyle='#f2c58a';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+    ctx.font='bold '+Math.max(12,k*.36)+'px system-ui';ctx.fillStyle='#ffe1ad';ctx.fillText('?',x,y);
+    ctx.font='bold 10px system-ui';ctx.fillText('LAST SEEN',x,y+radius+8);ctx.restore();
   }
   for(const id of markers){
     const cx=centerX(id),cy=centerY(id);
