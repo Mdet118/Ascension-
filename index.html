@@ -950,6 +950,7 @@ function frontier(){
 function townDay(){
   hubDay();
   for(const t of frontier().towns){
+    if(s.conquest?.land[t.id]>0)continue;
     const previousPop=t.pop;
     const biome=s.generation?.cells[t.id];
     if(biome)t.stock[landscapes[biome][1]]++;
@@ -1029,6 +1030,7 @@ function atlas(){
   info.textContent='Region '+i+' · '+(i===capital?'Capital':visible.has(i)?a.name+' · relations '+a.relation:'Previously explored')+' · March troops to reveal fog. ';
   function act(label,fn){
     button(info,label,()=>{
+      if(s.conquest?.land[i]>0)return regionNotice('Retake this region first.');
       regionNotice();
       fn();
       stats();
@@ -1043,6 +1045,10 @@ function atlas(){
     if(!bonus||!worldPassable(i))return;
   }
   if(!visible.has(i))return;
+  if(s.conquest?.land[i]>0){
+    info.append(' Held by '+conquestName(s.conquest.land[i])+'. March here to reclaim it.');
+    return;
+  }
   if(!t&&s.generation?.homes?.[i]!=null){info.append(' This kingdom already owns the region.');return}
   if(!t){
     const camp=hasWarCamp(i);
@@ -1238,7 +1244,7 @@ function showSite(){
 function inventory(){
   if($('panel-economy').hidden)return;
   const q=$('stockQuery').value.trim().toLowerCase(),out=$('stockList');
-  const towns=s.frontier?.towns||[];
+  const towns=(s.frontier?.towns||[]).filter(t=>!(s.conquest?.land[t.id]>0));
   out.replaceChildren();
   for(const name of ['wood','stone','food','gold','mana']){
     if(!name.includes(q))continue;
