@@ -166,3 +166,27 @@
   /* Leave the full minimap and the right-hand tools available during raids. */
   .map-first :is(#raidBar,#proposal,#sitePlan){left:0;right:0;margin-inline:auto;width:min(540px,100% - 220px)}
 }
+
+/* Compact construction catalog: keep the map and every build action accessible. */
+@media(max-width:600px){
+  .map-first #panel-build{padding:8px;scroll-padding-top:8px}
+  .map-first #panel-build #buildFinder{display:flex;gap:6px;margin:0 0 6px;min-width:0}
+  .map-first #panel-build #buildingQuery{min-width:0;margin:0}
+  .map-first #buildtabs{gap:4px;margin:0 0 6px}
+  .map-first #buildtabs button{flex:1 1 auto;min-height:44px;padding:4px 8px}
+  .map-first #tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:0}
+  .map-first #tools button[data-building]{grid-template-columns:34px minmax(0,1fr);gap:2px 5px;padding:5px;min-width:0;align-content:start}
+  .map-first #tools button[data-building] strong{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+  .map-first #tools button[data-building]>span:not(.build-sample){font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+  .map-first #tools button .building-purpose{font-size:11px;line-height:1.25;margin:2px 0 0}
+  .map-first #tools button .missing:empty{display:none!important}
+  .map-first #tools button .missing:not(:empty){font-size:11px;line-height:1.25;margin:1px 0 0;overflow-wrap:anywhere}
+  .map-first #tools button:not([data-building]){min-height:44px;text-align:center}
+}
+@media(max-width:319px){
+  .map-first #tools{grid-template-columns:minmax(0,1fr)}
+}
+@media(orientation:landscape) and (max-height:540px){
+  .map-first #panel-build #tools{grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}
+  .map-first #panel-build{scroll-padding-block:8px}
+}
