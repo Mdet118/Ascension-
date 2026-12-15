@@ -1,0 +1,86 @@
+'use strict';
+
+// Public influence is travel distance from holdings, never a deed to land.
+// A FIFO wave finishes all ties at one distance before expanding the next.
+function provinceField(n,sites,passable){
+  const reach=new Int32Array(n*n).fill(-1),distance=new Int32Array(n*n).fill(-1);
+  const queue=[];
+  for(const [i,site] of sites.entries()){
+    reach[site.id]=i;
+    distance[site.id]=0;
+    queue.push(site.id);
+  }
+  for(let head=0;head<queue.length;head++){
+    const id=queue[head],col=id%n,from=reach[id],steps=distance[id]+1;
+    for(const next of [id-n,id+n,col?id-1:-1,col<n-1?id+1:-1]){
+      if(next<0||next>=reach.length)continue;
+      if(distance[next]<0){
+        if(!passable(next))continue;
+        distance[next]=steps;
+        reach[next]=from;
+        queue.push(next);
+      }else if(distance[next]===steps){
+        const other=reach[next];
+        if(other!==from && !(sites[other]?.own && sites[from]?.own))reach[next]=-2;
+      }
+    }
+  }
+  return reach;
+}
+
+let provinceCache=null;
+function provinceMap(sites){
+  const g=s.generation;
+  if(g?.mapId!==fixedWorldId)return null;
+  const key=JSON.stringify(sites);
+  if(provinceCache?.source===g&&provinceCache.key===key)return provinceCache;
+  const n=worldWidth(),unit=12,layer=document.createElement('canvas');
+  layer.width=layer.height=n*unit;
+  const c=layer.getContext('2d',{willReadFrequently:true}),reach=provinceField(n,sites,id=>worldPassable(id,g));
+  const owners=sites.map((site,i)=>site.own?0:i);
+  const sizes=new Uint16Array(sites.length);
+  for(const i of reach)if(i>=0)sizes[owners[i]]++;
+  const hit=provinceInk(c,n,reach,sites,owners);
+  projectAtlas(layer);
+  provinceCache={source:g,key,layer,reach,sites,sizes,owners,hit};
+  return provinceCache;
+}
+
+function provincePick(x,y){
+  const map=provinceMap(politicalSites());
+  if(!map)return;
+  const canvas=$('strategicMap'),n=worldWidth(),v=strategic;
+  const [u,t]=atlasPoint(v.x+(x-canvas.clientWidth/2)/v.scale,v.y+(y-canvas.clientHeight/2)/v.scale,n,true);
+  const col=Math.floor(u),row=Math.floor(t);
+  if(col<0||col>=n||row<0||row>=n)return;
+  const side=map.layer.width;
+  const px=Math.floor(u*side/n),py=Math.floor(t*side/n);
+  const id=row*n+col,index=map.hit[py*side+px];
+  return index===-2?{frontier:id}:map.sites[index];
+}
+
+// Only active friendly marches and enemies in current sight are public here.
+function campaignMarkers(c,left,top,k,n){
+  const screen=(x,y)=>{
+    const [a,b]=atlasPoint(x,y,n);
+    return [left+a*k,top+b*k];
+  };
+  c.save();
+  for(const army of s.frontier?.armies||[]){
+    if(army.goal==null||!forceSize(army))continue;
+    const pos=armyTravelPosition(army),[x,y]=screen(pos.x,pos.y);
+    c.beginPath();c.moveTo(x,y);
+    for(const id of marchPath(army.goal,army)||[])
+      c.lineTo(...screen(id%n+.5,Math.floor(id/n)+.5));
+    c.lineWidth=3;c.strokeStyle='#2d251f';c.stroke();
+    c.setLineDash([4,3]);c.lineWidth=1.5;c.strokeStyle='#ffe692';c.stroke();c.setLineDash([]);
+    artPoly(c,[[x,y-7],[x+6,y+5],[x,y+2],[x-6,y+5]],'#fff2a9','#30211a',2);
+  }
+  const id=s.frontier?.band?.id;
+  if(id!=null&&strategic.visible.has(id)){
+    const [x,y]=screen(id%n+.5,Math.floor(id/n)+.5);
+    artPoly(c,[[x,y-7],[x+7,y],[x,y+7],[x-7,y]],'#a22220','#411818',1.5);
+    c.fillStyle='#fff5cf';c.font='bold 11px sans-serif';c.fillText('!',x,y);
+  }
+  c.restore();
+}

@@ -38,7 +38,8 @@ function refreshPolitical(){
   if(!site){site=sites[0];chart.selected=site.id}
   if(menu.value!==String(site.id))menu.value=String(site.id);
   const count=1+sites.filter(o=>!o.own).length;
-  const caption=count+' mapped '+(count===1?'realm':'realms')+' · Colors show control';
+  const map=provinceMap(sites);
+  const caption=map?map.sizes[map.owners[sites.indexOf(site)]]+' regions · Stripes contested':count+' mapped '+(count===1?'realm':'realms')+' · Colors show control';
   if($('chartKey').textContent!==caption)$('chartKey').textContent=caption;
   $('chartSeal').style.backgroundColor=site.color;
 }
@@ -47,14 +48,16 @@ function setupPolitical(bar,canvas,cameraAt){
   const v=strategic;
   function focus(id,scale){
     const n=worldWidth();
-    cameraAt(id%n+.5,Math.floor(id/n)+.5,scale);
+    const x=id%n+.5,y=Math.floor(id/n)+.5;
+    if(scale<=politicalLimit)cameraAt(...atlasPoint(x,y,n),scale);
+    else cameraAt(x,y,scale);
   }
   function fit(){
     const pose=politicalFit(canvas);
     cameraAt(pose.x,pose.y,pose.scale,true);
   }
   const toggle=button(bar,'Territories',()=>{
-    if(v.scale<=politicalLimit)cameraAt(v.x,v.y,54);
+    if(v.scale<=politicalLimit)cameraAt(...atlasPoint(v.x,v.y,worldWidth(),true),54);
     else fit();
   });
   toggle.id='politicalToggle';toggle.className='worldControl';
@@ -68,12 +71,12 @@ function setupPolitical(bar,canvas,cameraAt){
     chart.selected=Number(e.target.value);
     focus(chart.selected,Math.max(16,v.scale));
   };
-  $('chartVisit').onclick=()=>{
-    const id=chart.selected;
+  chart.locate=id=>{
     if(!v.known.has(id))v.pending=id;
     else {v.pending=null;visitRegion(id)}
     focus(id,54);
   };
+  $('chartVisit').onclick=()=>chart.locate(chart.selected);
 }
 
 function syncPolitical(){
@@ -95,11 +98,13 @@ function syncPolitical(){
 function pickPolitical(x,y){
   // Use the closest banner so small phone targets remain selectable. The
   // kingdom index also reaches overlapping sites on densely populated maps.
-  let nearest=null,best=22;
+  const province=provincePick(x,y);
+  let nearest=province?.id??null,best=province==null?22:Math.max(5,Math.min(11,strategic.scale*.68));
   for(const mark of chart.marks){
     const d=Math.hypot(mark.x-x,mark.y-y);
     if(d<best){best=d;nearest=mark.id}
   }
+  if(nearest===null&&province?.frontier!=null)return chart.locate(province.frontier);
   if(nearest!==null){
     chart.selected=nearest;
     refreshPolitical();
@@ -114,30 +119,15 @@ function chartPaper(n){
   const paper=document.createElement('canvas'),unit=18;
   paper.width=paper.height=n*unit;
   const c=paper.getContext('2d'),size=paper.width;
-  const ink=c.createRadialGradient(size/2,size/2,0,size/2,size/2,size*.72);
-  ink.addColorStop(0,'#adae96');ink.addColorStop(1,'#687b71');
-  c.fillStyle=ink;c.fillRect(0,0,size,size);
-  for(let i=0;i<n*n*4;i++){
-    c.fillStyle=i%2?'#faf1cf0d':'#2039340e';
-    c.beginPath();c.arc(organicNoise(i,1)*size,organicNoise(i,2)*size,1+organicNoise(i,3)*9,0,2*Math.PI);c.fill();
-  }
-  if(s.generation?.mapId===fixedWorldId){
-    s.generation.cells.forEach((biome,id)=>{
-      const x=id%n*unit,y=Math.floor(id/n)*unit;
-      if(['River','Ocean','Bridge','Lake'].includes(biome)){
-        c.fillStyle='#305b68';c.fillRect(x,y,unit,unit);
-        c.fillStyle='#84b9ba66';c.fillRect(x+3,y+4+organicNoise(id,4)*10,9,1);
-        if(biome==='Bridge'){c.fillStyle='#e3ca91';c.fillRect(x,y+7,unit,4)}
-      }else if(biome==='Mountains'){
-        artPoly(c,[[x-3,y+16],[x+9,y+1],[x+21,y+16]],'#526056');
-        artPoly(c,[[x-3,y+16],[x+9,y+1],[x+7,y+13]],'#e1d9be');
-      }else if(biome==='Forest'){
-        for(let i=0;i<4;i++){
-          const a=x+organicNoise(id,i)*16,b=y+organicNoise(i,id)*14;
-          artPoly(c,[[a-3,b+5],[a,b-4],[a+3,b+5]],'#3b5744a0');
-        }
-      }
-    });
+  if(s.generation?.mapId===fixedWorldId)atlasGeography(c,n,unit);
+  else{
+    const ink=c.createRadialGradient(size/2,size/2,0,size/2,size/2,size*.72);
+    ink.addColorStop(0,'#adae96');ink.addColorStop(1,'#687b71');
+    c.fillStyle=ink;c.fillRect(0,0,size,size);
+    for(let i=0;i<n*n*4;i++){
+      c.fillStyle=i%2?'#faf1cf0d':'#2039340e';
+      c.beginPath();c.arc(organicNoise(i,1)*size,organicNoise(i,2)*size,1+organicNoise(i,3)*9,0,2*Math.PI);c.fill();
+    }
   }
   chart.source=s.generation;chart.base=paper;
   return paper;
@@ -155,26 +145,20 @@ function paintPolitical(ctx,w,h){
     ctx.font='bold 20px Georgia, serif';
     ctx.fillText(s.generation?.mapId===fixedWorldId?'The Crownlands':'The Frontier',w/2,top-43);
     ctx.fillStyle='#c2d4cb';ctx.font='14px Georgia, serif';
-    ctx.fillText('Select a banner to locate a kingdom',w/2,top-19);
+    ctx.fillText(s.generation?.mapId===fixedWorldId?'Select a province · Stripes mark contested land':'Select a banner to locate a kingdom',w/2,top-19,w-30);
   }
   ctx.drawImage(chartPaper(n),left,top,side,side);
-  ctx.strokeStyle='#d9bb79';ctx.lineWidth=1;ctx.strokeRect(left-2,top-2,side+4,side+4);
+
   const sites=politicalSites();
-  const colors=new Map(sites.map(o=>[o.id,o.own?-1:s.generation.homes[o.id]]));
+  const provinces=provinceMap(sites);
+  if(provinces)ctx.drawImage(provinces.layer,left,top,side,side);
+
   const labels=[];
   chart.marks=[];
   for(const site of sites){
-    const {id,color}=site,x=left+id%n*k,y=top+Math.floor(id/n)*k;
+    const {id}=site,[u,t]=atlasPoint(id%n+.5,Math.floor(id/n)+.5,n);
+    const x=left+(u-.5)*k,y=top+(t-.5)*k;
     if(x<-k||y<-k||x>w||y>h)continue;
-    ctx.fillStyle=color;ctx.fillRect(x,y,k,k);
-    ctx.strokeStyle='#26231b';ctx.lineWidth=1.4;ctx.beginPath();
-    const col=id%n;
-    for(const [next,a,b,c,d] of [[id-n,0,0,1,0],[id+n,0,1,1,1],
-        [col?id-1:null,0,0,0,1],[col<n-1?id+1:null,1,0,1,1]]){
-      if(colors.get(next)===colors.get(id))continue;
-      ctx.moveTo(x+a*k,y+b*k);ctx.lineTo(x+c*k,y+d*k);
-    }
-    ctx.stroke();
     chart.marks.push({...site,x:x+k/2,y:y+k/2});
   }
   const marks=chart.marks.sort((a,b)=>Number(b.id===chart.selected)-Number(a.id===chart.selected));
@@ -206,5 +190,6 @@ function paintPolitical(ctx,w,h){
     ctx.fillStyle='#142323e6';ctx.fillRect(x-width/2,ty-9,width,18);
     ctx.fillStyle=selected?'#ffe198':'#f6ecd0';ctx.fillText(text,x,ty,124);
   }
+  campaignMarkers(ctx,left,top,k,n);
   ctx.restore();
 }
