@@ -30,6 +30,10 @@ function rebornArchitecture(b,level,i){
   Watchtower:[23,28,16,22,'#786f5f','#b9ae97','watch'],
   Mine:[13,38,28,12,'#66584b','#ab9c80','mine']
  };
+ // Open-air structures need their own silhouette, not a house-shaped icon.
+ if(b==='Quarry')return '<g class="reborn-model" pointer-events="none"><path d="M4 47L14 23 38 17 59 31 55 53 26 60Z" fill="#796e5b" stroke="#514a40"/><path d="M9 44L20 30 40 25 53 34 45 46 22 51Z" fill="#b5aa92"/><path d="M9 44L22 51 45 46 53 34M16 36L29 43 47 38" fill="none" stroke="#665f52" stroke-width="2"/><path d="M10 51l9-5 7 6-4 7-12-2ZM43 49l8-5 8 4-4 9-10-1Z" fill="#a39e8d" stroke="#514a40"/><path d="M32 39V13l14 7M32 18l-8 21M46 20v15" fill="none" stroke="#765436" stroke-width="2.5"/></g>';
+ if(b==='Well')return '<g class="reborn-model" pointer-events="none"><ellipse cx="32" cy="52" rx="23" ry="7" fill="#253427" opacity=".45"/><path d="M15 37v10q17 13 34 0V37Z" fill="#9e9785" stroke="#514a40"/><ellipse cx="32" cy="37" rx="17" ry="9" fill="#c2b69c" stroke="#665d4e"/><ellipse cx="32" cy="37" rx="12" ry="6" fill="#395e63"/><path d="M18 37V17M46 37V17" stroke="#654b34" stroke-width="3"/><path d="M11 19L31 6 53 19 48 25 15 25Z" fill="#88664b" stroke="#514332"/><path d="M32 9v13M32 24v11" stroke="#d2b794" stroke-width="1.4"/><path d="M28 35h8l-1 6h-6Z" fill="#9c794d"/></g>';
+ if(b==='Garden')return '<g class="reborn-model" pointer-events="none"><path d="M5 19L49 12 60 47 15 57Z" fill="#8e9260" stroke="#655c42"/><path d="M30 16L39 52M9 36L55 29" stroke="#d0b88a" stroke-width="5"/><path d="M8 19L49 12 60 47 15 57Z" fill="none" stroke="#5b6843" stroke-width="2"/>'+Array.from({length:12},(_,j)=>'<circle cx="'+(12+(j%4)*11)+'" cy="'+(23+Math.floor(j/4)*11)+'" r="2.5" fill="'+['#a78c60','#647c45','#bb8d79'][j%3]+'"/>').join('')+'</g>';
  const a=specs[b];if(!a)return '';
  const [x,y,w,h,roof,wall,kind]=a,dx=9,dy=-6,base=y+h,peak=y-12-(level-1)*2;
  const path=(d,fill,stroke='#4d4133',sw=.9)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-linejoin="round"/>';
