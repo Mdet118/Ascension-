@@ -1786,9 +1786,9 @@ function battleRender(){
   const unit=(type,role,i,dx,dy,size,hp=1)=>{
     hp=Math.max(0,Math.min(1,hp));
     const color=role==='foe'?'#f46b58':hp<.3?'#f5a34b':'#83e472';
-    return '<g transform="translate('+(x(i)+dx)+' '+(y(i)+dy)+')"><g class="'+role+'">'+
+    return '<g transform="translate('+(x(i)+dx)+' '+(y(i)+dy)+')"><g class="'+role+'" data-unit="'+type+'">'+
     '<ellipse cy="'+size*.36+'" rx="'+size*.48+'" ry="'+size*.13+'" fill="#19222299"/>'+
-    '<use href="#unit-'+type+'" x="'+(-size/2)+'" y="'+(-size/2)+'" width="'+size+'" height="'+size+'"/>'+
+    '<use class="combat-body" href="#unit-'+type+'" x="'+(-size/2)+'" y="'+(-size/2)+'" width="'+size+'" height="'+size+'"/>'+
     '<g class="unit-health"><rect x="-10" y="'+(-size/2-6)+'" width="20" height="4" rx="1" fill="#171b20" stroke="#eee6cf" stroke-width=".7"/>'+
     '<rect x="-9" y="'+(-size/2-5)+'" width="'+(18*hp)+'" height="2" rx=".5" fill="'+color+'"/></g></g></g>';
   };
@@ -1835,24 +1835,40 @@ function battleRender(){
   }
   const melee=b.incoming>0;
   for(const [name,i,j] of [['ally',b.home,b.allyFrom],['foe',b.at,b.from]]){
-    if(j==null)continue;
-    const dx=x(j)-x(i),dy=y(j)-y(i),sign=name==='ally'?1:-1;
-    const lungeX=melee?sign*(same?6:(x(b.at)-x(b.home))*.18):0;
-    const lungeY=melee?sign*(y(b.at)-y(b.home))*.18:0;
+    const dx=j==null?0:x(j)-x(i),dy=j==null?0:y(j)-y(i),sign=name==='ally'?1:-1;
+    const vx=x(b.at)-x(b.home),vy=y(b.at)-y(b.home);
+    const distance=Math.max(1,Math.hypot(vx,vy));
     for(const actor of el.querySelectorAll('.'+name)){
-      const charge=actor.classList.contains('cavalry')?1.15:1;
-      animate(actor,[
-      {transform:'translate('+dx+'px,'+dy+'px)'},
-      {transform:'translate(0,0)',offset:.6},
-      {transform:'translate('+lungeX*charge+'px,'+lungeY*charge+'px)',offset:.8},
-      {transform:'translate(0,0)',opacity:name==='foe'&&b.done==='Fallen'?.25:1}
-    ]);}
+      const type=actor.dataset.unit;
+      const ranged=type==='Archer'||type==='Mage';
+      const engaged=name==='foe'?!!b.incoming:!!b.hit;
+      const charge=type==='Cavalry'?1.25:1;
+      const reach=melee&&engaged&&!ranged?Math.min(8,distance*.18+4)*charge:0;
+      const lx=sign*(same?reach:vx/distance*reach),ly=sign*(same?0:vy/distance*reach);
+      if(dx||dy||reach||name==='foe'&&b.done==='Fallen')animate(actor,[
+        {transform:'translate('+dx+'px,'+dy+'px)'},
+        {transform:'translate(0,0)',offset:.48},
+        {transform:'translate('+lx+'px,'+ly+'px)',offset:.69},
+        {transform:'translate(0,0)',opacity:name==='foe'&&b.done==='Fallen'?.25:1}
+      ]);
+      // Animate the miniature separately from its health bar; ranged troops brace
+      // instead of lunging into the enemy. No extra simulation events are created.
+      const body=actor.querySelector('.combat-body');
+      if(body&&engaged&&!b.done)animate(body,[
+        {transform:'translate(0,0)'},
+        {transform:ranged?'translate(0,1px)':'rotate('+(-sign*9)+'deg)',offset:.48},
+        {transform:ranged?'translate(0,-2px)':'rotate('+(sign*13)+'deg)',offset:.68},
+        {transform:'translate(0,0)'}
+      ]);
+    }
   }
   for(const path of el.querySelectorAll('.missile')){
     const len=path.getTotalLength();
     path.style.strokeDasharray='14 '+len;
     animate(path,[{strokeDashoffset:14},{strokeDashoffset:-len,opacity:0}]);
   }
+  animate(el.querySelector('.clash'),[{opacity:0},{opacity:1,offset:.65},{opacity:0}]);
+  animate(el.querySelector('.gate-impact'),[{opacity:.85},{opacity:1,offset:.65},{opacity:.85}]);
   const lift=b.at<12?12:-14;
   animate(el.querySelector('.effect'),[{opacity:0},{opacity:1},{transform:'translateY('+lift+'px)',opacity:0}]);
 }
