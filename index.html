@@ -445,7 +445,7 @@ function people(){
     for(const p of s.people.slice(0,realm().army))p.service='Guard';
     troops();
   }
-  const slots=new Map(production.map(([b])=>[b,count(b)]));
+  const slots=new Map(production.map(([b])=>[b,b==='Farm'?levels(b):count(b)]));
   let sites=builders();
   for(const p of s.people){
     p.age??=18+p.id%35;p.health??=100;p.mood??=75;p.xp??=0;p.wealth??=0;
@@ -703,7 +703,7 @@ function renderCrew(){
     if(t.remaining)return;
     if(t.building){
       if(!available.has(t.building))available.set(t.building,[]);
-      available.get(t.building).push(i);
+      for(let n=0;n<(t.building==='Farm'?tier(t):1);n++)available.get(t.building).push(i);
     }else if(t.terrain==='grass'&&Math.abs(tileColumn(i)-6)+Math.abs(tileRow(i)-6)<=4)outdoors.push(i);
   });
   // Limit the animated layer independently of population and simulation.
@@ -1401,7 +1401,7 @@ function draw(){
   if(plan.length)preview();
 }
 function buildingUpgradeCost(t){
-  if(!t||t.remaining||!upgradeable.has(t.building)||tier(t)>=3)return null;
+  if(!t||t.remaining||Object.hasOwn(districtNames,t.building)||!upgradeable.has(t.building)||tier(t)>=3)return null;
   const base=defs[t.building]?.cost||{},factor=tier(t)===1?.5:1.25;
   return {wood:Math.max(10,Math.ceil((base.wood||0)*factor)),stone:Math.max(5,Math.ceil((base.stone||0)*factor))};
 }
@@ -1424,7 +1424,7 @@ function showBuilding(i,quick=false){
  if(!quick){
  addDisclosure(d,'Building details');
  const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
- if(districtVisuals.has(i)){const p=document.createElement('p');const v=districtVisuals.get(i);p.textContent='District development · '+v.count+' visible '+(name==='Farm'?'field sections':'structures')+' · visual prototype; capacity follows current building rules.';d.append(p)}
+ if(districtVisuals.has(i)){const p=document.createElement('p');const v=districtVisuals.get(i);p.textContent='District development · '+v.count+' visible '+(name==='Farm'?'field sections':'structures')+' · '+(t.districtWork?'Expansion: '+t.districtWork+' work ticks left':tier(t)>=3?'Fully developed':'Expands automatically when needed')+(name==='Farm'?' · '+tier(t)+' farmer jobs':name==='Barracks'?' · '+(4*tier(t))+' military slots':'');d.append(p)}
  if(role){const p=document.createElement('p');p.id='professionDetail';p.textContent=professionDetail(role);d.append(p)}
  if(name==='Wall'||name==='Gate'){const p=document.createElement('p');p.textContent=name==='Wall'?'Immune to ordinary troops. Siege weapons required.':'Gate integrity: '+Math.ceil(gateHP(t))+' / '+gateMaxHP(t)+' HP · 25% armor';d.append(p)}
  if(name==='Warehouse'&&!t.remaining){const p=document.createElement('p');p.textContent='Adds '+tier(t)*250+' storage per material.';d.append(p)}
@@ -1467,13 +1467,14 @@ function place(i,confirmed=false,position=null){
     moveSite(i,movableBuilding(selected)?position||{x:0,y:0,angle:0}:null);return;
   }
 if(selected==='Upgrade'){
+ if(Object.hasOwn(districtNames,t.building))return say('Districts develop automatically as demand rises.');
  if(t.remaining||tier(t)>=3||!upgradeable.has(t.building))return say('Select an eligible completed tier I or II building.');
  const l=tier(t),cost=buildingUpgradeCost(t);if(cost&&confirm('Upgrade '+t.building+'? '+(TEST_UNLIMITED?'Free':price(cost)))&&spend(cost)){t.level=l+1;note('Building',t.building+' upgraded to tier '+t.level+'.');draw();say('Upgraded to tier '+t.level+'.')}return;
 }
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;delete t.wallPoint;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure or the map edge.');
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;t.building=null;delete t.remaining;draw();return say('Building removed.');}if(!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure or the map edge.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
 function step(){s.tick++;researchTick();realmTick();livingTick();let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
@@ -1481,6 +1482,7 @@ function step(){s.tick++;researchTick();realmTick();livingTick();let e=economy()
   const work=(t.workFraction||0)+techBoost('Engineering');t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
 }
 if(active.length)updateConstructionTiles(active);
+districtGrowthTick();
 if(s.tick%24===0)civilizationDay();
 if(s.tick%12===0&&civilizationCanMigrate(s,civilizationNeeds(s,TEST_UNLIMITED),TEST_UNLIMITED)&&s.pop<housing()){s.pop++;note('Population','New settler arrived · '+s.pop+' in the capital.');if(!TEST_UNLIMITED){const raw=Math.min(5,s.r.food);s.r.food-=raw;if(raw<5&&s.civilization)s.civilization.provisions=Math.max(0,s.civilization.provisions-(5-raw))}say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&!(s.civilization?.provisions>0)&&s.pop>1){s.pop--;note('Population','Hunger drove a settler away · '+s.pop+' in the capital.');say('A settler left because of hunger.');}stats();}
 
@@ -1928,6 +1930,7 @@ function decodeSave(raw){
     check(record(t)&&['grass','forest','rock','water'].includes(t.terrain));
     check(t.building==null||t.building==='Hall'||(typeof t.building==='string'&&Object.hasOwn(defs,t.building)));
     check(t.remaining==null||natural(t.remaining));
+    check(t.districtWork==null||Object.hasOwn(districtNames,t.building)&&!t.remaining&&tier(t)<3&&Number.isInteger(t.districtWork)&&t.districtWork>0&&t.districtWork<=16);
     check(t.level==null||Number.isInteger(t.level)&&t.level>=1&&t.level<=3);
     check(t.workFraction==null||Number.isFinite(t.workFraction)&&t.workFraction>=0&&t.workFraction<1);
     check(t.placement==null||movableBuilding(t.building)&&validPlacement(t.placement)&&placementAllowed(v.tiles,v.tiles.indexOf(t),t.placement,cityWidth,true));

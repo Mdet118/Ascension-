@@ -221,7 +221,7 @@ function deriveDistrictVisuals(world){
    const level=Math.max(1,Math.min(3,world.tiles[i].level||1));
    const count=Math.min(6,1+Math.floor(load/(type==='Barracks'?3:2)),2*level+2);
    const quality=load>=8||level===3?3:load>=4||level===2?2:1;
-   result.set(i,{type,count,quality});
+   result.set(i,{type,count:Math.max(level,count),quality});
   }
  }
  return result;
@@ -261,4 +261,45 @@ function districtArt(d,i){
   for(const [x,y,n] of positions)out+=hut(x,y,n);
  }
  return out+'</g>';
+}
+
+
+// Timed, demand-driven expansion. One district grows at a time.
+function districtTier(t){return Math.max(1,Math.min(3,Number.isInteger(t.level)?t.level:1))}
+function districtGrowthCandidate(world){
+ const tiles=world.tiles,army=world.realm?.army||0;
+ if(tiles.some(t=>t.districtWork>0))return null;
+ const sites=type=>tiles.flatMap((t,i)=>t.building===type&&!t.remaining?[i]:[]);
+ const capacity=(type,per)=>sites(type).reduce((n,i)=>n+per*districtTier(tiles[i]),0);
+ const beds=16+capacity('House',4)+capacity('Inn',2),farms=capacity('Farm',1),barracks=capacity('Barracks',4);
+ const requests=[['House',world.pop>=beds-2],['Farm',farms>0&&Math.ceil((world.pop*.45+army*.25)/4)>farms],['Barracks',barracks>0&&army>=Math.max(1,barracks-1)]];
+ for(const [type,needed] of requests){
+  if(!needed)continue;
+  const candidates=sites(type).filter(i=>districtTier(tiles[i])<3).sort((a,b)=>districtTier(tiles[a])-districtTier(tiles[b])||a-b);
+  if(candidates.length)return candidates[0];
+ }
+ return null;
+}
+function districtWorkQuote(t,base){
+ const level=districtTier(t),factor=level===1?.5:1.25;
+ return {cost:{wood:Math.max(10,Math.ceil((base.wood||0)*factor)),stone:Math.max(5,Math.ceil((base.stone||0)*factor))},ticks:level===1?8:16};
+}
+function advanceDistrictGrowth(world,baseCosts,free,workers){
+ if(workers<=0)return [];
+ const active=world.tiles.findIndex(t=>t.districtWork>0);
+ if(active>=0){
+  const t=world.tiles[active];t.districtWork--;
+  if(!t.districtWork){delete t.districtWork;t.level=districtTier(t)+1;return [{i:active,kind:'finished'}]}
+  return [];
+ }
+ if(world.tick%12!==0)return [];
+ const i=districtGrowthCandidate(world);if(i===null)return [];
+ const t=world.tiles[i],q=districtWorkQuote(t,baseCosts[t.building]||{});
+ if(!free&&Object.entries(q.cost).some(([k,v])=>(world.r[k]||0)<v))return [];
+ if(!free)for(const [k,v] of Object.entries(q.cost))world.r[k]-=v;
+ t.districtWork=q.ticks;return [{i,kind:'started'}];
+}
+function districtGrowthTick(){
+ const events=advanceDistrictGrowth(s,Object.fromEntries(Object.keys(districtNames).map(k=>[k,defs[k].cost])),TEST_UNLIMITED,Math.max(0,civilians()-builders()));
+ for(const {i,kind} of events){const t=s.tiles[i];note('Building',districtLabel(t.building)+(kind==='finished'?' developed to tier '+tier(t):' began expanding')+'.')}
 }
