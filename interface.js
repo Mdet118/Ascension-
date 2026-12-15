@@ -145,7 +145,7 @@ function mainNav(){
     item.innerHTML=engraving(name==='Population'?'people':name);
     item.append(document.createTextNode(''));$('resources').append(item);
   }
-  for(const value of [0,1,3]){
+  for(const value of [0,1,3,6]){
     const b=button($('clockControls'),value?value+'×':'Pause',()=>setSpeed(value));
     if(!value)iconButton(b,'pause','Pause');
     b.dataset.speed=value;

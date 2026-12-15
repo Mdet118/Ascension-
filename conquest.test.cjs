@@ -116,6 +116,22 @@ fieldLosses(s.frontier.armies,2);
 s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
 assert.equal(s.realm.army,4);assert.equal(s.realm.units.Guard,4);
 assert.equal(forceSize(s.frontier.armies[0]),4);
+for(const side of [1,2]){
+ setup();s.tick=1;
+ const id=capitalIndex()+1,from=id+1;
+ s.conquest.land[id]=2;s.conquest.land[from]=1;
+ const fight={id,from,key:1,def:2,duration:12,eta:13};
+ s.conquest.marches=[fight];
+ const help={id:1,level:1,armyAt:capitalIndex(),units:{Guard:8}};
+ s.frontier.armies=[help];s.realm={army:8,units:{Guard:8}};
+ assert(!offerSupport(fight,help,4));
+ assert(offerSupport(fight,help,side));
+ assert(!offerSupport(fight,help,side));
+ s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+ s.tick=13;conquestTick();
+ assert.equal(s.conquest.land[id],side);
+ assert.equal(s.realm.army,7);
+}
 console.log('passed');
 `,env);
 const html=fs.readFileSync('index.html','utf8');

@@ -70,6 +70,42 @@ function fieldLosses(party,loss){
   reconcileForces();
 }
 
+// Support is committed from an adjacent region. Moving away withdraws it.
+function activeBattles(war){
+  return [...(war.assaults||[]),...(war.marches||[]).filter(m=>m.def!==undefined)];
+}
+function offerSupport(battle,army,side){
+  if(!battle||!army||battle.def<=0||!battle.key||!activeBattles(s.conquest).includes(battle))return false;
+  const from=forcePosition(army);
+  if(!fieldArmies().includes(army)||army.goal!=null||marchBusy(army)||s.conquest.land[from]!==0||
+     !adjacentRegions(from).includes(battle.id)||battle.eta-s.tick<marchHours(army))return false;
+  if(activeBattles(s.conquest).some(b=>b.aid?.some(a=>!a.key&&a.army===army.id)))return false;
+  if(side!==battle.key&&side!==battle.def)return false;
+  (battle.aid??=[]).push({key:0,army:army.id,side,from,eta:s.tick+marchHours(army)});
+  return true;
+}
+function battleAid(battle){
+  const attack=battle.key??0;
+  const bonus={attack:0,defense:0};
+  for(const a of battle.aid||[]){
+    if(a.eta>s.tick||s.conquest.land[a.from]!==a.key)continue;
+    const slot=a.side===attack?'attack':'defense';
+    if(a.key){
+      const ally=s.factions[a.key-1];
+      if(ally.fieldAt!==a.from||ally.power<2)continue;
+      bonus[slot]+=Math.ceil(ally.power/12);
+      ally.power=Math.max(0,ally.power-2);
+    }else{
+      const army=fieldArmies().find(x=>x.id===a.army);
+      if(!army||army.goal!=null||forcePosition(army)!==a.from||marchBusy(army))continue;
+      bonus[slot]+=forceSize(army);
+      fieldLosses([army],Math.floor(forceSize(army)/5));
+      note('Raids','Supported '+conquestName(a.side)+' at '+battle.id);
+    }
+  }
+  return bonus;
+}
+
 function validateConquest(v,check){
   const war=v.conquest;
   if(war==null)return;
@@ -103,6 +139,21 @@ function validateConquest(v,check){
       check(Number.isSafeInteger(eta)&&eta>v.tick&&eta<=v.tick+m.duration);
       if(m.def!==undefined)check(m.duration===battleHours(v,id)&&m.def>=0&&m.def!==m.key&&war.land[id]===m.def);
       else check([6,12].includes(m.duration));
+    }
+  }
+  const pledged=new Set();
+  for(const b of activeBattles(war)){
+    if(b.aid===undefined)continue;
+    check(Array.isArray(b.aid)&&b.aid.length<=v.factions.length+3);
+    for(const a of b.aid){
+      check(a&&keys.has(a.key)&&a.key>=0&&a.key!==b.def&&a.key!==(b.key??0));
+      check(a.side===b.def||a.side===(b.key??0));
+      check(Number.isSafeInteger(a.eta)&&a.eta>=0&&a.eta<=(b.eta??b.end));
+      check(worldPassable(a.from,g)&&Math.abs(a.from%g.size-b.id%g.size)+
+        Math.abs(Math.floor(a.from/g.size)-Math.floor(b.id/g.size))===1);
+      if(!a.key)check([1,2,3].includes(a.army));
+      const token=a.key||'army'+a.army;
+      check(!pledged.has(token));pledged.add(token);
     }
   }
   check(war.winner===conquestScore(war.land,v.factions.length).winner);
@@ -165,6 +216,14 @@ function conquestTick(){
       if(!towns.some(t=>t.id===id))towns.push({id,pop:2,farms:1,stock:{food:5,wood:0,stone:0,gold:0}});
     }
     score.totals[key]++;
+    // A broken line yields adjacent undefended ground, never a city or active front.
+    if(prior>=0){
+      for(const next of adjacentRegions(id)){
+        if(land[next]!==prior||fortifiedSite(s,next)||groups.has(next)||
+          s.factions[prior-1]?.fieldAt===next||war.marches?.some(m=>m.id===next||m.from===next))continue;
+        land[next]=key;score.totals[prior]--;score.totals[key]++;
+      }
+    }
     // A rival without a seat of government surrenders its remaining holdings.
     if(prior>0&&fortifiedSite(s,id)&&!land.some((owner,i)=>owner===prior&&fortifiedSite(s,i))){
       land.forEach((owner,i)=>{if(owner===prior)land[i]=key});
@@ -201,9 +260,10 @@ function conquestTick(){
       }
       const enemy=s.factions[land[id]-1];
       const militia=2+Math.floor(enemy.power/10)+(enemy.fieldAt===id?1:0)+(fortifiedSite(s,id)?3:0);
-      const won=strength(id)>=militia;
+      const aid=battleAid(war.assaults.find(a=>a.id===id));
+      const won=strength(id)+aid.attack>=militia+aid.defense;
       enemy.power=Math.max(0,enemy.power-Math.min(strength(id),won?6:2));
-      note('Raids',(won?'Captured ':'Repelled at ')+id+' against '+enemy.name+' · '+strength(id)+' vs '+militia);
+      note('Raids',(won?'Captured ':'Repelled at ')+id+' against '+enemy.name+' · '+(strength(id)+aid.attack)+' vs '+(militia+aid.defense));
       fieldLosses(party,Math.min(Math.floor(strength(id)/(won?5:2)),Math.ceil(militia/3)));
       if(!won){retreat(id);continue}
       party.forEach(a=>commanderVictory(a));
@@ -232,8 +292,9 @@ function conquestTick(){
         continue;
       }
       const rival=s.factions[def-1];
-      const attack=3+Math.floor(ai.power/8)+Math.min(12,Math.floor(score.totals[key]/75));
-      const defense=(rival?1+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id))+(fortifiedSite(s,id)?2:0);
+      const aid=battleAid(move);
+      const attack=aid.attack+3+Math.floor(ai.power/8)+Math.min(12,Math.floor(score.totals[key]/75));
+      const defense=aid.defense+(rival?1+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id))+(fortifiedSite(s,id)?2:0);
       ai.power=Math.max(0,ai.power-(attack>defense?(defense>=4?1:0):5));
       if(rival&&rival.fieldAt===id)rival.power=Math.max(0,rival.power-5);
       if(!rival)fieldLosses(groups.get(id),Math.floor(strength(id)/(attack>defense?2:6)));
@@ -253,6 +314,12 @@ function conquestTick(){
   }
   war.assaults=assaults.filter(a=>land[a.id]===a.def);
   war.marches=pending.filter(m=>(m.def===undefined||land[m.id]===m.def)&&land[m.from]===m.key);
+  const battles=activeBattles(war);
+  for(const battle of battles)if(battle.aid){
+    battle.aid=battle.aid.filter(a=>land[a.from]===a.key&&(a.key?
+      s.factions[a.key-1].fieldAt===a.from:
+      forces.some(f=>f.id===a.army&&f.goal==null&&forcePosition(f)===a.from)));
+  }
   // Resolve one adjacent frontier advance per realm every six game hours.
   if(war.winner<0&&s.tick%6===0){
     const fronts=score.totals.map(()=>new Set());
@@ -269,12 +336,28 @@ function conquestTick(){
         if(free.length)capture(free[(s.tick/6+key*13)%free.length],key);
         if(!ai||war.winner>=0)continue;
       }
-      if(war.marches.some(m=>m.key===key))continue;
+      if(war.marches.some(m=>m.key===key)||battles.some(b=>b.aid?.some(a=>a.key===key)))continue;
       if(ai.regroup&&ai.power<Math.min(48,30+ai.land*2))continue;
       delete ai.regroup;
       const from=ai.fieldAt;
       const relief=war.assaults.find(a=>a.def===key)||
         war.marches.find(m=>m.def===key);
+      if(!relief&&ai.wealth>=3){
+        const fight=battles.find(b=>b.key!==key&&b.def!==key&&
+          ((!b.key||!b.def)?(ai.relation>=60||ai.relation<0||ai.alignment==='Evil'):
+            (ai.alignment===s.factions[b.key-1].alignment)!==(ai.alignment===s.factions[b.def-1].alignment))&&
+          (b.end??b.eta)-s.tick>=6&&adjacentRegions(from).includes(b.id));
+        if(fight){
+          const attacker=fight.key??0;
+          const side=attacker===0||fight.def===0?
+            (ai.relation>=60?0:attacker||fight.def):
+            (ai.alignment===s.factions[attacker-1].alignment?attacker:fight.def);
+          (fight.aid??=[]).push({key,side,from,eta:s.tick+6});
+          ai.wealth-=3;
+          if(!attacker||!fight.def)note('Raids',ai.name+' supports '+conquestName(side)+' at '+fight.id);
+          continue;
+        }
+      }
       let id;
       if(relief){
         if(from===relief.id)continue;

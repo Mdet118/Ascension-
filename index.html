@@ -2151,7 +2151,7 @@ function setupArchives(){
 <script id="control-handlers">
 'use strict';
 function realmControls(){let el=$('actions');el.replaceChildren();button(el,'Town Hall · Armies',showArmyManagement);for(let a of ['Recruit','Disband','Explore','Outpost','Diplomacy','Ward','Difficulty','Expedition','Trade convoy']){let b=document.createElement('button');b.textContent=a==='Disband'?'Disband reserve':a;b.onclick=()=>action(a);el.append(b)}}
-function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))foundKingdom(false)}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
+function controls(){realmControls();setupKingdoms();$('controls').replaceChildren();for(let [label,fn] of [['Pause',()=>setSpeed(0)],['1×',()=>setSpeed(1)],['3×',()=>setSpeed(3)],['6×',()=>setSpeed(6)],['Save',()=>writeSave($('slot').value)],['Load',()=>readSave($('slot').value)],['New game',()=>{if(confirm('Start a new settlement?'))foundKingdom(false)}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();};$('controls').append(b);}}
 
 </script>
 <script id="map-input">
@@ -2547,5 +2547,8 @@ function clockPulse(){
     if(s.frontier?.scouts?.length){advanceScouts();refreshWorldSight();updateWorldView()}
   }else step()
 }
-setInterval(clockPulse,1000/3);
+setInterval(()=>{
+  clockPulse();
+  if(speed===6)clockPulse();
+},1000/3);
 </script></html>
