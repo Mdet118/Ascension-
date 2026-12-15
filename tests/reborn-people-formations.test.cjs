@@ -24,3 +24,15 @@ for(let g=0;g<=4;g++)for(let a=0;a<=4;a++)for(let m=0;m<=4;m++)for(let c=0;c<=4;
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(match[1].trim())new Function(match[1]);
 new Function(world);
 console.log('Reborn presentation: '+figures+' citizen variants, '+formations+' formation cases, script syntax passed.');
+
+const castle=new Function('realmFlag',section(world,'function artPoly(','function artPine(')+section(world,'function drawCampaignCastle(','// Routes are presentation-only')+'return drawCampaignCastle;')(()=>({}));
+let castles=0;
+for(const zoom of [12,27,36,54,90])for(const capital of [false,true]){
+ let stack=0;
+ const ctx=new Proxy({}, {get:(o,p)=>p in o?o[p]:(...args)=>{
+  if(p==='save')stack++;if(p==='restore')stack--;
+  assert.ok(args.every(a=>typeof a!=='number'||Number.isFinite(a)));
+ },set:(o,p,v)=>(o[p]=v,true)});
+ castle(ctx,0,0,zoom,'#7d483c',capital);assert.equal(stack,0);castles++;
+}
+console.log('Campaign castle drawing: '+castles+' zoom/capital cases passed.');
