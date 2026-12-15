@@ -17,9 +17,11 @@ for(const key of [0,1,9]){
 setup();
 const first=s.conquest.land.findIndex(x=>x===1);
 army={armyAt:first,units:{Guard:1},level:1,victories:0};
-s.frontier.armies=[army];conquestTick();assert.equal(army.armyAt,capitalIndex());
+s.frontier.armies=[army];conquestTick();assert.equal(s.conquest.assaults.length,1);
+s.tick+=18;conquestTick();assert.equal(army.armyAt,capitalIndex());
 army.armyAt=first;s.frontier.armies.push({...army,units:{Guard:6}});
-conquestTick();assert.equal(s.conquest.land[first],0);
+conquestTick();s.tick+=17;conquestTick();assert.equal(s.conquest.land[first],1);
+s.tick++;conquestTick();assert.equal(s.conquest.land[first],0);
 assert.equal(army.victories,1);
 const check=x=>assert(x);
 validateConquest(JSON.parse(JSON.stringify(s)),check);
@@ -64,5 +66,29 @@ for(const mode of ['intercept','reinforce','undefended']){
  conquestTick();assert.equal(s.conquest.land[id],mode==='undefended'?1:0);
  assert.equal(s.conquest.marches.length,0);
 }
+setup();s.frontier.armies=[{...army,armyAt:first}];conquestTick();
+validateConquest(JSON.parse(JSON.stringify(s)),check);
+s.frontier.armies=[];s.tick++;conquestTick();assert.equal(s.conquest.assaults.length,0);
+for(const relief of [false,true]){
+ setup();const id=capitalIndex()+1,from=id+1;
+ s.frontier.towns=[{id}];s.conquest.land[id]=0;s.conquest.land[from]=1;
+ s.conquest.marches=[{key:1,id,from,eta:1,duration:12}];conquestTick();
+ assert.equal(s.conquest.land[id],0);assert.equal(s.conquest.marches[0].eta,19);
+ s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+ s.tick=18;conquestTick();assert.equal(s.conquest.land[id],0);
+ if(relief)s.frontier.armies=[{...army,armyAt:id,units:{Guard:10}}];
+ s.tick=19;conquestTick();assert.equal(s.conquest.land[id],relief?0:1);
+}
 console.log('passed');
+`,env);
+const html=fs.readFileSync('index.html','utf8');
+const day=html.slice(html.indexOf('function townDay()')).split('\nfunction ')[0];
+vm.runInContext(`
+  setup();
+  const occupied={id:100,pop:2,stock:{food:10}};
+  s.frontier.towns=[occupied];s.conquest.land[100]=1;
+  const frontier=()=>s.frontier;
+  ${day}
+  townDay();
+  assert.equal(occupied.stock.food,10);
 `,env);
