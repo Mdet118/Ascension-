@@ -20,8 +20,58 @@ function fortifiedSite(v,id){
     v.frontier?.towns?.some(t=>t.id===id);
 }
 
-// Follow friendly roads one region at a time. Never depart from a remote border.
+// Prefer a reachable seat over circling a frontier. Reuse paths to a target
+// across ticks but keep ownership and field strength out of the cache.
+const seatRoutes=new WeakMap();
+function seatDistances(g,goal){
+  let cache=seatRoutes.get(g);
+  if(!cache){cache=new Map();seatRoutes.set(g,cache)}
+  if(cache.has(goal))return cache.get(goal);
+  const distance=new Int32Array(g.cells.length).fill(-1),queue=[goal];
+  distance[goal]=0;
+  for(const id of queue)for(const next of adjacentRegions(id)){
+    if(distance[next]>=0||!worldPassable(next,g))continue;
+    distance[next]=distance[id]+1;
+    queue.push(next);
+  }
+  if(cache.size>=128)cache.delete(cache.keys().next().value);
+  cache.set(goal,distance);
+  return distance;
+}
+
 function rivalStep(war,key,start,totals){
+  const g=s.generation,ai=s.factions[key-1];
+  // In the final three, consolidate nearby land instead of trading distant seats.
+  if(totals.filter(x=>x>0).length<=3){
+    delete ai.objective;
+    return frontierStep(war,key,start,totals);
+  }
+  const enemy=id=>war.land[id]>=0&&war.land[id]!==key&&fortifiedSite(s,id);
+  if(!enemy(ai.objective)){
+    delete ai.objective;
+    let best=Infinity;
+    const seats=[capitalIndex(),...Object.keys(g.homes).map(Number),...(s.frontier.towns||[]).map(t=>t.id)];
+    for(const id of seats){
+      if(!enemy(id))continue;
+      const dist=seatDistances(g,id)[start];
+      if(dist<0)continue;
+      const owner=war.land[id];
+      const cost=dist+Math.min(8,totals[owner]/50);
+      if(cost<best){best=cost;ai.objective=id}
+    }
+  }
+  if(ai.objective==null)return frontierStep(war,key,start,totals);
+  const d=seatDistances(g,ai.objective);
+  const choices=adjacentRegions(start).filter(i=>d[i]>=0&&d[i]<d[start]);
+  if(!choices.length){
+    delete ai.objective;
+    return frontierStep(war,key,start,totals);
+  }
+  const risk=i=>war.land[i]===key?0:war.land[i]<0?1:2+totals[war.land[i]]/g.cells.length;
+  return choices.sort((a,b)=>risk(a)-risk(b))[0];
+}
+
+function frontierStep(war,key,start,totals){
   const queue=[start],first=new Map([[start,null]]);
   let best=null,rank=Infinity;
   for(const at of queue){
@@ -114,6 +164,7 @@ function validateConquest(v,check){
   const keys=new Set([0,-1,...Object.values(g.homes).map(i=>i+1)]);
   war.land.forEach((key,id)=>check(worldPassable(id,g)?keys.has(key):key===-2));
   for(const [i,a] of v.factions.entries()){
+    if(a.objective!==undefined)check(worldPassable(a.objective,g)&&fortifiedSite(v,a.objective));
     if(a.regroup!==undefined)check(typeof a.regroup==="boolean");
     if(a.fieldAt!=null)check(worldPassable(a.fieldAt,g)&&war.land[a.fieldAt]===i+1);
   }
@@ -218,9 +269,12 @@ function conquestTick(){
     score.totals[key]++;
     // A broken line yields adjacent undefended ground, never a city or active front.
     if(prior>=0){
-      for(const next of adjacentRegions(id)){
+      const radius=fortifiedSite(s,id)?4:1;
+      const wave=[[id,0]];
+      for(const [at,depth] of wave)if(depth<radius)for(const next of adjacentRegions(at)){
         if(land[next]!==prior||fortifiedSite(s,next)||groups.has(next)||
           s.factions[prior-1]?.fieldAt===next||war.marches?.some(m=>m.id===next||m.from===next))continue;
+        wave.push([next,depth+1]);
         land[next]=key;score.totals[prior]--;score.totals[key]++;
       }
     }
@@ -299,7 +353,7 @@ function conquestTick(){
       if(rival&&rival.fieldAt===id)rival.power=Math.max(0,rival.power-5);
       if(!rival)fieldLosses(groups.get(id),Math.floor(strength(id)/(attack>defense?2:6)));
       if(!rival)note('Raids',ai.name+(attack>defense?' took ':' was stopped at ')+id+' · '+attack+' vs '+defense);
-      if(attack<=defense){ai.regroup=true;continue}
+      if(attack<=defense){ai.regroup=true;delete ai.objective;continue}
       if(!rival)retreat(id);
     }
     ai.fieldAt=id;
@@ -361,11 +415,13 @@ function conquestTick(){
       let id;
       if(relief){
         if(from===relief.id)continue;
-        const q=[from],first=new Map([[from,null]]);
-        for(const pos of q){
-          if(pos===relief.id){id=first.get(pos);break}
-          for(const next of adjacentRegions(pos))if(land[next]===key&&!first.has(next)){
-            first.set(next,first.get(pos)??next);q.push(next);
+        const steps=Math.floor(((relief.end??relief.eta)-s.tick)/6);
+        const q=[[from,0,null]],seen=new Set([from]);
+        for(const [pos,depth,first] of q){
+          if(pos===relief.id){id=first;break}
+          if(depth>=steps)continue;
+          for(const next of adjacentRegions(pos))if(land[next]===key&&!seen.has(next)){
+            seen.add(next);q.push([next,depth+1,first??next]);
           }
         }
       }

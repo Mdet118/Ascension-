@@ -132,6 +132,18 @@ for(const side of [1,2]){
  assert.equal(s.conquest.land[id],side);
  assert.equal(s.realm.army,7);
 }
+setup();
+const seat=s.conquest.land.indexOf(1);
+const nextStep=rivalStep(s.conquest,1,seat,conquestScore(s.conquest.land,9).totals);
+assert(adjacentRegions(seat).includes(nextStep));
+assert(worldPassable(nextStep));
+const goalId=s.factions[0].objective;
+const route=seatDistances(s.generation,goalId);
+assert.equal(route[goalId],0);
+assert.equal(route[nextStep],route[seat]-1);
+validateConquest(s,check);
+s.factions[0].objective=-1;
+assert.throws(()=>validateConquest(s,check));
 console.log('passed');
 `,env);
 const html=fs.readFileSync('index.html','utf8');
