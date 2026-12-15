@@ -709,9 +709,10 @@ function setupWorldView(){
     const p=measure();
     anchor={...p,scale:v.scale,wx:v.x+p.x/v.scale,wy:v.y+p.y/v.scale};
   }
+  const orders=setupFieldOrders();
   let hold;
   $('fightBand').onclick=()=>engageBandits(s.frontier?.position);
-  v.cancel=()=>{clearTimeout(hold);points.clear()};
+  v.cancel=()=>{clearTimeout(hold);points.clear();orders.close()};
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
     if(e.button!==0||points.size>=2)return;
@@ -720,11 +721,14 @@ function setupWorldView(){
     canvas.setPointerCapture(e.pointerId);
     clearTimeout(hold);
     moved=points.size>1;start();
-    if(!moved&&v.scale>politicalLimit)hold=setTimeout(()=>{
-      const n=worldWidth(),x=Math.floor(anchor.wx),y=Math.floor(anchor.wy);
-      if(x<0||x>=n||y<0||y>=n||s.frontier?.band?.id!==y*n+x||(fogEnabled&&!isRegionVisible(y*n+x)))return;
+    if(!moved)hold=setTimeout(()=>{
+      const n=worldWidth();
+      const [u,t]=v.scale<=politicalLimit?atlasPoint(anchor.wx,anchor.wy,n,true):[anchor.wx,anchor.wy];
+      const x=Math.floor(u),y=Math.floor(t);
+      if(x<0||x>=n||y<0||y>=n||!v.open)return;
       moved=true;
-      pick(anchor.x,anchor.y);
+      points.clear();
+      orders.open(y*n+x);
     },500);
   };
   canvas.onpointermove=e=>{
@@ -749,7 +753,7 @@ function setupWorldView(){
   }
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=end;
   canvas.addEventListener('wheel',e=>{
-    e.preventDefault();
+    clearTimeout(hold);e.preventDefault();
     const p=offsets(e.clientX,e.clientY),k=zoomScale(v.scale*Math.exp(-Math.sign(e.deltaY)*.16));
     zoomAt(v.x+p.x/v.scale,v.y+p.y/v.scale,v.scale,k,p.x,p.y);
   },{passive:false});

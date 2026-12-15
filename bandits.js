@@ -16,23 +16,32 @@ function banditBlock(){
   if(!TEST_UNLIMITED&&s.r.food<3)return 'Need 3 food';
   return '';
 }
-function engageBandits(id){
+function surroundSupport(id,lead){
+  const ring=adjacentRegions(id);
+  return fieldArmies().some(a=>a!==lead&&forceSize(a)>0&&a.goal==null&&ring.includes(forcePosition(a)));
+}
+function withdrawBandits(band){
+  clearMarch(engagedArmy());delete band.force;delete band.surround;
+  band.round=0;
+  note('Raids','Army withdrew from region '+band.id+'.');
+}
+function engageBandits(id,surround=false){
   const band=s.frontier?.band;
   if(!band||band.id!==id||!banditLand(id)||(fogEnabled&&!isRegionVisible(id)))return;
   if(band.round){
     if(selectedArmy()!==engagedArmy())return;
-    clearMarch(engagedArmy());delete band.force;
-    band.round=0;
-    note('Raids','Army withdrew from region '+id+'.');
+    withdrawBandits(band);
   }else{
-    if(banditBlock()||!spend({food:3}))return;
+    if(banditBlock()||(surround&&!surroundSupport(id,selectedArmy()))||!spend({food:3}))return false;
+    if(surround)band.surround=true;
+    clearMarch(selectedArmy());
     chartMarch(marchPath(id));
     band.force=selectedArmy().id;
     delete selectedArmy().blockade;selectedArmy().goal=id;delete selectedArmy().travel;
     band.round=1;
     note('Raids','Engaged bandits in region '+id+'.');
   }
-  stats();
+  stats();return true;
 }
 function roamBandits(){
   const f=s.frontier;
@@ -51,19 +60,20 @@ function roamBandits(){
   if(b.round){
     const q=realm(),force=engagedArmy();
     if(!forceSize(force)||q.expedition||q.battle&&!q.battle.done){
-      b.round=0;delete b.force;note('Raids','Bandit pursuit interrupted.');return;
+      b.round=0;delete b.surround;delete b.force;note('Raids','Bandit pursuit interrupted.');return;
     }
     if(force.armyAt!==b.id){
-      if(force.goal==null){b.round=0;delete b.force}
+      if(force.goal==null){b.round=0;delete b.surround;delete b.force}
       return;
     }
-    b.hp-=Math.min(8,forceSize(force)*2);
+    const supported=b.surround&&surroundSupport(b.id,force);
+    b.hp-=Math.min(8,forceSize(force)*2)+(supported?2:0);
     if(b.hp<=0){
       delete f.band;
       q.xp+=10;s.r.gold+=8;commanderVictory(force);
       note('Raids','Bandits defeated in region '+b.id+'. Gained 8 gold and 10 XP.');
     }else if(b.round===3){
-      b.round=0;delete b.force;note('Raids','Bandits escaped wounded in region '+b.id+'.');
+      b.round=0;delete b.surround;delete b.force;note('Raids','Bandits escaped wounded in region '+b.id+'.');
     }else b.round++;
     return;
   }
