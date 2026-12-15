@@ -31,3 +31,7 @@
 #map .tile.district-land{box-shadow:inset 0 0 0 1px #b5a16a38}
 #map .tile.district-preview{outline:2px solid #cbb77a;outline-offset:-2px;background-color:#b3ac6555!important}
 #map .tile.district-preview.district-invalid{outline-color:#d57c66;background-color:#a34d4655!important}
+
+/* Wildlife shares the bounded crew layer and pause/reduced-motion behavior. */
+#crew .wildlife svg{transform:translateY(12%) scale(.74)}
+#crew .wildlife.hare svg{transform:translateY(12%) scale(.57)}

@@ -698,6 +698,33 @@ function citizenHomes(tiles,hall,people){
  return result;
 }
 function workerRoute(start,end){return citizenCommute(s.tiles,cityWidth,start,end,localRoads)}
+// Cosmetic wildlife only: deterministic, bounded, and never changes resources or combat.
+function wildlifePlan(tiles,width,limit=6){
+ const edge=i=>i<width||i>=tiles.length-width||i%width===0||i%width===width-1;
+ const pass=i=>i>=0&&i<tiles.length&&!edge(i)&&!tiles[i].building&&tiles[i].districtOwner==null&&tiles[i].terrain==='grass';
+ const near=i=>[i%width?i-1:-1,i%width<width-1?i+1:-1,i-width,i+width].filter(j=>j>=0&&j<tiles.length);
+ const candidates=tiles.flatMap((t,i)=>pass(i)&&near(i).some(j=>tiles[j].terrain==='forest')?[i]:[]);
+ const used=new Set(),out=[];
+ for(const i of candidates){
+  if(out.length>=limit)break;
+  if(used.has(i))continue;
+  const j=near(i).find(j=>pass(j)&&!used.has(j));
+  if(j==null)continue;
+  used.add(i);used.add(j);
+  out.push({kind:out.length%3===2?'hare':'deer',from:i,to:j});
+ }
+ return out;
+}
+function wildlifeMarkup(kind,id){
+ const deer=kind==='deer',coat=['#ad8962','#96724e','#ba9970'][id%3];
+ const p=(d,fill,stroke='#594635',w=.7)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
+ if(!deer)return '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="53" rx="9" ry="2" fill="#22302055"/><g class="animal-body">'+p('M22 46q-1-10 10-9l6 5 7 1 0 7-11 2-9-1Z','#8e7e6a')+p('M38 43l-3-13 3-1 5 12M41 42l1-12 3 1-1 12','#a39883')+p('M21 43l-4-2-2 4 5 2Z','#e3d5bd')+p('M28 50l-4 4h7M39 50l5 3h4','none','#594635',1.3)+'<circle cx="43" cy="44" r=".9" fill="#332f29"/></g></svg>';
+ let out='<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="53" rx="17" ry="3" fill="#22302055"/><g class="animal-body">';
+ for(const [x,y] of [[19,37],[25,37],[37,37],[42,36]])out+='<g class="animal-leg">'+p('M'+x+' '+y+'l3 0-1 8 2 7h-3l-2-7Z','#876744')+'</g>';
+ out+=p('M15 34q8-8 20-4l7 1 1 8-9 3-17-3Z',coat)+p('M36 34l4-13 5-2 4 4-4 12-6 5Z',coat)+p('M43 18l7-1 5 5-1 4-8 0-4-4Z',coat)+p('M46 18l-6-6 0 6 4 3M49 18l5-7 1 5-3 4',coat)+p('M16 32l-6-5 2 7 5 3Z','#e2d0ad')+p('M18 38q12 5 20 1l-2 3-16-1Z','#d3b792','none')+'<circle cx="51" cy="21" r=".9" fill="#302c25"/>';
+ if(id%2===0)out+=p('M44 15l-2-9m1 5-4-3m5 4 3-5m4 8 2-9m-1 5 4-3','none','#73634c',1.2);
+ return out+'</g></svg>';
+}
 function renderCrew(){
   const map=$('map'),layer=$('crew'),sites=constructionSites();
   const staff=s.people.filter(p=>!p.service);
@@ -769,6 +796,17 @@ function renderCrew(){
     const [a,b]=pairs[Math.floor(n*pairs.length/Math.min(4,localGuards,pairs.length))];
     const fig=citizenFigure(false,n,'Guard');fig.className='wall-patrol';fig.innerHTML='<svg viewBox="0 0 64 64"><use href="#unit-Guard" x="20" y="15" width="24" height="24"/></svg>';fig.style.transform=crewPosition(a);layer.append(fig);
     if(!quietMotion.matches)fig.animate([{transform:crewPosition(a)},{transform:crewPosition(b)}],{duration:2600,iterations:Infinity,direction:'alternate',delay:-n*400});
+  }
+  for(const [id,a] of wildlifePlan(s.tiles,cityWidth).entries()){
+    const animal=document.createElement('div');animal.className='wildlife '+a.kind;
+    animal.innerHTML=wildlifeMarkup(a.kind,id);animal.style.transform=crewPosition(a.from);layer.append(animal);
+    if(!quietMotion.matches){
+      animal.animate([{transform:crewPosition(a.from),offset:0},{transform:crewPosition(a.from),offset:.18},{transform:crewPosition(a.to),offset:.84},{transform:crewPosition(a.to),offset:1}],{duration:8500+id*900,iterations:Infinity,direction:'alternate',delay:-id*830,easing:'linear'});
+      for(const [n,leg] of [...animal.querySelectorAll('.animal-leg')].entries()){
+        leg.style.transformOrigin='32px 38px';
+        leg.animate([{transform:'rotate(-10deg)'},{transform:'rotate(10deg)'}],{duration:480,iterations:Infinity,direction:'alternate',delay:n%2?-480:0});
+      }
+    }
   }
   crewSpeed();
 }
