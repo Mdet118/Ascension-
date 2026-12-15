@@ -128,7 +128,7 @@ function showArmyManagement(){
  add(dialog,'Close',()=>dialog.close());if(!dialog.open)dialog.showModal()
 }
 function marchPath(goal,force=selectedArmy()){
-  const start=forcePosition(force),land=new Set(s.frontier?.known||[]);
+  const start=forcePosition(force),land=fogEnabled?new Set(s.frontier?.known||[]):mapSight();
   const queue=[start],prev=new Map([[start,null]]);
   for(const id of queue){
     if(id===goal){
@@ -220,8 +220,18 @@ function marchBusy(force=selectedArmy()){
   const q=s.realm;
   return !forceSize(force)||q?.expedition||(q?.battle&&!q.battle.done)||(s.frontier?.band?.round&&force===engagedArmy());
 }
+// Save only a committed itinerary so its destination and route remain valid
+// if the player restores fog while troops are travelling.
+function chartMarch(path){
+  if(fogEnabled||!path)return;
+  const f=frontier(),known=new Set(f.known);
+  for(const id of path)if(!known.has(id))f.known.push(id);
+}
 function orderMarch(id,force=selectedArmy()){
-  if(!fieldArmies().includes(force)||marchBusy(force)||!marchPath(id,force))return false;
+  if(!fieldArmies().includes(force)||marchBusy(force))return false;
+  const path=marchPath(id,force);
+  if(!path)return false;
+  chartMarch(path);
   if(id===forcePosition(force))clearMarch(force);
   else if(force.goal!==id){delete force.blockade;force.goal=id;delete force.travel}
   updateWorldView(true);return true;
@@ -247,6 +257,9 @@ function showSendArmy(id){
 const warCampCost={wood:30,stone:15};
 const warCampDefenseMultiplier=1.1;
 function hasWarCamp(id){return (s.frontier?.camps||[]).includes(id)}
+function campStaffed(id){
+  return (s.frontier?.armies||[]).some(a=>a.goal==null&&a.armyAt===id&&forceSize(a)>0);
+}
 function stationedForces(id){return fieldArmies().filter(a=>forceSize(a)>0&&forcePosition(a)===id&&a.goal==null)}
 function blockadingForces(id){
   return isChokepoint(id)?stationedForces(id).filter(a=>a.blockade===true):[];
@@ -297,11 +310,21 @@ function advanceArmy(){
     if(path.length<=1)clearMarch(army);
   }
 }
-function placeHub(id){
+function canReplaceCamp(id){
+  return hasWarCamp(id)&&s.frontier.band?.id!==id&&
+    stationedForces(id).some(a=>!marchBusy(a));
+}
+function confirmCampChange(id,kind,cost){
+  return canReplaceCamp(id)&&confirm('Replace camp with a '+kind+'? The 10% defense bonus will be lost. '+
+    (TEST_UNLIMITED?'Free in test mode.':'Costs '+cost.wood+' wood and '+cost.stone+' stone.'));
+}
+function placeHub(id,replaceCamp=false){
   const f=s.frontier,vein=s.generation?.deposits[id];
-  if(!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||hasWarCamp(id)||
+  if(!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||
+     (hasWarCamp(id)&&(!replaceCamp||!canReplaceCamp(id)))||
      f.towns.some(t=>t.id===id)||f.band?.id===id||s.generation.homes?.[id]!=null)return;
   if(!spend({wood:15,stone:5}))return;
+  if(hasWarCamp(id))f.camps=f.camps.filter(site=>site!==id);
   (f.hubs??=[]).push(id);
   note('Towns','Claimed region '+id+' and opened a '+vein.kind+' hub.');
   stats();
@@ -326,8 +349,8 @@ function worldOrders(id){
   armyControls();
   const f=s.frontier,army=selectedArmy(),local=id===forcePosition(army);
   const button=$('march'),hub=$('claimHub'),camp=$('buildWarCamp'),blockade=$('blockadeCrossing'),vein=s.generation?.deposits[id];
-  const known=strategic.pending===null, visible=isRegionVisible(id);
-  const land=known&&worldPassable(id);
+  const known=strategic.pending===null, visible=!fogEnabled||isRegionVisible(id);
+  const land=(known||!fogEnabled)&&worldPassable(id);
   button.hidden=!land||(visible&&id===f?.band?.id);
   if(!button.hidden){button.disabled=false;button.textContent='Send Army'}
   if(blockade){blockade.hidden=!known||!isChokepoint(id);if(!blockade.hidden){const active=isBlockaded(id);blockade.textContent=active?'Lift Blockade':'Blockade Crossing';blockade.disabled=!stationedForces(id).length||(!active&&f?.band?.id===id);blockade.title=blockade.disabled?'Station an army here and clear hostiles first':'Blocks hostile passage; friendly armies can cross';}}
@@ -338,15 +361,17 @@ function worldOrders(id){
     camp.textContent=hasWarCamp(id)?'War Camp · +10% defense':'Build War Camp';
     camp.title=block||'30 wood, 15 stone · +10% stationed army defense';
   }
-  hub.hidden=!known||!visible||!local||!vein?.remaining||hasWarCamp(id)||!!territory(id)||!!marchBusy()||id===f?.band?.id;
+  hub.hidden=!known||!visible||!local||!vein?.remaining||(hasWarCamp(id)&&!canReplaceCamp(id))||!!territory(id)||!!marchBusy()||id===f?.band?.id;
   if(!hub.hidden){
     hub.disabled=!TEST_UNLIMITED&&(s.r.wood<15||s.r.stone<5);
-    hub.textContent=TEST_UNLIMITED?'Claim hub':'Hub · 15 wood + 5 stone';
+    hub.textContent=hasWarCamp(id)?'Camp → Hub':TEST_UNLIMITED?'Claim hub':'Hub · 15 wood + 5 stone';
   }
-  if(!known)return '';
+  if(!known)return !fogEnabled&&vein?' · '+vein.kind+' '+vein.remaining:'';
   const info=[];
   if(isChokepoint(id))info.push(isBlockaded(id)?'BLOCKADED · hostile passage closed':'Strategic crossing · '+(stationedForces(id).length?'Ready to blockade':'Station an army to blockade'));
-  if(hasWarCamp(id))info.push('War Camp · +10% stationed army defense');
+  if(hasWarCamp(id))info.push(campStaffed(id)?
+    'Garrisoned · +10% defense'+(s.generation?.mapId===fixedWorldId?' · Extends influence':''):
+    'Empty camp · Station an army');
   else if(!camp.hidden&&block)info.push('Camp: '+block);
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
   if(visible&&vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);

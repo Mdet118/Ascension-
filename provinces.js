@@ -6,6 +6,8 @@ function provinceField(n,sites,passable){
   const reach=new Int32Array(n*n).fill(-1),distance=new Int32Array(n*n).fill(-1);
   const queue=[];
   for(const [i,site] of sites.entries()){
+    // Empty camps remain selectable without holding the surrounding land.
+    if(site.staffed===false)continue;
     reach[site.id]=i;
     distance[site.id]=0;
     queue.push(site.id);

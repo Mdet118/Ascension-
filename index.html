@@ -925,7 +925,7 @@ function atlas(){
   const known=new Set(f.known);
   const visible=currentSight();
   updateAtlasScout();
-  const key=[i,f.known.length,f.towns.length,visible.has(i)].join('/');
+  const key=[i,fogEnabled,f.known.length,f.towns.length,visible.has(i)].join('/');
   if(el.frontier!==f||el.key!==key){
     const focused=el.contains(document.activeElement)?document.activeElement.dataset.region:null;
     el.frontier=f;el.key=key;
@@ -936,7 +936,7 @@ function atlas(){
       for(let col=left;col<left+7;col++){
         const j=row*n+col;
         const symbol=cells?landscapes[cells[j]][0]:'◆';
-        const b=button(el,j===capital?'♜':town(j)?'🏘':known.has(j)?symbol:'?',()=>selectAtlasRegion(j,known.has(j)));
+        const b=button(el,j===capital?'♜':town(j)?'🏘':(!fogEnabled||known.has(j))?symbol:'?',()=>selectAtlasRegion(j,known.has(j)));
         b.dataset.region=j;
         b.classList.toggle('active',i===j);
         b.setAttribute('aria-label','Region '+j+(known.has(j)?' · explored':' · unexplored, plan scout'));
@@ -946,7 +946,7 @@ function atlas(){
   }
   if(el.frontier===f&&el.key===key)updateAtlasScout();
   const t=town(i),a=world()[s.generation?.homes?.[i]??i%world().length];
-  const detail=JSON.stringify([key,a.relation,t,s.generation?.deposits[i]]);
+  const detail=JSON.stringify([key,a.relation,t,s.generation?.deposits[i],hasWarCamp(i),canReplaceCamp(i)]);
   if(info.frontier===f&&info.detail===detail)return;
   info.frontier=f;info.detail=detail;
   info.textContent='Region '+i+' · '+(i===capital?'Capital':visible.has(i)?a.name+' · relations '+a.relation:'Previously explored')+' · March troops to reveal fog. ';
@@ -968,10 +968,14 @@ function atlas(){
   if(!visible.has(i))return;
   if(!t&&s.generation?.homes?.[i]!=null){info.append(' This kingdom already owns the region.');return}
   if(!t){
-    if(hasWarCamp(i)){info.append(' War Camp · +10% stationed army defense.');return}
-    act('Found town · 40 wood, 20 stone',()=>{
-      if(hasWarCamp(i))return;
-      if(spend({wood:40,stone:20},regionNotice)){
+    const camp=hasWarCamp(i);
+    if(camp&&!canReplaceCamp(i)){info.append(' Station an army and clear hostiles to convert this camp.');return}
+    act(camp?'Camp → Town':'Found town · 40 wood, 20 stone',()=>{
+      if(town(i)||camp!==hasWarCamp(i))return;
+      const cost={wood:40,stone:20};
+      if(camp&&!confirmCampChange(i,'town',cost))return;
+      if(spend(cost,regionNotice)){
+        if(camp)f.camps=f.camps.filter(id=>id!==i);
         if(f.band?.id===i)delete f.band;
         if(f.hubs?.includes(i))f.hubs=f.hubs.filter(id=>id!==i);
         f.towns.push({id:i,pop:2,farms:1,stock:{food:5,wood:0,gold:0,stone:0}});

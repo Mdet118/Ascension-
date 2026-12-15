@@ -18,7 +18,7 @@ function banditBlock(){
 }
 function engageBandits(id){
   const band=s.frontier?.band;
-  if(!band||band.id!==id||!banditLand(id)||!isRegionVisible(id))return;
+  if(!band||band.id!==id||!banditLand(id)||(fogEnabled&&!isRegionVisible(id)))return;
   if(band.round){
     if(selectedArmy()!==engagedArmy())return;
     clearMarch(engagedArmy());delete band.force;
@@ -26,6 +26,7 @@ function engageBandits(id){
     note('Raids','Army withdrew from region '+id+'.');
   }else{
     if(banditBlock()||!spend({food:3}))return;
+    chartMarch(marchPath(id));
     band.force=selectedArmy().id;
     delete selectedArmy().blockade;selectedArmy().goal=id;delete selectedArmy().travel;
     band.round=1;
@@ -100,7 +101,7 @@ function repelBanditAtPosition(b){
 
 function banditInfo(id){
   const b=s.frontier?.band,button=$('fightBand');
-  button.hidden=!b||b.id!==id||!isRegionVisible(id);
+  button.hidden=!b||b.id!==id||(fogEnabled&&!isRegionVisible(id));
   if(button.hidden)return '';
   const block=b.round?'':banditBlock();
   button.disabled=!!block||(!!b.round&&selectedArmy()!==engagedArmy());
