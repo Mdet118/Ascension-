@@ -182,7 +182,9 @@ function paintPolitical(ctx,w,h){
       ctx.strokeRect(x-widthFlag/2-1,y-widthFlag/3-1,widthFlag+2,widthFlag*2/3+2);
     }
     if(kind==='Camp'&&!staffed)ctx.globalAlpha=.5;
-    ctx.drawImage(realmFlag(flag,color),x-widthFlag/2,y-widthFlag/3,widthFlag,widthFlag*2/3);
+    const banner=realmFlag(flag,color);
+    if(widthFlag>=22)paintRealmSite(ctx,x,y,widthFlag,kind,color,banner);
+    else ctx.drawImage(banner,x-widthFlag/2,y-widthFlag/3,widthFlag,widthFlag*2/3);
     ctx.globalAlpha=1;
     if(!selected&&k<12&&sites.length>25)continue;
     const text=['Camp','Town','Hub'].includes(kind)?kind+' '+id:name;
@@ -196,4 +198,51 @@ function paintPolitical(ctx,w,h){
   }
   campaignMarkers(ctx,left,top,k,n);
   ctx.restore();
+}
+
+// Stay inside the original 3:2 marker so label placement and taps still agree.
+function paintRealmSite(c,x,y,width,kind,color,banner){
+  c.save();
+  c.translate(x,y);
+  c.scale(width/30,width/30);
+  const ink='#241e1a',stone='#efd6a1',shade='#907458';
+  function box(a,b,w,h,fill){
+    c.fillStyle=fill;c.fillRect(a,b,w,h);
+  }
+  function roof(a,b,w,h,fill){
+    c.beginPath();c.moveTo(a,b);c.lineTo(a+w/2,b-h);c.lineTo(a+w,b);
+    c.closePath();c.fillStyle=fill;c.fill();
+  }
+  box(-15,7,30,3,ink);
+  box(-6,-10,2,18,ink);
+  box(-5,-10,1,17,'#e2c582');
+  box(-4,-10,19,13,ink);
+  c.drawImage(banner,-3,-9,17,11);
+  if(kind==='Camp'){
+    roof(-15,8,17,14,ink);roof(-13,7,13,10,stone);roof(-9,8,5,7,ink);
+  }else if(kind==='Town'||kind==='Hub'){
+    const house=(a,b,w)=>{
+      box(a,b,w,8-b,ink);box(a+1,b+1,w-2,7-b,stone);
+      box(a+w/2-1,5,2,3,ink);
+      roof(a-1,b,w+2,6,ink);roof(a,b,w,4,'#be6440');
+    };
+    if(kind==='Town'){house(-14,1,9);house(-6,3,8)}
+    else{
+      house(-14,0,13);
+      for(const a of [-12,-7])box(a,3,4,5,shade);
+      box(-10,3,1,5,ink);box(-5,3,1,5,ink);
+    }
+  }else{
+    box(-14,-1,16,10,ink);box(-13,0,14,8,shade);
+    for(const a of [-14,-4]){
+      box(a,-4,6,12,ink);box(a+1,-3,4,10,stone);
+      box(a+2,-2,2,3,ink);
+      if(kind==='Capital'){
+        roof(a-1,-4,8,6,ink);roof(a,-4,6,4,color);
+      }else for(const dx of [0,4])box(a+dx,-6,2,3,ink);
+    }
+    box(-8,3,4,6,ink);
+  }
+  box(3,5,11,2,ink);box(4,5,9,2,color);
+  c.restore();
 }
