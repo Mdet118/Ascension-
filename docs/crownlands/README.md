@@ -19,3 +19,9 @@ Run `node tests/provinces.cjs` for influence and projection tests and `python -u
 ## Heraldry
 
 [View all 101 original flag designs](flags.png). The royal crown uses the player color. Each rival has one of ten field divisions and one of ten charges, assigned using its persistent faction index. Map banners, settlement flags and the diplomacy list share the same cached artwork. The designs require no external assets and add no fields to saves. The contact sheet includes the extra rival supported in legacy campaigns.
+
+## Visibility and outposts
+
+Fog of war starts off. Use Settings → Fog of war to restore it. This preference is local to the browser and applies across save slots. Viewing terrain and previewing marches do not grant exploration or write enemy sightings. Confirmed orders chart the route in the existing known-region list so the march stays valid across saves and fog changes. Scouting, exploration rewards, bandit spawning and settlement visibility still use actual campaign progress.
+
+A staffed war camp extends Crownlands influence while a friendly army is stationed there. When the last force departs, the flag dims and extra influence recedes. War camps do not grant permanent ownership. Select a clear, staffed camp on an active deposit in World for Camp → Hub, or use Kingdom → Frontier on eligible land for Camp → Town. Conversion replaces the defense bonus, requires confirmation and charges the usual construction cost once. Canceling keeps the camp.

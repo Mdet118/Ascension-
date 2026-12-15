@@ -54,6 +54,8 @@ def check(browser,width,height,touch,normal):
         frontier().known.push(foreign);frontier().position=foreign;stats()""")
     for _ in range(2):
         tap('[aria-label="Zoom world out"]')
+    assert ev("!fogEnabled && $('regionSummary').textContent.includes(territory(foreign).name)")
+    ev("$('toggleFog').click()")
     assert ev("strategic.scale<=36 && !isRegionVisible(foreign) && !$('regionSummary').textContent.includes(territory(foreign).name)")
     ev("""visitRegion(211);$('regionAction').click();$('regionInfo').querySelector('button').click();
       closePanel();window.t=frontier().towns[0];Object.assign(t.stock,{wood:30,stone:20})""")

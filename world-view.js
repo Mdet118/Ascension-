@@ -26,6 +26,29 @@ function visibleRegions(n,sources){
   }
   return seen;
 }
+// Display preference only. Never pass the revealed map into rememberIntel.
+let fogEnabled=false,fullMapSight=null;
+function mapSight(){
+  const count=worldWidth()**2;
+  if(fullMapSight?.size!==count)fullMapSight=new Set(Array.from({length:count},(_,i)=>i));
+  return fullMapSight;
+}
+function setupFog(){
+  try{fogEnabled=localStorage.getItem('ascension-fog')==='on'}catch{}
+  const toggle=button($('panel-settings'),'',()=>{
+    fogEnabled=!fogEnabled;
+    try{localStorage.setItem('ascension-fog',fogEnabled?'on':'off')}catch{}
+    label();
+    if(strategic.open)updateWorldView(true);
+    if($('atlas').open)atlas();
+  });
+  function label(){
+    toggle.textContent='Fog of war · '+(fogEnabled?'On':'Off');
+    toggle.setAttribute('aria-pressed',String(fogEnabled));
+  }
+  toggle.id='toggleFog';toggle.style.minHeight='44px';
+  $('panel-settings').prepend(toggle);label();
+}
 function currentSight(){return visibleRegions(worldWidth(),sightSources())}
 function isRegionVisible(id){return currentSight().has(id)}
 // Remember observations, never the hidden current position of an enemy.
@@ -96,14 +119,15 @@ function updateWorldView(force=false){
   }
   syncPolitical();
   labelViewButton();
-  const visible=refreshWorldSight(),f=s.frontier,capital=capitalIndex(),pos=f?.position??capital;
+  const observed=refreshWorldSight(),visible=fogEnabled?observed:mapSight(),f=s.frontier,capital=capitalIndex(),pos=f?.position??capital;
   const towns=f?.towns||[],known=f?.known||[capital];
   if(v.pending!==null&&known.includes(v.pending)){f.position=v.pending;v.pending=null;}
   const id=v.pending??f.position??pos,town=towns.find(t=>t.id===id);
   const count=known.length;
   let label;
   if(v.pending!==null){
-    label='Unexplored · Send a scout or march toward the fog';
+    label=fogEnabled?'Unexplored · Send a scout or march toward the fog':
+      (territory(id)?.name||'Region '+id)+' · '+(s.generation?.cells[id]||'Land');
   }else{
     const place=id===capital?(s.kingdom?.name||'Capital')+' · '+s.pop+' people':
       town?'Town '+id+' · '+town.pop+' people'+(town.road?' · Trade road':''):
@@ -112,7 +136,7 @@ function updateWorldView(force=false){
     if(!visible.has(id))label+=' · Last explored; no current sight';
   }
   if(v.scale<=36&&v.pending===null&&!town&&id!==capital&&!f.intel?.homes[id])label=(s.generation?.cells[id]||'Region '+id)+(visible.has(id)?'':' · Out of sight');
-  if(v.pending===null&&worldLandmark(id))label+=' · '+worldLandmark(id)+(worldPassable(id)?' · Crossing':'');
+  if((!fogEnabled||v.pending===null)&&worldLandmark(id))label+=' · '+worldLandmark(id)+(worldPassable(id)?' · Crossing':'');
   label+=worldOrders(id)+scoutOrders(id);
   const bandLabel=banditInfo(id);
   if(bandLabel)label=bandLabel;
@@ -123,10 +147,10 @@ function updateWorldView(force=false){
   const summary=$('regionSummary'),action=$('regionAction');
   if(summary.textContent!==label)summary.textContent=label;
   $('visitTown').hidden=!town||v.pending!==null;
-  const text=v.pending!==null?'Unexplored':id===capital?'City':town?'Manage':'Inspect';
+  const text=v.pending!==null?(fogEnabled?'Unexplored':'Distant'):id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null;
-  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,JSON.stringify(f.camps||[]),f?.band?.id,JSON.stringify(f.intel),towns.length,towns.filter(t=>t.road).length,s.tick,!!s.generation?.deposits[id]?.remaining].join('/');
+  const signature=[id,count,fogEnabled?[...visible].join(','):'all',s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,JSON.stringify(f.camps||[]),f?.band?.id,JSON.stringify(f.intel),towns.length,towns.filter(t=>t.road).length,s.tick,!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);v.visible=visible;
@@ -173,7 +197,7 @@ function terrainPixels(n,cells,known,sources,res=16){
       const rgb=organicPalette[cells?.[id]]||organicPalette.Plains;
       red+=rgb[0]*w;green+=rgb[1]*w;blue+=rgb[2]*w;coverage+=w;
     }
-    const index=y*side+x,offset=index*4,sight=light[index];
+    const index=y*side+x,offset=index*4,sight=sources.length?light[index]:1;
     if(coverage>0){
       const grain=(organicNoise(x,y)-.5)*9+Math.sin(wx*8+Math.sin(wy*6))*3;
       const fade=smoothstep(coverage)*(.40+.60*sight);
@@ -187,8 +211,8 @@ function terrainPixels(n,cells,known,sources,res=16){
 }
 let terrainRaster=null,terrainRasterWorld=null,terrainRasterKey='';
 function worldTerrain(){
-  const sources=sightSources(),n=worldWidth(),known=strategic.known||new Set([capitalIndex()]);
-  const key=[...known].join(',')+'|'+sources.map(x=>x.id+':'+x.radius).join(',');
+  const sources=fogEnabled?sightSources():[],n=worldWidth(),known=fogEnabled?(strategic.known||new Set([capitalIndex()])):mapSight();
+  const key=fogEnabled?[...known].join(',')+'|'+sources.map(x=>x.id+':'+x.radius).join(','):'all';
   if(terrainRaster&&terrainRasterWorld===s&&terrainRasterKey===key)return terrainRaster;
   const {side,pixels}=terrainPixels(n,s.generation?.cells,known,sources,Math.min(16,Math.floor(480/n)));
   const canvas=document.createElement('canvas');canvas.width=canvas.height=side;
@@ -353,7 +377,7 @@ function paintWorld(){
   for(let y=Math.max(0,Math.floor(-top/k));y<Math.min(n,(h-top)/k);y++){
     for(let x=Math.max(0,Math.floor(-left/k));x<Math.min(n,(w-left)/k);x++){
       const id=y*n+x,cx=centerX(id),cy=centerY(id);
-      const seen=v.known.has(id),live=v.visible.has(id);
+      const seen=!fogEnabled||v.known.has(id),live=v.visible.has(id);
       const biome=seen?s.generation?.cells[id]:null;
       const owned=id===capital||v.towns.has(id);
       if(live&&seen)ambientTiles.push({id,x:cx,y:cy,biome,settled:owned||s.generation?.homes?.[id]!=null,camp:hasWarCamp(id)});
@@ -594,6 +618,7 @@ function drawCommander(ctx,x,y,k,a,selected){
 }
 
 function setupWorldView(){
+  setupFog();
   const v=strategic,bar=$('mapbar');
   const toggle=button(bar,'World',()=>setWorldView(!v.open));
   toggle.id='viewSwitch';toggle.setAttribute('aria-label','Show World');
@@ -606,13 +631,17 @@ function setupWorldView(){
   $('selectArmy').onclick=()=>{
     selectNextArmy();
   };
-  $('march').onclick=()=>showSendArmy(s.frontier?.position??capitalIndex());
+  $('march').onclick=()=>showSendArmy(v.pending??s.frontier?.position??capitalIndex());
   $('blockadeCrossing').onclick=()=>toggleBlockade(s.frontier?.position);
   $('buildWarCamp').onclick=()=>{const id=s.frontier?.position;if(!campBlock(id)&&confirm('Build War Camp? '+(TEST_UNLIMITED?'Free in test mode.':'30 wood and 15 stone.')+' Stationed armies gain 10% defense.'))buildWarCamp(id)};
   $('sendScout').onclick=()=>{const goal=v.pending??s.frontier?.position??capitalIndex(),eta=scoutETA(goal);
     if(eta&&confirm('Send a scout? Estimated '+journeyLabel(eta)+' outbound; returns automatically. '+(TEST_UNLIMITED?'Free in test mode.':'Costs 5 food and 5 gold.')))sendScout(goal);
   };
-  $('claimHub').onclick=()=>placeHub(s.frontier?.position);
+  $('claimHub').onclick=()=>{
+    const id=s.frontier?.position;
+    if(!hasWarCamp(id))placeHub(id);
+    else if(confirmCampChange(id,'resource hub',{wood:15,stone:5}))placeHub(id,true);
+  };
   const canvas=$('strategicMap'),points=new Map();
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
   function cameraAt(x,y,scale,fit=false){
@@ -693,7 +722,7 @@ function setupWorldView(){
     moved=points.size>1;start();
     if(!moved&&v.scale>politicalLimit)hold=setTimeout(()=>{
       const n=worldWidth(),x=Math.floor(anchor.wx),y=Math.floor(anchor.wy);
-      if(x<0||x>=n||y<0||y>=n||s.frontier?.band?.id!==y*n+x||!isRegionVisible(y*n+x))return;
+      if(x<0||x>=n||y<0||y>=n||s.frontier?.band?.id!==y*n+x||(fogEnabled&&!isRegionVisible(y*n+x)))return;
       moved=true;
       pick(anchor.x,anchor.y);
     },500);

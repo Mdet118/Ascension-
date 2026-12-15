@@ -17,10 +17,13 @@ function politicalFit(canvas){
 function politicalSites(){
   const f=s.frontier,capital=capitalIndex();
   const player=new Set([capital,...(f?.towns||[]).map(t=>t.id),...(f?.hubs||[])]);
+  const camps=new Set(f?.camps||[]);
+  for(const id of camps)player.add(id);
   const sites=new Set(player);
   for(const key of Object.keys(s.generation?.homes||{}))sites.add(Number(key));
   return [...sites].map(id=>{
-    const own=player.has(id),land=territory(id);
+    const own=player.has(id),land=territory(camps.has(id)?capital:id);
+    if(camps.has(id))return {id,own,kind:'Camp',flag:0,staffed:campStaffed(id),...land};
     const kind=id===capital?'Capital':!own?'Seat':f.towns.some(t=>t.id===id)?'Town':'Hub';
     return {id,own,kind,flag:own?0:s.generation.homes[id]+1,...land};
   });
@@ -39,7 +42,8 @@ function refreshPolitical(){
   if(menu.value!==String(site.id))menu.value=String(site.id);
   const count=1+sites.filter(o=>!o.own).length;
   const map=provinceMap(sites);
-  const caption=map?map.sizes[map.owners[sites.indexOf(site)]]+' regions · Stripes contested':count+' mapped '+(count===1?'realm':'realms')+' · Colors show control';
+  const caption=site.kind==='Camp'?
+    (site.staffed?(map?'Garrisoned · Extends influence':'Garrisoned · +10% defense'):'Empty · Station an army'):map?map.sizes[map.owners[sites.indexOf(site)]]+' regions · Stripes contested':count+' mapped '+(count===1?'realm':'realms')+' · Colors show control';
   if($('chartKey').textContent!==caption)$('chartKey').textContent=caption;
   const seal=$('chartSeal'),flag=realmFlag(site.flag,site.color);
   if(seal.banner!==flag){
@@ -170,16 +174,18 @@ function paintPolitical(ctx,w,h){
   const r=Math.max(5,Math.min(11,k*.68));
   ctx.imageSmoothingQuality='high';
   ctx.font='bold 12px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const {id,x,y,name,color,flag,kind} of marks){
+  for(const {id,x,y,name,color,flag,kind,staffed} of marks){
     const selected=id===chart.selected;
     const widthFlag=sites.length<=12?Math.max(22,r*3):r*(sites.length<=25?3:2.25);
     if(selected){
       ctx.strokeStyle='#fff3b6';ctx.lineWidth=2;
       ctx.strokeRect(x-widthFlag/2-1,y-widthFlag/3-1,widthFlag+2,widthFlag*2/3+2);
     }
+    if(kind==='Camp'&&!staffed)ctx.globalAlpha=.5;
     ctx.drawImage(realmFlag(flag,color),x-widthFlag/2,y-widthFlag/3,widthFlag,widthFlag*2/3);
+    ctx.globalAlpha=1;
     if(!selected&&k<12&&sites.length>25)continue;
-    const text=kind==='Town'||kind==='Hub'?kind+' '+id:name;
+    const text=['Camp','Town','Hub'].includes(kind)?kind+' '+id:name;
     const width=Math.min(124,ctx.measureText(text).width)+10,ty=y+r+13;
     if(x-width/2<0||x+width/2>w||ty+9>h)continue;
     if(labels.some(l=>Math.abs(l.x-x)<(l.width+width)/2&&Math.abs(l.ty-ty)<18)||

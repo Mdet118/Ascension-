@@ -16,6 +16,7 @@ def check(browser,width,height,touch,normal):
     serve(p,lambda:Path('index.html').read_text())
     p.goto('http://localhost/Ascension-/')
     ev=p.evaluate
+    ev("if(!fogEnabled)$('toggleFog').click()")
     tap=p.tap if touch else p.click
     assert ev("$('titleScreen').open && !speed && !$('titleHome').hidden")
     if not touch:
