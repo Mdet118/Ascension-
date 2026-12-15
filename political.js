@@ -42,14 +42,16 @@ function refreshPolitical(){
   if(menu.value!==String(site.id))menu.value=String(site.id);
   const count=1+sites.filter(o=>!o.own).length;
   const map=provinceMap(sites);
-  const caption=site.kind==='Camp'?
+  const caption=s.conquest?conquestStatus():site.kind==='Camp'?
     (site.staffed?(map?'Garrisoned · Extends influence':'Garrisoned · +10% defense'):'Empty · Station an army'):map?map.sizes[map.owners[sites.indexOf(site)]]+' regions · Stripes contested':count+' mapped '+(count===1?'realm':'realms')+' · Colors show control';
   if($('chartKey').textContent!==caption)$('chartKey').textContent=caption;
-  const seal=$('chartSeal'),flag=realmFlag(site.flag,site.color);
+  const holder=s.conquest?.land[site.id];
+  const ruler=sites.find(o=>o.flag===holder)||site;
+  const seal=$('chartSeal'),flag=realmFlag(ruler.flag,ruler.color);
   if(seal.banner!==flag){
     seal.getContext('2d').drawImage(flag,0,0);
     seal.banner=flag;
-    seal.setAttribute('aria-label',site.name+' flag');
+    seal.setAttribute('aria-label',ruler.name+' flag');
   }
 }
 
@@ -154,7 +156,7 @@ function paintPolitical(ctx,w,h){
     ctx.font='bold 20px Georgia, serif';
     ctx.fillText(s.generation?.mapId===fixedWorldId?'The Crownlands':'The Frontier',w/2,top-43);
     ctx.fillStyle='#c2d4cb';ctx.font='14px Georgia, serif';
-    ctx.fillText(s.generation?.mapId===fixedWorldId?'Select a province · Stripes mark contested land':'Select a banner to locate a kingdom',w/2,top-19,w-30);
+    ctx.fillText(s.conquest?'Control 80% of land to win':s.generation?.mapId===fixedWorldId?'Select a province · Stripes mark contested land':'Select a banner to locate a kingdom',w/2,top-19,w-30);
   }
   ctx.drawImage(chartPaper(n),left,top,side,side);
 
@@ -168,7 +170,9 @@ function paintPolitical(ctx,w,h){
     const {id}=site,[u,t]=atlasPoint(id%n+.5,Math.floor(id/n)+.5,n);
     const x=left+(u-.5)*k,y=top+(t-.5)*k;
     if(x<-k||y<-k||x>w||y>h)continue;
-    chart.marks.push({...site,x:x+k/2,y:y+k/2});
+    const owner=s.conquest?.land[id];
+    const ruler=owner>=0&&owner!==site.flag?sites.find(o=>o.flag===owner):null;
+    chart.marks.push({...site,...(ruler?{flag:owner,color:ruler.color,name:ruler.name}:{}),x:x+k/2,y:y+k/2});
   }
   const marks=chart.marks.sort((a,b)=>Number(b.id===chart.selected)-Number(a.id===chart.selected));
   const r=Math.max(5,Math.min(11,k*.68));
