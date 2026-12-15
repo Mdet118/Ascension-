@@ -2040,6 +2040,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
   $('zout').onclick=()=>zoom(-.5);
   $('resetview').onclick=()=>{resetCamera()};
   const points=new Map();
+  let heldMenu=false;
   const overview=$('overview');
   overview.onclick=()=>{
     if(mapFirst())miniVisible=$('navigator').hidden;
@@ -2070,6 +2071,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
   v.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){const i=Array.prototype.indexOf.call($('map').children,e.target.closest('.tile'));if(i>=0&&s.tiles[i]?.building){e.preventDefault();showBuilding(i,true)}}});
   v.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
+    heldMenu=false;
     if(mapFirst()&&activePanel){closePanel();return}
     if(!mapFirst())setMini(false);
     clearTimeout(gesture?.hold);
@@ -2111,10 +2113,17 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(points.size===1&&(camera.x!==x||camera.y!==y))anchor();
   }
   v.addEventListener('pointermove',move);
+  // A touch release can synthesize a click on the dialog just opened
+  // under the finger. Only consume the touch that opened the menu.
+  v.addEventListener('touchend',e=>{
+    if((heldMenu||gesture?.command)&&e.cancelable)e.preventDefault();
+    heldMenu=false;
+  },{passive:false});
   function finish(e){
     if(!points.has(e.pointerId))return;
     if(e.type==='pointerup')move(e);
     const g=gesture;
+    heldMenu=e.type==='pointerup'&&e.pointerType==='touch'&&!!g.command;
     clearTimeout(g.hold);
     if(g.drawing&&e.type!=='pointerup')clearPlan();
     if(g.siteDrag&&e.type!=='pointerup')cancelSite();

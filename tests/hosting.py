@@ -43,3 +43,18 @@ def enter_classic(page):
             $('worldForm').requestSubmit();
         }""")
         assert not page.locator('#titleScreen[open]').count()
+
+
+def load_frontier(page, size=20):
+    """Run the old procedural campaign scenarios on their saved map size.
+
+    In particular, region 210 is the capital of a 20x20 save, not Crownlands.
+    Keep the player's chosen difficulty, economy and faction count.
+    """
+    page.evaluate("""size=>{
+        const old=fresh(s.generation.seed,size,s.generation.kingdoms);
+        old.kingdom=s.kingdom;
+        const raw=JSON.stringify(old);
+        if(!enterWorld(decodeSave(raw),false,false,raw))throw Error('Frontier load failed');
+        resetCamera(true);
+    }""",size)
