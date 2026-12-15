@@ -1,7 +1,7 @@
 """Split deployments, pursuit ownership, legacy load and town transitions."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, load_frontier
 
 def check(browser,width,height,touch,normal):
     p=browser.new_page(viewport=dict(width=width,height=height),has_touch=touch,is_mobile=touch)
@@ -16,11 +16,17 @@ def check(browser,width,height,touch,normal):
     ev=p.evaluate
     tap=p.tap if touch else p.click
     assert ev("$('titleScreen').open && !speed && !$('titleHome').hidden")
+    def dispatch_selected():
+        index=ev("fieldArmies().indexOf(selectedArmy())+1")
+        tap('#march')
+        tap(f"#sendArmyDialog button:nth-of-type({index})")
+        assert not p.is_visible('#sendArmyDialog')
     tap('#titleNew')
     if normal:
         tap('#devMode')
     p.fill('#seed','Tarn')
     tap('#beginWorld')
+    load_frontier(p)
     ev("""realm().army=5;troops().Guard=5;
       s.generation.cells[212]='Plains';stats();
       const old=structuredClone(s);
@@ -36,17 +42,17 @@ def check(browser,width,height,touch,normal):
     tap('#commanderDialog button:text-is("Close")')
     tap('#selectArmy')
     assert ev('forceSize(selectedArmy())===2')
-    tap('#march')
+    dispatch_selected()
     tap('#selectArmy')
     ev('visitRegion(209)')
-    tap('#march')
-    ev('step();step()')
+    dispatch_selected()
+    ev('for(let i=0;i<6;i++)step()')
     assert ev('stationed(209)===3 && stationed(211)===2 && stationed(210)===0')
     assert ev('!canManageArmy(selectedArmy())')
     ev("writeSave('ascension-v01-2');readSave('ascension-v01-2')")
     assert ev('!speed && fieldArmies()[1].goal===212 && stationed(211)===2')
     tap('#viewSwitch')
-    ev("step();step();frontier().band={id:212,hp:10,round:0};visitRegion(212)")
+    ev("for(let i=0;i<6;i++)step();frontier().band={id:212,hp:10,round:0};visitRegion(212)")
     tap('#selectArmy')
     tap('#fightBand')
     tap('#selectArmy')
@@ -63,10 +69,10 @@ def check(browser,width,height,touch,normal):
     tap('#visitTown')
     p.keyboard.press('Escape')
     assert ev("!$('townBoard').open && strategic.open")
-    tap('#march')
+    dispatch_selected()
     tap('#selectArmy')
-    tap('#march')
-    ev('step();step();step();step()')
+    dispatch_selected()
+    ev('for(let i=0;i<12;i++)step()')
     assert ev('stationed(211)===5')
     # Only capital reserves can be disbanded. A remote army is unaffected.
     ev('disband()')
@@ -74,7 +80,7 @@ def check(browser,width,height,touch,normal):
     for corruption in ['units.Guard=-1','units.Guard=5','goal=9999','armyAt=-1','id=1']:
         assert ev("""()=>{const v=structuredClone(s);v.frontier.armies[1].%s;
           try{decodeSave(JSON.stringify(v));return false}catch{return true}}"""%corruption)
-    ev("""orderMarch(210);selectNextArmy();orderMarch(210);step();step()""")
+    ev("""orderMarch(210);selectNextArmy();orderMarch(210);for(let i=0;i<6;i++)step()""")
     assert ev('stationed(210)===5')
     ev("""for(const a of fieldArmies())releaseReserve(a,'Guard',forceSize(a));
           for(let i=0;i<4;i++)disband()""")

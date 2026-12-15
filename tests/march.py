@@ -1,7 +1,7 @@
 """World marches, settlements, defense, ownership and finite deposits."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from hosting import serve
+from hosting import serve, load_frontier
 
 def check(browser,width,height,touch,normal):
     p=browser.new_page(viewport=dict(width=width,height=height),has_touch=touch,is_mobile=touch)
@@ -21,6 +21,7 @@ def check(browser,width,height,touch,normal):
         tap('#devMode')
     p.fill('#seed','Tarn')
     tap('#beginWorld')
+    load_frontier(p)
     ev("""realm().army=2;troops().Guard=2;createCommander();assignReserve(selectedArmy(),'Guard',2);
       s.generation.cells[212]='Plains';s.generation.deposits[212]={kind:'gold',remaining:2};
       s.r.wood=160;s.r.stone=100;stats()""")
@@ -31,13 +32,15 @@ def check(browser,width,height,touch,normal):
         r=p.locator('#strategicMap').bounding_box()
         (p.touchscreen.tap if touch else p.mouse.click)(r['x']+r['width']/2+dx,r['y']+r['height']/2)
     pick(108)
-    assert ev("isRegionVisible(212) && marchETA(212,selectedArmy())===4")
+    assert ev("isRegionVisible(212) && marchETA(212,selectedArmy())===12")
     tap('#march')
+    assert '12h' in p.inner_text('#sendArmyDialog button:first-of-type')
+    tap('#sendArmyDialog button:first-of-type')
     assert ev("selectedArmy().goal===212 && !speed")
-    ev("step();step();writeSave('ascension-v01');readSave('ascension-v01')")
+    ev("for(let i=0;i<6;i++)step();writeSave('ascension-v01');readSave('ascension-v01')")
     assert ev("selectedArmy().armyAt===211 && selectedArmy().goal===212 && !speed")
     tap('#viewSwitch')
-    ev("step();step()")
+    ev("for(let i=0;i<6;i++)step()")
     assert ev("selectedArmy().armyAt===212 && selectedArmy().goal==null")
     cost=ev('[s.r.wood,s.r.stone]')
     tap('#claimHub')
