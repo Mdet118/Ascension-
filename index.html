@@ -1523,8 +1523,9 @@ function raiderPlan(b,local){
 function defenderStep(b,u,q){
   if(q.order==='Hold')return b.home;
   const target=q.order==='Move'?q.destination:q.order==='Defend Hall'?cityHall:b.at;
-  if(!Number.isInteger(target)||target<0||target===b.home)return b.home;
+  if(!Number.isInteger(target)||target<0)return b.home;
   const ordered=q.order==='Move'||q.order==='Defend Hall';
+  if(ordered&&target===b.home)return b.home;
   const path=route(b.home,target,true);
   if(!ordered){
     const frontline=u.Guard+u.Cavalry;
@@ -1612,13 +1613,15 @@ function battleTick(){
   if(local&&raidPassable(b.home,true))b.home=defenderStep(b,u,q);
   const contact=local>0&&raidContact(b),distance=raidDistance(b.home,b.at),sight=raidSight(b.home,b.at);
   const towers=s.tiles.reduce((n,t,i)=>n+(t.building==='Watchtower'&&!t.remaining&&raidDistance(i,b.at)<=3&&raidSight(i,b.at)?tier(t):0),0);
-  const attack=(sight?raidAttack(u,distance):0)*(1+.05*levels('Forge'))*techBoost('Weaponry')+towers*12+(contact?q.ward:0);
+  const attackers=contact?u:{...u,Guard:0,Cavalry:0};
+  const attack=(sight?raidAttack(attackers,distance):0)*(1+.05*levels('Forge'))*techBoost('Weaponry')+towers*12+(contact?q.ward:0);
   // Limit burst damage so even a much larger force has a visible battle.
   b.hit=Math.min(b.hp,b.maxHp/4,damageAfterArmor(attack,unitStats.Raider.armor));
   b.incoming=contact?raidWound(b,u,enemyCount*unitStats.Raider.damage):0;
   b.hp=Math.max(0,b.hp-b.hit);
   const holding=contact&&classes.some(k=>localRaidTroops()[k]>0);
-  if(b.hp<=.00001||(!holding&&path.length<=1)||(!holding&&b.at===cityHall)||b.round>=24){
+  const blocked=!holding&&path.length<=1&&b.at!==cityHall&&route(b.at,cityHall,false,true).length<=1;
+  if(b.hp<=.00001||blocked||(!holding&&b.at===cityHall)||b.round>=24){
     b.done=b.hp<=.00001?'Fallen':b.at===cityHall&&!holding?'Breach':'Retreat';
     if(b.done==='Fallen')b.hp=0;
     if(b.done==='Breach'){
