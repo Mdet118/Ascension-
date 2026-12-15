@@ -1545,7 +1545,7 @@ if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
 if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;releaseDistrictPlot(s.tiles,i,cityWidth);t.building=null;delete t.remaining;draw();return say('Building removed.');}if(Object.hasOwn(districtNames,selected)?!districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure, reserved district or the map edge.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))reserveDistrictPlot(s.tiles,i,cityWidth);if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
-function step(){s.tick++;researchTick();realmTick();livingTick();let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
+function step(){if(s.conquest?.winner>=0){speed=0;say(conquestStatus());return} s.tick++;researchTick();realmTick();livingTick();let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
   const t=s.tiles[i];
   const work=(t.workFraction||0)+techBoost('Engineering');t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
 }
@@ -1557,7 +1557,7 @@ if(s.tick%12===0&&civilizationCanMigrate(s,civilizationNeeds(s,TEST_UNLIMITED),T
 function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:s.kingdom?.difficulty==='Hard',last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
 function defense(){const u=localRaidTroops();return Math.round(classes.reduce((n,k)=>n+u[k]*unitStats[k].hp*raidArmor(k)/100,0)/10)+levels('Wall')+levels('Gate')+levels('Watchtower')*4+realm().ward}
-function realmStats(){let q=realm();$('realm').textContent='Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+(q.battle.statVersion===1?' HP':' strength')+', round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
+function realmStats(){let q=realm();$('realm').textContent=(s.conquest?conquestStatus()+' | ':'')+'Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+(q.battle.statVersion===1?' HP':' strength')+', round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
 function spend(cost,report=say){
   if(TEST_UNLIMITED)return true;
   const missing=shortage(cost);
@@ -1574,7 +1574,7 @@ function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){f
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
 function manaRate(){return levels('Temple')*.25}
-function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();refreshWorldSight();}
+function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();conquestTick();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();refreshWorldSight();}
 
 </script>
 <script id="battle">
@@ -2059,6 +2059,7 @@ function decodeSave(raw){
   }
   validateRoster(v,check);
   validateMarch(v,check,region);
+  validateConquest(v,check);
   return v;
 }
 function notice(message){$('saveNotice').textContent=message;say(message)}
@@ -2492,7 +2493,7 @@ $('guideStop').onclick=endGuide;
 'use strict';
 function livingTick(){const citizens=people(),needs=civilizationNeeds(s,TEST_UNLIMITED),delta=civilizationCitizenDelta(needs,TEST_UNLIMITED),clinic=count('Clinic'),well=count('Well'),garden=count('Garden'),inn=levels('Inn');for(const [i,p] of citizens.entries()){let a=s.people[i];a.health=Math.max(1,Math.min(100,a.health+delta.health+(needs.foodSecure&&p.service?clinic*.1:0)));a.mood=Math.max(0,Math.min(100,a.mood+delta.mood+(needs.foodSecure?well*.05+garden*.05+inn*.05:0)));a.xp+=1+levels('Academy')*.1;if(p.job==='Gatherer')a.wealth+=.03;
 else if(p.service||p.job==='Builder')a.wealth+=.1;
-else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*levels('Academy')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(a.wealth>=100){a.wealth-=70;a.land++;}if(a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2*techBoost('Commerce')}
+else{a.wealth+=wage(p.post);a.skills[p.post]=(a.skills[p.post]||0)+p.aptitude*(1+.1*levels('Academy')+(s.policy===p.post?.25:0))}if(s.tick%8760===0)a.age++;}if(s.tick%24===0){townDay();let f=world();for(let a of f){a.wealth+=a.land*2;if(a.wealth>=12&&a.power<30+a.land*8){a.wealth-=4;a.power+=2}if(!s.conquest&&a.wealth>=100){a.wealth-=70;a.land++;}if(!s.conquest&&a.alignment==='Evil'){let b=f[(a.id+1+Math.floor(s.tick/24))%f.length];if(a!==b&&a.power>b.power+10&&b.land>1){b.land--;a.land++;a.power-=5;}}}for(const ally of f)if(ally.relation>=60&&ally.wealth>=10&&count('Trade Post')){ally.wealth-=2;s.r.gold+=2*techBoost('Commerce')}
 let q=realm();if(q.expedition&&q.expedition<=s.tick){q.expedition=0;q.xp+=25;s.r.gold+=15;q.last='Expedition returned with treasure.';}}}
 function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expedition||s.frontier?.band?.round)return say('Need soldiers and no active expedition.');if(!spend({food:15}))return;q.expedition=s.tick+24;q.last='Expedition departs; returns at a daily update.'}if(a==='Trade convoy'){if(!count('Trade Post'))return say('Build a Trade Post.');if(!spend({food:10,wood:10}))return;s.r.gold+=18*techBoost('Commerce');q.last='Trade convoy sold supplies.'}}
 </script>
@@ -2521,7 +2522,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script src="./interface.js"></script>
 <script src="./title.js"></script>
 <script src="./atlas-art.js"></script>
-<script src="./provinces.js"></script>
+<script src="./conquest.js"></script><script src="./provinces.js"></script>
 <script src="./political.js"></script>
 <script src="./field-orders.js"></script>
 <script src="./world-view.js"></script>
@@ -2533,6 +2534,7 @@ say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
 let phase=0,halfHour=false,clockWorld=s;
 function clockPulse(){
   if(clockWorld!==s){clockWorld=s;phase=0;halfHour=false}
+  if(s.conquest?.winner>=0){if(speed){speed=0;say(conquestStatus())}return}
   if(!speed||++phase<3/speed)return;
   phase=0;halfHour=!halfHour;
   if(halfHour){
