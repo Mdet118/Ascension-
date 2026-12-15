@@ -14,6 +14,47 @@ function villagePlot(b,i){
  else for(let j=0;j<5;j++)out+='<path d="M'+(8+j*10)+' 46l-2 14" stroke="#6f5939" stroke-width="2" opacity=".7"/>';
  return out+'</g>';
 }
+// Original oblique architecture, drawn in the same 64-unit footprint as the
+// textured models. Decorative geometry has no effect on collision or prices.
+function rebornArchitecture(b,level,i){
+ const specs={
+  Inn:[13,29,31,19,'#98654a','#d4b38a','inn'],
+  Clinic:[16,33,28,15,'#858979','#d6cbb2','clinic'],
+  Forge:[12,34,31,15,'#554c46','#a9987f','forge'],
+  Stable:[8,35,39,14,'#826749','#b6a17b','stable'],
+  Academy:[14,30,32,20,'#696f70','#c9c0a5','academy'],
+  'Trade Post':[10,33,34,16,'#92704e','#cfb48c','trade'],
+  'Scout Post':[12,34,25,13,'#74644c','#b89c72','scout'],
+  Temple:[16,29,28,21,'#777b73','#d4cbb0','temple'],
+  'Mage Tower':[22,26,17,23,'#66677a','#b5b4aa','mage'],
+  Watchtower:[23,28,16,22,'#786f5f','#b9ae97','watch'],
+  Mine:[13,38,28,12,'#66584b','#ab9c80','mine']
+ };
+ const a=specs[b];if(!a)return '';
+ const [x,y,w,h,roof,wall,kind]=a,dx=9,dy=-6,base=y+h,peak=y-12-(level-1)*2;
+ const path=(d,fill,stroke='#4d4133',sw=.9)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-linejoin="round"/>';
+ let out='<g class="reborn-model" pointer-events="none"><ellipse cx="34" cy="'+(base+3)+'" rx="'+(w/2+9)+'" ry="6" fill="#253427" opacity=".48"/>';
+ out+=path('M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'Z',wall);
+ out+=path('M'+(x+w)+' '+y+'l'+dx+' '+dy+'v'+h+'l-'+dx+' '+(-dy)+'Z','#96836b');
+ out+=path('M'+(x-2)+' '+(y+1)+'L'+(x+w/2)+' '+peak+'L'+(x+w+2)+' '+(y+1)+'Z',roof);
+ out+=path('M'+(x+w/2)+' '+peak+'l'+dx+' '+dy+'L'+(x+w+dx+2)+' '+(y+dy+1)+'l-'+dx+' '+(-dy)+'Z',roof);
+ for(let j=1;j<=3;j++){const t=j/4;out+=path('M'+(x+w/2+(w/2+2)*t)+' '+(peak+(y+1-peak)*t)+'l'+dx+' '+dy,'none','#e0c9a1',.45);}
+ for(let j=0;j<3;j++){const wx=x+3+j*(w-8)/3;out+=path('M'+wx+' '+(y+4)+'h3v4h-3Z','#493a2d');}
+ out+=path('M'+(x+w/2-3)+' '+base+'v-8q3-3 6 0v8','#493b2e');
+ if(['inn','stable','trade','scout'].includes(kind)){
+  for(const xx of [x+1,x+w-1])out+=path('M'+xx+' '+(y+1)+'V'+base,'none','#6b513c',1.7);
+  out+=path('M'+x+' '+(y+h/2)+'h'+w,'none','#6b513c',1.3);
+ }
+ if(kind==='forge'){out+=path('M'+(x+w-3)+' '+(y-8)+'v-10h5v12Z','#665b50');out+='<path class="plume" d="M'+(x+w)+' '+(y-19)+'q-5-4 0-9" fill="none" stroke="#d0c6b1" stroke-width="3" stroke-linecap="round"/>';}
+ if(kind==='trade'){for(let j=0;j<4;j++)out+=path('M'+(x-2+j*9)+' '+(base-4)+'h9l-2 5h-9Z',j%2?'#d1b88a':'#986a49');}
+ if(kind==='clinic')out+=path('M'+(x+w/2-1)+' '+(y-5)+'h2v3h3v2h-3v3h-2v-3h-3v-2h3Z','#e6ded0','#855c4e');
+ if(kind==='temple'||kind==='academy')out+=path('M'+(x+w/2)+' '+(peak-7)+'v10m-4-6h8','none','#d3bd83',1.5);
+ if(kind==='scout'||kind==='watch')out+=path('M'+(x+w+dx)+' '+(y-20)+'v19m0-18 10 3-10 4','none','#b69a5e',1.4);
+ if(kind==='mage')out+='<circle cx="'+(x+w/2+dx/2)+'" cy="'+(peak-5)+'" r="3.5" fill="#aab5b7" stroke="#626b7b"/>';
+ if(kind==='mine')out+=path('M'+(x+4)+' '+base+'v-9q10-12 20 0v9Z','#342e29','#80735d',1.5);
+ if(level>1)out+=path('M'+x+' '+(base-3)+'h'+w,'none','#b99a65',level===3?2.5:1.3);
+ return out+'</g>';
+}
 function villageArt(t,i){
   if(t.remaining)return '';
   const variant=(Math.imul(i+11,2654435761)>>>12);
@@ -22,7 +63,7 @@ function villageArt(t,i){
   if(b){
     if(b==='House')asset='home'+(variant%3);
     else asset=villageModels[b];
-    if(!asset)return '';
+    if(!asset)return rebornArchitecture(b,tier(t),i);
     size=b==='Hall'?88:b==='House'?65:74;
   }else if(t.terrain==='forest'){
     asset='grove'+(variant%5);size=79;
