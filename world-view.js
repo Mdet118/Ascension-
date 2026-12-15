@@ -28,9 +28,22 @@ function visibleRegions(n,sources){
 }
 function currentSight(){return visibleRegions(worldWidth(),sightSources())}
 function isRegionVisible(id){return currentSight().has(id)}
+// Remember observations, never the hidden current position of an enemy.
+function rememberIntel(f,visible){
+  const intel=f.intel??={homes:{},band:null};
+  for(const id of visible){
+    const ai=s.generation?.homes?.[id],a=s.factions?.[ai];
+    if(a)intel.homes[id]={ai,name:a.name,tick:s.tick};
+    else delete intel.homes[id];
+  }
+  const band=f.band;
+  if(band&&visible.has(band.id))intel.band={id:band.id,tick:s.tick,hp:band.hp};
+  else if(intel.band&&visible.has(intel.band.id))intel.band=null;
+}
 function refreshWorldSight(){
   const f=frontier(),known=new Set(f.known),visible=currentSight();
   for(const id of visible)if(!known.has(id)){f.known.push(id);known.add(id);const q=realm();q.explored=(q.explored||0)+1}
+  rememberIntel(f,visible);
   return visible;
 }
 function visitRegion(id){
@@ -84,21 +97,22 @@ function updateWorldView(force=false){
   }else{
     const place=id===capital?(s.kingdom?.name||'Capital')+' · '+s.pop+' people':
       town?'Town '+id+' · '+town.pop+' people'+(town.road?' · Trade road':''):
-      (visible.has(id)?territory(id)?.name:null)||'Region '+id;
+      (visible.has(id)?territory(id)?.name:f.intel?.homes[id]?.name)||'Region '+id;
     label=place+' · '+(s.generation?.cells[id]||'Region '+id);
     if(!visible.has(id))label+=' · Last explored; no current sight';
   }
-  if(v.scale<=36&&v.pending===null&&!town&&id!==capital)label=(s.generation?.cells[id]||'Region '+id)+(visible.has(id)?'':' · Out of sight');
+  if(v.scale<=36&&v.pending===null&&!town&&id!==capital&&!f.intel?.homes[id])label=(s.generation?.cells[id]||'Region '+id)+(visible.has(id)?'':' · Out of sight');
   label+=worldOrders(id)+scoutOrders(id);
   const bandLabel=banditInfo(id);
   if(bandLabel)label=bandLabel;
+  else if(!visible.has(id)&&f.intel?.band?.id===id)label+=' · Enemy last seen · '+f.intel.band.hp+' HP at sighting · '+journeyLabel(s.tick-f.intel.band.tick)+' ago';
   const summary=$('regionSummary'),action=$('regionAction');
   if(summary.textContent!==label)summary.textContent=label;
   $('visitTown').hidden=!town||v.pending!==null;
   const text=v.pending!==null?'Unexplored':id===capital?'City':town?'Manage':'Inspect';
   if(action.textContent!==text)action.textContent=text;
   action.disabled=v.pending!==null;
-  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,f?.band?.id,towns.length,towns.filter(t=>t.road).length,towns.some(t=>t.road)?s.tick:Math.floor(s.tick/24),!!s.generation?.deposits[id]?.remaining].join('/');
+  const signature=[id,count,[...visible].join(','),s.realm?.army,JSON.stringify(f?.armies||[]),JSON.stringify(f?.scouts||[]),v.armyId,f?.hubs?.length,f?.band?.id,JSON.stringify(f.intel),towns.length,towns.filter(t=>t.road).length,towns.some(t=>t.road)?s.tick:Math.floor(s.tick/24),!!s.generation?.deposits[id]?.remaining].join('/');
   if(force||v.signature!==signature){
     v.signature=signature;
     v.known=new Set(known);v.visible=visible;
@@ -289,8 +303,24 @@ function paintWorld(){
     ctx.save();ctx.translate(x,y);ctx.fillStyle='#d7e0a2';ctx.strokeStyle='#294739';ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(0,-k*.15);ctx.lineTo(k*.14,k*.10);ctx.lineTo(0,k*.06);ctx.lineTo(-k*.14,k*.10);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
   }
-  const band=s.frontier?.band;
+  for(const [key,o] of Object.entries(s.frontier?.intel?.homes||{})){
+    const id=+key;if(v.visible.has(id)||!v.known.has(id))continue;
+    const x=centerX(id),y=centerY(id);if(x<-k||y<-k||x>w+k||y>h+k)continue;
+    ctx.save();ctx.translate(x,y);ctx.globalAlpha=.8;
+    const rad=Math.max(7,k*.25);
+    ctx.fillStyle='#303e39';ctx.strokeStyle='hsl('+((o.ai*137+8)%360)+' 48% 62%)';ctx.lineWidth=2;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#e6d3a5';ctx.font='bold '+Math.max(11,k*.32)+'px system-ui';ctx.fillText('⌂',0,0);
+    if(k>=40){ctx.font='10px system-ui';ctx.fillText(o.name,0,rad+8)}ctx.restore();
+  }
+  const band=s.frontier?.band,remembered=s.frontier?.intel?.band;
   if(band&&v.visible.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
+  else if(remembered&&v.known.has(remembered.id)&&!v.visible.has(remembered.id)){
+    const x=centerX(remembered.id),y=centerY(remembered.id);
+    ctx.save();ctx.globalAlpha=.68;drawBand(ctx,x,y,k);ctx.globalAlpha=1;
+    ctx.strokeStyle='#f2c58a';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.arc(x,y,Math.max(14,k*.42),0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    ctx.font='bold 10px system-ui';ctx.fillStyle='#ffe1ad';ctx.fillText('LAST SEEN',x,y+Math.max(19,k*.5));ctx.restore();
+  }
   for(const id of markers){
     const cx=centerX(id),cy=centerY(id);
     if(id===capital||v.towns.has(id)){

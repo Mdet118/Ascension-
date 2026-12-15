@@ -1437,7 +1437,7 @@ function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){f
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
 function manaRate(){return levels('Temple')*.25}
-function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();}
+function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();refreshWorldSight();}
 
 </script>
 <script id="battle">

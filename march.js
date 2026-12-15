@@ -144,7 +144,7 @@ function marchPath(goal,force=selectedArmy()){
   return null;
 }
 
-const travelHours={infantry:2,cavalry:1,scout:.5};
+const travelHours={infantry:6,cavalry:3,scout:1.5};
 function armyComposition(force){return force?.units||emptyArmyUnits()}
 function marchHours(force){
   const u=armyComposition(force);
@@ -200,7 +200,9 @@ function advanceScouts(){
     if(!path){scout.returning=true;path=scoutPath(scout.at,home)}
     if(!path?.length){if(scout.at===home)finish();continue}
     const next=path[0];if(['Ocean','Lake'].includes(s.generation?.cells[next])){scout.returning=true;continue}
-    scout.at=next;refreshWorldSight();
+    scout.progress=(scout.progress||0)+1;
+    if(scout.progress<travelHours.scout*2)continue;
+    scout.progress=0;scout.at=next;refreshWorldSight();
     if(f.band?.id===next){f.scouts.splice(j,1);note('Raids','A scout was intercepted by bandits in region '+next+'.');continue}
     if(scout.at===scout.goal)scout.returning=true;
     if(scout.returning&&scout.at===home)finish()
@@ -211,7 +213,7 @@ function scoutOrders(id){
   button.hidden=id===capitalIndex();button.disabled=!cap||active.length>=cap||!eta||(!TEST_UNLIMITED&&(s.r.food<5||s.r.gold<5));
   button.textContent=!cap?'Build Scout Post':active.length>=cap?'Scouts busy':!eta?'No scout route':'Scout · ~'+journeyLabel(eta);
   if(!active.length)return '';
-  return ' · Scouts '+active.length+'/'+cap+' · '+active.map(a=>(a.returning?'Returning':'Outbound')+' ~'+journeyLabel(scoutTravelETA(a.at,a.returning?capitalIndex():a.goal))).join(', ')
+  return ' · Scouts '+active.length+'/'+cap+' · '+active.map(a=>(a.returning?'Returning':'Outbound')+' ~'+journeyLabel(Math.max(0,(scoutTravelETA(a.at,a.returning?capitalIndex():a.goal)||0)-(a.progress||0)/2))).join(', ')
 }
 
 function marchBusy(){
@@ -313,10 +315,15 @@ function validateMarch(v,check,region){
   }
   for(const a of f.armies||[f,f.second])if(a){
     for(const id of [a.goal,a.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&!['Ocean','Lake'].includes(g?.cells[id]));
-    if(a.travel!==undefined)check(a.goal!=null&&Number.isInteger(a.travel)&&a.travel>=0&&a.travel<4);
+    if(a.travel!==undefined)check(a.goal!=null&&Number.isInteger(a.travel)&&a.travel>=0&&a.travel<6);
+  }
+  if(f.intel!==undefined){
+    const q=f.intel;check(q&&typeof q==='object'&&!Array.isArray(q)&&q.homes&&typeof q.homes==='object'&&!Array.isArray(q.homes));
+    for(const [id,o] of Object.entries(q.homes))check(String(+id)===id&&region(+id)&&f.known.includes(+id)&&o&&typeof o.name==='string'&&o.name.length<=120&&Number.isSafeInteger(o.ai)&&o.ai>=0&&o.ai<(v.factions?.length||0)&&Number.isSafeInteger(o.tick)&&o.tick>=0&&o.tick<=v.tick);
+    if(q.band!=null)check(region(q.band.id)&&f.known.includes(q.band.id)&&Number.isSafeInteger(q.band.tick)&&q.band.tick>=0&&q.band.tick<=v.tick&&Number.isFinite(q.band.hp)&&q.band.hp>0);
   }
   if(f.scouts!==undefined){check(Array.isArray(f.scouts)&&f.scouts.length<=12);
-    for(const a of f.scouts)check(a&&region(a.at)&&region(a.goal)&&f.known.includes(a.at)&&!['Ocean','Lake'].includes(g?.cells[a.at])&&typeof a.returning==='boolean'&&[3,3.25,3.5].includes(a.radius));}
+    for(const a of f.scouts)check(a&&region(a.at)&&region(a.goal)&&f.known.includes(a.at)&&!['Ocean','Lake'].includes(g?.cells[a.at])&&typeof a.returning==='boolean'&&[3,3.25,3.5].includes(a.radius)&&(a.progress==null||Number.isInteger(a.progress)&&a.progress>=0&&a.progress<3));}
   if(f.hubs!==undefined){
     check(Array.isArray(f.hubs)&&new Set(f.hubs).size===f.hubs.length);
     for(const id of f.hubs)check(region(id)&&f.known.includes(id)&&!!g?.deposits[id]&&g.homes?.[id]==null&&!f.towns.some(t=>t.id===id));
