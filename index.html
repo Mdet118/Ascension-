@@ -658,29 +658,52 @@ function crewPosition(i){
 }
 // Visual-only routes avoid occupied buildings and impassable terrain.
 // Never change combat pathfinding or saved worker assignments.
-function workerRoute(start,end){
-  if(start===end)return [start];
-  const queue=[start],prev=new Map([[start,null]]);
-  for(const i of queue){
-    for(const j of neighbors(i)){
-      const t=s.tiles[j];
-      if(!t||prev.has(j)||t.terrain==='water'||t.terrain==='rock'||t.terrain==='forest')continue;
-      if(j!==end&&t.building&&!['Road','Gate'].includes(t.building))continue;
-      if(['Wall','Watchtower'].includes(t.building))continue;
-      prev.set(j,i);
-      if(j===end){
-        const path=[];for(let k=j;k!==null;k=prev.get(k))path.unshift(k);
-        return path;
-      }
-      queue.push(j);
-    }
+// Visual commutes prefer local roads and connect any edge of a district.
+function citizenCommute(tiles,width,start,end,roads=new Map()){
+ if(start===end)return [start];
+ const adjacent=i=>[i%width>0?i-1:-1,i%width<width-1?i+1:-1,i-width,i+width].filter(j=>j>=0&&j<tiles.length);
+ const parcel=i=>tiles[i]?.districtPlot===2?[i,i+1,i+width,i+width+1]:[i];
+ if(!tiles[start]||!tiles[end])return [end];
+ const starts=parcel(start),ends=new Set(parcel(end)),dist=new Map(),prev=new Map(),queue=[];
+ for(const i of starts){dist.set(i,0);prev.set(i,null);queue.push(i)}
+ const settled=new Set();
+ while(queue.length){
+  queue.sort((a,b)=>dist.get(b)-dist.get(a)||b-a);
+  const i=queue.pop();if(settled.has(i))continue;settled.add(i);
+  if(ends.has(i)){
+   const out=[];for(let k=i;k!==null;k=prev.get(k))out.unshift(k);
+   return out;
   }
-  return [end];
+  for(const j of adjacent(i)){
+   const t=tiles[j];if(settled.has(j)||['water','rock','forest'].includes(t.terrain)||['Wall','Watchtower'].includes(t.building))continue;
+   if(!ends.has(j)&&(t.districtOwner!=null||t.building&&!['Road','Gate'].includes(t.building)))continue;
+   if(!ends.has(j)&&(j<width||j>=tiles.length-width||j%width===0||j%width===width-1))continue;
+   const cost=dist.get(i)+(roads.get(i)?.has(j)||t.building==='Road'?1:2);
+   if(cost>=(dist.get(j)??Infinity))continue;
+   dist.set(j,cost);prev.set(j,i);queue.push(j);
+  }
+ }
+ return [end];
 }
+function citizenHomes(tiles,hall,people){
+ const homes=[];
+ for(const [i,t] of tiles.entries()){
+  if(t.remaining||!['House','Inn'].includes(t.building))continue;
+  const capacity=(t.building==='House'?4:2)*Math.max(1,Math.min(3,t.level||1));
+  for(let n=0;n<capacity;n++)homes.push(i);
+ }
+ const result=new Map();
+ const sorted=people.slice().sort((a,b)=>a.id-b.id);
+ for(const [n,p] of sorted.entries())result.set(p.id,homes[n]??hall);
+ return result;
+}
+function workerRoute(start,end){return citizenCommute(s.tiles,cityWidth,start,end,localRoads)}
 function renderCrew(){
   const map=$('map'),layer=$('crew'),sites=constructionSites();
   const staff=s.people.filter(p=>!p.service);
-  const key=JSON.stringify([quietMotion.matches,sites,staff.slice(0,Math.max(16,sites.length)).map(p=>[p.id,p.job,p.post]),reserveUnits().Guard,fieldArmies().map(a=>[a.id,a.units.Guard,canManageArmy(a)])]);
+  const homes=citizenHomes(s.tiles,cityHall,s.people);
+  const visibleStaff=staff.length<=24?staff:Array.from({length:24},(_,i)=>staff[Math.floor(i*staff.length/24)]);
+  const key=JSON.stringify([quietMotion.matches,sites,visibleStaff.map(p=>[p.id,p.job,p.post,homes.get(p.id)]),staff.filter(p=>p.job==='Builder').slice(0,sites.length).map(p=>p.id),reserveUnits().Guard,fieldArmies().map(a=>[a.id,a.units.Guard,canManageArmy(a)])]);
   const builders=staff.filter(p=>p.job==='Builder');
   sites.forEach((i,k)=>{
     const tile=map.children[i],p=builders[k],t=s.tiles[i];
@@ -691,9 +714,9 @@ function renderCrew(){
     tile.querySelector('.construction').textContent=(p?'⚒ ':'⌛ ')+t.remaining;
   });
   // Countdown text changes without restarting the workers' travel animations.
-  if(crewWorld===s&&crewMap===map.firstChild&&crewKey===key)return;
+  const layout=s.tiles.map(t=>[t.building||t.terrain,t.districtOwner??'',t.level??1,t.remaining?1:0].join(':')).join('|');
+  if(crewWorld===s&&crewMap===map.firstChild&&crewKey===key&&layer.dataset.layout===layout)return;
   crewMap=map.firstChild;
-  const layout=s.tiles.map(t=>t.building||t.terrain).join('|');
   if(crewWorld===s&&crewKey===key&&layer.dataset.layout===layout)return;
   crewWorld=s;crewKey=key;layer.dataset.layout=layout;
   layer.replaceChildren();
@@ -703,17 +726,18 @@ function renderCrew(){
     if(t.building){
       if(!available.has(t.building))available.set(t.building,[]);
       for(let n=0;n<(t.building==='Farm'?tier(t):1);n++)available.get(t.building).push(i);
-    }else if(t.terrain==='grass'&&Math.abs(tileColumn(i)-6)+Math.abs(tileRow(i)-6)<=4)outdoors.push(i);
+    }else if(t.terrain==='grass'&&t.districtOwner==null&&!battlefieldEdge(i,s.tiles.length,cityWidth)&&Math.abs(tileColumn(i)-6)+Math.abs(tileRow(i)-6)<=4)outdoors.push(i);
   });
   // Limit the animated layer independently of population and simulation.
   let nextSite=0,nextField=0;
-  for(const p of staff.slice(0,16)){
+  const shown=[...builders.slice(0,8),...visibleStaff.filter(p=>p.job!=='Builder')].slice(0,24);
+  for(const p of shown){
     const builder=p.job==='Builder';
     const target=builder?sites[nextSite++]:p.job==='Gatherer'?outdoors[nextField++]:available.get(p.post)?.shift();
     if(target===undefined)continue;
-    const path=builder?[target]:workerRoute(cityHall,target);
+    const path=builder?[target]:workerRoute(homes.get(p.id)??cityHall,target);
     const figure=citizenFigure(builder,p.id,p.job);
-    figure.style.transform=crewPosition(target);
+    figure.style.transform=crewPosition(path.at(-1));
     layer.append(figure);
     if(quietMotion.matches)continue;
     if(builder){
@@ -722,7 +746,7 @@ function renderCrew(){
     }else if(path.length>1){
       const frames=path.map((i,k)=>({transform:crewPosition(i),offset:.1+.7*k/(path.length-1)}));
       frames.unshift({transform:crewPosition(path[0]),offset:0});
-      frames.push({transform:crewPosition(target),offset:1});
+      frames.push({transform:crewPosition(path.at(-1)),offset:1});
       figure.animate(frames,{duration:Math.max(2800,1200*(path.length-1)),iterations:Infinity,direction:'alternate',delay:-(p.id%7)*610,easing:'linear'});
       // Walking limb motion follows the existing pause and speed controller.
       for(const [leg,phase] of [...figure.querySelectorAll('.citizen-leg')].map((leg,i)=>[leg,i])){
