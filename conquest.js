@@ -194,6 +194,8 @@ function validateConquest(v,check){
   }
   const pledged=new Set();
   for(const b of activeBattles(war)){
+    if(b.round!==undefined)check([1,2].includes(b.round));
+    if(b.lost!==undefined)check(Number.isSafeInteger(b.lost)&&b.lost>=0&&b.lost<=600);
     if(b.aid===undefined)continue;
     check(Array.isArray(b.aid)&&b.aid.length<=v.factions.length+3);
     for(const a of b.aid){
@@ -237,6 +239,26 @@ function conquestStatus(){
 }
 
 // Contested regions resolve after a reinforcement window. Defeated forces fall back and lose their orders.
+function fieldRound(b,party){
+  if(!party?.length||fortifiedSite(s,b.id))return;
+  const round=Math.min(2,Math.floor((s.tick+fieldHours-(b.end??b.eta))/4));
+  if(round<1||round<=(b.round||0))return;
+  b.round=round;
+  const enemy=s.factions[(b.key??b.def)-1];
+  const total=party.reduce((n,a)=>n+forceSize(a),0);
+  // Keep survivors available for the final clash and count early losses once.
+  const loss=Math.floor(total/10);
+  if(loss&&s.realm?.units){
+    fieldLosses(party,loss);
+    b.lost=(b.lost||0)+loss;
+  }
+  enemy.power=Math.max(Math.min(2,enemy.power),enemy.power-1);
+  note('Raids','Round '+round+' at '+b.id+' · '+loss+' lost · '+(total-loss)+' remaining');
+}
+function formationBonus(party,attacking){
+  const stance=attacking?'Wedge':'Square';
+  return (party||[]).reduce((n,a)=>n+(a.formation===stance?Math.min(3,Math.floor(forceSize(a)/4)):0),0);
+}
 function conquestTick(){
   const war=s.conquest||startConquest();
   if(!war||war.winner>=0)return;
@@ -245,6 +267,12 @@ function conquestTick(){
   const groups=new Map();
   for(const army of forces){
     const id=forcePosition(army);
+    if(army.withdrawing!==id||army.goal!==capital)delete army.withdrawing;
+    if(id!==capital&&army.goal===capital&&
+        (army.withdrawing===id||activeBattles(war).some(b=>b.id===id))){
+      army.withdrawing=id;
+      continue;
+    }
     if(!groups.has(id))groups.set(id,[]);
     groups.get(id).push(army);
   }
@@ -310,15 +338,18 @@ function conquestTick(){
           note('Raids',(fortifiedSite(s,id)?'Siege at ':'Battle at ')+id+' · Hold position for '+hours+' hours');
           continue;
         }
+        if(active.end>s.tick)fieldRound(active,party);
         if(active.end>s.tick){assaults.push(active);continue}
       }
       const enemy=s.factions[land[id]-1];
       const militia=2+Math.floor(enemy.power/10)+(enemy.fieldAt===id?1:0)+(fortifiedSite(s,id)?3:0);
       const aid=battleAid(war.assaults.find(a=>a.id===id));
-      const won=strength(id)+aid.attack>=militia+aid.defense;
+      const offense=strength(id)+aid.attack+(fortifiedSite(s,id)?0:formationBonus(party,true));
+      const won=offense>=militia+aid.defense;
       enemy.power=Math.max(0,enemy.power-Math.min(strength(id),won?6:2));
-      note('Raids',(won?'Captured ':'Repelled at ')+id+' against '+enemy.name+' · '+(strength(id)+aid.attack)+' vs '+(militia+aid.defense));
-      fieldLosses(party,Math.min(Math.floor(strength(id)/(won?5:2)),Math.ceil(militia/3)));
+      note('Raids',(won?'Captured ':'Repelled at ')+id+' against '+enemy.name+' · '+offense+' vs '+(militia+aid.defense));
+      const spent=war.assaults.find(a=>a.id===id).lost||0;
+      fieldLosses(party,Math.max(0,Math.min(Math.floor((strength(id)+spent)/(won?5:2)),Math.ceil(militia/3))-spent));
       if(!won){retreat(id);continue}
       party.forEach(a=>commanderVictory(a));
     }
@@ -334,7 +365,10 @@ function conquestTick(){
     if(land[from]!==key||ai.power<2)continue;
     if(assaults.some(a=>a.id===from&&a.def===key)&&move.def===undefined)continue;
     if(move.def!==undefined&&move.def!==land[id])continue;
-    if(eta>s.tick){pending.push(move);continue}
+    if(eta>s.tick){
+      if(move.def===0)fieldRound(move,groups.get(id));
+      pending.push(move);continue;
+    }
     const def=land[id];
     if(def===key){ai.fieldAt=id;continue}
 
@@ -348,10 +382,10 @@ function conquestTick(){
       const rival=s.factions[def-1];
       const aid=battleAid(move);
       const attack=aid.attack+3+Math.floor(ai.power/8)+Math.min(12,Math.floor(score.totals[key]/75));
-      const defense=aid.defense+(rival?1+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id))+(fortifiedSite(s,id)?2:0);
+      const defense=aid.defense+(rival?1+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id)+(fortifiedSite(s,id)?0:formationBonus(groups.get(id),false)))+(fortifiedSite(s,id)?2:0);
       ai.power=Math.max(0,ai.power-(attack>defense?(defense>=4?1:0):5));
       if(rival&&rival.fieldAt===id)rival.power=Math.max(0,rival.power-5);
-      if(!rival)fieldLosses(groups.get(id),Math.floor(strength(id)/(attack>defense?2:6)));
+      if(!rival)fieldLosses(groups.get(id),Math.max(0,Math.floor((strength(id)+(move.lost||0))/(attack>defense?2:6))-(move.lost||0)));
       if(!rival)note('Raids',ai.name+(attack>defense?' took ':' was stopped at ')+id+' · '+attack+' vs '+defense);
       if(attack<=defense){ai.regroup=true;delete ai.objective;continue}
       if(!rival)retreat(id);
