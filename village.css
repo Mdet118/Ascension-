@@ -11,8 +11,8 @@
 #map .tile.inspected{z-index:4;outline:2px solid #ffdc81;outline-offset:-2px}
 #map .tile:has(.ghost),#map .tile.planned{z-index:5}
 #map .tile.water .current{stroke:#d2f4df;stroke-width:1;opacity:.45}
-#crew .traveler svg{transform:translateY(17%) scale(.52)}
-#crew .builder svg{transform:translate(26%,6%) scale(.55)}
+#crew .traveler svg{transform:translateY(12%) scale(.78)}
+#crew .builder svg{transform:translate(22%,4%) scale(.80)}
 #buildingOverview svg{overflow:visible}
 #tools .build-sample svg{overflow:visible}
 
