@@ -64,7 +64,7 @@ with sync_playwright() as w:
         hold(r['x']+r['width']/2,r['y']+r['height']/2)
         assert p.is_visible('#fightBand')
         food=ev('s.r.food')
-        tap('#fightBand')
+        tap('[data-field=Attack]')
         assert ev('s.r.food')==food-(3 if normal else 0)
         assert ev("decodeSave(JSON.stringify(s)).frontier.band.round===1")
         tap('#fightBand')
