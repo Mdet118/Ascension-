@@ -138,9 +138,9 @@ const nextStep=rivalStep(s.conquest,1,seat,conquestScore(s.conquest.land,9).tota
 assert(adjacentRegions(seat).includes(nextStep));
 assert(worldPassable(nextStep));
 const goalId=s.factions[0].objective;
-const route=seatDistances(s.generation,goalId);
-assert.equal(route[goalId],0);
-assert.equal(route[nextStep],route[seat]-1);
+const distances=seatDistances(s.generation,goalId);
+assert.equal(distances[goalId],0);
+assert.equal(distances[nextStep],distances[seat]-1);
 validateConquest(s,check);
 s.factions[0].objective=-1;
 assert.throws(()=>validateConquest(s,check));
@@ -201,4 +201,35 @@ vm.runInContext(`
   ${day}
   townDay();
   assert.equal(occupied.stock.food,10);
+`,env);
+
+const district=fs.readFileSync('districts.js','utf8');
+vm.runInContext(district.slice(0,district.indexOf('\n}',district.indexOf('function neighbors('))+2),env);
+const section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+vm.runInContext([
+  section('function damageAfterArmor(', 'function raidAttack('),
+  section('function raidPassable(', 'function raidSight('),
+  section('function route(start,end,friendly','function battleTick(')
+].join('\n'),env);
+vm.runInContext(`
+const walls=['Wall','Gate','Watchtower'],tier=t=>t.level||1;
+for(const kind of ['Wall','Gate','Reinforced','Open']){
+  setup();
+  s.tiles=Array.from({length:144},()=>({terrain:'grass'}));
+  for(let i=60;i<72;i++)s.tiles[i].building='Wall';
+  if(kind!=='Wall')s.tiles[66]={terrain:'grass',building:'Gate',level:kind==='Reinforced'?2:1};
+  if(kind==='Open')s.tiles[65].building=null;
+  const siege={key:1,id:capitalIndex(),def:0,eta:19};
+  s.tick=7;siegeProgress(siege,24);
+  if(kind==='Gate'){
+    assert.equal(siege.gate,60);
+    siegeProgress(siege,24);assert.equal(siege.gate,60);
+  }
+  s.tick=13;
+  assert.equal(siegeProgress(siege,24),kind==='Gate'||kind==='Open');
+  assert.equal(s.tiles[60].building,'Wall');
+  if(kind==='Gate')assert.equal(s.tiles[66].building,null);
+  if(kind==='Open')assert.equal(gateHP(s.tiles[66]),240);
+}
+console.log('Capital siege checks passed');
 `,env);
