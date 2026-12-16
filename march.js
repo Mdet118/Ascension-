@@ -74,6 +74,13 @@ function stationed(id){return fieldArmies().reduce((sum,a)=>sum+(forcePosition(a
 function reserveUnits(){
  const r={...troops()};for(const a of fieldArmies())for(const k of classes)r[k]-=a.units[k];return r
 }
+// The watch is local militia. Unassigned trained troops also defend the capital.
+function capitalGarrison(){
+ const hall=s.tiles?.find(t=>t.building==='Hall');
+ const watch=hall?.building==='Hall'?1+(hall.level||1):2;
+ const units=s.realm?.units?reserveUnits():{};
+ return {watch,units,count:Object.values(units).reduce((sum,n)=>sum+n,0)};
+}
 function reconcileForces(){
  const list=fieldArmies(),pool={...troops()};
  for(const a of list){
@@ -111,8 +118,17 @@ function showArmyManagement(){
  dialog.dataset.snapshot=commandSnapshot();
  dialog.replaceChildren();
  const title=document.createElement('h2');title.textContent='Town Hall · Armies '+list.length+'/'+armyLimit;dialog.append(title);
- const reserves=document.createElement('p');reserves.textContent='Capital reserves · '+Object.entries(reserveUnits()).map(([k,n])=>k+' '+n).join(' · ')+'. Each victory raises commander level by one (max 10).';dialog.append(reserves);
+ const g=capitalGarrison();
+ const header=document.createElement('h3');
+ header.textContent='Capital garrison · '+(g.watch+g.count);
+ const reserves=document.createElement('p');
+ reserves.textContent='Town watch '+g.watch+' · '+Object.entries(g.units).map(([k,n])=>k+' '+n).join(' · ')+
+   '. Unassigned troops defend the city. Stationed armies join them. Upgrade the Hall to grow the watch. Commanders gain a level per victory (max 10).';
+ dialog.append(header,reserves);
  const add=(root,label,fn,disabled=false)=>{const b=button(root,label,()=>{if(s!==world){dialog.close();return}fn()});b.disabled=disabled;return b};
+ add(dialog,'Recruit garrison guard'+(TEST_RECRUIT?'':' · 10 food, 5 gold'),()=>{
+   enlist('Guard',1);showArmyManagement();
+ });
  add(dialog,'Create army · Level 1 / 10 soldiers',()=>{if(createCommander()){stats();showArmyManagement()}},list.length>=armyLimit);
  for(const a of list){
   const row=document.createElement('section');row.style.cssText='border-top:1px solid #76846b;padding:10px 0';dialog.append(row);
@@ -126,7 +142,7 @@ function showArmyManagement(){
    add(line,'Assign '+(n||1),()=>{if(assignReserve(a,type,n)){stats();showArmyManagement()}},!n);
    add(line,'Recruit 1',()=>{enlist(type,1,null,a);showArmyManagement()},!room);
    if(TEST_RECRUIT&&recruit>1)add(line,'Recruit '+recruit,()=>{enlist(type,recruit,null,a);showArmyManagement()});
-   add(line,'−1',()=>{if(releaseReserve(a,type,1)){stats();showArmyManagement()}},!a.units[type]);row.append(line)
+   add(line,'Garrison +1',()=>{if(releaseReserve(a,type,1)){stats();showArmyManagement()}},!a.units[type]);row.append(line)
   }
  }
  add(dialog,'Close',()=>dialog.close());if(!dialog.open)dialog.showModal()
@@ -473,8 +489,16 @@ function worldOrders(id){
   }
   if(!known)return !fogEnabled&&vein?' · '+vein.kind+' · 1/hour':'';
   const info=[];
+  if(visible&&id===capitalIndex()&&s.conquest?.land[id]===0){
+    const g=capitalGarrison();
+    info.push('Capital garrison · '+g.watch+' watch · '+g.count+' trained');
+  }
   if(visible&&s.conquest&&s.conquest.land[id]!==0){
-    if(fortifiedSite(s,id))info.push('Walled city · 12+ troops required · Bring extra forces for the garrison');
+    if(fortifiedSite(s,id)){
+      const enemy=s.factions[s.conquest.land[id]-1];
+      info.push('Walled city · 12 troops minimum'+(enemy?
+        ' · Defense '+rivalDefenseEstimate(enemy,id)+' before reinforcements':''));
+    }
     else if(vein)info.push('Guarded resource · 8+ troops required');
   }
   if(isChokepoint(id))info.push(isBlockaded(id)?'BLOCKADED · hostile passage closed':'Strategic crossing · '+(stationedForces(id).length?'Ready to blockade':'Station an army to blockade'));
