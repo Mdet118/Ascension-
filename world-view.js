@@ -467,11 +467,13 @@ function paintWorld(){
     ctx.arc(centerX(army.goal),centerY(army.goal),6,0,Math.PI*2);
     ctx.fillStyle='#242321';ctx.fill();ctx.stroke();ctx.restore();
   }
-  for(const army of fieldArmies()){
-    if(!armyVisible(army))continue;
-    const pos=armyTravelPosition(army),offset=(army.id-2)*k*.32;
-    drawCommander(ctx,left+pos.x*k+offset,top+pos.y*k-k*.28,k,army,army===commandedArmy());
-  }
+  const columns=fieldArmies().filter(armyVisible).map(army=>{
+    const at=forcePosition(army),next=army.goal==null?null:marchPath(army.goal,army)?.[0];
+    const fight=army.goal==null&&v.visible.has(at)&&(
+      s.conquest?.assaults?.find(b=>b.id===at)||
+      s.conquest?.marches?.find(b=>b.id===at&&b.def===0));
+    return {army,at,next,fight};
+  });
   for(const scout of s.frontier?.scouts||[]){
     const x=centerX(scout.at),y=centerY(scout.at)+k*.23;
     ctx.save();ctx.translate(x,y);ctx.fillStyle='#d7e0a2';ctx.strokeStyle='#294739';ctx.lineWidth=2;
@@ -506,7 +508,7 @@ function paintWorld(){
       ctx.beginPath();ctx.arc(cx,cy,k*.43,0,Math.PI*2);ctx.stroke();
     }
   }
-  prepareLivingMap({w,h,dpr,k,n,left,top,tiles:ambientTiles,trade:ambientTrade,visible:v.visible,world:s});
+  prepareLivingMap({w,h,dpr,k,n,left,top,columns,tiles:ambientTiles,trade:ambientTrade,visible:v.visible,world:s});
 }
 
 
@@ -589,6 +591,46 @@ function livingWagon(ctx,x,y,k){
  ctx.fillStyle='#4d3b2b';for(const dx of [-7,2]){ctx.beginPath();ctx.arc(dx,5,2.7,0,Math.PI*2);ctx.fill()}
  artPoly(ctx,[[5,-4],[11,-4],[13,-7],[15,-5],[13,3],[5,3]],'#bca07a','#4d3b2b',.7);ctx.restore();
 }
+// Interpolate only the committed leg. Never advance simulation or reveal terrain.
+function columnPose(column,n,fraction){
+ const {at,next,army}=column;
+ const dx=next==null?0:next%n-at%n,dy=next==null?0:Math.floor(next/n)-Math.floor(at/n);
+ const t=next==null?0:Math.min(1,((army.travel||0)+fraction)/marchHours(army));
+ return {x:at%n+.5+dx*t,y:Math.floor(at/n)+.5+dy*t,
+   direction:dx<0?'SW':dy<0?'NE':'SE'};
+}
+function drawColumns(ctx,scene,time,fraction){
+ const {k,n,left,top,w,h}=scene;
+ const marked=new Set();
+ strategic.paintedArmies=new Map();
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const column of scene.columns||[]){
+   const {army,at,next,fight}=column;
+   const pos=columnPose(column,n,fraction);
+   strategic.paintedArmies.set(army,pos);
+   const x=left+(pos.x+(army.id-2)*.32)*k,y=top+(pos.y-.28)*k;
+   if(x < -2*k||x>w+2*k||y < -2*k||y>h+2*k)continue;
+   const action=fight?'attack':next!=null?'walk':'idle';
+   drawCommander(ctx,x,y,k,army,army===commandedArmy(),{action,direction:pos.direction,time});
+   if(!fight||marked.has(at)||k<28)continue;
+   marked.add(at);
+   const end=fight.end??fight.eta,remaining=Math.max(0,end-s.tick);
+   const siege=fortifiedSite(s,at);
+   const label=(siege?siegeLabel(fight):'Round '+((fight.round||0)+1))+' · '+remaining+'h';
+   ctx.save();ctx.translate(left+pos.x*k,top+pos.y*k);
+   ctx.save();ctx.scale(k/54,k/54);
+   drawCampaignSoldier(ctx,19,6,'Raider','#a43328',0,{action:'attack',direction:'NW',time:time+.3});
+   ctx.restore();
+   ctx.font='bold 12px system-ui';
+   const width=ctx.measureText(label).width+14;
+   const y0=.69*k;
+   ctx.fillStyle='#351b19';ctx.fillRect(-width/2,y0,width,22);
+   ctx.fillStyle='#ffe4bb';ctx.fillText(label,0,y0+10);
+   ctx.fillStyle='#e7a456';ctx.fillRect(-width/2,y0+20,width*Math.min(1,remaining/(siege?siegeHours:fieldHours)),2);
+   ctx.restore();
+ }
+ ctx.restore();
+}
 function drawLivingMap(){
  const st=livingMapState,a=st.scene,c=$('livingMap');
  if(!a||!c||a.world!==s||!strategic.open)return;const ctx=c.getContext('2d');if(!ctx)return;
@@ -601,6 +643,7 @@ function drawLivingMap(){
  for(const t of a.wildlife)livingAnimal(ctx,t,k,time);
  for(const t of a.settlements)livingSettlement(ctx,t,k,time,night);
  const fraction=livingMotion.matches?0:Math.min(.95,Math.max(0,(st.phase-st.tickTime)*.5*Math.max(0,speed)));
+ drawColumns(ctx,a,time,fraction);
  for(const t of a.trade){
    const p=caravanPosition(t.path,s.tick+fraction,t.id%12);if(!p||!a.visible.has(p.from)||!a.visible.has(p.to))continue;
    const x=left+(p.from%n+.5+(p.to%n-p.from%n)*p.fraction)*k,y=top+(Math.floor(p.from/n)+.5+(Math.floor(p.to/n)-Math.floor(p.from/n))*p.fraction)*k;
@@ -647,10 +690,10 @@ function campaignRanks(models,stance){
  });
  return result.sort((a,b)=>a.y-b.y||a.x-b.x);
 }
-function drawCampaignSoldier(ctx,x,y,type,color,step){
+function drawCampaignSoldier(ctx,x,y,type,color,step,motion){
  ctx.save();ctx.translate(x,y);
  artShadow(ctx,0,6,type==='Cavalry'?8:5,2.4);
- if(campaignUnit(ctx,type,step)){ctx.restore();return}
+ if(campaignUnit(ctx,type,step,motion)){ctx.restore();return}
  if(type==='Cavalry'){
    artPoly(ctx,[[-9,1],[-6,-5],[5,-5],[8,-11],[11,-8],[8,0],[6,4],[-7,4]],'#a48964','#493f32',.8);
    ctx.strokeStyle='#443e34';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-6,3);ctx.lineTo(-7+step,8);ctx.moveTo(5,3);ctx.lineTo(6-step,8);ctx.stroke();
@@ -667,7 +710,7 @@ function drawCampaignSoldier(ctx,x,y,type,color,step){
  else{artPoly(ctx,[[-6,-3],[-1,-4],[0,2],[-4,5],[-7,2]],color,'#d4c29a',.65);ctx.strokeStyle='#d7d8cb';ctx.beginPath();ctx.moveTo(5,2);ctx.lineTo(6,-12);ctx.stroke()}
  ctx.restore();
 }
-function drawCommander(ctx,x,y,k,a,selected){
+function drawCommander(ctx,x,y,k,a,selected,motion){
  const total=forceSize(a),models=campaignFormation(a.units||{}),color=['#37678d','#7956a0','#468369'][a.id-1]||'#a99162';
  ctx.save();ctx.translate(x,y);const scale=Math.max(.45,k/54);ctx.scale(scale,scale);
  if(k<28){
@@ -680,12 +723,15 @@ function drawCommander(ctx,x,y,k,a,selected){
  artShadow(ctx,0,3,extentX+4,extentY+4);
  if(selected){ctx.strokeStyle='#e4c77b';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,2,extentX+6,extentY+6,0,0,Math.PI*2);ctx.stroke()}
  const marching=a.goal!=null,phase=marching?((s.tick+(a.travel||0))%2?1.5:-1.5):0;
- for(let j=0;j<positions.length;j++){const p=positions[j];drawCampaignSoldier(ctx,p.x,p.y,p.type,color,(j%2?1:-1)*phase)}
+ for(let j=0;j<positions.length;j++){const p=positions[j];drawCampaignSoldier(ctx,p.x,p.y,p.type,color,(j%2?1:-1)*phase,motion&&{...motion,time:motion.time+j*.07})}
  const flagX=extentX-4,flagY=-extentY-3;ctx.strokeStyle='#e1c99d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(flagX,flagY+22);ctx.lineTo(flagX,flagY-11);ctx.stroke();
  artPoly(ctx,[[flagX+1,flagY-11],[flagX+18,flagY-9],[flagX+14,flagY-3],[flagX+18,flagY+3],[flagX+1,flagY+1]],color,'#d9c799',.8);
  ctx.fillStyle='#edcd7f';ctx.font='bold 9px system-ui';ctx.fillText(String(a.id),flagX+7,flagY-4);
  const labelY=extentY+10;ctx.fillStyle='#192c2bea';ctx.fillRect(-27,labelY-7,54,14);ctx.strokeStyle=selected?'#e1bd76':'#6c7966';ctx.lineWidth=.7;ctx.strokeRect(-27,labelY-7,54,14);
  ctx.fillStyle='#f9e8bb';ctx.font='bold 10px system-ui';ctx.fillText('Lv'+a.level+' · '+total,0,labelY);
+ const hp=armyHP(a),ratio=hp/Math.max(1,hp,a.departureHP||0);
+ ctx.fillStyle='#301f1c';ctx.fillRect(-27,labelY+7,54,4);
+ ctx.fillStyle=ratio<.35?'#ef7663':'#83cf90';ctx.fillRect(-27,labelY+7,54*ratio,4);
  ctx.restore();
 }
 
@@ -740,7 +786,7 @@ function armyHit(x,y){
   let hit=null,best=political?13:Math.max(17,k*.36);
   for(const a of fieldArmies()){
     if(!armyVisible(a))continue;
-    const p=armyTravelPosition(a);
+    const p=(!political&&v.paintedArmies?.get(a))||armyTravelPosition(a);
     const [u,t]=political?atlasPoint(p.x,p.y,worldWidth()):[p.x+(a.id-2)*.32,p.y-.28];
     const distance=Math.hypot(x-(u-v.x)*k,y-(t-v.y)*k);
     if(distance<best){best=distance;hit=a}
