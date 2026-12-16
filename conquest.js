@@ -363,7 +363,17 @@ function conquestTick(){
   const guard=id=>(id===capital?8:0)+(hasWarCamp(id)&&campStaffed(id)?3:0);
   const retreat=id=>{
     for(const a of groups.get(id)||[]){
-      clearMarch(a);delete a.blockade;a.armyAt=capital;
+      clearMarch(a);delete a.blockade;
+      if(!forceSize(a)||id===capital){a.armyAt=capital;continue}
+      const path=marchPath(capital,a);
+      if(!path?.length){
+        a.armyAt=capital;
+        note('Raids','No known retreat route from '+id+' · Survivors recalled');
+        continue;
+      }
+      chartMarch(path);
+      a.goal=capital;a.withdrawing=id;
+      note('Raids','Retreat from '+id+' · '+(path.length*marchHours(a))+'h to capital');
     }
     groups.delete(id);
   };
