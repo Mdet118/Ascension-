@@ -477,3 +477,47 @@ for(const second of [false,true]){
 }
 console.log('Independent army defense passed');
 `,env);
+
+vm.runInContext(`
+// The same breached gate falls with an outbound army, but a paid garrison
+// holds it. Only the soldiers actually left in town can take casualties.
+for(const mode of ['away','outbound','garrison','stationed','upgraded']){
+  setup();
+  s.tiles=Array.from({length:288},()=>({terrain:'grass',building:null}));
+  s.kingdom={difficulty:'Normal'};
+  premadeTestingCity(s);
+  const w=s.conquest,capital=capitalIndex(),from=capital+1,a=s.frontier.armies[0];
+  a.units={Guard:6};s.realm.units={Guard:6};
+  if(mode==='upgraded')s.tiles[cityHall].level=3;
+  if(mode==='garrison'){
+    assert(releaseReserve(a,'Guard',6));
+    assert.equal(capitalGarrison().count,6);
+    assert(assignReserve(a,'Guard',1));
+    assert.equal(capitalGarrison().count,5);
+    assert(releaseReserve(a,'Guard',1));
+  }else if(mode==='outbound')a.goal=capital-1;
+  else if(mode!=='stationed'){a.armyAt=capital-1;w.land[a.armyAt]=0}
+  w.land[from]=1;
+  for(let i=0,n=0;i<w.land.length&&n<75;i++)if(w.land[i]===-1){w.land[i]=1;n++}
+  Object.assign(s.factions[0],{fieldAt:from,power:56});
+  w.marches=[{key:1,from,id:capital,duration:12,eta:1}];
+  conquestTick();
+  assert.equal(w.marches[0].eta,19);
+  for(const t of [7,13,19]){s.tick=t;conquestTick()}
+  assert.equal(w.land[capital],['away','outbound'].includes(mode)?1:0,mode);
+  assert.equal(s.realm.army,['garrison','stationed'].includes(mode)?5:6,mode);
+  if(mode==='garrison')assert.equal(forceSize(a),0);
+}
+for(const size of [12,19,26]){
+  setup();
+  Object.assign(s.factions[0],{power:56,fieldAt:first,reserve:{at:first,troops:10}});
+  s.factions[0].city.guards=5;
+  assert.equal(rivalDefenseEstimate(s.factions[0],first),25);
+  assert.equal(s.factions[0].reserve.troops,10);
+  s.frontier.armies=[{id:1,level:3,armyAt:first,units:{Guard:size}}];
+  conquestTick();s.tick=19;conquestTick();
+  assert.equal(s.conquest.land[first],size===26?0:1);
+  assert.equal(s.factions[0].city.guards,size===12?5:size===19?4:0);
+}
+console.log('Capital garrison and reinforced siege checks passed');
+`,env);
