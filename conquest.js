@@ -135,6 +135,7 @@ function reliefStep(war,key,from,battles){
   const last=Math.max(...targets.map(t=>t.deadline));
   for(const pos of queue){
     const {first,eta}=routes.get(pos);
+    if(pos===targets[0].id&&eta<=targets[0].deadline)return first;
     if(eta+6>last)continue;
     for(const next of adjacentRegions(pos)){
       if(war.land[next]!==key||routes.has(next))continue;
@@ -176,6 +177,45 @@ function growRivalCity(a){
   }
 }
 
+// A paid second column. The watch stays at the seat while this army travels.
+function musterReserve(a){
+  if(!s.conquest||!a.land||!a.city||a.city.pop<20||a.wealth<28||a.power<24)return;
+  if(!a.reserve){
+    const at=Number(Object.keys(s.generation.homes).find(id=>s.generation.homes[id]===a.id));
+    if(s.conquest.land[at]!==a.id+1||activeBattles(s.conquest).some(b=>b.id===at))return;
+    a.reserve={at,troops:6};
+    a.wealth-=18;
+  }else if(a.reserve.troops<10&&a.reserve.to==null&&s.generation.homes[a.reserve.at]===a.id){
+    const recruits=Math.min(2,10-a.reserve.troops);
+    a.reserve.troops+=recruits;a.wealth-=3*recruits;
+  }
+}
+
+function commitReserve(a,id){
+  const r=a.reserve;
+  if(!r||r.at!==id||r.to!=null)return 0;
+  const bonus=Math.ceil(r.troops/4);
+  r.troops-=2;
+  if(r.troops<=0)delete a.reserve;
+  return bonus;
+}
+
+function moveReserves(war,battles){
+  for(const a of s.factions){
+    const r=a.reserve,key=a.id+1;
+    if(!r)continue;
+    if(war.land[r.at]!==key){delete a.reserve;continue}
+    if(r.to!=null&&war.land[r.to]!==key){delete r.to;delete r.eta}
+    if(r.to!=null||s.tick%6!==0||war.winner>=0)continue;
+    let next=reliefStep(war,key,r.at,battles);
+    if(next==null&&s.generation.homes[r.at]!==a.id){
+      const home=Number(Object.keys(s.generation.homes).find(id=>s.generation.homes[id]===a.id));
+      if(war.land[home]===key)next=reliefStep(war,key,r.at,[{def:key,id:home,end:s.tick+6*war.land.length}]);
+    }
+    if(next!=null&&next!==r.at){r.to=next;r.eta=s.tick+6}
+  }
+}
+
 function fundRivalArmy(a){
   a.wealth+=a.land*2;
   if(s.conquest&&a.land>0)growRivalCity(a);
@@ -188,6 +228,7 @@ function fundRivalArmy(a){
     a.wealth-=2*recruits;
     a.power=Math.min(cap,a.power+recruits);
   }
+  musterReserve(a);
 }
 
 function fieldLosses(party,loss){
@@ -256,6 +297,15 @@ function validateConquest(v,check){
         Number.isInteger(c.pop)&&c.pop>=12&&c.pop<=16*c.farms&&
         Number.isInteger(c.food)&&c.food>=0&&c.food<=96&&
         Number.isInteger(c.guards)&&c.guards>=0&&c.guards<=5);
+    }
+    if(a.reserve!==undefined){
+      const r=a.reserve;
+      check(r&&Number.isInteger(r.at)&&war.land[r.at]===i+1&&Number.isInteger(r.troops)&&r.troops>=1&&r.troops<=10);
+      if(r.to!==undefined){
+        check(Number.isInteger(r.to)&&war.land[r.to]===i+1&&
+          Math.abs(r.at%g.size-r.to%g.size)+Math.abs(Math.floor(r.at/g.size)-Math.floor(r.to/g.size))===1);
+        check(Number.isSafeInteger(r.eta)&&r.eta>v.tick&&r.eta<=v.tick+6);
+      }else check(r.eta===undefined);
     }
     if(a.lostHub!==undefined)check(Number.isInteger(a.lostHub)&&!!g.deposits?.[a.lostHub]);
     if(a.objective!==undefined)check(worldPassable(a.objective,g)&&fortifiedSite(v,a.objective));
@@ -454,7 +504,7 @@ function conquestTick(){
       const wave=[[id,0]];
       for(const [at,depth] of wave)if(depth<radius)for(const next of adjacentRegions(at)){
         if(land[next]!==prior||s.generation.deposits?.[next]||fortifiedSite(s,next)||groups.has(next)||
-          s.factions[prior-1]?.fieldAt===next||war.marches?.some(m=>m.id===next||m.from===next))continue;
+          s.factions[prior-1]?.reserve?.at===next||s.factions[prior-1]?.fieldAt===next||war.marches?.some(m=>m.id===next||m.from===next))continue;
         wave.push([next,depth+1]);
         land[next]=key;score.totals[prior]--;score.totals[key]++;
       }
@@ -470,6 +520,13 @@ function conquestTick(){
     if(score.totals[key]*5>=4*score.total)war.winner=key;
   }
   // Friendly relief completing on the deadline counts regardless of queue order.
+  for(const a of s.factions){
+    const r=a.reserve;
+    if(r?.to!=null&&r.eta<=s.tick){
+      if(land[r.to]===a.id+1)r.at=r.to;
+      delete r.to;delete r.eta;
+    }
+  }
   const arriving=new Set();
   for(const m of war.marches||[]){
     if(m.eta<=s.tick&&m.def===undefined&&land[m.from]===m.key&&land[m.id]===m.key){
@@ -510,7 +567,7 @@ function conquestTick(){
         if(active.end>s.tick){assaults.push(active);continue}
       }
       const enemy=s.factions[land[id]-1];
-      const militia=2+homeGuard(enemy,id)+Math.floor(enemy.power/10)+(enemy.fieldAt===id?1:0)+(fortifiedSite(s,id)?9:guardedDeposit(id)?5:0);
+      const militia=2+commitReserve(enemy,id)+homeGuard(enemy,id)+Math.floor(enemy.power/10)+(enemy.fieldAt===id?1:0)+(fortifiedSite(s,id)?9:guardedDeposit(id)?5:0);
       const aid=battleAid(war.assaults.find(a=>a.id===id));
       const offense=strength(id)+aid.attack+(fortifiedSite(s,id)?0:formationBonus(party,true));
       const won=offense>=militia+aid.defense;
@@ -589,7 +646,7 @@ function conquestTick(){
       const rival=s.factions[def-1];
       const aid=battleAid(move);
       const attack=aid.attack+rivalAttack(key);
-      const defense=aid.defense+(rival?1+Math.ceil(homeGuard(rival,id)/3)+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id)+(fortifiedSite(s,id)?0:formationBonus(groups.get(id),false)))+(fortifiedSite(s,id)?(def===0&&id===capital?2:5):guardedDeposit(id)?2:0);
+      const defense=aid.defense+(rival?1+commitReserve(rival,id)+Math.ceil(homeGuard(rival,id)/3)+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id)+(fortifiedSite(s,id)?0:formationBonus(groups.get(id),false)))+(fortifiedSite(s,id)?(def===0&&id===capital?2:5):guardedDeposit(id)?2:0);
       ai.power=Math.max(0,ai.power-(attack>defense?(defense>=4?1:0):5));
       if(rival&&rival.fieldAt===id)rival.power=Math.max(0,rival.power-5);
       if(!rival)fieldLosses(groups.get(id),Math.max(0,Math.floor((strength(id)+(move.lost||0))/(attack>defense?2:6))-(move.lost||0)));
@@ -615,6 +672,7 @@ function conquestTick(){
       s.factions[a.key-1].fieldAt===a.from:
       forces.some(f=>f.id===a.army&&f.goal==null&&forcePosition(f)===a.from)));
   }
+  moveReserves(war,battles);
   // Resolve one adjacent frontier advance per realm every six game hours.
   if(war.winner<0&&s.tick%6===0){
     const fronts=score.totals.map(()=>new Set());
@@ -707,6 +765,21 @@ function drawRivalMarches(c,visible,point,k,fraction=0,time=0){
   }
   const moving=new Set(s.conquest.marches.map(m=>m.key));
   for(const [i,ai] of s.factions.entries()){
+    const r=ai.reserve;
+    if(r&&visible.has(r.at)&&(r.to==null||visible.has(r.to))){
+      const [x,y]=point(r.at),[u,v]=point(r.to??r.at);
+      const t=r.to==null?0:Math.max(0,Math.min(1,1-(r.eta-s.tick-fraction)/6));
+      c.save();c.translate(x+(u-x)*t+k*.21,y+(v-y)*t+k*.18);
+      if(k>=34&&typeof drawCampaignSoldier==='function'){
+        c.scale(k/58,k/58);
+        drawCampaignSoldier(c,0,0,'Guard',factionColor(i),r.to==null?0:2*Math.sin(time*12),
+          {action:r.to==null?'idle':'walk',direction:u<x?'SW':v<y?'NE':'SE',time});
+      }
+      c.drawImage(realmFlag(i+1),-7,-21,15,10);
+      c.fillStyle='#201912';c.fillRect(-7,6,15,12);
+      c.textAlign='center';c.font='bold 10px system-ui';c.fillStyle='#ffe4ab';c.fillText(String(r.troops),0,16);
+      c.restore();
+    }
     if(ai.fieldAt==null||!ai.power||moving.has(i+1)||!visible.has(ai.fieldAt))continue;
     const [x,y]=point(ai.fieldAt);
     c.drawImage(realmFlag(i+1),x-8,y-14,16,11);
