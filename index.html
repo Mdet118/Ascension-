@@ -146,7 +146,17 @@
     <button hidden id="titleBack">‹ Back</button>
   </div>
 </dialog>
-<script src="./city-art.js"></script>
+<script src="./graphics-preview-assets-1.js"></script>
+<script src="./graphics-preview-assets-2.js"></script>
+<script src="./graphics-preview-assets-3.js"></script>
+<script src="./graphics-preview-assets-4.js"></script>
+<script src="./graphics-preview-assets-5.js"></script>
+<script src="./graphics-preview-assets-6.js"></script>
+<script src="./graphics-preview-assets-7.js"></script>
+<script src="./graphics-preview-assets-8.js"></script>
+<script src="./graphics-preview-unit-manifest.js"></script>
+<script src="./graphics-preview-adapter.js?v=4"></script>
+<script src="./city-art.js?v=4"></script>
 <script src="./city-render.js"></script><script src="./march.js"></script><script src="./districts.js"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
@@ -903,9 +913,9 @@ function sprite(t,i){
     }
     if(b==='Wall'){
       const p=wallCenter(t);
-      return shape+'<rect x="'+(p.x-8)+'" y="'+(p.y-8)+'" width="16" height="16" rx="3" fill="'+wallTop+'"/>';
+      return ascensionPreviewWall(t,i,shape+'<rect x="'+(p.x-8)+'" y="'+(p.y-8)+'" width="16" height="16" rx="3" fill="'+wallTop+'"/>');
     }
-    if(b==='Gate')return shape+'<path d="M15 49V26Q32 3 49 26V49" fill="#483523" stroke="'+wallTop+'" stroke-width="8"/><path d="M22 25h20" stroke="#d2b783" stroke-width="4"/>'+(L>1?'<path d="M9 18V10h6v4h6v-4h6v8M37 18v-8h6v4h6v-4h6v8" fill="'+wallTop+'" stroke="'+wallEdge+'"/>':'');
+    if(b==='Gate')return ascensionPreviewWall(t,i,shape,false)+ascensionStagedGateBody(t,'<path d="M15 49V26Q32 3 49 26V49" fill="#483523" stroke="'+wallTop+'" stroke-width="8"/><path d="M22 25h20" stroke="#d2b783" stroke-width="4"/>'+(L>1?'<path d="M9 18V10h6v4h6v-4h6v8M37 18v-8h6v4h6v-4h6v8" fill="'+wallTop+'" stroke="'+wallEdge+'"/>':''));
   }
   if(illustratedBuildings.has(b))return shape+detailedBuilding(t);
   if(b==='Hall')return '<ellipse cx="32" cy="53" rx="31" ry="8" fill="#24372a" opacity=".6"/>'+
@@ -1459,6 +1469,7 @@ function art(t,i){
     else if(t.terrain==='water')shape=waterArt(i);
     else if(!road)return '';
   }
+  if(!district){shape=ascensionStagedBuilding(t,shape,i);shape=ascensionStagedFort(t,shape,i);shape=ascensionPreviewEnvironment(t,shape,i);}
   if(t.building&&t.placement&&validPlacement(t.placement)){const p=t.placement;shape='<g style="pointer-events:visiblePainted" transform="translate('+64*p.x+' '+64*p.y+') translate(32 32) rotate('+p.angle+') scale(.76) translate(-32 -32)">'+shape+'</g>'}
   return '<svg viewBox="0 0 64 64" aria-hidden="true">'+(district?'':road)+shape+'</svg>';
 }
@@ -1785,7 +1796,7 @@ function battleTick(){
     note('Raids','Raid '+q.raids+' · '+result+' · '+b.round+' rounds · '+Math.ceil(b.hp)+(b.statVersion===1?' enemy HP remaining · ':' enemy strength remaining · ')+(b.done==='Breach'?'No commander victory.':defenders.length+' local commanders credited.')+' Defenders lost: '+b.losses+'.');
     q.ward=0;
   }
-  if(breached){const tile=$('map')?.children[b.gateTarget];if(tile){tile.className='tile grass';tile.title='grass';tile.setAttribute('aria-label','grass');tile.querySelector(':scope > svg')?.remove();tile.insertAdjacentHTML('afterbegin',art(s.tiles[b.gateTarget],b.gateTarget));} }
+  if(breached){const tile=$('map')?.children[b.gateTarget];if(tile){tile.className='tile grass';tile.title='grass';tile.setAttribute('aria-label','grass');tile.querySelector(':scope > svg')?.remove();tile.insertAdjacentHTML('afterbegin',art(s.tiles[b.gateTarget],b.gateTarget));} } else if(ascensionStagedFortEnabled&&b.gateHit&&b.gateTarget!=null){const tile=$('map')?.children[b.gateTarget],svg=tile?.querySelector(':scope > svg');if(svg){svg.remove();tile.insertAdjacentHTML('afterbegin',art(s.tiles[b.gateTarget],b.gateTarget));}}
 }
 function setArmyOrder(order){
   if(order!=='Move')delete realm().destination;
@@ -1876,7 +1887,7 @@ function battleRender(){
     const color=role==='foe'?'#f46b58':hp<.3?'#f5a34b':'#83e472';
     return '<g transform="translate('+(x(i)+dx)+' '+(y(i)+dy)+')"><g class="'+role+'" data-unit="'+type+'">'+
     '<ellipse cy="'+size*.36+'" rx="'+size*.48+'" ry="'+size*.13+'" fill="#19222299"/>'+
-    '<use class="combat-body" href="#unit-'+type+'" x="'+(-size/2)+'" y="'+(-size/2)+'" width="'+size+'" height="'+size+'"/>'+
+    ascensionPreviewUnitBody(type,role,size,hp,b)+
     '<g class="unit-health"><rect x="-10" y="'+(-size/2-6)+'" width="20" height="4" rx="1" fill="#171b20" stroke="#eee6cf" stroke-width=".7"/>'+
     '<rect x="-9" y="'+(-size/2-5)+'" width="'+(18*hp)+'" height="2" rx=".5" fill="'+color+'"/></g></g></g>';
   };
@@ -2505,7 +2516,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 </script>
 <link rel="stylesheet" href="./interface.css?v=living8">
 <link rel="stylesheet" href="./hud.css">
-<link rel="stylesheet" href="./village.css">
+<link rel="stylesheet" href="./village.css"><link rel="stylesheet" href="./graphics-preview-terrain.css?v=3">
 <dialog id="armyMenu" aria-labelledby="armyTitle">
 <strong id="armyTitle">Army orders</strong><div id="armyHint"></div>
 <div id="armyActions"></div><button id="dismissOrders">Cancel</button>
@@ -2531,7 +2542,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script src="./conquest.js"></script><script src="./provinces.js"></script>
 <script src="./political.js"></script>
 <script src="./field-orders.js"></script>
-<script src="./world-view.js"></script>
+<script src="./world-view.js?v=4"></script>
 <script>
 tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
