@@ -534,6 +534,7 @@ function livingWildlife(tiles,k){
 function prepareLivingMap(scene){
  const c=$('livingMap');if(!c)return;const st=livingMapState;
  if(st.scene?.world!==scene.world){st.phase=0;st.lastTick=-1;st.tickTime=0}
+ trackRetreats(st,scene);
  st.scene={...scene,wildlife:livingWildlife(scene.tiles,scene.k),
  settlements:scene.tiles.filter(t=>t.settled||t.camp).slice(0,16),
  water:scene.tiles.filter(t=>['River','Bridge','Lake','Ocean'].includes(t.biome)).slice(0,24)};
@@ -634,7 +635,44 @@ function drawColumns(ctx,scene,time,fraction){
  }
  ctx.restore();
 }
-function drawRelief(ctx,scene,time,fraction){
+// Keep visual departures outside saves and never grant vision along a retreat.
+function trackRetreats(st,scene){
+ const prior=st.scene,war=s.conquest;
+ scene.retreats=[];
+ scene.fronts=(war?.marches||[]).filter(m=>m.def!==undefined&&scene.visible.has(m.id)&&scene.visible.has(m.from))
+   .map(({key,id,from})=>({key,id,from}));
+ if(!war||prior?.world!==scene.world||livingMotion.matches)return;
+ scene.retreats=(prior.retreats||[]).filter(r=>st.phase-r.start<1.6);
+ for(const {key,id,from} of prior.fronts||[]){
+   const ai=s.factions[key-1];
+   if(ai?.power>0&&ai.fieldAt===from&&war.land[from]===key&&war.land[id]!==key&&
+      !war.marches.some(m=>m.key===key&&m.id===id))
+     scene.retreats.push({key,id,to:from,start:st.phase});
+ }
+ for(const {army,at,fight} of prior.columns||[]){
+   if(!fight||at===capitalIndex()||army.armyAt!==capitalIndex()||!forceSize(army))continue;
+   const to=marchPath(capitalIndex(),{...army,armyAt:at})?.[0];
+   if(to!=null)scene.retreats.push({key:0,id:at,to,start:st.phase,unit:campaignFormation(army.units)[0]||'Guard'});
+ }
+}
+function drawRetreats(ctx,scene,time){
+ const {visible,n,k,left,top}=scene;
+ for(const {id,to,key,unit,start} of scene.retreats||[]){
+   const t=(time-start)/1.6;
+   if(t<0||t>=1||!visible.has(id)||!visible.has(to))continue;
+   const dx=to%n-id%n,dy=Math.floor(to/n)-Math.floor(id/n);
+   const x=left+(id%n+.5+dx*t)*k,y=top+(Math.floor(id/n)+.5+dy*t)*k;
+   ctx.save();ctx.translate(x,y);ctx.scale(k/54,k/54);
+   ctx.globalAlpha=Math.min(1,(1-t)*4);
+   const color=key?factionColor(key-1):'#4687bf';
+   for(const offset of [-1,1]){
+     drawCampaignSoldier(ctx,-dy*offset*6,dx*offset*6,unit||'Raider',color,offset*2*Math.sin(time*15),
+       {action:'walk',direction:dx<0?'SW':dy<0?'NE':'SE',time:time+offset*.1});
+   }
+   ctx.restore();
+ }
+}
+function drawReinforcements(ctx,scene,time,fraction){
  const {visible,k,n,left,top,w,h,columns}=scene;
  if(!s.conquest||k<28)return;
  for(const battle of activeBattles(s.conquest)){
@@ -674,7 +712,8 @@ function drawLivingMap(){
  if(speed>0)st.rate=speed===6?3:1.5/Math.ceil(3/speed);
  const fraction=livingMotion.matches?0:Math.min(1,Math.max(0,(st.phase-st.tickTime)*(st.rate||0)));
  drawRivalMarches(ctx,a.visible,id=>[left+(id%n+.5)*k,top+(Math.floor(id/n)+.5)*k],k,fraction,time);
- drawRelief(ctx,a,time,fraction);
+ drawReinforcements(ctx,a,time,fraction);
+ drawRetreats(ctx,a,time);
  drawColumns(ctx,a,time,fraction);
  for(const t of a.trade){
    const p=caravanPosition(t.path,s.tick+fraction,t.id%12);if(!p||!a.visible.has(p.from)||!a.visible.has(p.to))continue;
