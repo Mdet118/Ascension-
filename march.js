@@ -388,7 +388,7 @@ function confirmCampChange(id,kind,cost){
 }
 function placeHub(id,replaceCamp=false){
   const f=s.frontier,vein=s.generation?.deposits[id];
-  if(s.conquest?.land[id]>0||!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||
+  if((s.conquest&&s.conquest.land[id]!==0)||!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||
      (hasWarCamp(id)&&(!replaceCamp||!canReplaceCamp(id)))||
      f.towns.some(t=>t.id===id)||f.band?.id===id||s.generation.homes?.[id]!=null)return;
   if(!spend({wood:15,stone:5}))return;
@@ -459,13 +459,17 @@ function worldOrders(id){
     camp.textContent=hasWarCamp(id)?'War Camp · +10% defense':'Build War Camp';
     camp.title=block||'30 wood, 15 stone · +10% stationed army defense';
   }
-  hub.hidden=!known||!visible||!local||!vein?.remaining||(hasWarCamp(id)&&!canReplaceCamp(id))||!!territory(id)||!!marchBusy()||id===f?.band?.id;
+  hub.hidden=!!(s.conquest&&s.conquest.land[id]!==0)||!known||!visible||!local||!vein?.remaining||(hasWarCamp(id)&&!canReplaceCamp(id))||!!territory(id)||!!marchBusy()||id===f?.band?.id;
   if(!hub.hidden){
     hub.disabled=!TEST_UNLIMITED&&(s.r.wood<15||s.r.stone<5);
     hub.textContent=hasWarCamp(id)?'Camp → Hub':TEST_UNLIMITED?'Claim hub':'Hub · 15 wood + 5 stone';
   }
   if(!known)return !fogEnabled&&vein?' · '+vein.kind+' '+vein.remaining:'';
   const info=[];
+  if(visible&&s.conquest&&s.conquest.land[id]!==0){
+    if(fortifiedSite(s,id))info.push('Walled city · 12+ troops required · Bring extra forces for the garrison');
+    else if(vein?.remaining)info.push('Guarded resource · 8+ troops required');
+  }
   if(isChokepoint(id))info.push(isBlockaded(id)?'BLOCKADED · hostile passage closed':'Strategic crossing · '+(stationedForces(id).length?'Ready to blockade':'Station an army to blockade'));
   if(hasWarCamp(id))info.push(campStaffed(id)?
     'Garrisoned · +10% defense'+(s.generation?.mapId===fixedWorldId?' · Extends influence':''):
