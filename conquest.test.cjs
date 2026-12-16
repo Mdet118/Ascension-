@@ -21,7 +21,7 @@ const first=s.conquest.land.findIndex(x=>x===1);
 army={armyAt:first,units:{Guard:1},level:1,victories:0};
 s.frontier.armies=[army];conquestTick();assert.equal(s.conquest.assaults.length,1);
 s.tick+=18;conquestTick();assert.equal(army.armyAt,capitalIndex());
-army.armyAt=first;s.frontier.armies.push({...army,units:{Guard:6}});
+army.armyAt=first;s.frontier.armies.push({...army,units:{Guard:18}});
 conquestTick();s.tick+=17;conquestTick();assert.equal(s.conquest.land[first],1);
 s.tick++;conquestTick();assert.equal(s.conquest.land[first],0);
 assert.equal(army.victories,1);
@@ -77,7 +77,7 @@ validateConquest(JSON.parse(JSON.stringify(s)),check);
 s.frontier.armies=[];s.tick++;conquestTick();assert.equal(s.conquest.assaults.length,0);
 for(const relief of [false,true]){
  setup();const id=capitalIndex()+1,from=id+1;
- s.frontier.towns=[{id}];s.conquest.land[id]=0;s.conquest.land[from]=1;
+ s.factions[0].power=56;s.frontier.towns=[{id}];s.conquest.land[id]=0;s.conquest.land[from]=1;
  s.conquest.marches=[{key:1,id,from,eta:1,duration:12}];conquestTick();
  assert.equal(s.conquest.land[id],0);assert.equal(s.conquest.marches[0].eta,19);
  s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
@@ -281,4 +281,38 @@ for(const kind of ['Wall','Gate','Reinforced','Open']){
   if(kind==='Open')assert.equal(gateHP(s.tiles[66]),240);
 }
 console.log('Capital siege checks passed');
+`,env);
+
+const art=fs.readFileSync('city-art.js','utf8'),title=fs.readFileSync('title.js','utf8');
+vm.runInContext(art.slice(art.indexOf('function districtPlotCells'),art.indexOf('function releaseDistrictPlot')),env);
+vm.runInContext(title.slice(title.indexOf('function premadeTestingCity'),title.indexOf('function foundKingdom')),env);
+vm.runInContext(`
+setup();
+s.tiles=Array.from({length:288},()=>({terrain:'grass',building:null}));
+s.kingdom={difficulty:'Normal'};
+premadeTestingCity(s);
+assert.equal(s.realm.army,6);
+assert.equal(s.tiles.filter(t=>t.building==='Gate').length,2);
+assert.equal(s.tiles.filter(t=>t.districtOwner!=null).length,12);
+assert(!s.tiles.some(t=>t.districtOwner!=null&&t.building));
+for(let side=1;side<=4;side++)assert(hallApproach(side)>=0);
+for(const [n,city,win] of [[6,false,false],[8,false,true],[10,true,false],[18,true,true]]){
+  setup();
+  const target=city?first:hub;
+  s.frontier.armies=[{id:1,level:1,armyAt:target,units:{Guard:n}}];
+  s.realm={army:n,units:{Guard:n}};
+  conquestTick();
+  if(city){s.tick+=18;conquestTick()}
+  assert.equal(s.conquest.land[target]===0,win);
+  if(!city&&win)assert.equal(s.realm.army,7);
+}
+for(const power of [36,56]){
+  setup();const id=capitalIndex(),from=id+1;
+  s.conquest.land[from]=1;
+  Object.assign(s.factions[0],{fieldAt:from,power});
+  s.conquest.marches=[{key:1,from,id,eta:1,duration:12}];
+  conquestTick();
+  assert.equal(s.conquest.marches.length,power===36?0:1);
+}
+console.log('Walled town and capture thresholds passed');
 `,env);
