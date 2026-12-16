@@ -52,7 +52,32 @@ function rebornArchitecture(b,level,i){
  if(kind==='forge'){out+=path('M'+(x+w-3)+' '+(y-8)+'v-10h5v12Z','#665b50');out+='<path class="plume" d="M'+(x+w)+' '+(y-19)+'q-5-4 0-9" fill="none" stroke="#d0c6b1" stroke-width="3" stroke-linecap="round"/>';}
  if(kind==='trade'){for(let j=0;j<4;j++)out+=path('M'+(x-2+j*9)+' '+(base-4)+'h9l-2 5h-9Z',j%2?'#d1b88a':'#986a49');}
  if(kind==='clinic')out+=path('M'+(x+w/2-1)+' '+(y-5)+'h2v3h3v2h-3v3h-2v-3h-3v-2h3Z','#e6ded0','#855c4e');
- if(kind==='temple'||kind==='academy')out+=path('M'+(x+w/2)+' '+(peak-7)+'v10m-4-6h8','none','#d3bd83',1.5);
+ // Distinct silhouettes for buildings without matching raster models.
+ if(kind==='inn'){
+   out+=path('M12 29V14h5v10M46 29h10v2H46Z','#6a5446');
+   out+=path('M50 31v4m5-4v4','none','#463522',1);
+   out+=path('M47 35h11v10H47Z','#593b26','#d2b37e');
+   out+=path('M50 37h4v5h-4Zm4 1q4 1 0 3','#ecc281');
+   for(let n=0;n<3;n++)out+=path('M'+(15+n*8)+' 40h5l1 6h-7Z',n%2?'#9c4731':'#e5c595');
+ }
+ if(kind==='academy'){
+   out+=path('M10 48H51L55 54H6Z','#aea18b');
+   for(const xx of [14,20,37,43])out+=path('M'+xx+' 31h4v2h-1v13h1v2h-4v-2h1V33h-1Z','#f5deb3');
+   out+=path('M10 31L30 18L52 31Z','#4a636a','#d1b978');
+   out+=path('M24 24l6 2 6-2v5l-6 1-6-1Z','#efd197');
+ }
+ if(kind==='temple'){
+   out+=path('M21 27V13h13v14Z','#d2c5ac');
+   out+=path('M19 14L27 0L36 14Z','#48555b');
+   out+=path('M25 23v-5q2-4 5 0v5Z','#473929');
+   out+=path('M23 52V40q5-10 10 0v12Z','#674b3a');
+ }
+ if(kind==='mage'){
+   out+=path('M19 26L30 1L42 25L31 21Z','#393754','#a599bd');
+   out+=path('M19 35L39 32L44 28v4L39 36L19 39Z','#7d759a');
+   out+=path('M20 43L39 40','none','#75c8d1',1.5);
+ }
+ if(kind==='temple')out+=path('M27 -4v8m-3-5h6','none','#d3bd83',1.5);
  if(kind==='scout'||kind==='watch')out+=path('M'+(x+w+dx)+' '+(y-20)+'v19m0-18 10 3-10 4','none','#b69a5e',1.4);
  if(kind==='mage')out+='<circle cx="'+(x+w/2+dx/2)+'" cy="'+(peak-5)+'" r="3.5" fill="#aab5b7" stroke="#626b7b"/>';
  if(kind==='mine')out+=path('M'+(x+4)+' '+base+'v-9q10-12 20 0v9Z','#342e29','#80735d',1.5);
@@ -241,7 +266,7 @@ function districtArt(d,i,entrance=''){
  const path=(d,fill,stroke='none',sw=.65)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-linejoin="round"/>';
  const rect=(x,y,w,h,fill)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
  const ellipse=(x,y,rx,ry,fill)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+fill+'"/>';
- const hut=(x,y,n)=>{
+ const legacyHut=(x,y,n)=>{
   const military=type==='Barracks',variant=Math.floor(rnd(n)*3);
   const w=(military?19:15)+variant*2,h=quality===3?12:8+quality,roofH=quality===1?8:11+variant,dx=4,dy=-3;
   const roof=quality===1?['#aa925a','#99834e','#b29a65'][variant]:quality===2?['#8b6c50','#9d7954','#79684f'][variant]:['#8d5340','#786050','#625e53'][variant];
@@ -265,6 +290,7 @@ function districtArt(d,i,entrance=''){
   if(military)out+=path('M'+left+' -1v-12m0 0 8 3-8 3','#a67b52','#634835',1);
   return out+'</g>';
  };
+ const hut=(x,y,n)=>type==='House'?ascensionHouseImage(quality,i*7+n,100,x,y+8+quality,18,legacyHut(x,y,n)):ascensionStagedDistrictHut(type,x,y,legacyHut(x,y,n),quality);
  const grass=['#829160','#899665','#778958'][Math.floor(rnd(1)*3)];
  let out='<g class="reborn-model district-model" pointer-events="none">'+path('M2 9Q20 3 44 7L60 17 59 49 51 60 17 61 3 49Z',grass,'#6d7b5038');
  // Quiet surface detail, not a rectangular tile border.
