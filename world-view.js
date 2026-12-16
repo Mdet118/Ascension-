@@ -143,7 +143,7 @@ function updateWorldView(force=false){
   if(bandLabel)label=bandLabel;
   else if(!visible.has(id)&&lastSeenEnemy(f)?.id===id)label+=' · Enemy last seen · '+f.intel.band.hp+' HP at sighting · '+journeyLabel(s.tick-f.intel.band.tick)+' ago';
   const rememberedDeposit=!visible.has(id)&&f.intel?.deposits?.[id];
-  if(rememberedDeposit)label+=' · Known '+rememberedDeposit.kind+' deposit · '+(rememberedDeposit.remaining?'Last recorded '+rememberedDeposit.remaining:'Last recorded depleted');
+  if(rememberedDeposit)label+=' · Known '+rememberedDeposit.kind+' deposit · 1/hour';
   label+=' · '+livingDayLabel(s.tick)+' · '+livingWeather(s.tick);
   const summary=$('regionSummary'),action=$('regionAction');
   if(summary.textContent!==label)summary.textContent=label;
@@ -424,9 +424,9 @@ function paintWorld(){
         const vein=live?s.generation?.deposits[id]:s.frontier?.intel?.deposits?.[id];
         if(vein&&!owned){
           ctx.save();ctx.globalAlpha=live?1:.8;
-          ctx.fillStyle=vein.remaining?(vein.kind==='gold'?'#ffe073':'#eef5ff'):'#a6a9a4';
+          ctx.fillStyle=vein.kind==='gold'?'#ffe073':'#eef5ff';
           ctx.strokeStyle='#192522';ctx.lineWidth=3;
-          const symbol=s.frontier?.hubs?.includes(id)?'⚒':vein.remaining?'◆':'◇';
+          const symbol=s.frontier?.hubs?.includes(id)?'⚒':'◆';
           ctx.strokeText(symbol,cx,cy);ctx.fillText(symbol,cx,cy);ctx.restore();
         }
       }
