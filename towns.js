@@ -18,15 +18,69 @@ function validateTownPlots(t,check){
   check(Number.isSafeInteger(t.farms)&&t.farms>=layout.plots.filter(b=>b==='Farm').length);
 }
 
-function townProduction(t){
-  // The existing farms total includes placed farms and older outlying farms.
-  t.stock.food+=t.farms*townBuildings.Farm.yield;
-  if(!t.layout)return;
-  for(const b of t.layout.plots){
-    if(!b||b==='Farm')continue;
-    const def=townBuildings[b];
-    if(def.resource)t.stock[def.resource]+=def.yield;
+// One resident per workplace. Keep enough farms staffed to support
+// another household before allocating the other jobs.
+function townWork(t){
+  const plots=t.layout?.plots||[];
+  const mills=plots.filter(b=>b==='Lumbermill').length;
+  const quarries=plots.filter(b=>b==='Quarry').length;
+  const farmers=Math.min(t.farms,t.pop,Math.ceil((t.pop+1)/townBuildings.Farm.yield));
+  let free=t.pop-farmers,loggers=0,miners=0;
+  // Prioritize the scarcer building supply, alternating when possible.
+  const timberFirst=t.stock.wood<12||t.stock.wood<2*t.stock.stone;
+  while(free>0&&(loggers<mills||miners<quarries)){
+    if(loggers<mills&&(miners===quarries||loggers<miners||loggers===miners&&timberFirst))loggers++;
+    else miners++;
+    free--;
   }
+  const food=farmers*townBuildings.Farm.yield;
+  return {farmers,loggers,miners,gatherers:free,food,
+    wood:loggers*townBuildings.Lumbermill.yield+free,
+    stone:miners*townBuildings.Quarry.yield+Math.ceil(free/2)};
+}
+function townProduction(t){
+  const work=townWork(t);
+  for(const k of ['food','wood','stone'])t.stock[k]+=work[k];
+}
+function townGrowth(t){
+  const bonus=landscapes[s.generation?.cells[t.id]]?.[1];
+  const daily=townWork(t).food+Number(bonus==='food')-t.pop;
+  return {bonus,daily,canGrow:t.pop<12&&daily>=1&&t.stock.food>=10};
+}
+function townShipment(t){
+  if(!t.road||s.conquest?.land[t.id]>0)return {};
+  const cargo={};
+  for(const [k,reserve] of Object.entries({wood:12,stone:8,food:Math.max(15,t.pop*2),gold:5})){
+    const n=Math.floor(Math.min(3,t.stock[k]-reserve,capacity(k)-s.r[k]));
+    if(n>0)cargo[k]=n;
+  }
+  return cargo;
+}
+const lastShipments=new WeakMap();
+function townTrade(t){
+  if(!t.road||s.conquest?.land[t.id]>0)return;
+  const sent={};
+  if(t.stock.wood>=16&&s.r.gold+1<=capacity('gold')){
+    t.stock.wood-=4;t.stock.gold+=3;s.r.gold++;sent.gold=1;
+  }
+  for(const [k,n] of Object.entries(townShipment(t))){
+    t.stock[k]-=n;s.r[k]+=n;sent[k]=(sent[k]||0)+n;
+  }
+  lastShipments.set(t,{tick:s.tick,sent});
+}
+function townReport(t){
+  const w=townWork(t),{daily}=townGrowth(t);
+  const stage=t.pop>=8?'Town':t.pop>=4?'Village':'Hamlet';
+  const days=daily>0?Math.max(1,Math.ceil((10-t.stock.food)/daily)):0;
+  const outlook=daily<0?'Food shortage · Add a farm':t.pop>=12?'Population limit':!days?'Add a farm to grow':
+    'Growth in '+days+(days===1?' day':' days');
+  const last=lastShipments.get(t);
+  const delivery=last&&s.tick-last.tick<24?(price(last.sent)?'Delivered '+price(last.sent):'No surplus or storage space'):'Up to 3 surplus per resource daily';
+  return stage+' · '+t.pop+'/12 residents · '+t.farms+' farms · Day '+(1+Math.floor(s.tick/24))+
+    '\\nFarmers '+w.farmers+' · Loggers '+w.loggers+' · Miners '+w.miners+' · Gatherers '+w.gatherers+
+    '\\nFood '+(daily>=0?'+':'')+daily+'/day · '+outlook+
+    '\\n'+['wood','stone','food','gold'].map(k=>k+' '+Math.floor(t.stock[k])).join(' · ')+
+    '\\n'+(t.road?'Trade road · '+delivery:'Build a trade road in Manage to send surplus');
 }
 
 const townView={id:null,tool:'Farm',site:null};
@@ -55,7 +109,7 @@ function townPlan(t){
     .map(([k,n])=>Math.ceil(n-t.stock[k])+' '+k);
   if(site!==null&&need.length)return {error:'Town needs '+need.join(' and ')+'. Send supplies in Manage.'};
   if(def.defense)return {label:tool+' · '+price(def.cost)+' · +5 defense'};
-  return {label:tool+' · '+price(def.cost)+' · +'+def.yield+' '+def.resource+' daily'};
+  return {label:tool+' · '+price(def.cost)+' · +'+def.yield+' '+def.resource+' daily when staffed'};
 }
 function confirmTownPlan(){
   const t=currentTown(),{tool,site}=townView;
@@ -98,8 +152,7 @@ function updateTown(){
   if(!$('townBoard').open)return;
   const t=currentTown();
   if(!t){$('townBoard').close();return}
-  const stock=t.pop+' residents · '+t.farms+' farms · Day '+(1+Math.floor(s.tick/24))+
-    '\n'+['wood','stone','food','gold'].map(k=>k+' '+Math.floor(t.stock[k])).join(' · ');
+  const stock=townReport(t);
   if($('townStock').textContent!==stock)$('townStock').textContent=stock;
   const {tool,site}=townView;
   const plan=townPlan(t);
