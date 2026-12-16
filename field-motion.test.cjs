@@ -34,3 +34,26 @@ assert(!livingAnimationAllowed(true,false,false,0));
 assert(!livingAnimationAllowed(true,true,false,1));
 `,env);
 console.log('Field motion checks passed');
+
+const conquest=read('conquest.js');
+vm.runInContext(conquest.slice(conquest.indexOf('function drawRivalMarches(')),env);
+vm.runInContext(`
+const realmFlag=()=>null,factionColor=()=>'red';
+s.factions=[{power:20,fieldAt:1}];
+s.conquest={marches:[{key:1,from:1,id:2,eta:15,duration:12}]};
+const translations=[];
+ctx.translate=(x,y)=>translations.push(x);
+function position(f,visible=new Set([1,2])){
+  translations.length=0;
+  drawRivalMarches(ctx,visible,id=>[id*54,20],54,f,.2);
+  return translations[0];
+}
+const state=JSON.stringify(s);
+assert(position(0)<position(.5));
+assert.equal(position(.5,new Set([1])),undefined);
+assert.equal(JSON.stringify(s),state);
+const end=position(1);
+s.tick++;
+assert.equal(position(0),end);
+`,env);
+console.log('Rival interpolation checks passed');
