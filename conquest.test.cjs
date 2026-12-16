@@ -316,3 +316,40 @@ for(const power of [36,56]){
 }
 console.log('Walled town and capture thresholds passed');
 `,env);
+
+vm.runInContext(`
+setup();
+const builder=s.factions[3],warden=s.factions[1];
+delete builder.city;
+fundRivalArmy(builder);fundRivalArmy(warden);
+assert.equal(builder.city.farms,2);
+assert.equal(warden.city.guards,3);
+const seatId=s.conquest.land.indexOf(2);
+warden.fieldAt=seatId+1;
+assert.equal(homeGuard(warden,seatId),3);
+assert.equal(homeGuard(warden,seatId+1),0);
+for(let day=1;day<=12;day++)fundRivalArmy(builder);
+assert(builder.city.pop>12&&builder.power>23);
+setup();
+s.factions[0].city.guards=999;
+assert.throws(()=>validateConquest(s,check));
+setup();
+s.conquest.marches=[];
+s.factions[0].lostHub=quarry;
+s.generation.deposits[quarry].remaining=1;
+assert.equal(resourceStep(s.conquest,1,first),quarry);
+// A friendly column two tiles away can stage, then support before resolution.
+setup();
+const support=s.factions[0],fightAt=capitalIndex();
+support.relation=80;support.fieldAt=fightAt+2;
+s.conquest.land[fightAt+1]=s.conquest.land[fightAt+2]=1;
+s.conquest.land[fightAt-1]=2;s.factions[1].fieldAt=fightAt-1;
+s.factions[1].power=48;
+s.conquest.marches=[{key:2,from:fightAt-1,id:fightAt,def:0,eta:22,duration:18}];
+s.tick=6;conquestTick();
+assert.equal(s.conquest.marches.find(m=>m.key===1)?.id,fightAt+1);
+s.tick=12;conquestTick();
+assert(s.conquest.marches.find(m=>m.key===2).aid.some(a=>a.key===1&&a.side===0&&a.eta===18));
+validateConquest(JSON.parse(JSON.stringify(s)),check);
+console.log('Kingdom growth, garrison, reclamation and staging passed');
+`,env);
