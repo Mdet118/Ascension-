@@ -157,7 +157,7 @@
 <script src="./graphics-preview-unit-manifest.js"></script>
 <script src="./graphics-preview-adapter.js?v=4"></script>
 <script src="./city-art.js?v=4"></script>
-<script src="./city-render.js"></script><script src="./march.js"></script><script src="./districts.js"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
+<script src="./city-render.js"></script><script src="./march.js?v=resource1"></script><script src="./districts.js"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -958,14 +958,12 @@ function frontier(){
   return s.frontier??={known:[capitalIndex()],position:capitalIndex(),towns:[],...(s.realm?.army?{}:{armies:[]})};
 }
 function townDay(){
-  hubDay();
+
   for(const t of frontier().towns){
     if(s.conquest?.land[t.id]>0)continue;
     const previousPop=t.pop;
     const biome=s.generation?.cells[t.id];
     if(biome)t.stock[landscapes[biome][1]]++;
-    const vein=s.generation?.deposits[t.id];
-    if(vein?.remaining>0){t.stock[vein.kind]++;if(--vein.remaining===0)note('Towns','Region '+t.id+' exhausted its '+vein.kind+' deposit.')}
     townProduction(t);
     t.stock.food-=t.pop;
     if(t.stock.food<0){t.pop=Math.max(1,t.pop-1);t.stock.food=0}
@@ -1051,7 +1049,7 @@ function atlas(){
     const biome=cells[i],bonus=landscapes[biome][1];
     info.append((worldLandmark(i)?worldLandmark(i)+' · ':'')+biome+(bonus&&worldPassable(i)?' · Town gains +1 '+bonus+' daily. ':' · Cannot settle this terrain. '));
     const vein=s.generation.deposits[i];
-    if(vein&&visible.has(i))info.append(' Deposit · '+vein.remaining+' '+vein.kind+' left. Towns mine one daily. ');
+    if(vein&&visible.has(i))info.append(' Deposit · '+vein.kind+' · +1 per game hour with a town or hub. ');
     if(!bonus||!worldPassable(i))return;
   }
   if(!visible.has(i))return;
@@ -1574,7 +1572,7 @@ if(s.tick%12===0&&civilizationCanMigrate(s,civilizationNeeds(s,TEST_UNLIMITED),T
 function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:s.kingdom?.difficulty==='Hard',last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
 function defense(){const u=localRaidTroops();return Math.round(classes.reduce((n,k)=>n+u[k]*unitStats[k].hp*raidArmor(k)/100,0)/10)+levels('Wall')+levels('Gate')+levels('Watchtower')*4+realm().ward}
-function realmStats(){let q=realm();$('realm').textContent=(s.conquest?conquestStatus()+' | ':'')+'Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+(q.battle.statVersion===1?' HP':' strength')+', round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
+function realmStats(){if(typeof updateStandings==='function')updateStandings();let q=realm();$('realm').textContent=(s.conquest?conquestStatus()+' | ':'')+'Army '+q.army+' | Defense '+defense()+' | '+q.style+' grade '+grade()+' ('+q.xp+' XP) | Regions '+q.explored+' | Outposts '+q.outposts+' | Silver League relations '+q.relations+' | '+(raidDifficulty(q))+' | Mana '+resourceLabel(q.mana)+' | Raids won '+q.wins+(q.battle?' | Incoming raid: '+Math.ceil(q.battle.hp)+(q.battle.statVersion===1?' HP':' strength')+', round '+q.battle.round+'/24':'')+' · '+q.last;worldRender();battleRender()}
 function spend(cost,report=say){
   if(TEST_UNLIMITED)return true;
   const missing=shortage(cost);
@@ -1591,7 +1589,7 @@ function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){f
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
 function manaRate(){return levels('Temple')*.25}
-function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();conquestTick();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();refreshWorldSight();}
+function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();conquestTick();resourceHour();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();refreshWorldSight();}
 
 </script>
 <script id="battle">
@@ -2535,14 +2533,14 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 </dialog>
 <script src="./towns.js"></script>
 <dialog id="cityResearch" aria-labelledby="researchTitle" style="max-width:min(94vw,500px);max-height:85vh;overflow:auto;background:#26382d;color:#f0ead7;border:1px solid #788b6d;border-radius:12px"><strong id="researchTitle">Academy research</strong><button id="researchClose">Close</button><p id="researchStatus" role="status"></p><div id="researchChoices"></div></dialog>
-<script src="./hud.js"></script>
+<script src="./hud.js?v=resource1"></script>
 <script src="./interface.js"></script>
 <script src="./title.js"></script>
 <script src="./atlas-art.js"></script>
-<script src="./conquest.js"></script><script src="./provinces.js"></script>
+<script src="./conquest.js?v=resource1"></script><script src="./provinces.js"></script>
 <script src="./political.js"></script>
 <script src="./field-orders.js"></script>
-<script src="./world-view.js?v=4"></script>
+<script src="./world-view.js?v=5"></script>
 <script>
 tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
