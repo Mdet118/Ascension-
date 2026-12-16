@@ -1,6 +1,8 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const env=vm.createContext({assert,console});
 for(const file of ['world-data','factions','march','conquest'])vm.runInContext(fs.readFileSync(file+'.js','utf8'),env);
+const view=fs.readFileSync('world-view.js','utf8');
+vm.runInContext(view.slice(view.indexOf('const armySightRadius'),view.indexOf('function visibleRegions')),env);
 vm.runInContext(`
 let s,speed=1,army;
 const worldWidth=()=>s.generation.size,capitalIndex=()=>24*48+24,note=()=>{},say=()=>{};
@@ -32,6 +34,7 @@ for(const count of [10,25,50,100]){
 setup(count);speed=1;
 for(let i=6;i<=120000&&s.conquest.winner<0;i+=6){
  s.tick=i;conquestTick();
+ if(i%24===0)hubDay();
  if(i%24===0)for(const a of s.factions){
  fundRivalArmy(a)}
 }
@@ -211,6 +214,30 @@ threatened[0].end+=6;
 assert.equal(reliefStep(s.conquest,1,post,threatened),post+1);
 s.conquest.land[post+1]=2;
 assert.equal(reliefStep(s.conquest,1,post,threatened),null);
+setup();
+s.r={gold:0,stone:0};
+const hub=first+1,quarry=first+48;
+s.frontier.hubs=[hub];s.conquest.land[hub]=0;
+s.tick=6;conquestTick();
+const raid=s.conquest.marches.find(m=>m.key===1);
+assert.equal(raid.id,hub);assert.equal(s.conquest.land[hub],0);
+s.tick=raid.eta;conquestTick();
+assert.equal(s.conquest.land[hub],0);
+s.tick+=12;conquestTick();
+assert.equal(s.conquest.land[hub],1);
+assert(!sightSources().some(x=>x.id===hub));
+const before=s.factions[0].wealth;
+hubDay();assert.equal(s.r.gold,0);assert.equal(s.factions[0].wealth,before+1);
+assert.equal(s.generation.deposits[hub].remaining,15);
+s.frontier.armies=[{id:1,armyAt:hub,level:1,units:{Guard:20}}];
+s.tick++;conquestTick();s.tick+=12;conquestTick();
+assert.equal(s.conquest.land[hub],0);
+assert(sightSources().some(x=>x.id===hub));
+hubDay();assert.equal(s.r.gold,1);
+assert.equal(s.generation.deposits[hub].remaining,14);
+setup();s.conquest.marches=[];
+s.generation.deposits[hub].remaining=0;
+assert.equal(resourceStep(s.conquest,1,first),quarry);
 console.log('passed');
 `,env);
 const html=fs.readFileSync('index.html','utf8');

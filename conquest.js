@@ -39,6 +39,26 @@ function seatDistances(g,goal){
   return distance;
 }
 
+// Make short detours through friendly land, never teleport to a deposit.
+function resourceStep(war,key,start){
+  const queue=[[start,0,null]],seen=new Set([start]);
+  let best=null,score=-Infinity;
+  for(const [at,depth,first] of queue)for(const id of adjacentRegions(at)){
+    if(seen.has(id))continue;
+    seen.add(id);
+    if(war.land[id]===key){
+      if(depth+1<2)queue.push([id,depth+1,first??id]);
+      continue;
+    }
+    const vein=s.generation.deposits?.[id];
+    if(!vein?.remaining||war.land[id]===-2||fortifiedSite(s,id)||
+       war.marches.some(m=>m.id===id)||s.frontier.band?.id===id)continue;
+    const priority=vein.remaining+(s.frontier.hubs?.includes(id)?12:0)-depth*4;
+    if(priority>score){score=priority;best=first??id}
+  }
+  return best;
+}
+
 function rivalStep(war,key,start,totals){
   const g=s.generation,ai=s.factions[key-1];
   // In the final three, consolidate nearby land instead of trading distant seats.
@@ -351,6 +371,8 @@ function conquestTick(){
   if(score.winner>=0){war.winner=score.winner;speed=0;return}
   function capture(id,key){
     const prior=land[id];
+    if(s.frontier.hubs?.includes(id)&&(prior===0||key===0))
+      note('Raids',(key===0?'Recovered ':'Lost ')+s.generation.deposits[id].kind+' hub at '+id);
     if(prior>=0&&(key===0||prior===0)&&fortifiedSite(s,id))note('Raids',conquestName(key)+' captured the Town Hall at '+id);
     if(prior>=0)score.totals[prior]--;
     land[id]=key;
@@ -361,10 +383,12 @@ function conquestTick(){
     score.totals[key]++;
     // A broken line yields adjacent undefended ground, never a city or active front.
     if(prior>=0){
-      const radius=fortifiedSite(s,id)?4:1;
+      // Halfway to victory, a breakthrough extends one extra step into
+      // undefended land. Working deposits still require direct occupation.
+      const radius=(fortifiedSite(s,id)?4:1)+Number(score.totals[key]*5>=score.total*2);
       const wave=[[id,0]];
       for(const [at,depth] of wave)if(depth<radius)for(const next of adjacentRegions(at)){
-        if(land[next]!==prior||fortifiedSite(s,next)||groups.has(next)||
+        if(land[next]!==prior||s.generation.deposits?.[next]?.remaining||fortifiedSite(s,next)||groups.has(next)||
           s.factions[prior-1]?.fieldAt===next||war.marches?.some(m=>m.id===next||m.from===next))continue;
         wave.push([next,depth+1]);
         land[next]=key;score.totals[prior]--;score.totals[key]++;
@@ -498,7 +522,7 @@ function conquestTick(){
       const key=(j+s.tick/6)%fronts.length,ai=s.factions[key-1];
       if(!score.totals[key]||ai&&(ai.power<16||ai.wealth<1))continue;
       {
-        const free=[...fronts[key]].filter(id=>land[id]===-1&&!war.marches.some(m=>m.id===id));
+        const free=[...fronts[key]].filter(id=>land[id]===-1&&!s.generation.deposits?.[id]?.remaining&&!war.marches.some(m=>m.id===id));
         if(free.length)capture(free[(s.tick/6+key*13)%free.length],key);
         if(!ai||war.winner>=0)continue;
       }
@@ -529,9 +553,10 @@ function conquestTick(){
       // Stay committed to the first front unless the homeland or a
       // player-led assault needs relief. Chasing every raid can loop forever.
       const threats=relief?battles.filter(b=>b.def===key&&
-        (b===relief||s.generation.homes[b.id]===key-1||b.key==null)):[];
+        (b===relief||s.generation.homes[b.id]===key-1||s.generation.deposits?.[b.id]?.remaining||b.key==null)):[];
       let id=reliefStep(war,key,from,threats);
       if(id===from)continue;
+      id??=resourceStep(war,key,from);
       id??=rivalStep(war,key,from,score.totals);
       if(id==null)continue;
       const duration=land[id]<0||land[id]===key?6:12,eta=s.tick+duration;
