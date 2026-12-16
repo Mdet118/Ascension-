@@ -620,6 +620,8 @@ function drawColumns(ctx,scene,time,fraction){
    const label=(siege?siegeLabel(fight):'Round '+((fight.round||0)+1))+' · '+remaining+'h';
    ctx.save();ctx.translate(left+pos.x*k,top+pos.y*k);
    ctx.save();ctx.scale(k/54,k/54);
+   if(k>=44)for(const y of [-10,22])
+     drawCampaignSoldier(ctx,25,y,'Raider','#a43328',0,{action:'attack',direction:'NW',time:time+y*.013+.2});
    drawCampaignSoldier(ctx,19,6,'Raider','#a43328',0,{action:'attack',direction:'NW',time:time+.3});
    ctx.restore();
    ctx.font='bold 12px system-ui';
@@ -631,6 +633,31 @@ function drawColumns(ctx,scene,time,fraction){
    ctx.restore();
  }
  ctx.restore();
+}
+function drawRelief(ctx,scene,time,fraction){
+ const {visible,k,n,left,top,w,h,columns}=scene;
+ if(!s.conquest||k<28)return;
+ for(const battle of activeBattles(s.conquest)){
+   if(!visible.has(battle.id))continue;
+   for(const aid of battle.aid||[]){
+     if(!visible.has(aid.from))continue;
+     const army=aid.key?null:columns.find(c=>c.army.id===aid.army)?.army;
+     if(!aid.key&&!army)continue;
+     const hours=army?marchHours(army):6;
+     const progress=Math.max(0,Math.min(1,1-(aid.eta-s.tick-fraction)/hours));
+     const dx=battle.id%n-aid.from%n,dy=Math.floor(battle.id/n)-Math.floor(aid.from/n);
+     const t=.15+.6*progress;
+     const x=left+(aid.from%n+.5+dx*t-dy*.19)*k;
+     const y=top+(Math.floor(aid.from/n)+.5+dy*t+dx*.19)*k;
+     if(x<-k||x>w+k||y<-k||y>h+k)continue;
+     const color=army?'#4687bf':factionColor(aid.key-1);
+     ctx.save();ctx.translate(x,y);ctx.scale(k/62,k/62);
+     ctx.fillStyle=color;ctx.fillRect(-8,6,16,4);
+     drawCampaignSoldier(ctx,0,0,army?campaignFormation(army.units)[0]||'Guard':'Raider',color,
+       progress<1?2*Math.sin(time*12):0,{action:progress<1?'walk':'attack',direction:dx<0?'SW':dy<0?'NE':'SE',time});
+     ctx.restore();
+   }
+ }
 }
 function drawLivingMap(){
  const st=livingMapState,a=st.scene,c=$('livingMap');
@@ -647,6 +674,7 @@ function drawLivingMap(){
  if(speed>0)st.rate=speed===6?3:1.5/Math.ceil(3/speed);
  const fraction=livingMotion.matches?0:Math.min(1,Math.max(0,(st.phase-st.tickTime)*(st.rate||0)));
  drawRivalMarches(ctx,a.visible,id=>[left+(id%n+.5)*k,top+(Math.floor(id/n)+.5)*k],k,fraction,time);
+ drawRelief(ctx,a,time,fraction);
  drawColumns(ctx,a,time,fraction);
  for(const t of a.trade){
    const p=caravanPosition(t.path,s.tick+fraction,t.id%12);if(!p||!a.visible.has(p.from)||!a.visible.has(p.to))continue;
