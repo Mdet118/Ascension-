@@ -194,6 +194,9 @@ function validateConquest(v,check){
   }
   const pledged=new Set();
   for(const b of activeBattles(war)){
+    if(b.volley!==undefined)check([1,2].includes(b.volley));
+    if(b.gate!==undefined)check(Number.isSafeInteger(b.gate)&&b.gate>=0);
+    if(b.blocked!==undefined)check(typeof b.blocked==='boolean');
     if(b.round!==undefined)check([1,2].includes(b.round));
     if(b.lost!==undefined)check(Number.isSafeInteger(b.lost)&&b.lost>=0&&b.lost<=600);
     if(b.aid===undefined)continue;
@@ -233,12 +236,43 @@ function conquestStatus(){
   const {total,totals}=conquestScore(war.land,s.factions.length);
   const leader=totals.indexOf(Math.max(...totals));
   const threats=(war.marches||[]).filter(m=>m.def===0);
-  const timers=[...threats.map(m=>'Defend '+m.id+' · '+(m.eta-s.tick)+'h'),
-    ...(war.assaults||[]).map(a=>(fortifiedSite(s,a.id)?'Besieging ':'Battle at ')+a.id+' · '+(a.end-s.tick)+'h')];
+  const timers=[...threats.map(m=>'Defend '+m.id+(fortifiedSite(s,m.id)?' · '+siegeLabel(m):'')+' · '+(m.eta-s.tick)+'h'),
+    ...(war.assaults||[]).map(a=>(fortifiedSite(s,a.id)?siegeLabel(a)+' at ':'Battle at ')+a.id+' · '+(a.end-s.tick)+'h')];
   return (timers.length?timers.join(' | ')+' | ':'')+'You '+totals[0]+' / '+Math.ceil(total*.8)+' to win (80%) · '+conquestName(leader)+' leads with '+totals[leader];
 }
 
 // Contested regions resolve after a reinforcement window. Defeated forces fall back and lose their orders.
+// Capital sieges use the city grid. Other seats have one abstract gate.
+function hallApproach(key){
+  const start=battlefieldEntry(s.tiles,cityWidth,key);
+  if(start<0)return -2;
+  const open=route(start,cityHall,false);
+  if(open.at(-1)===cityHall)return -1;
+  const path=route(start,cityHall,false,true);
+  if(path.at(-1)!==cityHall)return -2;
+  return path.find(i=>s.tiles[i].building==='Gate')??-2;
+}
+function siegeLabel(b){
+  return b.blocked?'Walls hold':b.gate===0?'Town Hall':'Gate '+(b.gate??240);
+}
+function siegeProgress(b,power){
+  if(!fortifiedSite(s,b.id))return true;
+  const city=b.id===capitalIndex()&&b.def===0&&s.tiles?.length;
+  const due=Math.min(2,Math.floor((s.tick+siegeHours-(b.end??b.eta))/6));
+  while((b.volley||0)<due){
+    b.volley=(b.volley||0)+1;
+    if(city){
+      const gate=hallApproach(b.key);
+      if(gate>=0)strikeGate(gate,Math.min(240,power*10));
+      const next=hallApproach(b.key);
+      b.blocked=next===-2;
+      b.gate=next>=0?Math.ceil(gateHP(s.tiles[next])):0;
+    }else b.gate=Math.max(0,(b.gate??240)-power*24);
+    note('Raids','Siege at '+b.id+' · '+siegeLabel(b));
+  }
+  // Recheck construction and damage from concurrent raids at resolution.
+  return city?hallApproach(b.key)===-1:b.gate===0;
+}
 function fieldRound(b,party){
   if(!party?.length||fortifiedSite(s,b.id))return;
   const round=Math.min(2,Math.floor((s.tick+fieldHours-(b.end??b.eta))/4));
@@ -288,6 +322,7 @@ function conquestTick(){
   if(score.winner>=0){war.winner=score.winner;speed=0;return}
   function capture(id,key){
     const prior=land[id];
+    if(prior>=0&&(key===0||prior===0)&&fortifiedSite(s,id))note('Raids',conquestName(key)+' captured the Town Hall at '+id);
     if(prior>=0)score.totals[prior]--;
     land[id]=key;
     if(key===0&&s.generation.homes[id]!=null){
@@ -338,6 +373,14 @@ function conquestTick(){
           note('Raids',(fortifiedSite(s,id)?'Siege at ':'Battle at ')+id+' · Hold position for '+hours+' hours');
           continue;
         }
+        const breached=siegeProgress(active,strength(id));
+        if(active.end<=s.tick&&!breached){
+          const defender=s.factions[active.def-1];
+          defender.power=Math.max(0,defender.power-Math.min(2,strength(id)));
+          fieldLosses(party,Math.floor(strength(id)/2));
+          note('Raids','Siege repelled at '+id+' · Gate held');
+          retreat(id);continue;
+        }
         if(active.end>s.tick)fieldRound(active,party);
         if(active.end>s.tick){assaults.push(active);continue}
       }
@@ -365,6 +408,12 @@ function conquestTick(){
     if(land[from]!==key||ai.power<2)continue;
     if(assaults.some(a=>a.id===from&&a.def===key)&&move.def===undefined)continue;
     if(move.def!==undefined&&move.def!==land[id])continue;
+    if(move.def===0&&fortifiedSite(s,id)&&!siegeProgress(move,ai.power)&&eta<=s.tick){
+      ai.regroup=true;delete ai.objective;
+      ai.power=Math.max(0,ai.power-5);
+      note('Raids','Siege repelled at '+id+' · Town Hall protected');
+      continue;
+    }
     if(eta>s.tick){
       if(move.def===0)fieldRound(move,groups.get(id));
       pending.push(move);continue;

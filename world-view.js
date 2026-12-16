@@ -719,7 +719,7 @@ function syncForceDock(){
     const at=forcePosition(a);
     const battle=s.conquest?.assaults?.find(b=>b.id===at)||
       s.conquest?.marches?.find(m=>m.def===0&&m.id===at);
-    const timer=battle&&hp&&a.goal==null?(fortifiedSite(s,at)?'Siege ':'R'+((battle.round||0)+1)+' ')+journeyLabel((battle.end??battle.eta)-s.tick):status;
+    const timer=battle&&hp&&a.goal==null?(fortifiedSite(s,at)?siegeLabel(battle)+' ':'R'+((battle.round||0)+1)+' ')+journeyLabel((battle.end??battle.eta)-s.tick):status;
     row.lastChild.textContent=timer+' · '+hp+' HP';
     const bar=row.children[1];bar.max=max||1;bar.value=hp;
     bar.setAttribute('aria-label',hp+' of '+max+' HP');
