@@ -32,9 +32,9 @@ validateConquest(JSON.parse(JSON.stringify(s)),check);
 s.conquest.winner=2;assert.throws(()=>validateConquest(s,check));
 for(const count of [10,25,50,100]){
 setup(count);speed=1;
-for(let i=6;i<=120000&&s.conquest.winner<0;i+=6){
+for(let i=1;i<=120000&&s.conquest.winner<0;i++){
  s.tick=i;conquestTick();
- if(i%24===0)hubDay();
+ resourceHour();
  if(i%24===0)for(const a of s.factions){
  fundRivalArmy(a)}
 }
@@ -227,17 +227,24 @@ s.tick+=12;conquestTick();
 assert.equal(s.conquest.land[hub],1);
 assert(!sightSources().some(x=>x.id===hub));
 const before=s.factions[0].wealth;
-hubDay();assert.equal(s.r.gold,0);assert.equal(s.factions[0].wealth,before+1);
-assert.equal(s.generation.deposits[hub].remaining,15);
+resourceHour();assert.equal(s.r.gold,0);assert.equal(s.factions[0].wealth,before+1);
+assert.equal(s.generation.deposits[hub].remaining,16);
 s.frontier.armies=[{id:1,armyAt:hub,level:1,units:{Guard:20}}];
 s.tick++;conquestTick();s.tick+=12;conquestTick();
 assert.equal(s.conquest.land[hub],0);
 assert(sightSources().some(x=>x.id===hub));
-hubDay();assert.equal(s.r.gold,1);
-assert.equal(s.generation.deposits[hub].remaining,14);
+resourceHour();assert.equal(s.r.gold,1);
+assert.equal(s.generation.deposits[hub].remaining,16);
 setup();s.conquest.marches=[];
 s.generation.deposits[hub].remaining=0;
-assert.equal(resourceStep(s.conquest,1,first),quarry);
+s.conquest.land[quarry]=1;
+assert.equal(resourceStep(s.conquest,1,first),hub);
+s.conquest.land[hub]=0;s.frontier.hubs=[hub];s.r={gold:0};
+for(let i=0;i<48;i++)resourceHour();
+assert.equal(s.r.gold,48);
+const ranks=campaignStandings({land:[0,1,1,1,1,-2]},1);
+assert.equal(ranks[0].key,1);assert.equal(ranks[0].percent,80);
+assert.equal(ranks[1].needed,3);
 console.log('passed');
 `,env);
 const html=fs.readFileSync('index.html','utf8');

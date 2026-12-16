@@ -51,9 +51,9 @@ function resourceStep(war,key,start){
       continue;
     }
     const vein=s.generation.deposits?.[id];
-    if(!vein?.remaining||war.land[id]===-2||fortifiedSite(s,id)||
+    if(!vein||war.land[id]===-2||fortifiedSite(s,id)||
        war.marches.some(m=>m.id===id)||s.frontier.band?.id===id)continue;
-    const priority=vein.remaining+(s.frontier.hubs?.includes(id)?12:0)-depth*4;
+    const priority=(s.frontier.hubs?.includes(id)?12:0)-depth*4;
     if(priority>score){score=priority;best=first??id}
   }
   return best;
@@ -278,6 +278,13 @@ function startConquest(){
 function conquestName(key){
   return key===0?s.kingdom?.name||'Your kingdom':s.factions[key-1].name;
 }
+function campaignStandings(war,count){
+  const {total,totals}=conquestScore(war.land,count);
+  const goal=Math.ceil(total*4/5);
+  return totals.map((land,key)=>({key,land,needed:Math.max(0,goal-land),
+    percent:total?Math.floor(land*1000/total)/10:0}))
+    .sort((a,b)=>b.land-a.land||a.key-b.key);
+}
 function conquestStatus(){
   const war=s.conquest;
   if(!war)return '';
@@ -388,7 +395,7 @@ function conquestTick(){
       const radius=(fortifiedSite(s,id)?4:1)+Number(score.totals[key]*5>=score.total*2);
       const wave=[[id,0]];
       for(const [at,depth] of wave)if(depth<radius)for(const next of adjacentRegions(at)){
-        if(land[next]!==prior||s.generation.deposits?.[next]?.remaining||fortifiedSite(s,next)||groups.has(next)||
+        if(land[next]!==prior||s.generation.deposits?.[next]||fortifiedSite(s,next)||groups.has(next)||
           s.factions[prior-1]?.fieldAt===next||war.marches?.some(m=>m.id===next||m.from===next))continue;
         wave.push([next,depth+1]);
         land[next]=key;score.totals[prior]--;score.totals[key]++;
@@ -522,7 +529,7 @@ function conquestTick(){
       const key=(j+s.tick/6)%fronts.length,ai=s.factions[key-1];
       if(!score.totals[key]||ai&&(ai.power<16||ai.wealth<1))continue;
       {
-        const free=[...fronts[key]].filter(id=>land[id]===-1&&!s.generation.deposits?.[id]?.remaining&&!war.marches.some(m=>m.id===id));
+        const free=[...fronts[key]].filter(id=>land[id]===-1&&!s.generation.deposits?.[id]&&!war.marches.some(m=>m.id===id));
         if(free.length)capture(free[(s.tick/6+key*13)%free.length],key);
         if(!ai||war.winner>=0)continue;
       }
@@ -553,10 +560,11 @@ function conquestTick(){
       // Stay committed to the first front unless the homeland or a
       // player-led assault needs relief. Chasing every raid can loop forever.
       const threats=relief?battles.filter(b=>b.def===key&&
-        (b===relief||s.generation.homes[b.id]===key-1||s.generation.deposits?.[b.id]?.remaining||b.key==null)):[];
+        (b===relief||s.generation.homes[b.id]===key-1||s.generation.deposits?.[b.id]||b.key==null)):[];
       let id=reliefStep(war,key,from,threats);
       if(id===from)continue;
-      id??=resourceStep(war,key,from);
+      // Stagger daily resource raids so renewable seams don't monopolize every order.
+      if((s.tick/6+key)%4===2)id??=resourceStep(war,key,from);
       id??=rivalStep(war,key,from,score.totals);
       if(id==null)continue;
       const duration=land[id]<0||land[id]===key?6:12,eta=s.tick+duration;
