@@ -372,6 +372,16 @@ function advanceArmy(){
     if(interceptMarch(army,path[0]))continue;
     if(army.travel<marchHours(army))continue;
     delete army.travel;army.armyAt=path[0];
+    if(army.withdrawing!=null)army.withdrawing=army.armyAt;
+    // A column cannot march through a friendly region under active attack.
+    const contact=s.conquest?.land[army.armyAt]===0&&s.conquest.marches?.find(m=>
+      m.id===army.armyAt&&(m.def===0||m.eta<=s.tick)&&
+      s.conquest.land[m.from]===m.key&&s.factions[m.key-1].power>=2);
+    if(contact){
+      clearMarch(army);
+      say(armyNames[army.id-1]+' intercepted '+conquestName(contact.key)+' at '+army.armyAt);
+      continue;
+    }
     if(path.length===1){
       if(army.patrolFrom==null)clearMarch(army);
       else [army.goal,army.patrolFrom]=[army.patrolFrom,army.goal];
