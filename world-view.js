@@ -251,7 +251,8 @@ function drawRelief(ctx,biome,cx,cy,k,id){
  ctx.beginPath();ctx.rect(-27,-27,54,54);ctx.clip();
  const detailed=k>=32,shift=(organicNoise(id,3)-.5)*10;
  const fixed=s.generation?.mapId===fixedWorldId;
- if(biome==='Forest'){
+ if(ascensionWorldEnvironment(ctx,biome,id,k)){}
+ else if(biome==='Forest'){
    for(let j=0;j<(detailed?6:3);j++){
      const x=(organicNoise(id,j)-.5)*36,y=-6+j*4+(organicNoise(j,id)-.5)*7;
      artPine(ctx,x,y,14+organicNoise(id,j+12)*10);
@@ -340,6 +341,7 @@ function drawCampaignCastle(ctx,x,y,k,color,capital){
    ctx.fillStyle='#394641';ctx.fillRect(x-1,top+7,2,5);
  };
  // Keep the rear keep behind the walls, then draw the foreground gatehouse.
+ if(k<28||!campaignModel(ctx,capital?'keep':'town_hall',46)){
  tower(-2,2,24,13,capital);
  tower(-15,8,17,9,false);
  tower(13,6,19,9,false);
@@ -349,6 +351,7 @@ function drawCampaignCastle(ctx,x,y,k,color,capital){
  if(k>=36){
    for(const xx of [-9,8]){ctx.fillStyle='#3b4941';ctx.fillRect(xx,4,2,4)}
    artPoly(ctx,[[-4,15],[6,15],[10,22],[-7,22]],'#b19a75');
+ }
  }
  const flagX=capital?3:0,flagTop=capital?-37:-33;
  ctx.strokeStyle='#dec28d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(flagX,-22);ctx.lineTo(flagX,flagTop);ctx.stroke();
@@ -445,7 +448,7 @@ function paintWorld(){
     ctx.save();ctx.translate(x,y);ctx.scale(z,z);ctx.fillStyle='#20382bdc';ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle=owner.color;ctx.lineWidth=2;ctx.stroke();
     const houses=Math.min(4,Math.max(1,Math.floor(Math.sqrt(a.land||1))));
-    for(let j=0;j<houses;j++){const dx=(j%2)*9-9,dy=Math.floor(j/2)*9-7;ctx.fillStyle='#b4aa90';ctx.fillRect(dx,dy,8,7);ctx.fillStyle='#695745';ctx.beginPath();ctx.moveTo(dx-1,dy);ctx.lineTo(dx+4,dy-5);ctx.lineTo(dx+9,dy);ctx.fill()}
+    if(k<28||!campaignModel(ctx,'keep',37))for(let j=0;j<houses;j++){const dx=(j%2)*9-9,dy=Math.floor(j/2)*9-7;ctx.fillStyle='#b4aa90';ctx.fillRect(dx,dy,8,7);ctx.fillStyle='#695745';ctx.beginPath();ctx.moveTo(dx-1,dy);ctx.lineTo(dx+4,dy-5);ctx.lineTo(dx+9,dy);ctx.fill()}
     ctx.drawImage(realmFlag(ai+1,owner.color),-12,-27,24,16);
     ctx.fillStyle='#f1dfb6';ctx.font='bold 9px system-ui';ctx.fillText(String(a.land),0,20);ctx.restore();
   }
@@ -647,6 +650,7 @@ function campaignRanks(models,stance){
 function drawCampaignSoldier(ctx,x,y,type,color,step){
  ctx.save();ctx.translate(x,y);
  artShadow(ctx,0,6,type==='Cavalry'?8:5,2.4);
+ if(campaignUnit(ctx,type,step)){ctx.restore();return}
  if(type==='Cavalry'){
    artPoly(ctx,[[-9,1],[-6,-5],[5,-5],[8,-11],[11,-8],[8,0],[6,4],[-7,4]],'#a48964','#493f32',.8);
    ctx.strokeStyle='#443e34';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-6,3);ctx.lineTo(-7+step,8);ctx.moveTo(5,3);ctx.lineTo(6-step,8);ctx.stroke();
