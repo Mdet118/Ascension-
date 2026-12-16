@@ -12,6 +12,7 @@ function conquestScore(land,count){
   return {total,totals,winner};
 }
 
+const guardedDeposit=id=>!fortifiedSite(s,id)&&s.generation.deposits?.[id]?.remaining>0;
 const siegeHours=18,fieldHours=12;
 function battleHours(v,id){return fortifiedSite(v,id)?siegeHours:fieldHours}
 function fortifiedSite(v,id){
@@ -142,7 +143,7 @@ function reliefStep(war,key,from,battles){
 
 function fundRivalArmy(a){
   a.wealth+=a.land*2;
-  const cap=s.conquest?Math.min(56,30+a.land*2):30+a.land*8;
+  const cap=s.conquest?Math.min(56,40+a.land*2):30+a.land*8;
   if((!s.conquest||a.land>0)&&a.wealth>=12&&a.power<cap){
     // A second levy costs four more gold. Keep eight in reserve.
     const urgent=s.conquest&&a.power<16&&a.wealth>=16&&
@@ -416,6 +417,13 @@ function conquestTick(){
   for(const [id,party] of groups){
     if(land[id]===0||land[id]===-2||s.frontier.band?.id===id)continue;
     if(s.realm?.expedition||s.realm?.battle&&!s.realm.battle.done)continue;
+    const troops=party.reduce((sum,a)=>sum+forceSize(a),0);
+    const minimum=fortifiedSite(s,id)?12:guardedDeposit(id)?8:0;
+    if(troops<minimum&&(land[id]===-1||war.assaults?.some(b=>b.id===id&&b.end<=s.tick))){
+      note('Raids','Repelled at '+id+' · Bring at least '+minimum+' troops');
+      retreat(id);continue;
+    }
+    if(land[id]===-1&&guardedDeposit(id))fieldLosses(party,1);
     if(land[id]>0){
       {
         const hours=battleHours(s,id);
@@ -438,7 +446,7 @@ function conquestTick(){
         if(active.end>s.tick){assaults.push(active);continue}
       }
       const enemy=s.factions[land[id]-1];
-      const militia=2+Math.floor(enemy.power/10)+(enemy.fieldAt===id?1:0)+(fortifiedSite(s,id)?3:0);
+      const militia=2+Math.floor(enemy.power/10)+(enemy.fieldAt===id?1:0)+(fortifiedSite(s,id)?9:guardedDeposit(id)?5:0);
       const aid=battleAid(war.assaults.find(a=>a.id===id));
       const offense=strength(id)+aid.attack+(fortifiedSite(s,id)?0:formationBonus(party,true));
       const won=offense>=militia+aid.defense;
@@ -461,6 +469,11 @@ function conquestTick(){
     if(land[from]!==key||ai.power<2)continue;
     if(assaults.some(a=>a.id===from&&a.def===key)&&move.def===undefined)continue;
     if(move.def!==undefined&&move.def!==land[id])continue;
+    // Understrength forces cannot damage the capital gates on a failed rush.
+    if(land[id]!==key&&fortifiedSite(s,id)&&ai.power<38&&
+       (move.def!==undefined||eta<=s.tick)){
+      ai.regroup=true;delete ai.objective;continue;
+    }
     if(move.def===0&&fortifiedSite(s,id)&&!siegeProgress(move,ai.power)&&eta<=s.tick){
       ai.regroup=true;delete ai.objective;
       ai.power=Math.max(0,ai.power-5);
@@ -474,6 +487,10 @@ function conquestTick(){
     const def=land[id];
     if(def===key){ai.fieldAt=id;continue}
 
+    if(guardedDeposit(id)&&ai.power<20){
+      ai.regroup=true;delete ai.objective;continue;
+    }
+    if(def===-1&&guardedDeposit(id))ai.power-=2;
     if(def>=0){
       if(move.def===undefined){
         const duration=battleHours(s,id);
@@ -484,7 +501,7 @@ function conquestTick(){
       const rival=s.factions[def-1];
       const aid=battleAid(move);
       const attack=aid.attack+3+Math.floor(ai.power/8)+Math.min(12,Math.floor(score.totals[key]/75));
-      const defense=aid.defense+(rival?1+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id)+(fortifiedSite(s,id)?0:formationBonus(groups.get(id),false)))+(fortifiedSite(s,id)?2:0);
+      const defense=aid.defense+(rival?1+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id)+(fortifiedSite(s,id)?0:formationBonus(groups.get(id),false)))+(fortifiedSite(s,id)?(def===0&&id===capital?2:5):guardedDeposit(id)?2:0);
       ai.power=Math.max(0,ai.power-(attack>defense?(defense>=4?1:0):5));
       if(rival&&rival.fieldAt===id)rival.power=Math.max(0,rival.power-5);
       if(!rival)fieldLosses(groups.get(id),Math.max(0,Math.floor((strength(id)+(move.lost||0))/(attack>defense?2:6))-(move.lost||0)));
@@ -527,7 +544,7 @@ function conquestTick(){
         if(!ai||war.winner>=0)continue;
       }
       if(war.marches.some(m=>m.key===key)||battles.some(b=>b.aid?.some(a=>a.key===key)))continue;
-      if(ai.regroup&&ai.power<Math.min(48,30+ai.land*2))continue;
+      if(ai.regroup&&ai.power<Math.min(48,38+ai.land*2))continue;
       delete ai.regroup;
       const from=ai.fieldAt;
       const relief=war.assaults.find(a=>a.def===key)||
