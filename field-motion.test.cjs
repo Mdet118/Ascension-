@@ -65,7 +65,7 @@ s.conquest.assaults=[{id:2,aid:[{key:1,from:1,eta:s.tick+6}]}];
 scene.visible=new Set([1,2]);
 function reliefX(f){
   translations.length=0;
-  drawRelief(ctx,scene,.2,f);
+  drawReinforcements(ctx,scene,.2,f);
   return translations[0];
 }
 assert(reliefX(.5)>reliefX(0));
@@ -75,3 +75,34 @@ scene.visible.delete(1);
 assert.equal(reliefX(0),undefined);
 `,env);
 console.log('Relief checks passed');
+
+const names=Array.from(world.matchAll(/^function (\w+)\(/gm),m=>m[1]);
+assert.equal(new Set(names).size,names.length);
+vm.runInContext(`
+const livingMotion={matches:false};
+const st={phase:0};
+scene.world=s;scene.visible.add(1);scene.columns=[];
+s.conquest.land=[0,1,0];s.conquest.marches[0].def=0;
+trackRetreats(st,scene);st.scene=scene;
+s.conquest.marches=[];
+const nextScene={...scene};
+trackRetreats(st,nextScene);
+assert.equal(nextScene.retreats.length,1);
+function retreatX(time){
+  translations.length=0;drawRetreats(ctx,nextScene,time);return translations[0];
+}
+assert(retreatX(.8)<retreatX(0));
+assert.equal(retreatX(1.6),undefined);
+scene.visible.delete(2);
+assert.equal(retreatX(.8),undefined);
+const capitalIndex=()=>0,marchPath=(goal,a)=>a.armyAt===2?[1,0]:null;
+army.armyAt=0;
+scene.fronts=[];scene.columns=[{army,at:2,fight:{end:5}}];
+scene.visible.add(2);
+trackRetreats(st,nextScene);
+assert.equal(nextScene.retreats[0].to,1);
+assert.equal(army.armyAt,0);
+livingMotion.matches=true;trackRetreats(st,nextScene);
+assert.equal(nextScene.retreats.length,0);
+`,env);
+console.log('Retreat and terrain checks passed');
