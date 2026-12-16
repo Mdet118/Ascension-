@@ -435,3 +435,45 @@ assert(s.conquest.marches.find(m=>m.key===2).aid.some(a=>a.key===1&&a.side===0&&
 validateConquest(JSON.parse(JSON.stringify(s)),check);
 console.log('Kingdom growth, garrison, reclamation and staging passed');
 `,env);
+
+vm.runInContext(`
+setup();
+const host=s.factions[0];
+Object.assign(host,{power:26,wealth:40});
+host.city.pop=19;host.city.farms=2;
+musterReserve(host);assert.equal(host.reserve,undefined);
+host.city.pop=20;musterReserve(host);
+assert.deepEqual(host.reserve,{at:first,troops:6});
+assert.equal(host.wealth,22);
+for(const second of [false,true]){
+  setup();
+  const w=s.conquest,leader=s.factions[0];
+  s.factions.forEach(a=>a.wealth=0);
+  leader.power=24;
+  w.land[hub]=w.land[quarry]=1;
+  leader.fieldAt=quarry;
+  if(second)leader.reserve={at:first,troops:6};
+  const away=adjacentRegions(quarry).find(i=>w.land[i]===-1);
+  w.marches=[{key:1,from:quarry,id:away,eta:12,duration:6}];
+  s.frontier.armies=[{id:1,level:1,armyAt:hub,units:{Guard:10}}];
+  s.tick=6;conquestTick();
+  assert.equal(w.marches.find(m=>m.key===1).id,away);
+  if(second){
+    assert.equal(leader.reserve.to,hub);
+    const bad=JSON.parse(JSON.stringify(s));
+    bad.factions[0].reserve.to=capitalIndex();
+    assert.throws(()=>validateConquest(bad,check));
+  }
+  s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+  s.tick=12;conquestTick();
+  assert.equal(s.factions[0].fieldAt,away);
+  if(second)assert.equal(s.factions[0].reserve.at,hub);
+  s.tick=18;conquestTick();
+  assert.equal(s.conquest.land[hub],second?1:0);
+  if(second){
+    assert.equal(s.factions[0].reserve.troops,4);
+    assert.equal(s.factions[0].reserve.to,first);
+  }
+}
+console.log('Independent army defense passed');
+`,env);
