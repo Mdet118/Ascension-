@@ -124,7 +124,7 @@ function showArmyManagement(){
    const line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px';line.append(type+' ');
    const room=commanderCapacity(a)-forceSize(a),available=reserveUnits()[type],n=Math.min(10,room,available),recruit=Math.min(10,room);
    add(line,'Assign '+(n||1),()=>{if(assignReserve(a,type,n)){stats();showArmyManagement()}},!n);
-   add(line,'Recruit 1',()=>{enlist(type,1,null,a);showArmyManagement()},!room);
+   add(line,'Recruit 1 · '+recruitPrice(type),()=>{enlist(type,1,null,a);showArmyManagement()},!room);
    if(TEST_RECRUIT&&recruit>1)add(line,'Recruit '+recruit,()=>{enlist(type,recruit,null,a);showArmyManagement()});
    add(line,'−1',()=>{if(releaseReserve(a,type,1)){stats();showArmyManagement()}},!a.units[type]);row.append(line)
   }
