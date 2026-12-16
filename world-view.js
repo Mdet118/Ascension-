@@ -698,6 +698,7 @@ function armyVisible(a){
   return forceSize(a)>0&&(deployed(a)||a===commandedArmy());
 }
 function commandArmy(a){
+  if(a)$('forceDock').dataset.folded='no';
   strategic.commanding=a;
   strategic.wasDeployed=false;
   if(a)strategic.armyId=a.id;
@@ -709,16 +710,19 @@ function syncForceDock(){
   strategic.wasDeployed=!!selected&&deployed(selected);
   const dock=$('forceDock');
   if(!dock)return;
-  dock.hidden=strategic.scale>politicalLimit;
-  if(dock.hidden)return;
+  dock.hidden=false;
   const list=fieldArmies(),active=commandedArmy();
+  dock.quick.hidden=!active;
+  dock.stop.disabled=!active||active.goal==null||!!marchBusy(active);
+  dock.fold.textContent=dock.dataset.folded==='yes'?'Armies · '+list.length:'Hide armies';
+  dock.fold.setAttribute('aria-expanded',String(dock.dataset.folded!=='yes'));
   for(const row of dock.querySelectorAll('button[data-force]')){
     const a=list.find(u=>u.id===Number(row.dataset.force));
     row.hidden=!a;
     if(!a){row.style.display='none';continue}
     row.style.display='';
     const hp=armyHP(a),max=deployed(a)?Math.max(hp,a.departureHP||0):hp;
-    const status=!hp?'Empty':a.goal!=null?(a.pursuit?'Chase ':'→ ')+journeyLabel(marchETA(a.goal,a)):deployed(a)?'At '+forcePosition(a):active===a?'Ready':'Activate';
+    const status=!hp?'Empty':a.goal!=null?(a.pursuit?'Chase ':a.patrolFrom!=null?'Patrol ':'→ '+a.goal+' · ')+journeyLabel(marchETA(a.goal,a)):deployed(a)?'At '+forcePosition(a):active===a?'Ready':'Activate';
     row.firstChild.textContent=armyNames[a.id-1]+' · '+forceSize(a);
     const at=forcePosition(a);
     const battle=s.conquest?.assaults?.find(b=>b.id===at)||
@@ -729,7 +733,7 @@ function syncForceDock(){
     bar.setAttribute('aria-label',hp+' of '+max+' HP');
     row.setAttribute('aria-pressed',String(active===a));
   }
-  dock.lastChild.textContent=active?'Tap map to move · Hold for orders · Tap again to deselect':list.length?'Select an army':'No armies yet';
+  dock.lastChild.textContent=active?'Tap to move · Hold a destination for more orders':list.length?'Select an army':'No armies yet';
 }
 function armyHit(x,y){
   const v=strategic,k=v.scale,political=k<=politicalLimit;
@@ -756,6 +760,7 @@ function setupWorldView(){
   const dock=document.createElement('aside');
   dock.id='forceDock';dock.hidden=true;dock.setAttribute('aria-label','Field armies');
   $('worldLayer').append(dock);
+  if(typeof matchMedia==='function'&&matchMedia('(max-width: 600px)').matches)dock.dataset.folded='yes';
   for(let i=1;i<=armyLimit;i++){
     const row=button(dock,'',()=>{
       const a=fieldArmies().find(u=>u.id===i);
@@ -765,7 +770,31 @@ function setupWorldView(){
     row.dataset.force=i;
     row.append(document.createElement('span'),document.createElement('progress'),document.createElement('small'));
   }
+  const quick=document.createElement('div');
+  dock.quick=quick;quick.className='armyQuick';dock.append(quick);
+  button(quick,'Locate',()=>{
+    const a=commandedArmy();if(!a)return;
+    const pos=armyTravelPosition(a);
+    cameraAt(pos.x,pos.y,Math.max(54,v.scale));
+  });
+  button(quick,'Orders',()=>{
+    const a=commandedArmy();if(a)orders.open(a.goal??forcePosition(a));
+  });
+  dock.stop=button(quick,'Stop',()=>{
+    const a=commandedArmy();
+    if(a&&a.goal!=null&&!marchBusy(a))orderMarch(forcePosition(a),a);
+  });
+  button(quick,'Deselect',()=>commandArmy(null));
   button(dock,'Manage armies',reorganize);
+  dock.fold=button(dock,'Hide armies',()=>{
+    const hide=dock.dataset.folded!=='yes';
+    dock.dataset.folded=hide?'yes':'no';
+    // A hidden selection must never turn an inspection tap into a move.
+    if(hide)commandArmy(null);
+    else syncForceDock();
+    dock.scrollTop=0;
+  });
+  dock.fold.className='armyFold';
   dock.append(document.createElement('small'));
   $('splitArmy').onclick=reorganize;
   $('selectArmy').onclick=()=>{
