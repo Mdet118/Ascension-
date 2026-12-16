@@ -95,12 +95,41 @@ function frontierStep(war,key,start,totals){
   return best;
 }
 
+// Compare all friendly routes before committing an army to relief.
+function reliefStep(war,key,from,battles){
+  const targets=battles.filter(b=>b.def===key).map(b=>({
+    id:b.id,deadline:b.end??b.eta,seat:fortifiedSite(s,b.id)
+  }));
+  if(!targets.length)return null;
+  targets.sort((a,b)=>Number(b.seat)-Number(a.seat)||a.deadline-b.deadline);
+  const queue=[from],routes=new Map([[from,{first:from,eta:s.tick}]]);
+  const last=Math.max(...targets.map(t=>t.deadline));
+  for(const pos of queue){
+    const {first,eta}=routes.get(pos);
+    if(eta+6>last)continue;
+    for(const next of adjacentRegions(pos)){
+      if(war.land[next]!==key||routes.has(next))continue;
+      routes.set(next,{first:pos===from?next:first,eta:eta+6});
+      queue.push(next);
+    }
+  }
+  for(const t of targets){
+    const path=routes.get(t.id);
+    if(path&&path.eta<=t.deadline)return path.first;
+  }
+  return null;
+}
+
 function fundRivalArmy(a){
   a.wealth+=a.land*2;
   const cap=s.conquest?Math.min(56,30+a.land*2):30+a.land*8;
   if((!s.conquest||a.land>0)&&a.wealth>=12&&a.power<cap){
-    a.wealth-=4;
-    a.power=Math.min(cap,a.power+2);
+    // A second levy costs four more gold. Keep eight in reserve.
+    const urgent=s.conquest&&a.power<16&&a.wealth>=16&&
+      activeBattles(s.conquest).some(b=>b.def===a.id+1&&s.generation.homes[b.id]===a.id);
+    const recruits=urgent?4:2;
+    a.wealth-=2*recruits;
+    a.power=Math.min(cap,a.power+recruits);
   }
 }
 
@@ -480,10 +509,12 @@ function conquestTick(){
       const relief=war.assaults.find(a=>a.def===key)||
         war.marches.find(m=>m.def===key);
       if(!relief&&ai.wealth>=3){
-        const fight=battles.find(b=>b.key!==key&&b.def!==key&&
+        const fight=battles.filter(b=>b.key!==key&&b.def!==key&&
           ((!b.key||!b.def)?(ai.relation>=60||ai.relation<0||ai.alignment==='Evil'):
             (ai.alignment===s.factions[b.key-1].alignment)!==(ai.alignment===s.factions[b.def-1].alignment))&&
-          (b.end??b.eta)-s.tick>=6&&adjacentRegions(from).includes(b.id));
+          (b.end??b.eta)-s.tick>=6&&adjacentRegions(from).includes(b.id)).sort((a,b)=>
+            Number(fortifiedSite(s,b.id))-Number(fortifiedSite(s,a.id))||
+            (a.aid?.length||0)-(b.aid?.length||0)||(a.end??a.eta)-(b.end??b.eta))[0];
         if(fight){
           const attacker=fight.key??0;
           const side=attacker===0||fight.def===0?
@@ -495,19 +526,12 @@ function conquestTick(){
           continue;
         }
       }
-      let id;
-      if(relief){
-        if(from===relief.id)continue;
-        const steps=Math.floor(((relief.end??relief.eta)-s.tick)/6);
-        const q=[[from,0,null]],seen=new Set([from]);
-        for(const [pos,depth,first] of q){
-          if(pos===relief.id){id=first;break}
-          if(depth>=steps)continue;
-          for(const next of adjacentRegions(pos))if(land[next]===key&&!seen.has(next)){
-            seen.add(next);q.push([next,depth+1,first??next]);
-          }
-        }
-      }
+      // Stay committed to the first front unless the homeland or a
+      // player-led assault needs relief. Chasing every raid can loop forever.
+      const threats=relief?battles.filter(b=>b.def===key&&
+        (b===relief||s.generation.homes[b.id]===key-1||b.key==null)):[];
+      let id=reliefStep(war,key,from,threats);
+      if(id===from)continue;
       id??=rivalStep(war,key,from,score.totals);
       if(id==null)continue;
       const duration=land[id]<0||land[id]===key?6:12,eta=s.tick+duration;
