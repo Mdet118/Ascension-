@@ -576,7 +576,7 @@ function conquestTick(){
   }
 }
 
-function drawRivalMarches(c,visible,point,k){
+function drawRivalMarches(c,visible,point,k,fraction=0,time=0){
   if(!s.conquest?.marches)return;
   c.save();
   for(const {id,end} of s.conquest.assaults||[]){
@@ -600,15 +600,26 @@ function drawRivalMarches(c,visible,point,k){
     if(!visible.has(from)||!visible.has(id))continue;
     const [x,y]=point(from),[u,v]=point(id);
     const remaining=eta-s.tick;
-    const t=def!==undefined?1:Math.max(0,Math.min(1,1-remaining/duration));
+    const t=def!==undefined?1:Math.max(0,Math.min(1,1-(remaining-fraction)/duration));
     const a=x+(u-x)*t,b=y+(v-y)*t,r=Math.min(10,Math.max(3,k*.17));
     if(def!==undefined){c.beginPath();c.arc(u,v,r+5,0,Math.PI*2);c.strokeStyle="#f54";c.lineWidth=2;c.stroke()}
     c.beginPath();c.moveTo(a,b);c.lineTo(u,v);
     c.strokeStyle='#491d19';c.lineWidth=3;c.stroke();
     c.strokeStyle='#ffc394';c.lineWidth=1;c.stroke();
+    if(k>=28&&def===undefined&&typeof drawCampaignSoldier==='function'){
+      const direction=u<x?'SW':v<y?'NE':'SE';
+      c.save();c.translate(a,b);c.scale(k/54,k/54);
+      for(const offset of [-1,1]){
+        const phase=time+(offset+1)*.12;
+        drawCampaignSoldier(c,offset*6,offset*2,'Raider',factionColor(key-1),2*Math.sin(phase*12),
+          {action:'walk',direction,time:phase});
+      }
+      c.restore();
+    }else{
     c.save();c.translate(a,b);c.rotate(Math.atan2(v-y,u-x));
     artPoly(c,[[r,0],[-r,-r*.8],[-r*.5,0],[-r,r*.8]],factionColor(key-1),'#311914',1.5);
     c.restore();
+    }
     if(k>=38){
       c.drawImage(realmFlag(key),a-10,b-23,20,13);
       c.font='bold 11px sans-serif';c.textAlign='center';c.textBaseline='middle';
