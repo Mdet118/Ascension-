@@ -1,8 +1,8 @@
 'use strict';
-// Presentation-only, opt-in preview. No state, economy or pathfinding changes.
+// Shared by the main game and preview. No state, economy or pathfinding changes.
 const ascensionStagedArtEnabled = new URLSearchParams(location.search).get('stagedArt') !== '0';
 const ascensionStagedFortEnabled = ascensionStagedArtEnabled && new URLSearchParams(location.search).get('stagedFortifications') !== '0';
-const ascensionStagedModels = Object.freeze({Hall:['town_hall',78],Farm:['farm',59],Warehouse:['warehouse',59],Clinic:['hospital',56],Barracks:['barracks',60],Stable:['stable',59],Workshop:['siege_workshop',58],Armory:['armory',58],Market:['marketplace',59],'Trade Post':['marketplace',59],Lumbermill:['lumber_camp',58],Quarry:['stone_quarry',58],Mine:['iron_mine',59],Mill:['mill',49],'Training Yard':['archery_range',58],Watchtower:['watchtower',33],Gate:['wall_gate_closed',61]});
+const ascensionStagedModels = Object.freeze({Forge:['armory',58],'Scout Post':['watchtower',37],Hall:['town_hall',78],Farm:['farm',59],Warehouse:['warehouse',59],Clinic:['hospital',56],Barracks:['barracks',60],Stable:['stable',59],Workshop:['siege_workshop',58],Armory:['armory',58],Market:['marketplace',59],'Trade Post':['marketplace',59],Lumbermill:['lumber_camp',58],Quarry:['stone_quarry',58],Mine:['iron_mine',59],Mill:['mill',49],'Training Yard':['archery_range',58],Watchtower:['watchtower',33],Gate:['wall_gate_closed',61]});
 // Width refers to visible alpha bounds, not padded canvas. All variants use intact registration.
 const ascensionStagedBounds = {"town_hall":[16,30,305,300],"keep":[31,14,289,300],"barracks":[28,109,293,300],"archery_range":[32,125,289,300],"stable":[26,90,294,300],"siege_workshop":[21,84,299,300],"armory":[28,54,293,300],"marketplace":[30,89,290,300],"warehouse":[30,92,291,300],"lumber_camp":[24,85,296,300],"stone_quarry":[16,73,305,300],"iron_mine":[26,75,294,300],"farm":[27,72,293,300],"mill":[55,41,266,300],"hospital":[23,91,298,300],"watchtower":[76,26,244,300],"wall_gate_closed":[27,102,293,300]};
 function ascensionStagedImage(id,state,cx,base,width,legacy,extra=''){
@@ -13,11 +13,11 @@ function ascensionStagedImage(id,state,cx,base,width,legacy,extra=''){
 function ascensionStagedBuilding(t,legacy,i=0){
  if(!ascensionStagedArtEnabled||!t||t.remaining)return legacy;
  const b=t.building;if(b==='House')return ascensionHouseImage(tier(t),i,100,32,57,57,legacy);const m=ascensionStagedModels[b];if(!m)return legacy;
- // Fortifications are a separate experimental opt-in: their sockets still require review.
+ // Fortifications also need their connected wall geometry.
  if(b==='Gate'||b==='Watchtower')return legacy;
  const level=tier(t);
  const marks=level>1?'<g class="staged-decoration" visibility="hidden"><rect x="49" y="44" width="11" height="13" rx="2" fill="#482524" stroke="#e3bf6d"/><text x="54.5" y="53" text-anchor="middle" font-size="8" fill="#ffda88">'+level+'</text></g>':'';
- const flag=b==='Hall'?'<g class="staged-decoration" visibility="hidden"><path d="M32 17V34" stroke="#432d14" stroke-width="1.2"/><path d="M33 18h10v8l-5 3-5-3Z" style="fill:var(--banner,#efbd54)" stroke="#432d14" stroke-width=".6"/></g>':'';
+ const flag=b==='Scout Post'?'<g class="staged-decoration" visibility="hidden"><path d="M31 19V1l14 4-14 5" fill="#d59b41" stroke="#50331b"/></g>':b==='Hall'?'<g class="staged-decoration" visibility="hidden"><path d="M32 17V34" stroke="#432d14" stroke-width="1.2"/><path d="M33 18h10v8l-5 3-5-3Z" style="fill:var(--banner,#efbd54)" stroke="#432d14" stroke-width=".6"/></g>':'';
  return ascensionStagedImage(ascensionUpgradeId(m[0],level),100,32,b==='Farm'?59:57,m[1],legacy,flag+marks);
 }
 function ascensionStagedDistrictHut(type,x,y,legacy,quality=1){
@@ -116,7 +116,7 @@ function ascensionRegisterUnit(node){
 }
 new MutationObserver(records=>{for(const r of records)for(const el of r.addedNodes){if(el.nodeType!==1)continue;if(el.matches('.preview-unit-frame'))ascensionRegisterUnit(el);for(const n of el.querySelectorAll('.preview-unit-frame'))ascensionRegisterUnit(n);}}).observe(document.documentElement,{subtree:true,childList:true});
 // Separate local saves from the normal game, which is served on the same origin.
-try{const storage=window.localStorage,proto=Storage.prototype,prefix='ascension-graphics-preview:';
+if(location.pathname.endsWith('/graphics-preview.html'))try{const storage=window.localStorage,proto=Storage.prototype,prefix='ascension-graphics-preview:';
  for(const key of ['getItem','setItem','removeItem']){const old=proto[key];proto[key]=function(k,...rest){return old.call(this,this===storage?prefix+String(k):k,...rest);};}
  const oldClear=proto.clear,oldKey=proto.key,oldRemove=proto.removeItem;proto.clear=function(){if(this!==storage)return oldClear.call(this);for(let j=this.length-1;j>=0;j--){const k=oldKey.call(this,j);if(k?.startsWith(prefix))oldRemove.call(this,k.slice(prefix.length));}};
 }catch{}
@@ -174,7 +174,11 @@ function ascensionPreviewWall(t,i,legacy,center=true){
   for(const [p,q] of g.links){ctx.strokeStyle='#514b3d';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();ctx.strokeStyle='#93846c';ctx.lineWidth=4;ctx.stroke();}
   for(const p of g.points){const im=ascensionWallSources.get(p.n);if(!im)return legacy;ctx.drawImage(im,p.x-96*ascensionWallScale,p.y-184*ascensionWallScale,192*ascensionWallScale,224*ascensionWallScale);}
   data={url:canvas.toDataURL('image/png'),left,top,width,height};
-  if(ascensionWallCache.size>=160)ascensionWallCache.delete(ascensionWallCache.keys().next().value);
+  if(ascensionWallCache.size>=160){
+    const oldest=ascensionWallCache.keys().next().value;
+    ascensionStagedDecodeCache.delete(ascensionWallCache.get(oldest).url);
+    ascensionWallCache.delete(oldest);
+  }
   ascensionWallCache.set(key,data);
  }
  return '<g class="staged-art" pointer-events="none"><g class="staged-fallback">'+legacy+'</g><image class="staged-image wall-sprite" opacity="0" x="'+data.left+'" y="'+data.top+'" width="'+data.width+'" height="'+data.height+'" href="'+data.url+'"/></g>';
@@ -193,7 +197,7 @@ if(ascensionStagedFortEnabled){
   const url=ascensionPreviewURL(ascensionWallKey(n));if(!url){resolve(false);return;}
   const im=new Image();im.onload=()=>{if(im.naturalWidth===192&&im.naturalHeight===224){ascensionWallSources.set(n,im);resolve(true);}else resolve(false);};im.onerror=()=>resolve(false);im.src=url;
  }))).then(results=>{
-  ascensionWallReady=results.every(Boolean);
+  ascensionWallReady=results.some(Boolean);
   if(ascensionWallReady){if(document.readyState==='complete')ascensionRefreshWallTiles();else window.addEventListener('load',ascensionRefreshWallTiles,{once:true});}
  });
 }
@@ -208,6 +212,10 @@ function ascensionPreviewEnvironment(t,legacy,i){
 }
 function ascensionWorldEnvironment(ctx,biome,id,k){
  if(!ascensionStagedArtEnabled)return false;
+ if(biome==='Mountains'&&k>=28){
+   const ridge=campaignTexture('./village/ridge'+id%3+'.webp');
+   if(ridge){ctx.drawImage(ridge,-29,-30,58,58);return true;}
+ }
  if(biome==='Forest'){
   const n=(Math.imul(id+11,2654435761)>>>12)%5,a=ascensionGroveSources.get(n),b=ascensionGroveSources.get((n+2)%5);
   if(!a)return false;
@@ -226,4 +234,39 @@ if(ascensionStagedArtEnabled){
  for(let n=0;n<5;n++){const im=new Image();im.onload=()=>{ascensionGroveSources.set(n,im);ascensionWorldRefresh();};im.src='./village/grove'+n+'.webp';}
  const im=new Image();im.onload=()=>{ascensionGrassImage=im;ascensionWorldRefresh();};im.src='./graphics-preview-grass.webp?v=3';
  document.documentElement.classList.add('staged-terrain');
+}
+
+// Lazily decode only the sheets used on the detailed campaign map.
+const campaignTextures=new Map();
+function campaignTexture(key){
+ if(!ascensionStagedArtEnabled)return null;
+ if(!campaignTextures.has(key)){
+   const url=key.startsWith('./')?key:ascensionPreviewURL(key);
+   campaignTextures.set(key,null);
+   if(url){
+     const image=new Image();
+     image.onload=()=>{campaignTextures.set(key,image);ascensionWorldRefresh()};
+     image.src=url;
+   }
+ }
+ return campaignTextures.get(key);
+}
+function campaignModel(ctx,key,width){
+ const image=campaignTexture(key+'_100.webp');
+ if(!image)return false;
+ ctx.drawImage(image,-width/2,17-width,width,width);
+ return true;
+}
+function campaignUnit(ctx,type,step){
+ const manifest=globalThis.ascensionPreviewUnitManifest;
+ const unit=manifest?.units?.[type];
+ if(!unit)return false;
+ const image=campaignTexture('units/'+unit.image);
+ if(!image)return false;
+ const sequence=unit.sequences.SE[step?'walk':'idle'];
+ const frame=sequence.first+(step<0?Math.floor(sequence.count/2):0);
+ const cell=manifest.cell[0],size=type==='Cavalry'?38:30;
+ ctx.drawImage(image,frame%unit.columns*cell,Math.floor(frame/unit.columns)*cell,
+   cell,cell,-size/2,7-size*manifest.anchor[1]/cell,size,size);
+ return true;
 }
