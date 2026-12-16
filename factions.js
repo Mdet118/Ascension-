@@ -4,13 +4,16 @@ const kingdomTotals=[10,25,50,100];
 const legacyAiCount=100;
 const factionsPerPage=10;
 
+const rulerStyle=a=>['Aggressive','Defensive','Expansionist','Economic'][a.id%4];
+const newRivalCity=()=>({pop:12,farms:1,food:12,guards:2});
+
 function createFactions(length){
   const names=['Ash','Silver','Iron','Dawn','Storm','Jade','Ember','Frost','Moon','Thorn'];
   const titles=['League','Crown','Order','Clans','Dominion','Pact','Circle','Host','Houses','Empire'];
   return Array.from({length},(_,id)=>({
     id,name:names[id%names.length]+' '+titles[Math.floor(id/names.length)],
     alignment:['Good','Neutral','Evil'][id%3],power:20+id%17,wealth:30+id%23,
-    land:1,relation:0
+    land:1,relation:0,city:newRivalCity()
   }));
 }
 
@@ -64,6 +67,7 @@ function worldRender(){
   const first=worldPage*factionsPerPage;
   for(const [i,a] of f.slice(first,first+factionsPerPage).entries()){
     const label=a.name+' · '+a.alignment+' · Land '+a.land+' · Power '+a.power+
+      ' · '+rulerStyle(a)+(a.land&&a.city?' · Pop '+a.city.pop+' · Farms '+a.city.farms+' · Garrison '+a.city.guards:'')+
       ' · Relations '+a.relation+(a.relation>=60?' · Ally (daily trade with Trade Post) ':' ');
     const existing=el.children[i];
     if(existing){
