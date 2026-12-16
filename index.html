@@ -157,7 +157,7 @@
 <script src="./graphics-preview-unit-manifest.js"></script>
 <script src="./graphics-preview-adapter.js?v=4"></script>
 <script src="./city-art.js?v=4"></script>
-<script src="./city-render.js"></script><script src="./march.js?v=resource1"></script><script src="./districts.js"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
+<script src="./city-render.js"></script><script src="./march.js?v=prices2"></script><script src="./districts.js"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -257,7 +257,7 @@ function migrateCity(v){
 function housing(){return 16+s.tiles.reduce((n,t)=>n+(!t.remaining?beds(t):0),0)}
 function capacity(k){return 250+levels('Warehouse')*250}
 function builders(){return Math.min(Math.max(0,civilians()),s.tiles.filter(t=>t.remaining>0).length)}
-const technologies={Agriculture:[100,1,'Food'],Forestry:[100,1,'Wood'],Masonry:[100,1,'Stone'],Mining:[150,2,'Mine gold'],Engineering:[200,2,'Construction speed'],Commerce:[250,2,'Trade income'],Weaponry:[300,3,'Troop attack'],'Reinforced Armor':[300,3,'Troop defense']};
+const technologies={Agriculture:[100,1,'Food'],Forestry:[100,1,'Wood'],Masonry:[100,1,'Stone'],Mining:[150,2,'Mine gold'],Engineering:[200,2,'Construction speed'],Commerce:[200,2,'Trade income'],Weaponry:[225,3,'Troop attack'],'Reinforced Armor':[225,3,'Troop defense']};
 const researchProduction={Farm:'Agriculture',Lumbermill:'Forestry',Quarry:'Masonry',Mine:'Mining','Trade Post':'Commerce'};
 function techLevel(n,v=s){return v.research?.levels?.[n]||0}
 function techBoost(n){return 1+.1*techLevel(n)}
@@ -284,7 +284,9 @@ function showResearch(){
  for(const [name,def] of Object.entries(technologies)){
   const row=document.createElement('div'),label=document.createElement('div'),q=techQuote(name);
   row.style.cssText='padding:8px 0;border-bottom:1px solid #53634d';label.textContent=name+' · Tier '+techLevel(name)+'/3 · '+def[2]+' +'+techLevel(name)*10+'%';row.append(label);
-  if(q){const b=button(row,'Research '+q.level+' · '+(TEST_UNLIMITED?'Free':q.gold+' gold')+' · '+q.ticks/24+' days',()=>{if(startResearch(name)){showResearch();stats()}else $('researchStatus').textContent='Cannot start: check Academy, active project and gold.'});b.disabled=!!s.research?.active||!count('Academy')}
+  if(q){const b=button(row,'Research '+q.level+' · '+(TEST_UNLIMITED?'Free':q.gold+' gold')+' · '+q.ticks/24+' days',()=>{if(startResearch(name)){showResearch();stats()}else $('researchStatus').textContent=!TEST_UNLIMITED&&q.gold>capacity('gold')?'Increase warehouse capacity to '+q.gold+' gold.':shortage({gold:q.gold})?'Short by '+shortage({gold:q.gold})+'.':researchStatus()});b.disabled=!!s.research?.active||!count('Academy');
+    if(!TEST_UNLIMITED&&q.gold>capacity('gold'))row.append(' Increase warehouse capacity to '+q.gold+' gold.');
+  }
   body.append(row)
  }
  if(!d.open)d.showModal()
@@ -414,6 +416,12 @@ function troops(){
   const q=realm();
   return q.units??={Guard:q.army,Archer:0,Cavalry:0,Mage:0};
 }
+const recruitRates={Guard:[10,5],Archer:[8,7],Cavalry:[16,12],Mage:[8,12]};
+function recruitCost(type,n=1){
+  const [food,gold]=recruitRates[type];
+  return {food:food*n,gold:gold*n};
+}
+function recruitPrice(type){return TEST_RECRUIT?'Free':price(recruitCost(type))}
 function enlist(type,n,target,force=null){
   fieldArmies();people();
   const q=realm(),units=troops();
@@ -424,7 +432,7 @@ function enlist(type,n,target,force=null){
   if(target||!TEST_RECRUIT){
     if(volunteers.length<n||civilians()<=n||(!TEST_RECRUIT&&q.army+n>levels('Barracks')*4))
       return say('Need willing adults, space in barracks and a civilian remaining.');
-    if(!spend({food:10*n,gold:5*n}))return;
+    if(!spend(recruitCost(type,n)))return;
     for(const p of volunteers.slice(0,n))p.service=type;
   }
   units[type]+=n;q.army+=n;if(force)force.units[type]+=n;q.last=n+' '+type+' recruited'+(force?' to '+armyNames[force.id-1]:' to capital reserves')+'.';stats();return true;
@@ -1108,7 +1116,7 @@ function extras(){
     });
   }
   for(const [i,type] of classes.entries()){
-    military.children[i].querySelector('span').textContent=type+' × '+troops()[type]+' · '+unitStats[type].hp+' HP · '+unitStats[type].damage+' DMG · '+unitStats[type].armor+'% armor · '+({Guard:'Shield',Archer:'Volley',Cavalry:'Charge',Mage:'Arc lightning'})[type]+' ';
+    military.children[i].querySelector('span').textContent=type+' × '+troops()[type]+' · '+unitStats[type].hp+' HP · '+unitStats[type].damage+' DMG · '+unitStats[type].armor+'% armor · '+({Guard:'Shield',Archer:'Volley',Cavalry:'Charge',Mage:'Arc lightning'})[type]+' · '+recruitPrice(type)+' ';
   }
   military.lastChild.textContent='Orders · '+(realm().order||'Intercept');
   $('policy').value=s.policy||'';
@@ -1340,7 +1348,7 @@ function renderRoster(){
     if(p.service){offer?.remove();continue}
     const willing=p.age>=18&&p.health>=60&&p.mood>=50;
     const action=offer||button(el,'',null);
-    write(action,willing?'Offer guard post':'Unavailable');
+    write(action,willing?'Offer guard post · '+recruitPrice('Guard'):'Unavailable');
     action.onclick=()=>enlist('Guard',1,p);
     action.disabled=!willing;
   }
@@ -1485,7 +1493,8 @@ function draw(){
 function buildingUpgradeCost(t){
   if(!t||t.remaining||Object.hasOwn(districtNames,t.building)||!upgradeable.has(t.building)||tier(t)>=3)return null;
   const base=defs[t.building]?.cost||{},factor=tier(t)===1?.5:1.25;
-  return {wood:Math.max(10,Math.ceil((base.wood||0)*factor)),stone:Math.max(5,Math.ceil((base.stone||0)*factor))};
+  const minimum=tier(t)===1?1:2;
+  return {wood:Math.max(10*minimum,Math.ceil((base.wood||0)*factor)),stone:Math.max(5*minimum,Math.ceil((base.stone||0)*factor))};
 }
 function upgradeFromOverview(i,world,building){
  if(s!==world||s.tiles[i]?.building!==building)return;
