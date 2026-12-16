@@ -369,6 +369,7 @@ function journalRows(){
   if(filter==='Settlements'){
     row('Capital · '+s.pop+' residents',housing()+' beds · '+builders()+' builders · '+Math.floor(s.r.food)+' food','Capital');
     for(const t of s.frontier?.towns||[]){
+      if(s.conquest?.land[t.id]>0)continue;
       const stocks=['food','wood','stone','gold'].map(k=>Math.floor(t.stock[k])+' '+k);
       row('Region '+t.id+' · '+t.pop+' residents',stocks.join(' · ')+(t.road?' · Trade road':''),'Towns',t.id);
     }
@@ -483,8 +484,8 @@ function people(){
   // Keep incumbents unless a position vanishes or a much better offer opens.
   const ambitions={'Protect the realm':'Quarry','Study magic':'Mine','Explore the world':'Trade Post'};
   const score=(p,b)=> (p.interest===b?4:0)+(p.skills[b]||0)/24+
-    (s.policy===b?6:0)+(p.trait==='Curious'&&b==='Herbalist'?3:0)+
-    (p.interest===b?p.aptitude:0)+(p.trait==='Brave'&&b==='Hunter'?3:0)+(ambitions[p.goal]===b?3:0)+(p.goal==='Build a fortune'?2:1)*wage(b);
+    (s.policy===b?6:0)+(p.trait==='Curious'&&b==='Mine'?3:0)+
+    (p.interest===b?p.aptitude:0)+(p.trait==='Brave'&&b==='Quarry'?3:0)+(ambitions[p.goal]===b?3:0)+(p.goal==='Build a fortune'?2:1)*wage(b);
   function assign(p,b){
     p.post=b;p.job=production.find(x=>x[0]===b)[3];slots.set(b,slots.get(b)-1);
   }
@@ -502,7 +503,7 @@ function people(){
   }
   return s.people;
 }
-function wage(b){return .1+(s.policy===b?.2:0)+(b==='Mine'||b==='Market'?.1:0)}
+function wage(b){return .1+(s.policy===b?.2:0)+(b==='Mine'||b==='Trade Post'?.1:0)}
 function economy(){
   const consumption=s.pop*.45+realm().army*.25;
   const net={wood:0,stone:0,food:-consumption,gold:0};
@@ -983,15 +984,14 @@ function townDay(){
   for(const t of frontier().towns){
     if(s.conquest?.land[t.id]>0)continue;
     const previousPop=t.pop;
-    const biome=s.generation?.cells[t.id];
-    if(biome)t.stock[landscapes[biome][1]]++;
+    const {bonus}=townGrowth(t);
+    if(bonus)t.stock[bonus]++;
     townProduction(t);
     t.stock.food-=t.pop;
     if(t.stock.food<0){t.pop=Math.max(1,t.pop-1);t.stock.food=0}
-    else if(t.stock.food>=10&&t.pop<12){t.pop++;t.stock.food-=5}
+    else if(townGrowth(t).canGrow){t.pop++;t.stock.food-=5}
     if(t.pop!==previousPop)note('Population','Region '+t.id+(t.pop>previousPop?' grew to ':' fell to ')+t.pop+' residents.');
-    t.stock.wood+=t.pop;t.stock.stone+=Math.ceil(t.pop/2);
-    if(t.road&&t.stock.wood>=4){t.stock.wood-=4;t.stock.gold+=3;s.r.gold++}
+    townTrade(t);
   }
 }
 // The city status bar is hidden in World View. Keep feedback in the atlas
@@ -1099,7 +1099,7 @@ function atlas(){
   info.append(document.createElement('br'),'Town · '+t.pop+' people · '+t.farms+' farms · '+Object.entries(t.stock).map(([k,n])=>n+' '+k).join(' · '));
   act('Farm · 6 local wood',()=>{if(t.stock.wood>=6){t.stock.wood-=6;t.farms++;note('Towns','Region '+i+' built a farm.')}else regionNotice('A farm requires 6 wood in this town.')});
   if(!t.road)act('Trade road · 12 stone',()=>{if(spend({stone:12},regionNotice)){t.road=true;note('Towns','Trade road opened to region '+i+'.')}});
-  else info.append(' · Trading daily');
+  else info.append(' · Sends surplus daily. Keeps 12 wood, 8 stone, 5 gold and at least 15 food.');
   button(info,'Visit town',()=>openTown(t.id));
   for(const k of Object.keys(t.stock)){
     const n=t.road?10:5;
@@ -2546,14 +2546,14 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <dialog id="townBoard" aria-labelledby="townTitle">
   <div id="townContents">
     <div id="townHeader"><strong id="townTitle"></strong><div id="townClock"></div><button id="townBack">Back</button></div>
-    <div id="townStock"></div>
+    <div id="townStock" style="white-space:pre-line"></div>
     <div id="townPlots" role="group" aria-label="Town plots"></div>
     <div id="townTools" role="group" aria-label="Local construction"></div>
     <div id="townMessage" role="status"></div>
     <div id="townActions"><button id="townCancel">Cancel</button><button id="townConfirm">Confirm</button></div>
   </div>
 </dialog>
-<script src="./towns.js"></script>
+<script src="./towns.js?v=work1"></script>
 <dialog id="cityResearch" aria-labelledby="researchTitle" style="max-width:min(94vw,500px);max-height:85vh;overflow:auto;background:#26382d;color:#f0ead7;border:1px solid #788b6d;border-radius:12px"><strong id="researchTitle">Academy research</strong><button id="researchClose">Close</button><p id="researchStatus" role="status"></p><div id="researchChoices"></div></dialog>
 <script src="./hud.js?v=resource1"></script>
 <script src="./interface.js"></script>
