@@ -23,7 +23,7 @@ const first=s.conquest.land.findIndex(x=>x===1);
 army={armyAt:first,units:{Guard:1},level:1,victories:0};
 s.frontier.armies=[army];conquestTick();assert.equal(s.conquest.assaults.length,1);
 s.tick+=18;conquestTick();assert.equal(army.armyAt,first);assert.equal(army.goal,capitalIndex());clearMarch(army);
-army.armyAt=first;s.frontier.armies.push({...army,units:{Guard:6}});
+army.armyAt=first;s.frontier.armies.push({...army,units:{Guard:18}});
 conquestTick();s.tick+=17;conquestTick();assert.equal(s.conquest.land[first],1);
 s.tick++;conquestTick();assert.equal(s.conquest.land[first],0);
 assert.equal(army.victories,1);
@@ -77,7 +77,7 @@ validateConquest(JSON.parse(JSON.stringify(s)),check);
 s.frontier.armies=[];s.tick++;conquestTick();assert.equal(s.conquest.assaults.length,0);
 for(const relief of [false,true]){
  setup();const id=capitalIndex()+1,from=id+1;
- s.frontier.towns=[{id}];s.conquest.land[id]=0;s.conquest.land[from]=1;
+ s.factions[0].power=56;s.frontier.towns=[{id}];s.conquest.land[id]=0;s.conquest.land[from]=1;
  s.conquest.marches=[{key:1,id,from,eta:1,duration:12}];conquestTick();
  assert.equal(s.conquest.land[id],0);assert.equal(s.conquest.marches[0].eta,19);
  s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
@@ -344,4 +344,94 @@ for(const mode of ['join','withdraw','recall']){
   }
 }
 console.log('Rival coordination checks passed');
+`,env);
+
+const art=fs.readFileSync('city-art.js','utf8'),title=fs.readFileSync('title.js','utf8');
+vm.runInContext(art.slice(art.indexOf('function districtPlotCells'),art.indexOf('function releaseDistrictPlot')),env);
+vm.runInContext(title.slice(title.indexOf('function premadeTestingCity'),title.indexOf('function foundKingdom')),env);
+vm.runInContext(`
+setup();
+s.tiles=Array.from({length:288},()=>({terrain:'grass',building:null}));
+s.kingdom={difficulty:'Normal'};
+premadeTestingCity(s);
+assert.equal(s.realm.army,6);
+assert.equal(s.tiles.filter(t=>t.building==='Gate').length,2);
+assert.equal(s.tiles.filter(t=>t.districtOwner!=null).length,12);
+assert(!s.tiles.some(t=>t.districtOwner!=null&&t.building));
+for(let side=1;side<=4;side++)assert(hallApproach(side)>=0);
+{
+  const TEST_RECRUIT=false,TEST_UNLIMITED=false,people=()=>{},stats=()=>{},realm=()=>s.realm;
+  ${section('function levels(n)', 'function beds(')}
+  ${section('function shortage(cost)', 'function cancelSite(')}
+  ${section('function spend(cost', 'function outpostCredits(')}
+  ${section('function enlist(', 'function disband(')}
+  ${html.match(/function civilians.*$/m)[0]}
+  const starter=s.frontier.armies[0];
+  assert(enlist('Guard',2,null,starter));
+  assert.equal(forceSize(starter),8);
+  assert.equal(s.r.food,100);assert.equal(s.r.gold,25);
+  s.generation.deposits[hub].remaining=0;
+  starter.armyAt=hub;conquestTick();
+  assert.equal(s.conquest.land[hub],0);
+  starter.armyAt=first;s.tick++;conquestTick();s.tick+=18;conquestTick();
+  assert.equal(s.conquest.land[first],1);
+  assert.equal(starter.goal,capitalIndex());
+}
+for(const [n,city,win] of [[6,false,false],[8,false,true],[10,true,false],[18,true,true]]){
+  setup();
+  const target=city?first:hub;
+  if(!city)s.generation.deposits[hub].remaining=0;
+  s.frontier.armies=[{id:1,level:1,armyAt:target,units:{Guard:n}}];
+  s.realm={army:n,units:{Guard:n}};
+  conquestTick();
+  if(city){s.tick+=18;conquestTick()}
+  assert.equal(s.conquest.land[target]===0,win);
+  if(!city&&win)assert.equal(s.realm.army,7);
+}
+for(const power of [36,56]){
+  setup();const id=capitalIndex(),from=id+1;
+  s.conquest.land[from]=1;
+  Object.assign(s.factions[0],{fieldAt:from,power});
+  s.conquest.marches=[{key:1,from,id,eta:1,duration:12}];
+  conquestTick();
+  assert.equal(s.conquest.marches.length,power===36?0:1);
+}
+console.log('Walled town and capture thresholds passed');
+`,env);
+
+vm.runInContext(`
+setup();
+const builder=s.factions[3],warden=s.factions[1];
+delete builder.city;
+fundRivalArmy(builder);fundRivalArmy(warden);
+assert.equal(builder.city.farms,2);
+assert.equal(warden.city.guards,3);
+const seatId=s.conquest.land.indexOf(2);
+warden.fieldAt=seatId+1;
+assert.equal(homeGuard(warden,seatId),3);
+assert.equal(homeGuard(warden,seatId+1),0);
+for(let day=1;day<=12;day++)fundRivalArmy(builder);
+assert(builder.city.pop>12&&builder.power>23);
+setup();
+s.factions[0].city.guards=999;
+assert.throws(()=>validateConquest(s,check));
+setup();
+s.conquest.marches=[];
+s.factions[0].lostHub=quarry;
+s.generation.deposits[quarry].remaining=1;
+assert.equal(resourceStep(s.conquest,1,first),quarry);
+// A friendly column two tiles away can stage, then support before resolution.
+setup();
+const support=s.factions[0],fightAt=capitalIndex();
+support.relation=80;support.fieldAt=fightAt+2;
+s.conquest.land[fightAt+1]=s.conquest.land[fightAt+2]=1;
+s.conquest.land[fightAt-1]=2;s.factions[1].fieldAt=fightAt-1;
+s.factions[1].power=48;
+s.conquest.marches=[{key:2,from:fightAt-1,id:fightAt,def:0,eta:22,duration:18}];
+s.tick=6;conquestTick();
+assert.equal(s.conquest.marches.find(m=>m.key===1)?.id,fightAt+1);
+s.tick=12;conquestTick();
+assert(s.conquest.marches.find(m=>m.key===2).aid.some(a=>a.key===1&&a.side===0&&a.eta===18));
+validateConquest(JSON.parse(JSON.stringify(s)),check);
+console.log('Kingdom growth, garrison, reclamation and staging passed');
 `,env);

@@ -12,6 +12,7 @@ function conquestScore(land,count){
   return {total,totals,winner};
 }
 
+const guardedDeposit=id=>!fortifiedSite(s,id)&&!!s.generation.deposits?.[id];
 const siegeHours=18,fieldHours=12;
 function battleHours(v,id){return fortifiedSite(v,id)?siegeHours:fieldHours}
 function fortifiedSite(v,id){
@@ -41,19 +42,21 @@ function seatDistances(g,goal){
 
 // Make short detours through friendly land, never teleport to a deposit.
 function resourceStep(war,key,start){
+  const ai=s.factions[key-1],style=rulerStyle(ai);
   const queue=[[start,0,null]],seen=new Set([start]);
   let best=null,score=-Infinity;
   for(const [at,depth,first] of queue)for(const id of adjacentRegions(at)){
     if(seen.has(id))continue;
     seen.add(id);
     if(war.land[id]===key){
-      if(depth+1<2)queue.push([id,depth+1,first??id]);
+      if(depth+1<(style==='Economic'||ai.lostHub!=null?3:2))queue.push([id,depth+1,first??id]);
       continue;
     }
     const vein=s.generation.deposits?.[id];
     if(!vein||war.land[id]===-2||fortifiedSite(s,id)||
        war.marches.some(m=>m.id===id)||s.frontier.band?.id===id)continue;
-    const priority=(s.frontier.hubs?.includes(id)?12:0)-depth*4;
+    const priority=(id===ai.lostHub?24:0)+
+      (style==='Economic'&&vein.kind==='gold'?6:0)+(s.frontier.hubs?.includes(id)?12:0)-depth*4;
     if(priority>score){score=priority;best=first??id}
   }
   return best;
@@ -61,8 +64,8 @@ function resourceStep(war,key,start){
 
 function rivalStep(war,key,start,totals){
   const g=s.generation,ai=s.factions[key-1];
-  // In the final three, consolidate nearby land instead of trading distant seats.
-  if(totals.filter(x=>x>0).length<=3){
+  // A majority can sustain a push toward the remaining seats. Smaller realms consolidate.
+  if(totals.filter(x=>x>0).length<=3&&totals[key]*2<=totals.reduce((n,t)=>n+t,0)){
     delete ai.objective;
     return frontierStep(war,key,start,totals);
   }
@@ -76,7 +79,13 @@ function rivalStep(war,key,start,totals){
       const dist=seatDistances(g,id)[start];
       if(dist<0)continue;
       const owner=war.land[id];
-      const cost=dist+Math.min(8,totals[owner]/50);
+      // Only nearby seats can be scouted from the current column.
+      const target=s.factions[owner-1],style=rulerStyle(ai);
+      const risk=dist>5?0:target?
+        homeGuard(target,id)+(target.fieldAt===id?Math.floor(target.power/8):0):
+        fieldArmies().filter(a=>forcePosition(a)===id).reduce((n,a)=>n+forceSize(a),0);
+      const cost=dist+Math.min(8,totals[owner]/50)+
+        Math.min(8,risk)*(style==='Aggressive'?.25:style==='Defensive'?1.5:.75);
       if(cost<best){best=cost;ai.objective=id}
     }
   }
@@ -140,14 +149,42 @@ function reliefStep(war,key,from,battles){
   return null;
 }
 
+function canBackBattle(ai,key,b){
+  if(b.key===key||b.def===key)return false;
+  if(!b.key||!b.def)return ai.relation>=60||ai.relation<0||ai.alignment==='Evil';
+  return (ai.alignment===s.factions[b.key-1].alignment)!==(ai.alignment===s.factions[b.def-1].alignment);
+}
+
+function homeGuard(a,id){
+  return s.generation.homes[id]===a.id?(a.city?.guards??2):0;
+}
+
+function growRivalCity(a){
+  const city=a.city??=newRivalCity(),style=rulerStyle(a);
+  const besieged=activeBattles(s.conquest).some(b=>b.def===a.id+1&&s.generation.homes[b.id]===a.id);
+  city.food=Math.min(96,Math.max(0,city.food+city.farms*16-city.pop));
+  if(!besieged&&city.food>=8&&city.pop<city.farms*16){
+    city.food-=4;city.pop++;
+  }
+  a.wealth+=Math.floor((city.pop-12)/4);
+  // Pay the city watch separately so they remain behind on campaign.
+  if(a.wealth<24||a.power<16)return;
+  if(city.guards<(style==='Defensive'?5:3)&&(besieged||style==='Defensive'||city.pop>=16)){
+    city.guards++;a.wealth-=6;
+  }else if(!besieged&&city.farms<4&&city.pop>=city.farms*16-(style==='Economic'?4:1)){
+    city.farms++;a.wealth-=10;
+  }
+}
+
 function fundRivalArmy(a){
   a.wealth+=a.land*2;
-  const cap=s.conquest?Math.min(56,30+a.land*2):30+a.land*8;
+  if(s.conquest&&a.land>0)growRivalCity(a);
+  const cap=s.conquest?Math.min(56,40+a.land*2):30+a.land*8;
   if((!s.conquest||a.land>0)&&a.wealth>=12&&a.power<cap){
     // A second levy costs four more gold. Keep eight in reserve.
     const urgent=s.conquest&&a.power<16&&a.wealth>=16&&
       activeBattles(s.conquest).some(b=>b.def===a.id+1&&s.generation.homes[b.id]===a.id);
-    const recruits=urgent?4:2;
+    const recruits=Math.min(cap-a.power,urgent?4:a.city?.pop>=24&&a.wealth>=14?3:2);
     a.wealth-=2*recruits;
     a.power=Math.min(cap,a.power+recruits);
   }
@@ -213,6 +250,14 @@ function validateConquest(v,check){
   const keys=new Set([0,-1,...Object.values(g.homes).map(i=>i+1)]);
   war.land.forEach((key,id)=>check(worldPassable(id,g)?keys.has(key):key===-2));
   for(const [i,a] of v.factions.entries()){
+    if(a.city!==undefined){
+      const c=a.city;
+      check(c&&Number.isInteger(c.farms)&&c.farms>=1&&c.farms<=4&&
+        Number.isInteger(c.pop)&&c.pop>=12&&c.pop<=16*c.farms&&
+        Number.isInteger(c.food)&&c.food>=0&&c.food<=96&&
+        Number.isInteger(c.guards)&&c.guards>=0&&c.guards<=5);
+    }
+    if(a.lostHub!==undefined)check(Number.isInteger(a.lostHub)&&!!g.deposits?.[a.lostHub]);
     if(a.objective!==undefined)check(worldPassable(a.objective,g)&&fortifiedSite(v,a.objective));
     if(a.withdrawUntil!==undefined)check(Number.isSafeInteger(a.withdrawUntil)&&a.withdrawUntil>=0&&a.withdrawUntil<=v.tick+24);
     if(a.regroup!==undefined)check(typeof a.regroup==="boolean");
@@ -389,6 +434,8 @@ function conquestTick(){
   if(score.winner>=0){war.winner=score.winner;speed=0;return}
   function capture(id,key){
     const prior=land[id];
+    if(prior>0&&guardedDeposit(id))s.factions[prior-1].lostHub=id;
+    if(key>0&&s.factions[key-1].lostHub===id)delete s.factions[key-1].lostHub;
     if(s.frontier.hubs?.includes(id)&&(prior===0||key===0))
       note('Raids',(key===0?'Recovered ':'Lost ')+s.generation.deposits[id].kind+' hub at '+id);
     if(prior>=0&&(key===0||prior===0)&&fortifiedSite(s,id))note('Raids',conquestName(key)+' captured the Town Hall at '+id);
@@ -434,6 +481,13 @@ function conquestTick(){
   for(const [id,party] of groups){
     if(land[id]===0||land[id]===-2||s.frontier.band?.id===id)continue;
     if(s.realm?.expedition||s.realm?.battle&&!s.realm.battle.done)continue;
+    const troops=party.reduce((sum,a)=>sum+forceSize(a),0);
+    const minimum=fortifiedSite(s,id)?12:guardedDeposit(id)?8:0;
+    if(troops<minimum&&(land[id]===-1||war.assaults?.some(b=>b.id===id&&b.end<=s.tick))){
+      note('Raids','Repelled at '+id+' · Bring at least '+minimum+' troops');
+      retreat(id);continue;
+    }
+    if(land[id]===-1&&guardedDeposit(id))fieldLosses(party,1);
     if(land[id]>0){
       {
         const hours=battleHours(s,id);
@@ -456,7 +510,7 @@ function conquestTick(){
         if(active.end>s.tick){assaults.push(active);continue}
       }
       const enemy=s.factions[land[id]-1];
-      const militia=2+Math.floor(enemy.power/10)+(enemy.fieldAt===id?1:0)+(fortifiedSite(s,id)?3:0);
+      const militia=2+homeGuard(enemy,id)+Math.floor(enemy.power/10)+(enemy.fieldAt===id?1:0)+(fortifiedSite(s,id)?9:guardedDeposit(id)?5:0);
       const aid=battleAid(war.assaults.find(a=>a.id===id));
       const offense=strength(id)+aid.attack+(fortifiedSite(s,id)?0:formationBonus(party,true));
       const won=offense>=militia+aid.defense;
@@ -480,6 +534,11 @@ function conquestTick(){
     if(land[from]!==key||ai.power<2)continue;
     if(assaults.some(a=>a.id===from&&a.def===key)&&move.def===undefined)continue;
     if(move.def!==undefined&&move.def!==land[id])continue;
+    // Understrength forces cannot damage the capital gates on a failed rush.
+    if(land[id]!==key&&fortifiedSite(s,id)&&ai.power<38&&
+       (move.def!==undefined||eta<=s.tick)){
+      ai.regroup=true;delete ai.objective;continue;
+    }
     if(move.def===0&&fortifiedSite(s,id)&&!siegeProgress(move,ai.power)&&eta<=s.tick){
       ai.regroup=true;delete ai.objective;
       ai.power=Math.max(0,ai.power-5);
@@ -504,6 +563,10 @@ function conquestTick(){
     const def=land[id];
     if(def===key){ai.fieldAt=id;continue}
 
+    if(guardedDeposit(id)&&ai.power<20){
+      ai.regroup=true;delete ai.objective;continue;
+    }
+    if(def===-1&&guardedDeposit(id))ai.power-=2;
     if(def>=0){
       if(move.def===undefined){
         // Merge compatible columns even when both arrive this hour.
@@ -526,7 +589,7 @@ function conquestTick(){
       const rival=s.factions[def-1];
       const aid=battleAid(move);
       const attack=aid.attack+rivalAttack(key);
-      const defense=aid.defense+(rival?1+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id)+(fortifiedSite(s,id)?0:formationBonus(groups.get(id),false)))+(fortifiedSite(s,id)?2:0);
+      const defense=aid.defense+(rival?1+Math.ceil(homeGuard(rival,id)/3)+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id)+(fortifiedSite(s,id)?0:formationBonus(groups.get(id),false)))+(fortifiedSite(s,id)?(def===0&&id===capital?2:5):guardedDeposit(id)?2:0);
       ai.power=Math.max(0,ai.power-(attack>defense?(defense>=4?1:0):5));
       if(rival&&rival.fieldAt===id)rival.power=Math.max(0,rival.power-5);
       if(!rival)fieldLosses(groups.get(id),Math.max(0,Math.floor((strength(id)+(move.lost||0))/(attack>defense?2:6))-(move.lost||0)));
@@ -569,16 +632,14 @@ function conquestTick(){
         if(!ai||war.winner>=0)continue;
       }
       if(war.marches.some(m=>m.key===key)||battles.some(b=>b.aid?.some(a=>a.key===key)))continue;
-      if(ai.regroup&&ai.power<Math.min(48,30+ai.land*2))continue;
+      if(ai.regroup&&ai.power<Math.min(48,38+ai.land*2))continue;
       delete ai.regroup;
       const from=ai.fieldAt;
       const relief=war.assaults.find(a=>a.def===key)||
         war.marches.find(m=>m.def===key);
       if(!relief&&ai.withdrawUntil>s.tick)continue;
       if(!relief&&ai.wealth>=3){
-        const fight=battles.filter(b=>b.key!==key&&b.def!==key&&
-          ((!b.key||!b.def)?(ai.relation>=60||ai.relation<0||ai.alignment==='Evil'):
-            (ai.alignment===s.factions[b.key-1].alignment)!==(ai.alignment===s.factions[b.def-1].alignment))&&
+        const fight=battles.filter(b=>canBackBattle(ai,key,b)&&
           (b.end??b.eta)-s.tick>=6&&adjacentRegions(from).includes(b.id)).sort((a,b)=>
             Number(fortifiedSite(s,b.id))-Number(fortifiedSite(s,a.id))||
             (a.aid?.length||0)-(b.aid?.length||0)||(a.end??a.eta)-(b.end??b.eta))[0];
@@ -599,8 +660,18 @@ function conquestTick(){
         (b===relief||s.generation.homes[b.id]===key-1||s.generation.deposits?.[b.id]||b.key==null)):[];
       let id=reliefStep(war,key,from,threats);
       if(id===from)continue;
-      // Stagger daily resource raids so renewable seams don't monopolize every order.
-      if((s.tick/6+key)%4===2)id??=resourceStep(war,key,from);
+      if(id==null&&!relief&&ai.wealth>=4){
+        // Stage one friendly hop away when there is time to join next turn.
+        for(const b of battles){
+          if((b.end??b.eta)-s.tick<12||!canBackBattle(ai,key,b))continue;
+          const step=adjacentRegions(from).find(i=>land[i]===key&&adjacentRegions(i).includes(b.id));
+          if(step!=null){id=step;break}
+        }
+      }
+      if(ai.lostHub!=null&&(!guardedDeposit(ai.lostHub)||land[ai.lostHub]===key))delete ai.lostHub;
+      // Stagger raids so renewable deposits leave time for city campaigns.
+      if((s.tick/6+key)%4===2)
+        id??=resourceStep(war,key,from);
       id??=rivalStep(war,key,from,score.totals);
       if(id==null)continue;
       const duration=land[id]<0||land[id]===key?6:12,eta=s.tick+duration;
