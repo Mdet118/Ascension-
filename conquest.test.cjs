@@ -540,3 +540,26 @@ for(const defended of [true,false]){
 }
 console.log('Secondary raid checks passed');
 `,env);
+vm.runInContext(`
+setup();
+const three=s.factions[0];
+Object.assign(three,{wealth:100,power:40,fieldAt:first});
+Object.assign(three.city,{pop:32,farms:3});
+for(let i=0;i<4;i++)musterReserve(three);
+assert.equal(three.reserve.troops,10);
+assert.equal(three.third.troops,8);
+assert.equal(three.wealth,46);
+const front=capitalIndex()+1;
+s.tick=6;
+s.conquest.land[front]=1;three.fieldAt=front;
+s.conquest.land[hub]=s.conquest.land[quarry]=0;
+s.conquest.marches=[{key:1,from:front,id:capitalIndex(),def:0,eta:24,duration:18}];
+moveReserves(s.conquest,activeBattles(s.conquest));
+assert.deepEqual(new Set([three.reserve.to,three.third.to]),new Set([hub,quarry]));
+s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+s.tick=18;conquestTick();
+assert.equal(s.conquest.land[hub],1);
+assert.equal(s.conquest.land[quarry],1);
+assert.equal(s.conquest.marches.find(m=>m.key===1).id,capitalIndex());
+console.log('Three simultaneous army orders passed');
+`,env);
