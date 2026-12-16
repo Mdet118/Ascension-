@@ -372,6 +372,16 @@ function advanceArmy(){
     if(interceptMarch(army,path[0]))continue;
     if(army.travel<marchHours(army))continue;
     delete army.travel;army.armyAt=path[0];
+    if(army.withdrawing!=null)army.withdrawing=army.armyAt;
+    // A column cannot march through a friendly region under active attack.
+    const contact=s.conquest?.land[army.armyAt]===0&&s.conquest.marches?.find(m=>
+      m.id===army.armyAt&&(m.def===0||m.eta<=s.tick)&&
+      s.conquest.land[m.from]===m.key&&s.factions[m.key-1].power>=2);
+    if(contact){
+      clearMarch(army);
+      say(armyNames[army.id-1]+' intercepted '+conquestName(contact.key)+' at '+army.armyAt);
+      continue;
+    }
     if(path.length===1){
       if(army.patrolFrom==null)clearMarch(army);
       else [army.goal,army.patrolFrom]=[army.patrolFrom,army.goal];
@@ -388,7 +398,7 @@ function confirmCampChange(id,kind,cost){
 }
 function placeHub(id,replaceCamp=false){
   const f=s.frontier,vein=s.generation?.deposits[id];
-  if((s.conquest&&s.conquest.land[id]!==0)||!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||
+  if((s.conquest&&s.conquest.land[id]!==0)||!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein||f.hubs?.includes(id)||
      (hasWarCamp(id)&&(!replaceCamp||!canReplaceCamp(id)))||
      f.towns.some(t=>t.id===id)||f.band?.id===id||s.generation.homes?.[id]!=null)return;
   if(!spend({wood:15,stone:5}))return;
@@ -397,22 +407,19 @@ function placeHub(id,replaceCamp=false){
   note('Towns','Claimed region '+id+' and opened a '+vein.kind+' hub.');
   stats();
 }
-function hubDay(){
-  // Rival economies use one treasury. Sell each day's extraction once.
-  if(s.conquest)for(const [id,vein] of Object.entries(s.generation.deposits||{})){
+// Preserve legacy remaining counts in saves, but deposits are renewable.
+function resourceHour(){
+  const deposits=s.generation?.deposits;
+  if(!deposits)return;
+  if(s.conquest)for(const id in deposits){
     const owner=s.conquest.land[id];
-    if(owner>0&&vein.remaining>0){
-      s.factions[owner-1].wealth++;
-      vein.remaining--;
-    }
+    if(owner>0)s.factions[owner-1].wealth++;
   }
   for(const id of s.frontier?.hubs||[]){
-    if(s.conquest?.land[id]>0)continue;
-    const vein=s.generation.deposits[id];
-    if(vein.remaining>0){
-      s.r[vein.kind]++;
-      if(!--vein.remaining)note('Towns','Hub '+id+' exhausted its deposit.');
-    }
+    if(deposits[id]&&!(s.conquest?.land[id]>0))s.r[deposits[id].kind]++;
+  }
+  for(const town of s.frontier?.towns||[]){
+    if(deposits[town.id]&&!(s.conquest?.land[town.id]>0))town.stock[deposits[town.id].kind]++;
   }
 }
 function territory(id){
@@ -459,16 +466,16 @@ function worldOrders(id){
     camp.textContent=hasWarCamp(id)?'War Camp · +10% defense':'Build War Camp';
     camp.title=block||'30 wood, 15 stone · +10% stationed army defense';
   }
-  hub.hidden=!!(s.conquest&&s.conquest.land[id]!==0)||!known||!visible||!local||!vein?.remaining||(hasWarCamp(id)&&!canReplaceCamp(id))||!!territory(id)||!!marchBusy()||id===f?.band?.id;
+  hub.hidden=!!(s.conquest&&s.conquest.land[id]!==0)||!known||!visible||!local||!vein||(hasWarCamp(id)&&!canReplaceCamp(id))||!!territory(id)||!!marchBusy()||id===f?.band?.id;
   if(!hub.hidden){
     hub.disabled=!TEST_UNLIMITED&&(s.r.wood<15||s.r.stone<5);
     hub.textContent=hasWarCamp(id)?'Camp → Hub':TEST_UNLIMITED?'Claim hub':'Hub · 15 wood + 5 stone';
   }
-  if(!known)return !fogEnabled&&vein?' · '+vein.kind+' '+vein.remaining:'';
+  if(!known)return !fogEnabled&&vein?' · '+vein.kind+' · 1/hour':'';
   const info=[];
   if(visible&&s.conquest&&s.conquest.land[id]!==0){
     if(fortifiedSite(s,id))info.push('Walled city · 12+ troops required · Bring extra forces for the garrison');
-    else if(vein?.remaining)info.push('Guarded resource · 8+ troops required');
+    else if(vein)info.push('Guarded resource · 8+ troops required');
   }
   if(isChokepoint(id))info.push(isBlockaded(id)?'BLOCKADED · hostile passage closed':'Strategic crossing · '+(stationedForces(id).length?'Ready to blockade':'Station an army to blockade'));
   if(hasWarCamp(id))info.push(campStaffed(id)?
@@ -478,7 +485,7 @@ function worldOrders(id){
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
   if(visible&&vein){
     const owner=s.conquest?.land[id];
-    info.push((owner>0?conquestName(owner)+' · ':f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
+    info.push((owner>0?conquestName(owner)+' · ':f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' · 1/hour');
   }
   if(army){const u=armyComposition(army);info.push(armyNames[army.id-1]+' · Lv '+army.level+' · '+forceSize(army)+'/'+commanderCapacity(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
   if(army?.goal!=null)info.push((army.pursuit!=null?'Pursuing · ':army.patrolFrom!=null?'Patrolling · ':'Marching · ')+journeyLabel(marchETA(army.goal,army))+' remaining');

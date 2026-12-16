@@ -115,7 +115,28 @@ function addDisclosure(container,title){
   container.classList.remove('folded');
 }
 
+function updateStandings(){
+  const box=$('campaignStandings');
+  if(!box)return;
+  box.hidden=!s.conquest;
+  if(!box.open||box.hidden)return;
+  const rows=campaignStandings(s.conquest,s.factions.length);
+  const list=box.lastElementChild;
+  const lines=rows.map(({key,land,percent,needed},i)=>{
+    const name=key?conquestName(key):'You';
+    return (i+1)+'. '+name+' · '+percent.toFixed(1)+'% · '+land+' regions · '+needed+' to win';
+  });
+  const label='Your rank · '+(rows.findIndex(r=>r.key===0)+1)+' of '+rows.length;
+  const value=[label,...lines].join('\n');
+  if(list.textContent!==value)list.textContent=value;
+}
 function setupArmySheet(){
+  const ranks=document.createElement('details');
+  ranks.id='campaignStandings';
+  ranks.innerHTML='<summary>Territory rankings · 80% to win</summary><div style="white-space:pre-line;max-height:40vh;overflow:auto;line-height:1.8"></div>';
+  ranks.ontoggle=updateStandings;
+  $('muster').before(ranks);
+  updateStandings();
   const box=document.createElement('section');
   box.id='armySheet';
   $('muster').before(box);

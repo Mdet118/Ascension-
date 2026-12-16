@@ -31,6 +31,7 @@ function premadeTestingCity(world){
   put(6,6,'Hall');
   put(3,3,'House');put(8,3,'House');
   put(3,8,'Farm');put(8,8,'Barracks');
+  world.tiles[8*cityWidth+8].level=2; // Eight bunks for the six guards and two recruits.
   put(5,5,'Well');put(7,5,'Garden');put(5,7,'Warehouse');put(7,7,'Garden');
   world.pop=12;
   world.r={wood:100,stone:60,food:120,gold:35};

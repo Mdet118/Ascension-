@@ -17,10 +17,12 @@ for(const key of [0,1,9]){
  land[79]=key;assert.equal(conquestScore(land,9).winner,key);
 }
 setup();
+const fogEnabled=false,mapSight=()=>new Set(s.conquest.land.keys()),updateWorldView=()=>{};
+marchBusy=()=>false;chartMarch=()=>{};
 const first=s.conquest.land.findIndex(x=>x===1);
 army={armyAt:first,units:{Guard:1},level:1,victories:0};
 s.frontier.armies=[army];conquestTick();assert.equal(s.conquest.assaults.length,1);
-s.tick+=18;conquestTick();assert.equal(army.armyAt,capitalIndex());
+s.tick+=18;conquestTick();assert.equal(army.armyAt,first);assert.equal(army.goal,capitalIndex());clearMarch(army);
 army.armyAt=first;s.frontier.armies.push({...army,units:{Guard:18}});
 conquestTick();s.tick+=17;conquestTick();assert.equal(s.conquest.land[first],1);
 s.tick++;conquestTick();assert.equal(s.conquest.land[first],0);
@@ -32,9 +34,9 @@ validateConquest(JSON.parse(JSON.stringify(s)),check);
 s.conquest.winner=2;assert.throws(()=>validateConquest(s,check));
 for(const count of [10,25,50,100]){
 setup(count);speed=1;
-for(let i=6;i<=120000&&s.conquest.winner<0;i+=6){
+for(let i=1;i<=120000&&s.conquest.winner<0;i++){
  s.tick=i;conquestTick();
- if(i%24===0)hubDay();
+ resourceHour();
  if(i%24===0)for(const a of s.factions){
  fundRivalArmy(a)}
 }
@@ -49,8 +51,6 @@ for(const id of open.slice(0,goal-1))s.conquest.land[id]=0;
 s.frontier.armies=[{...army,armyAt:open[goal-1],units:{Guard:10}}];
 conquestTick();assert.equal(s.conquest.winner,0);
 validateConquest(JSON.parse(JSON.stringify(s)),check);
-const fogEnabled=false,mapSight=()=>new Set(open),updateWorldView=()=>{};
-marchBusy=()=>false;chartMarch=()=>{};
 army=s.frontier.armies[0];army.armyAt=capitalIndex();army.goal=army.armyAt+1;army.travel=2;
 orderMarch(army.armyAt+2,army);assert.equal(army.travel,2);
 orderMarch(army.armyAt-1,army);assert.equal(army.travel,undefined);
@@ -193,6 +193,30 @@ for(let hour=6;hour<=11;hour++){
 assert.equal(sortie.armyAt,capitalIndex());
 assert.equal(s.conquest.land[road],1);
 setup();
+const fleeing={id:1,level:1,armyAt:origin,units:{Guard:2}};
+s.realm={army:2};s.frontier.armies=[fleeing];
+s.conquest.land[origin]=s.conquest.land[road]=1;
+s.factions[0].power=80;
+conquestTick();s.tick=19;conquestTick();
+assert.equal(fleeing.goal,capitalIndex());
+for(let i=1;i<=12;i++){
+ s.tick++;advanceArmy();conquestTick();
+ assert.equal(fleeing.armyAt,i<6?origin:i<12?road:capitalIndex());
+ assert.equal(s.conquest.assaults.length,0);
+}
+assert.equal(fleeing.withdrawing,undefined);
+setup();
+s.realm={army:8};
+const reliefColumn={id:1,level:1,armyAt:capitalIndex(),goal:origin,travel:5,units:{Guard:8}};
+s.frontier.armies=[reliefColumn];
+s.conquest.land[road]=0;s.conquest.land[origin]=1;
+s.factions[0].fieldAt=origin;
+s.conquest.marches=[{key:1,from:origin,id:road,eta:13,duration:12}];
+s.tick=13;advanceArmy();conquestTick();
+assert.equal(reliefColumn.goal,undefined);
+assert.equal(reliefColumn.armyAt,road);
+assert.equal(s.conquest.marches[0].def,0);
+setup();
 const levy=s.factions[0],keep=s.conquest.land.indexOf(1);
 Object.assign(levy,{power:10,wealth:14,land:1});
 s.conquest.assaults=[{def:1,id:keep,end:19}];
@@ -227,17 +251,24 @@ s.tick+=12;conquestTick();
 assert.equal(s.conquest.land[hub],1);
 assert(!sightSources().some(x=>x.id===hub));
 const before=s.factions[0].wealth;
-hubDay();assert.equal(s.r.gold,0);assert.equal(s.factions[0].wealth,before+1);
-assert.equal(s.generation.deposits[hub].remaining,15);
+resourceHour();assert.equal(s.r.gold,0);assert.equal(s.factions[0].wealth,before+1);
+assert.equal(s.generation.deposits[hub].remaining,16);
 s.frontier.armies=[{id:1,armyAt:hub,level:1,units:{Guard:20}}];
 s.tick++;conquestTick();s.tick+=12;conquestTick();
 assert.equal(s.conquest.land[hub],0);
 assert(sightSources().some(x=>x.id===hub));
-hubDay();assert.equal(s.r.gold,1);
-assert.equal(s.generation.deposits[hub].remaining,14);
+resourceHour();assert.equal(s.r.gold,1);
+assert.equal(s.generation.deposits[hub].remaining,16);
 setup();s.conquest.marches=[];
 s.generation.deposits[hub].remaining=0;
-assert.equal(resourceStep(s.conquest,1,first),quarry);
+s.conquest.land[quarry]=1;
+assert.equal(resourceStep(s.conquest,1,first),hub);
+s.conquest.land[hub]=0;s.frontier.hubs=[hub];s.r={gold:0};
+for(let i=0;i<48;i++)resourceHour();
+assert.equal(s.r.gold,48);
+const ranks=campaignStandings({land:[0,1,1,1,1,-2]},1);
+assert.equal(ranks[0].key,1);assert.equal(ranks[0].percent,80);
+assert.equal(ranks[1].needed,3);
 console.log('passed');
 `,env);
 const html=fs.readFileSync('index.html','utf8');
@@ -281,6 +312,38 @@ for(const kind of ['Wall','Gate','Reinforced','Open']){
   if(kind==='Open')assert.equal(gateHP(s.tiles[66]),240);
 }
 console.log('Capital siege checks passed');
+for(const mode of ['join','withdraw','recall']){
+  setup();
+  const w=s.conquest;
+  w.marches=[];w.land[road]=0;
+  s.tick=13;
+  for(const key of mode==='join'?[1,2]:[1]){
+    const from=key===1?origin:road+48;
+    w.land[from]=key;
+    Object.assign(s.factions[key-1],{fieldAt:from,power:24,alignment:'Evil',relation:-10});
+    w.marches.push({key,from,id:road,duration:12,eta:13});
+  }
+  conquestTick();
+  assert.equal(w.marches.length,1);
+  if(mode==='join'){
+    assert.deepEqual(w.marches[0].aid,[{key:2,side:1,from:road+48,eta:19}]);
+    validateConquest(JSON.parse(JSON.stringify(s)),check);
+    s.tick=25;conquestTick();
+    assert.equal(s.factions[1].power,22);
+  }else{
+    s.frontier.armies=[{id:1,armyAt:mode==='recall'?origin:road,units:{Guard:30},level:5,victories:0}];
+    s.tick=mode==='recall'?14:21;conquestTick();
+    assert.equal(w.marches.length,0);
+    assert.equal(w.land[road],0);
+    assert.equal(s.factions[0].withdrawUntil,s.tick+24);
+    assert.equal(s.factions[0].fieldAt,origin);
+    if(mode==='withdraw'){
+      s.tick=24;conquestTick();
+      assert(!w.marches.some(m=>m.key===1));
+    }
+  }
+}
+console.log('Rival coordination checks passed');
 `,env);
 
 const art=fs.readFileSync('city-art.js','utf8'),title=fs.readFileSync('title.js','utf8');
@@ -296,9 +359,28 @@ assert.equal(s.tiles.filter(t=>t.building==='Gate').length,2);
 assert.equal(s.tiles.filter(t=>t.districtOwner!=null).length,12);
 assert(!s.tiles.some(t=>t.districtOwner!=null&&t.building));
 for(let side=1;side<=4;side++)assert(hallApproach(side)>=0);
+{
+  const TEST_RECRUIT=false,TEST_UNLIMITED=false,people=()=>{},stats=()=>{},realm=()=>s.realm;
+  ${section('function levels(n)', 'function beds(')}
+  ${section('function shortage(cost)', 'function cancelSite(')}
+  ${section('function spend(cost', 'function outpostCredits(')}
+  ${section('function enlist(', 'function disband(')}
+  ${html.match(/function civilians.*$/m)[0]}
+  const starter=s.frontier.armies[0];
+  assert(enlist('Guard',2,null,starter));
+  assert.equal(forceSize(starter),8);
+  assert.equal(s.r.food,100);assert.equal(s.r.gold,25);
+  s.generation.deposits[hub].remaining=0;
+  starter.armyAt=hub;conquestTick();
+  assert.equal(s.conquest.land[hub],0);
+  starter.armyAt=first;s.tick++;conquestTick();s.tick+=18;conquestTick();
+  assert.equal(s.conquest.land[first],1);
+  assert.equal(starter.goal,capitalIndex());
+}
 for(const [n,city,win] of [[6,false,false],[8,false,true],[10,true,false],[18,true,true]]){
   setup();
   const target=city?first:hub;
+  if(!city)s.generation.deposits[hub].remaining=0;
   s.frontier.armies=[{id:1,level:1,armyAt:target,units:{Guard:n}}];
   s.realm={army:n,units:{Guard:n}};
   conquestTick();
