@@ -75,4 +75,26 @@ const chase=$('fieldActions').children.find(b=>b.dataset.field==='Pursue Test Ki
 assert(chase&&!chase.disabled);chase.onclick();
 assert.equal(a.pursuit,1);assert.equal(a.goal,43);assert(!$('fieldOrders').open);
 `,env);
+vm.runInContext(`
+commandArmy(a);
+const [locate,ordersButton,stopButton,deselect]=dock.quick.children;
+ordersButton.onclick();assert.equal(menu,43);
+locate.onclick();assert.equal(strategic.scale,54);
+assert.equal(dock.hidden,false);
+assert.equal(a.goal,43);
+dock.fold.onclick();assert.equal(commandedArmy(),null);
+assert.equal(a.goal,43);
+assert.equal(dock.dataset.folded,'yes');
+dock.fold.onclick();dock.firstChild.onclick();
+stopButton.onclick();assert.equal(a.goal,undefined);
+assert.equal(a.pursuit,undefined);
+commandArmy(b);deselect.onclick();assert(!commandedArmy());
+`,env);
+vm.runInContext(`
+commandArmy(a);realOrders().open(forcePosition(a));
+const field=name=>$('fieldActions').children.find(b=>b.dataset.field===name);
+assert(field('Move').hidden&&field('Hold').hidden);
+assert(field('Line').disabled);
+field('Wedge').onclick();assert.equal(a.formation,'Wedge');
+`,env);
 console.log('Touch army controls passed');
