@@ -388,7 +388,7 @@ function confirmCampChange(id,kind,cost){
 }
 function placeHub(id,replaceCamp=false){
   const f=s.frontier,vein=s.generation?.deposits[id];
-  if(!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||
+  if(s.conquest?.land[id]>0||!f||marchBusy()||forcePosition(selectedArmy())!==id||!vein?.remaining||f.hubs?.includes(id)||
      (hasWarCamp(id)&&(!replaceCamp||!canReplaceCamp(id)))||
      f.towns.some(t=>t.id===id)||f.band?.id===id||s.generation.homes?.[id]!=null)return;
   if(!spend({wood:15,stone:5}))return;
@@ -398,7 +398,16 @@ function placeHub(id,replaceCamp=false){
   stats();
 }
 function hubDay(){
+  // Rival economies use one treasury. Sell each day's extraction once.
+  if(s.conquest)for(const [id,vein] of Object.entries(s.generation.deposits||{})){
+    const owner=s.conquest.land[id];
+    if(owner>0&&vein.remaining>0){
+      s.factions[owner-1].wealth++;
+      vein.remaining--;
+    }
+  }
   for(const id of s.frontier?.hubs||[]){
+    if(s.conquest?.land[id]>0)continue;
     const vein=s.generation.deposits[id];
     if(vein.remaining>0){
       s.r[vein.kind]++;
@@ -407,6 +416,9 @@ function hubDay(){
   }
 }
 function territory(id){
+  const owner=s.conquest?.land[id];
+  if(owner>0&&s.generation.deposits?.[id])
+    return {color:factionColor(owner-1),name:s.factions[owner-1].name};
   const f=s.frontier;
   if(id===capitalIndex()||f?.towns.some(t=>t.id===id)||f?.hubs?.includes(id))
     return {color:s.kingdom?.color||'#ffcf6a',name:s.kingdom?.name||'Capital'};
@@ -460,7 +472,10 @@ function worldOrders(id){
     'Empty camp · Station an army');
   else if(!camp.hidden&&block)info.push('Camp: '+block);
   if(visible&&strategic.scale<=36)info.push('Territory · '+(territory(id)?.name||'Unclaimed'));
-  if(visible&&vein)info.push((f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
+  if(visible&&vein){
+    const owner=s.conquest?.land[id];
+    info.push((owner>0?conquestName(owner)+' · ':f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' '+vein.remaining);
+  }
   if(army){const u=armyComposition(army);info.push(armyNames[army.id-1]+' · Lv '+army.level+' · '+forceSize(army)+'/'+commanderCapacity(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
   if(army?.goal!=null)info.push((army.pursuit!=null?'Pursuing · ':army.patrolFrom!=null?'Patrolling · ':'Marching · ')+journeyLabel(marchETA(army.goal,army))+' remaining');
   else if(army&&hasWarCamp(forcePosition(army)))info.push('Camp defense '+forceDefense(army).toFixed(1)+' (+10%)');
