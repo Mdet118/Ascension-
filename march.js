@@ -154,7 +154,7 @@ function marchHours(force){
   const u=armyComposition(force);
   return u.Cavalry>0&&!u.Guard&&!u.Archer&&!u.Mage?travelHours.cavalry:travelHours.infantry
 }
-function clearMarch(force){if(force){delete force.goal;delete force.travel;delete force.patrolFrom;delete force.pursuit}}
+function clearMarch(force){if(force){delete force.goal;delete force.travel;delete force.patrolFrom;delete force.pursuit;delete force.withdrawing}}
 function marchETA(goal,force=selectedArmy()){
   const path=marchPath(goal,force);if(!path)return null;
   return Math.max(0,path.length*marchHours(force)-(force?.goal===goal?(force.travel||0):0))
@@ -492,6 +492,8 @@ function validateMarch(v,check,region){
   }
   for(const a of f.armies||[f,f.second])if(a){
     for(const id of [a.goal,a.armyAt])if(id!==undefined)check(region(id)&&f.known.includes(id)&&worldPassable(id,g));
+    if(a.withdrawing!==undefined)check(region(a.withdrawing));
+    if(a.formation!==undefined)check(['Line','Square','Wedge'].includes(a.formation));
     if(a.pursuit!==undefined)check(Number.isInteger(a.pursuit)&&a.pursuit>0&&a.pursuit<=v.factions.length&&a.goal!=null&&a.patrolFrom==null);
     if(a.patrolFrom!==undefined)check(f.armies!==undefined&&a.goal!=null&&a.patrolFrom!==a.goal&&
       region(a.patrolFrom)&&f.known.includes(a.patrolFrom)&&worldPassable(a.patrolFrom,g)&&forceSize(a)>0);

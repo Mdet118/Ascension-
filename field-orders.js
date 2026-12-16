@@ -81,6 +81,15 @@ function setupFieldOrders(){
     }
     action('Hold',engaged||(!busy&&army?.goal!=null),()=>stopOrReturn(false));
     action('Retreat',canReturn&&(at!==home||engaged||army.goal!=null),()=>stopOrReturn(true));
+    if(forceSize(army)&&!busy){
+      for(const stance of ['Line','Wedge','Square']){
+        action(stance,(army.formation||'Line')!==stance,()=>{
+          if(marchBusy(army))return false;
+          army.formation=stance;return true;
+        });
+      }
+      help.push('Formation · '+(army.formation||'Line')+'. Wedge boosts field attacks. Square boosts field defense. Line keeps mixed ranks.');
+    }
     if(engaged)help.push('Hold withdraws here. Retreat returns to the capital.');
     else if(!forceSize(army))help.push('Assign troops in Army first.');
     else if(busy)help.push('Army unavailable.');
