@@ -521,3 +521,45 @@ for(const size of [12,19,26]){
 }
 console.log('Capital garrison and reinforced siege checks passed');
 `,env);
+vm.runInContext(`
+for(const defended of [true,false]){
+  setup();s.tick=6;
+  const w=s.conquest,seat=capitalIndex(),base=seat+1;
+  w.land[base]=1;w.land[hub]=0;
+  Object.assign(s.factions[0],{power:50,fieldAt:base,reserve:{at:first,troops:8}});
+  w.marches=[{id:seat,key:1,from:base,def:0,eta:24,duration:18}];
+  moveReserves(w,activeBattles(w));
+  assert.equal(s.factions[0].reserve.to,hub);
+  assert.equal(s.factions[0].reserve.eta,18);
+  s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+  if(defended)s.frontier.armies=[{id:1,level:1,armyAt:hub,units:{Guard:3}}];
+  s.tick=18;conquestTick();
+  assert.equal(s.conquest.land[hub],defended?0:1);
+  assert.equal(s.factions[0].reserve.troops,defended?5:7);
+  assert.equal(s.conquest.land[seat],0);
+}
+console.log('Secondary raid checks passed');
+`,env);
+vm.runInContext(`
+setup();
+const three=s.factions[0];
+Object.assign(three,{wealth:100,power:40,fieldAt:first});
+Object.assign(three.city,{pop:32,farms:3});
+for(let i=0;i<4;i++)musterReserve(three);
+assert.equal(three.reserve.troops,10);
+assert.equal(three.third.troops,8);
+assert.equal(three.wealth,46);
+const front=capitalIndex()+1;
+s.tick=6;
+s.conquest.land[front]=1;three.fieldAt=front;
+s.conquest.land[hub]=s.conquest.land[quarry]=0;
+s.conquest.marches=[{key:1,from:front,id:capitalIndex(),def:0,eta:24,duration:18}];
+moveReserves(s.conquest,activeBattles(s.conquest));
+assert.deepEqual(new Set([three.reserve.to,three.third.to]),new Set([hub,quarry]));
+s=JSON.parse(JSON.stringify(s));validateConquest(s,check);
+s.tick=18;conquestTick();
+assert.equal(s.conquest.land[hub],1);
+assert.equal(s.conquest.land[quarry],1);
+assert.equal(s.conquest.marches.find(m=>m.key===1).id,capitalIndex());
+console.log('Three simultaneous army orders passed');
+`,env);

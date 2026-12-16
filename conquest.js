@@ -180,20 +180,24 @@ function growRivalCity(a){
 // A paid second column. The watch stays at the seat while this army travels.
 function musterReserve(a){
   if(!s.conquest||!a.land||!a.city||a.city.pop<20||a.wealth<28||a.power<24)return;
-  if(!a.reserve){
-    const at=Number(Object.keys(s.generation.homes).find(id=>s.generation.homes[id]===a.id));
-    if(s.conquest.land[at]!==a.id+1||activeBattles(s.conquest).some(b=>b.id===at))return;
-    a.reserve={at,troops:6};
-    a.wealth-=18;
-  }else if(a.reserve.troops<10&&a.reserve.to==null&&s.generation.homes[a.reserve.at]===a.id){
-    const recruits=Math.min(2,10-a.reserve.troops);
-    a.reserve.troops+=recruits;a.wealth-=3*recruits;
+  const at=Number(Object.keys(s.generation.homes).find(id=>s.generation.homes[id]===a.id));
+  if(s.conquest.land[at]!==a.id+1||activeBattles(s.conquest).some(b=>b.id===at))return;
+  for(const slot of ['reserve','third']){
+    const r=a[slot];
+    if(!r){
+      if(slot==='third'&&(a.city.pop<32||a.wealth<40))return;
+      const troops=slot==='third'?8:6;
+      a[slot]={at,troops};a.wealth-=3*troops;return;
+    }
+    if(r.troops<10&&r.to==null&&r.at===at){
+      const recruits=Math.min(2,10-r.troops);
+      r.troops+=recruits;a.wealth-=3*recruits;return;
+    }
   }
 }
 
 function reserveBonus(a,id){
-  const r=a.reserve;
-  return r?.at===id&&r.to==null?Math.ceil(r.troops/4):0;
+  return [a.reserve,a.third].reduce((n,r)=>n+(r?.at===id&&r.to==null?Math.ceil(r.troops/4):0),0);
 }
 
 // Previewing a city must never consume defenders.
@@ -204,22 +208,42 @@ function rivalDefenseEstimate(enemy,id){
 }
 
 function commitReserve(a,id){
-  const r=a.reserve;
-  if(!r||r.at!==id||r.to!=null)return 0;
   const bonus=reserveBonus(a,id);
-  r.troops-=2;
-  if(r.troops<=0)delete a.reserve;
+  for(const slot of ['reserve','third']){
+    const r=a[slot];
+    if(!r||r.at!==id||r.to!=null)continue;
+    r.troops-=2;
+    if(r.troops<=0)delete a[slot];
+  }
   return bonus;
 }
 
 function moveReserves(war,battles){
-  for(const a of s.factions){
-    const r=a.reserve,key=a.id+1;
+  for(const a of s.factions)for(const slot of ['reserve','third']){
+    const r=a[slot],key=a.id+1;
     if(!r)continue;
-    if(war.land[r.at]!==key){delete a.reserve;continue}
-    if(r.to!=null&&war.land[r.to]!==key){delete r.to;delete r.eta}
+    if(war.land[r.at]!==key){delete a[slot];continue}
+    if(r.to!=null&&(war.land[r.to]!==(r.raid??key)||
+       (r.raid!=null&&battles.some(b=>b.def===key)))){
+      delete r.to;delete r.eta;delete r.raid;
+    }
     if(r.to!=null||s.tick%6!==0||war.winner>=0)continue;
-    let next=reliefStep(war,key,r.at,battles);
+    // Raid the same opponent on a second front only when home is safe.
+    if(rulerStyle(a)!=='Defensive'&&r.troops>=8&&a.wealth>=4&&!battles.some(b=>b.def===key)){
+      const siege=battles.find(b=>b.key===key&&fortifiedSite(s,b.id)&&b.eta-s.tick>=12);
+      if(siege){
+        const target=adjacentRegions(r.at).find(i=>war.land[i]===siege.def&&guardedDeposit(i)&&
+          s.frontier.band?.id!==i&&!war.marches.some(m=>m.id===i)&&
+          !s.factions.some(f=>[f.reserve,f.third].some(u=>u?.to===i&&u.raid!=null)));
+        if(target!=null){
+          r.to=target;r.raid=siege.def;r.eta=s.tick+12;a.wealth-=4;
+          if(!r.raid)note('Raids',a.name+' raids resource '+target+' · Station troops within 12 hours');
+          continue;
+        }
+      }
+    }
+    const uncovered=slot==='third'&&a.reserve?battles.filter(b=>b.id!==(a.reserve.to??a.reserve.at)):battles;
+    let next=reliefStep(war,key,r.at,uncovered)??reliefStep(war,key,r.at,battles);
     if(next==null&&s.generation.homes[r.at]!==a.id){
       const home=Number(Object.keys(s.generation.homes).find(id=>s.generation.homes[id]===a.id));
       if(war.land[home]===key)next=reliefStep(war,key,r.at,[{def:key,id:home,end:s.tick+6*war.land.length}]);
@@ -310,13 +334,14 @@ function validateConquest(v,check){
         Number.isInteger(c.food)&&c.food>=0&&c.food<=96&&
         Number.isInteger(c.guards)&&c.guards>=0&&c.guards<=5);
     }
-    if(a.reserve!==undefined){
-      const r=a.reserve;
+    for(const r of [a.reserve,a.third])if(r!==undefined){
       check(r&&Number.isInteger(r.at)&&war.land[r.at]===i+1&&Number.isInteger(r.troops)&&r.troops>=1&&r.troops<=10);
+      if(r.raid!==undefined)check(r.to!==undefined&&Number.isInteger(r.raid)&&r.raid>=0&&r.raid!==i+1&&
+        r.troops>=8&&g.deposits?.[r.to]&&!fortifiedSite(v,r.to));
       if(r.to!==undefined){
-        check(Number.isInteger(r.to)&&war.land[r.to]===i+1&&
+        check(Number.isInteger(r.to)&&war.land[r.to]===(r.raid??i+1)&&
           Math.abs(r.at%g.size-r.to%g.size)+Math.abs(Math.floor(r.at/g.size)-Math.floor(r.to/g.size))===1);
-        check(Number.isSafeInteger(r.eta)&&r.eta>v.tick&&r.eta<=v.tick+6);
+        check(Number.isSafeInteger(r.eta)&&r.eta>v.tick&&r.eta<=v.tick+(r.raid!=null?12:6));
       }else check(r.eta===undefined);
     }
     if(a.lostHub!==undefined)check(Number.isInteger(a.lostHub)&&!!g.deposits?.[a.lostHub]);
@@ -400,7 +425,7 @@ function conquestStatus(){
   const {total,totals}=conquestScore(war.land,s.factions.length);
   const leader=totals.indexOf(Math.max(...totals));
   const threats=(war.marches||[]).filter(m=>m.def===0);
-  const timers=[...threats.map(m=>'Defend '+m.id+(fortifiedSite(s,m.id)?' · '+siegeLabel(m):'')+' · '+(m.eta-s.tick)+'h'),
+  const timers=[...s.factions.flatMap(a=>[a.reserve,a.third]).filter(r=>r?.raid===0).map(r=>'Resource raid '+r.to+' · '+(r.eta-s.tick)+'h'),...threats.map(m=>'Defend '+m.id+(fortifiedSite(s,m.id)?' · '+siegeLabel(m):'')+' · '+(m.eta-s.tick)+'h'),
     ...(war.assaults||[]).map(a=>(fortifiedSite(s,a.id)?siegeLabel(a)+' at ':'Battle at ')+a.id+' · '+(a.end-s.tick)+'h')];
   return (timers.length?timers.join(' | ')+' | ':'')+'You '+totals[0]+' / '+Math.ceil(total*.8)+' to win (80%) · '+conquestName(leader)+' leads with '+totals[leader];
 }
@@ -496,7 +521,7 @@ function conquestTick(){
   };
   const score=conquestScore(land,s.factions.length);
   if(score.winner>=0){war.winner=score.winner;speed=0;return}
-  function capture(id,key){
+  function capture(id,key,raid=false){
     const prior=land[id];
     if(prior>0&&guardedDeposit(id))s.factions[prior-1].lostHub=id;
     if(key>0&&s.factions[key-1].lostHub===id)delete s.factions[key-1].lostHub;
@@ -511,14 +536,14 @@ function conquestTick(){
     }
     score.totals[key]++;
     // A broken line yields adjacent undefended ground, never a city or active front.
-    if(prior>=0){
+    if(prior>=0&&!raid){
       // Halfway to victory, a breakthrough extends one extra step into
       // undefended land. Working deposits still require direct occupation.
       const radius=(fortifiedSite(s,id)?4:1)+Number(score.totals[key]*5>=score.total*2);
       const wave=[[id,0]];
       for(const [at,depth] of wave)if(depth<radius)for(const next of adjacentRegions(at)){
         if(land[next]!==prior||s.generation.deposits?.[next]||fortifiedSite(s,next)||groups.has(next)||
-          s.factions[prior-1]?.reserve?.at===next||s.factions[prior-1]?.fieldAt===next||war.marches?.some(m=>m.id===next||m.from===next))continue;
+          s.factions[prior-1]?.reserve?.at===next||s.factions[prior-1]?.third?.at===next||s.factions[prior-1]?.fieldAt===next||war.marches?.some(m=>m.id===next||m.from===next))continue;
         wave.push([next,depth+1]);
         land[next]=key;score.totals[prior]--;score.totals[key]++;
       }
@@ -534,9 +559,8 @@ function conquestTick(){
     if(score.totals[key]*5>=4*score.total)war.winner=key;
   }
   // Friendly relief completing on the deadline counts regardless of queue order.
-  for(const a of s.factions){
-    const r=a.reserve;
-    if(r?.to!=null&&r.eta<=s.tick){
+  for(const a of s.factions)for(const r of [a.reserve,a.third]){
+    if(r?.to!=null&&r.raid==null&&r.eta<=s.tick){
       if(land[r.to]===a.id+1)r.at=r.to;
       delete r.to;delete r.eta;
     }
@@ -547,6 +571,20 @@ function conquestTick(){
       s.factions[m.key-1].fieldAt=m.id;
       arriving.add(m);
     }
+  }
+  // Resolve after friendly arrivals. Raiding parties avoid pitched battles.
+  for(const a of s.factions)for(const slot of ['reserve','third']){
+    const r=a[slot],key=a.id+1;
+    if(r?.raid==null||r.eta>s.tick)continue;
+    const id=r.to,owner=r.raid,enemy=s.factions[owner-1];
+    delete r.to;delete r.eta;delete r.raid;
+    if(war.winner>=0||land[id]!==owner||land[r.at]!==key||!guardedDeposit(id)||
+       s.frontier.band?.id===id||activeBattles(war).some(b=>b.def===key))continue;
+    const defended=owner===0?strength(id)>0||guard(id)>0:
+      (enemy.fieldAt===id&&enemy.power>0)||reserveBonus(enemy,id)>0;
+    r.troops-=defended?3:1;
+    if(!defended){capture(id,key,true);r.at=id}
+    if(!owner)note('Raids',(defended?'Raid repelled at ':'Raid captured ')+id);
   }
   const assaults=[];
   for(const [id,party] of groups){
@@ -793,11 +831,11 @@ function drawRivalMarches(c,visible,point,k,fraction=0,time=0){
   }
   const moving=new Set(s.conquest.marches.map(m=>m.key));
   for(const [i,ai] of s.factions.entries()){
-    const r=ai.reserve;
+    for(const r of [ai.reserve,ai.third]){
     if(r&&visible.has(r.at)&&(r.to==null||visible.has(r.to))){
       const [x,y]=point(r.at),[u,v]=point(r.to??r.at);
-      const t=r.to==null?0:Math.max(0,Math.min(1,1-(r.eta-s.tick-fraction)/6));
-      c.save();c.translate(x+(u-x)*t+k*.21,y+(v-y)*t+k*.18);
+      const t=r.to==null?0:Math.max(0,Math.min(1,1-(r.eta-s.tick-fraction)/(r.raid!=null?12:6)));
+      c.save();c.translate(x+(u-x)*t+k*(r===ai.third?-.24:.21),y+(v-y)*t+k*.18);
       if(k>=34&&typeof drawCampaignSoldier==='function'){
         c.scale(k/58,k/58);
         drawCampaignSoldier(c,0,0,'Guard',factionColor(i),r.to==null?0:2*Math.sin(time*12),
@@ -807,6 +845,7 @@ function drawRivalMarches(c,visible,point,k,fraction=0,time=0){
       c.fillStyle='#201912';c.fillRect(-7,6,15,12);
       c.textAlign='center';c.font='bold 10px system-ui';c.fillStyle='#ffe4ab';c.fillText(String(r.troops),0,16);
       c.restore();
+    }
     }
     if(ai.fieldAt==null||!ai.power||moving.has(i+1)||!visible.has(ai.fieldAt))continue;
     const [x,y]=point(ai.fieldAt);
