@@ -28,7 +28,8 @@ delete army.goal;column.next=null;column.fight={end:12,round:1};
 drawColumns(ctx,scene,.5,0);
 assert(labels.includes('Round 2 · 7h'));
 assert.equal(images.at(-1)[0],'units/raider.webp');
-assert.equal(images.at(-2)[0],'units/guard.webp');
+assert(images.slice(-3).every(i=>i[0]==='units/raider.webp'));
+assert.equal(images.at(-4)[0],'units/guard.webp');
 assert(!livingAnimationAllowed(true,false,true,1));
 assert(!livingAnimationAllowed(true,false,false,0));
 assert(!livingAnimationAllowed(true,true,false,1));
@@ -57,3 +58,20 @@ s.tick++;
 assert.equal(position(0),end);
 `,env);
 console.log('Rival interpolation checks passed');
+
+vm.runInContext(`
+const activeBattles=w=>w.assaults;
+s.conquest.assaults=[{id:2,aid:[{key:1,from:1,eta:s.tick+6}]}];
+scene.visible=new Set([1,2]);
+function reliefX(f){
+  translations.length=0;
+  drawRelief(ctx,scene,.2,f);
+  return translations[0];
+}
+assert(reliefX(.5)>reliefX(0));
+s.tick+=6;
+assert.equal(reliefX(0),reliefX(.8));
+scene.visible.delete(1);
+assert.equal(reliefX(0),undefined);
+`,env);
+console.log('Relief checks passed');
