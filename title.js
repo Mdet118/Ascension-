@@ -16,41 +16,31 @@ function applyKingdom(){
   document.body.style.setProperty('--banner',s.kingdom?.color||'#e4b75b');
 }
 
-// Temporary owner-requested starting city. Remove this call to restore the
-// original four-citizen start. Never mutate a loaded save.
+// New campaigns only. Keep the southern half available for expansion.
 function premadeTestingCity(world){
-  const w=cityWidth,h=cityRows(world),put=(x,y,building,level=1)=>{
-    const i=y*w+x;if(i===cityHall&&building!=='Hall')throw Error('Hall overlap');
-    world.tiles[i]={terrain:'grass',building,...(level>1?{level}:{})};
+  const put=(x,y,building)=>{
+    const i=y*cityWidth+x;
+    if(world.tiles[i].districtOwner!=null)throw Error('Occupied district');
+    world.tiles[i]={terrain:'grass',building};
+    if(['House','Farm','Barracks'].includes(building))reserveDistrictPlot(world.tiles,i,cityWidth);
   };
-  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++)world.tiles[y*w+x]={terrain:'grass',building:null};
-  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-    if(x===1||x===w-2||y===1||y===h-2){
-      put(x,y,(x===6&&(y===1||y===h-2))||(y===12&&(x===1||x===w-2))?'Gate':(x===1||x===w-2)&&(y===1||y===h-2)?'Watchtower':'Wall',2);
-    }
+  for(let y=2;y<=10;y++)for(let x=2;x<=10;x++){
+    const edgeX=x===2||x===10,edgeY=y===2||y===10;
+    put(x,y,edgeX&&edgeY?'Watchtower':edgeY&&x===6?'Gate':edgeX||edgeY?'Wall':null);
   }
-  put(6,6,'Hall',3);
-  // Demonstrate actual four-cell zones instead of dense individual buildings.
-  function zone(x,y,type,level){
-    const i=y*w+x,cells=districtPlotCells(i,w,world.tiles.length);
-    if(cells.length!==4||cells.some(j=>world.tiles[j].building||world.tiles[j].districtOwner!=null||battlefieldEdge(j,world.tiles.length,w)))throw Error('Testing zone overlap');
-    put(x,y,type,level);reserveDistrictPlot(world.tiles,i,w);
-  }
-  for(const y of [2,4,8,10])for(const x of [2,7])zone(x,y,'House',3);
-  for(const x of [2,7])zone(x,13,'Barracks',3);
-  for(const y of [16,18,20])for(const x of [2,7])zone(x,y,'Farm',3);
-  // Handcrafted service locations preserve connected access to every district.
-  for(const [x,y,type,level] of [[4,2,"Well",1],[5,2,"Well",1],[5,3,"Garden",1],[9,3,"Garden",1],[5,4,"Inn",2],[5,5,"Inn",2],[5,8,"Clinic",1],[9,8,"Clinic",1],[4,8,"Forge",2],[5,9,"Stable",2],[4,9,"Academy",2],[9,9,"Mage Tower",2],[5,10,"Scout Post",1],[5,11,"Temple",2],[5,13,"Trade Post",2],[9,13,"Trade Post",2],[4,13,"Warehouse",2],[9,14,"Warehouse",2],[4,14,"Lumbermill",2],[5,14,"Lumbermill",2],[4,16,"Quarry",2],[5,16,"Quarry",2],[5,17,"Mine",2],[9,17,"Mine",2]])put(x,y,type,level);
-  world.pop=112;world.r={wood:1200,stone:1200,food:1500,gold:1000};
-  const units={Guard:10,Archer:8,Cavalry:4,Mage:2},at=(world.generation.size+1)*world.generation.size/2;
-  world.realm={army:24,units,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:world.kingdom.difficulty==='Hard',mana:100,ward:0,last:'Testing city ready.'};
+  put(6,6,'Hall');
+  put(3,3,'House');put(8,3,'House');
+  put(3,8,'Farm');put(8,8,'Barracks');
+  put(5,5,'Well');put(7,5,'Garden');put(5,7,'Warehouse');put(7,7,'Garden');
+  world.pop=12;
+  world.r={wood:100,stone:60,food:120,gold:35};
+  const units={Guard:4,Archer:2,Cavalry:0,Mage:0},at=(world.generation.size+1)*world.generation.size/2;
+  world.realm={army:6,units,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:world.kingdom.difficulty==='Hard',mana:10,ward:0,last:'Your walled town is ready. Muster 8 troops for a resource point and at least 12 for a siege.'};
   const services=Object.entries(units).flatMap(([name,n])=>Array(n).fill(name));
   world.people=Array.from({length:world.pop},(_,id)=>({id,name:'Citizen '+(id+1),trait:['Hardworking','Curious','Brave','Patient','Resourceful'][id%5],age:18+id%35,health:100,mood:80,...(services[id]?{service:services[id]}:{})}));
   world.nextPerson=world.pop;
   world.frontier={position:at,known:[at],towns:[],armies:[
-    {id:1,level:2,victories:0,armyAt:at,units:{Guard:5,Archer:3,Cavalry:2,Mage:0}},
-    {id:2,level:2,victories:0,armyAt:at,units:{Guard:3,Archer:3,Cavalry:1,Mage:1}},
-    {id:3,level:2,victories:0,armyAt:at,units:{Guard:2,Archer:2,Cavalry:1,Mage:1}}
+    {id:1,level:1,victories:0,armyAt:at,units:{...units}}
   ]};
   return world;
 }
