@@ -69,6 +69,7 @@ function worldRender(){
     const label=a.name+' · '+a.alignment+' · Land '+a.land+' · Power '+a.power+
       ' · '+rulerStyle(a)+(a.land&&a.city?' · Pop '+a.city.pop+' · Farms '+a.city.farms+' · Garrison '+a.city.guards:'')+
       (a.reserve?' · Second army '+a.reserve.troops+(a.reserve.to!=null?' marching':' stationed'):'')+
+      (a.third?' · Third army '+a.third.troops+(a.third.to!=null?' marching':' stationed'):'')+
       ' · Relations '+a.relation+(a.relation>=60?' · Ally (daily trade with Trade Post) ':' ');
     const existing=el.children[i];
     if(existing){
