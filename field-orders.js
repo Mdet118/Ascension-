@@ -43,6 +43,12 @@ function setupFieldOrders(){
       });
       control.disabled=!available;
       control.dataset.field=name;
+      if(['Line','Wedge','Square'].includes(name)){
+        control.setAttribute('aria-pressed',String(!available));
+        if(!available)control.textContent='✓ '+name;
+      }else if(!available&&['Hold','Retreat','Move','Patrol'].includes(name)){
+        control.hidden=true;
+      }
     }
     if(hostile&&!band.round){
       const reason=banditBlock();
@@ -69,8 +75,8 @@ function setupFieldOrders(){
           help.push('Tracks visible movement. Stops if sight is lost.');
         }
       }
-      if(eta>0)help.push(journeyLabel(eta)+' each way · Patrol repeats until redirected.');
-      else if(!busy)help.push(at===id?'Already here.':'No known land route.');
+      if(eta>0)help.push(journeyLabel(eta)+' to arrive. Patrol repeats until redirected.');
+      else if(!busy)help.push(at===id?'Hold a destination on the map to patrol.':'No known land route.');
     }
     function stopOrReturn(retreat){
       if(engaged){
@@ -88,7 +94,7 @@ function setupFieldOrders(){
           army.formation=stance;return true;
         });
       }
-      help.push('Formation · '+(army.formation||'Line')+'. Wedge boosts field attacks. Square boosts field defense. Line keeps mixed ranks.');
+      help.push('Line keeps mixed ranks. Wedge boosts attack. Square boosts defense.');
     }
     if(engaged)help.push('Hold withdraws here. Retreat returns to the capital.');
     else if(!forceSize(army))help.push('Assign troops in Army first.');

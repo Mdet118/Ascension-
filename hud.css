@@ -251,3 +251,25 @@
 @media(orientation:landscape) and (max-height:540px){
   .political #forceDock{top:auto;bottom:5px;left:6px;right:auto;max-height:55%}
 }
+
+/* Same roster on both map scales. Leave the bottom region strip accessible. */
+#worldLayer #armyControls{display:none}
+#worldLayer #forceDock{width:176px;max-height:calc(100% - 188px);min-height:58px;
+ display:flex;flex-direction:column;font-size:13px;box-shadow:0 3px 12px #0006}
+#worldLayer #forceDock[hidden],#forceDock .armyQuick[hidden]{display:none}
+#forceDock>*{flex:none}
+#forceDock .armyQuick{display:grid;grid-template-columns:1fr 1fr;gap:0 4px}
+#forceDock .armyFold{order:-1;color:#efd49b}
+#forceDock button{touch-action:manipulation;font-size:13px;padding:5px 2px}
+#forceDock small{font-size:12px;line-height:1.35}
+#forceDock button[aria-pressed=true]{box-shadow:inset 4px 0 #ffd361}
+#forceDock button:disabled{opacity:.5}
+#worldLayer #forceDock[data-folded=yes]{width:114px}
+#forceDock[data-folded=yes]>:not(.armyFold){display:none!important}
+@media(max-width:600px){#worldLayer #forceDock{width:152px}}
+@media(orientation:landscape) and (max-height:540px){
+ .political #worldLayer #forceDock{max-height:57%}
+}
+#fieldOrders #fieldActions button[hidden]{display:none}
+#fieldActions button[aria-pressed=true]{opacity:1;border-color:#ebcb75;color:#ffdf8c;background:#31473d}
+#fieldActions button[data-field^="Pursue "]{grid-column:1/-1}
