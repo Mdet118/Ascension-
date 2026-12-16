@@ -189,6 +189,28 @@ for(let hour=6;hour<=11;hour++){
 }
 assert.equal(sortie.armyAt,capitalIndex());
 assert.equal(s.conquest.land[road],1);
+setup();
+const levy=s.factions[0],keep=s.conquest.land.indexOf(1);
+Object.assign(levy,{power:10,wealth:14,land:1});
+s.conquest.assaults=[{def:1,id:keep,end:19}];
+fundRivalArmy(levy);
+assert.equal(levy.power,14);assert.equal(levy.wealth,8);
+fundRivalArmy(levy);assert.equal(levy.power,14);
+levy.wealth=14;
+// A captured capital does not trigger the original homeland's emergency levy.
+s.conquest.assaults=[{def:1,id:capitalIndex(),end:19}];
+fundRivalArmy(levy);assert.equal(levy.power,16);
+const post=capitalIndex()+1,home=capitalIndex(),remote=post+2;
+for(const id of [home,post,post+1,remote])s.conquest.land[id]=1;
+const threatened=[{def:1,id:remote,end:s.tick+6},{def:1,id:home,eta:s.tick+6}];
+assert.equal(reliefStep(s.conquest,1,post,threatened),home);
+assert.equal(reliefStep(s.conquest,1,home,threatened),home);
+threatened[1].eta--;
+assert.equal(reliefStep(s.conquest,1,post,threatened),null);
+threatened[0].end+=6;
+assert.equal(reliefStep(s.conquest,1,post,threatened),post+1);
+s.conquest.land[post+1]=2;
+assert.equal(reliefStep(s.conquest,1,post,threatened),null);
 console.log('passed');
 `,env);
 const html=fs.readFileSync('index.html','utf8');
