@@ -10,7 +10,7 @@ const armySightRadius=2.4, settlementSightRadius=1.65;
 function sightSources(){
   const f=s.frontier, sources=[{id:capitalIndex(),radius:settlementSightRadius}];
   for(const t of f?.towns||[])sources.push({id:t.id,radius:settlementSightRadius});
-  for(const id of f?.hubs||[])sources.push({id,radius:1});
+  for(const id of f?.hubs||[])if(!(s.conquest?.land[id]>0))sources.push({id,radius:1});
   if(s.realm?.army)for(const army of fieldArmies())if(forceSize(army)>0)
     sources.push({id:forcePosition(army),radius:armySightRadius});
   for(const scout of f?.scouts||[])sources.push({id:scout.at,radius:scout.radius});
