@@ -106,3 +106,10 @@ livingMotion.matches=true;trackRetreats(st,nextScene);
 assert.equal(nextScene.retreats.length,0);
 `,env);
 console.log('Retreat and terrain checks passed');
+
+vm.runInContext(`
+s.factions[0].reserve={at:1,to:2,eta:s.tick+6,troops:6};
+assert(position(.5)>position(0));
+assert.equal(position(.5,new Set([1])),undefined);
+`,env);
+console.log('Second army movement and fog checks passed');
