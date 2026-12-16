@@ -281,4 +281,36 @@ for(const kind of ['Wall','Gate','Reinforced','Open']){
   if(kind==='Open')assert.equal(gateHP(s.tiles[66]),240);
 }
 console.log('Capital siege checks passed');
+for(const mode of ['join','withdraw','recall']){
+  setup();
+  const w=s.conquest;
+  w.marches=[];w.land[road]=0;
+  s.tick=13;
+  for(const key of mode==='join'?[1,2]:[1]){
+    const from=key===1?origin:road+48;
+    w.land[from]=key;
+    Object.assign(s.factions[key-1],{fieldAt:from,power:24,alignment:'Evil',relation:-10});
+    w.marches.push({key,from,id:road,duration:12,eta:13});
+  }
+  conquestTick();
+  assert.equal(w.marches.length,1);
+  if(mode==='join'){
+    assert.deepEqual(w.marches[0].aid,[{key:2,side:1,from:road+48,eta:19}]);
+    validateConquest(JSON.parse(JSON.stringify(s)),check);
+    s.tick=25;conquestTick();
+    assert.equal(s.factions[1].power,22);
+  }else{
+    s.frontier.armies=[{id:1,armyAt:mode==='recall'?origin:road,units:{Guard:30},level:5,victories:0}];
+    s.tick=mode==='recall'?14:21;conquestTick();
+    assert.equal(w.marches.length,0);
+    assert.equal(w.land[road],0);
+    assert.equal(s.factions[0].withdrawUntil,s.tick+24);
+    assert.equal(s.factions[0].fieldAt,origin);
+    if(mode==='withdraw'){
+      s.tick=24;conquestTick();
+      assert(!w.marches.some(m=>m.key===1));
+    }
+  }
+}
+console.log('Rival coordination checks passed');
 `,env);
