@@ -257,14 +257,17 @@ function campaignModel(ctx,key,width){
  ctx.drawImage(image,-width/2,17-width,width,width);
  return true;
 }
-function campaignUnit(ctx,type,step){
+function campaignUnit(ctx,type,step,motion){
  const manifest=globalThis.ascensionPreviewUnitManifest;
  const unit=manifest?.units?.[type];
  if(!unit)return false;
  const image=campaignTexture('units/'+unit.image);
  if(!image)return false;
- const sequence=unit.sequences.SE[step?'walk':'idle'];
- const frame=sequence.first+(step<0?Math.floor(sequence.count/2):0);
+ const action=motion?.action||(step?'walk':'idle');
+ const sequence=unit.sequences[motion?.direction||'SE'][action];
+ const offset=motion?Math.floor(motion.time*manifest.actions[action].fps)%sequence.count:
+   step<0?Math.floor(sequence.count/2):0;
+ const frame=sequence.first+offset;
  const cell=manifest.cell[0],size=type==='Cavalry'?38:30;
  ctx.drawImage(image,frame%unit.columns*cell,Math.floor(frame/unit.columns)*cell,
    cell,cell,-size/2,7-size*manifest.anchor[1]/cell,size,size);
