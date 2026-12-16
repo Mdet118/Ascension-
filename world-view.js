@@ -490,7 +490,6 @@ function paintWorld(){
     if(k>=40){ctx.font='10px system-ui';ctx.fillText(o.name,0,rad+8)}ctx.restore();
   }
   const band=s.frontier?.band,remembered=lastSeenEnemy(s.frontier);
-  drawRivalMarches(ctx,v.visible,id=>[centerX(id),centerY(id)],k);
   if(band&&v.visible.has(band.id))drawBand(ctx,centerX(band.id),centerY(band.id),k);
   else if(remembered&&v.known.has(remembered.id)&&!v.visible.has(remembered.id)){
     const x=centerX(remembered.id),y=centerY(remembered.id);
@@ -546,10 +545,12 @@ function prepareLivingMap(scene){
 function livingAnimationAllowed(open,hidden,reduced,gameSpeed){return !!open&&!hidden&&!reduced&&gameSpeed>0}
 function startLivingMap(){
  if(strategic.scale<=politicalLimit||livingMapState.timer!==null||livingMotion.matches||document.hidden||!strategic.open)return;
+ let last=performance.now();
  livingMapState.timer=setInterval(()=>{
+   const now=performance.now(),elapsed=Math.min(.15,(now-last)/1000);last=now;
    if(!livingAnimationAllowed(strategic.open,document.hidden,livingMotion.matches,speed))return;
-   livingMapState.phase+=.1;drawLivingMap();
- },100);
+   livingMapState.phase+=elapsed;drawLivingMap();
+ },1000/24);
 }
 function stopLivingMap(){if(livingMapState.timer!==null)clearInterval(livingMapState.timer);livingMapState.timer=null}
 function livingAnimal(ctx,t,k,time){
@@ -642,7 +643,10 @@ function drawLivingMap(){
  for(const t of a.water)livingWater(ctx,t,k,time);
  for(const t of a.wildlife)livingAnimal(ctx,t,k,time);
  for(const t of a.settlements)livingSettlement(ctx,t,k,time,night);
- const fraction=livingMotion.matches?0:Math.min(.95,Math.max(0,(st.phase-st.tickTime)*.5*Math.max(0,speed)));
+ if(st.lastTick!==s.tick){st.lastTick=s.tick;st.tickTime=st.phase}
+ if(speed>0)st.rate=speed===6?3:1.5/Math.ceil(3/speed);
+ const fraction=livingMotion.matches?0:Math.min(1,Math.max(0,(st.phase-st.tickTime)*(st.rate||0)));
+ drawRivalMarches(ctx,a.visible,id=>[left+(id%n+.5)*k,top+(Math.floor(id/n)+.5)*k],k,fraction,time);
  drawColumns(ctx,a,time,fraction);
  for(const t of a.trade){
    const p=caravanPosition(t.path,s.tick+fraction,t.id%12);if(!p||!a.visible.has(p.from)||!a.visible.has(p.to))continue;
