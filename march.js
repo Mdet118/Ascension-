@@ -111,6 +111,7 @@ function showArmyManagement(){
  dialog.dataset.snapshot=commandSnapshot();
  dialog.replaceChildren();
  const title=document.createElement('h2');title.textContent='Town Hall · Armies '+list.length+'/'+armyLimit;dialog.append(title);
+ const queue=document.createElement('div');queue.className='trainingQueue';dialog.append(queue);renderTraining();
  const reserves=document.createElement('p');reserves.textContent='Capital reserves · '+Object.entries(reserveUnits()).map(([k,n])=>k+' '+n).join(' · ')+'. Each victory raises commander level by one (max 10).';dialog.append(reserves);
  const add=(root,label,fn,disabled=false)=>{const b=button(root,label,()=>{if(s!==world){dialog.close();return}fn()});b.disabled=disabled;return b};
  add(dialog,'Create army · Level 1 / 10 soldiers',()=>{if(createCommander()){stats();showArmyManagement()}},list.length>=armyLimit);
