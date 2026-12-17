@@ -276,9 +276,9 @@ function startResearch(n){
  const q=techQuote(n);if(!q||!spend({gold:q.gold}))return false;
  s.research??={levels:{}};s.research.active={name:n,level:q.level,remaining:q.ticks};return true
 }
-function researchTick(){
+function researchTick(n=1){
  const a=s.research?.active;if(!a||!count('Academy'))return;
- if(--a.remaining===0){s.research.levels[a.name]=a.level;delete s.research.active;note('Building','Research complete: '+a.name+' tier '+a.level+'.');if(typeof document!=='undefined'&&$('cityResearch')?.open)showResearch()}
+ if((a.remaining-=n)<=0){s.research.levels[a.name]=a.level;delete s.research.active;note('Building','Research complete: '+a.name+' tier '+a.level+'.');if(typeof document!=='undefined'&&$('cityResearch')?.open)showResearch()}
 }
 function researchStatus(){const a=s.research?.active;return a?a.name+' tier '+a.level+' · '+a.remaining+' hours left'+(!count('Academy')?' · paused':''):count('Academy')?'Choose one project. Bonuses are permanent.':'Complete an Academy to start research.'}
 function showResearch(){
@@ -1648,29 +1648,35 @@ t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))r
 // hour. CLOCK.workPerHour work ticks make an hour. At 1 an hour is a single work tick, which
 // is exactly how the game ran before, so each phase keeps its original order.
 const CLOCK={workMs:2000,workPerHour:1};
-function clockStep(){
+// n work ticks at once (never past the end of the hour). The real-time clock passes 1; step()
+// passes the rest of the hour so tests and catch-up do not need thousands of separate calls.
+function clockStep(n=1){
   if(s.conquest?.winner>=0){speed=0;say(conquestStatus());return}
-  const hourEnds=(s.work||0)+1>=CLOCK.workPerHour;
-  if(hourEnds){delete s.work;s.tick++}else s.work=(s.work||0)+1;
-  advanceJobs();
+  n=Math.max(1,Math.min(n,CLOCK.workPerHour-(s.work||0)));
+  const hourEnds=(s.work||0)+n>=CLOCK.workPerHour;
+  if(hourEnds){delete s.work;s.tick++}else s.work=(s.work||0)+n;
+  advanceJobs(n);
   if(hourEnds){realmTick();livingTick()}
-  accrueEconomy();
-  advanceConstruction();
+  accrueEconomy(n);
+  advanceConstruction(n);
   if(hourEnds){districtGrowthTick();dailyEvents()}
   stats();
 }
 // One whole game hour, however many work ticks that takes.
-function step(){for(let i=0;i<CLOCK.workPerHour;i++)clockStep()}
+function step(){clockStep(CLOCK.workPerHour-(s.work||0))}
 // Training and research timers.
-function advanceJobs(){trainingTick();researchTick()}
+function advanceJobs(n=1){trainingTick(n);researchTick(n)}
 // Resource production and consumption for the hour.
-function accrueEconomy(){
-let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));}
+function accrueEconomy(n=1){
+let e=economy();
+// economy() reports production per hour; each work tick earns its share of that hour.
+const share=n/CLOCK.workPerHour;if(share!==1)for(const k of Object.keys(e.net))e.net[k]*=share;
+e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));}
 // Builders work through the construction queue.
-function advanceConstruction(){
+function advanceConstruction(n=1){
 const active=constructionSites().slice(0,builders());for(const i of active){
   const t=s.tiles[i];
-  const work=(t.workFraction||0)+techBoost('Engineering');t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
+  const work=(t.workFraction||0)+techBoost('Engineering')*n;t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
 }
 if(active.length)updateConstructionTiles(active);
 }

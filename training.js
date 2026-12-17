@@ -59,16 +59,16 @@ function trainingDelay(job){
  if(civilians()<=1)return 'Need another civilian';
  return '';
 }
-function trainingTick(){
+function trainingTick(n=1){
  const first=new Map();
  for(const job of s.training||[])if(!first.has(job.site))first.set(job.site,job);
- for(const job of first.values())trainOne(job);
+ for(const job of first.values())trainOne(job,n);
 }
-function trainOne(job){
+function trainOne(job,n=1){
  if(job.site!==undefined&&facilityType(job.site)!==job.type){cancelTraining(job);return}
  const p=s.people.find(p=>p.id===job.person);
  if(!p||p.service){cancelTraining(job);return}
- if(trainingDelay(job)||--job.left>0)return;
+ if(trainingDelay(job)||(job.left-=n)>0)return;
  const army=job.army&&fieldArmies().find(a=>a.id===job.army);
  const assign=army&&canManageArmy(army)&&forceSize(army)<commanderCapacity(army);
  const total=job.site===undefined?null:queueTotal(facilityQueue(job.site));

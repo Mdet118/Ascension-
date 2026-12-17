@@ -41,6 +41,17 @@ CHECK = """()=>{
   clockFrame(1500);clockFrame(1900);out.scout3=moved; // still the same hour
   clockFrame(2400);clockFrame(2900);out.scout4=moved;  // next hour's half way point
   advanceScouts=as;
+  // (Skills grow once per hour, so the two differ by a few thousandths.)
+  // Resources: one hour of work ticks earns what the old single hourly tick earned.
+  const hourGain=wph=>{
+    s=fresh('Econ');TEST_UNLIMITED=false;speed=0;draw();CLOCK.workPerHour=wph;
+    s.r={food:100,wood:100,stone:100,gold:100};const a={...s.r};
+    s.tick=7;           // a plain hour: no daily or twelve-hour events land on it
+    step();
+    return Object.fromEntries(Object.keys(a).map(k=>[k,s.r[k]-a[k]]));
+  };
+  const one=hourGain(1),many=hourGain(60);
+  out.econ={one,many,same:Object.keys(one).every(k=>Math.abs(one[k]-many[k])<.01)};
   return out;
 }"""
 
@@ -63,5 +74,7 @@ with sync_playwright() as w:
     assert r['fast'] == {'tick': 2, 'work': 0}, r['fast']  # 3 more work ticks finish the hour
     assert r['paused'], 'a paused clock must not change the game'
     assert (r['scout1'], r['scout2'], r['scout3'], r['scout4']) == (0, 1, 1, 2), r
+    assert r['econ']['same'], r['econ']
+    assert any(abs(v) > 0 for v in r['econ']['one'].values()), 'the test hour must earn something'
     browser.close()
 print('clock sub-hour: work ticks, hour boundary, real-time driver, speed, pause, scouts')
