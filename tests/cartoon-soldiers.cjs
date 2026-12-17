@@ -1,0 +1,34 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const html=fs.readFileSync('index.html','utf8');
+const section=(a,b)=>{const p=html.indexOf(a),q=html.indexOf(b,p);assert(p>=0&&q>p);return html.slice(p,q)};
+const check=new Function('assert',section('const raidActorLimit=','function releaseBattleAnimations(')+`
+let checks=0;
+const eq=(a,b)=>{assert.equal(a,b);checks++};
+const units={Guard:12,Archer:8,Cavalry:5,Mage:3};
+const f=raidFormation(units);
+eq(f.length,28);
+for(const [k,n] of Object.entries(units))eq(f.filter(a=>a.type===k).length,n);
+eq(new Set(f.map(a=>a.type+'-'+a.index)).size,28);
+eq(new Set(f.map(a=>a.dx+','+a.dy)).size,28);
+eq(f.filter(a=>a.type==='Guard').every(a=>a.dy<f.find(x=>x.type==='Archer').dy),true);
+eq(f.filter(a=>a.type==='Cavalry').every(a=>a.dy<f.find(x=>x.type==='Mage').dy),true);
+eq(raidFormation({}).length,0);
+eq(raidFormation({Mage:1}).length,1);
+const big=raidFormation({Guard:1000,Archer:10,Cavalry:2,Mage:1});
+eq(big.length,100);
+eq(big.filter(a=>a.type==='Mage').length,1);
+eq(big.filter(a=>a.type==='Cavalry').length,2);
+eq(big.filter(a=>a.type==='Archer').length,10);
+eq(new Set(big.map(a=>a.dx+','+a.dy)).size,100);
+eq(JSON.stringify(raidFormation(units)),JSON.stringify(f));
+eq(raidFormation({Guard:200},10).length,10);
+return checks;
+`)(assert);
+let symbols=0;
+const body=section('function setupRaid(){','// One actor per soldier');
+for(const k of ['Guard','Archer','Cavalry','Mage','Raider']){assert(body.includes(k+':'));symbols++}
+assert(html.includes('data-soldier='));
+assert(html.includes('defenders ('));
+assert(html.includes('raiders ('));
+console.log((check+symbols+3)+' cartoon individual soldier checks passed');
