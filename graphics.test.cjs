@@ -4,7 +4,7 @@ const html=read('index.html');
 const noop=()=>{};
 const brush=new Proxy({},{get:(o,k)=>o[k]||noop});
 let touchedStorage=false;
-const ctx=vm.createContext({assert,URL,URLSearchParams,atob,Blob,location:{pathname:'/index.html',search:''},
+const ctx=vm.createContext({assert,URL,URLSearchParams,atob,Blob,location:{pathname:'/index.html',search:'?cityArt=1'},
  document:{addEventListener:noop,documentElement:{classList:{add:noop}},createElement:()=>({getContext:()=>brush,toDataURL:()=>'data:image/png;base64,TEST'})},
  window:{addEventListener:noop,get localStorage(){touchedStorage=true;throw Error('Game storage must stay untouched')}},
  MutationObserver:class{observe(){}},Image:class{set src(url){this.naturalWidth=192;this.naturalHeight=224;this.onload?.()}},
