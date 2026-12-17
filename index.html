@@ -1227,8 +1227,14 @@ function relocationBlocked(world){
 function relocationTiles(tiles,from,to,p,width){
  const source=tiles[from];
  if(!source?.building||!Number.isInteger(to)||!tiles[to]||battlefieldEdge(to,tiles.length,width))return null;
- const next=tiles.map(t=>({...t})), district=source.districtPlot===2;
- if(district)releaseDistrictPlot(next,from,width);
+ // Drag previews must not clone every city tile on each pointer update.
+ // Copy the array and only the district cells that the plot helpers mutate.
+ const next=tiles.slice(),district=source.districtPlot===2;
+ if(district){
+  const touched=new Set([...districtPlotCells(from,width,tiles.length),...districtPlotCells(to,width,tiles.length)]);
+  for(const j of touched)next[j]={...tiles[j]};
+  releaseDistrictPlot(next,from,width);
+ }
  next[from]={terrain:source.terrain,building:null};
  if(district?!districtPlotAllowed(next,to,width,placementAllowed):!placementAllowed(next,to,p,width))return null;
  next[to]={...source,terrain:'grass'};
