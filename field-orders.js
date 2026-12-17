@@ -25,7 +25,7 @@ function setupFieldOrders(){
     const seen=!fogEnabled||s.frontier.known.includes(id);
     const actions=$('fieldActions'),hint=$('fieldHint');
     actions.replaceChildren();
-    $('fieldTitle').textContent=forceSize(army)?armyNames[army.id-1]+' · '+forceSize(army)+' troops':'No troops selected';
+    $('fieldTitle').textContent=forceSize(army)?armyDisplayName(army)+' · '+forceSize(army)+' troops':'No troops selected';
     $('fieldTarget').textContent='Region '+id+' · '+(hostile?'Bandits · '+band.hp+' HP':seen?s.generation?.cells[id]||'Land':'Unexplored');
     const home=capitalIndex(),at=forcePosition(army),busy=marchBusy(army);
     const engaged=!!band?.round&&engagedArmy()===army;
