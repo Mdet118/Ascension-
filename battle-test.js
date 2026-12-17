@@ -175,6 +175,8 @@ function syncBattleTestButton(){
  if(b)b.hidden=!TEST_UNLIMITED;
  if(!TEST_UNLIMITED){const d=document.getElementById('battleTestDialog');if(d?.open)d.close()}
 }
+const battlePreparationMs=15000;
+function battlePreparationSeconds(deadline,now){return Math.max(0,Math.ceil((deadline-now)/1000))}
 function openBattleTest(){
  if(!TEST_UNLIMITED)return;
  let d=document.getElementById('battleTestDialog');
@@ -184,10 +186,11 @@ function openBattleTest(){
  const heading=document.createElement('h2');heading.textContent='Simulate battle · 100 vs 100';heading.style.margin='4px 0';
  const info=document.createElement('p');info.textContent='Each side: 1 commander · 39 infantry · 25 archers · 20 cavalry · 15 mages. Squads break formation on contact. Test only — no campaign casualties.';info.style.fontSize='13px';
  const status=document.createElement('p');status.setAttribute('role','status');
+ const countdown=document.createElement('div');countdown.setAttribute('role','status');countdown.style.cssText='text-align:center;font:bold 22px system-ui;color:#ffdf83;padding:6px';
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 500');svg.style.cssText='display:block;width:100%;background:#758d58;border:1px solid #b8b18c;border-radius:8px';
  const controls=document.createElement('div'),orders=document.createElement('div'),hint=document.createElement('p'),picker=document.createElement('select');
- hint.style.cssText='font-size:13px;margin:4px 0';picker.setAttribute('aria-label','Select friendly squad');orders.append(picker);d.append(heading,info,status,svg,hint,orders,controls);
- let b,actors=[],effects,bubbles,marker,selected=null,running=true,raf=0,last=0;
+ hint.style.cssText='font-size:13px;margin:4px 0';picker.setAttribute('aria-label','Select friendly squad');orders.append(picker);d.append(heading,info,countdown,status,svg,hint,orders,controls);
+ let b,actors=[],effects,bubbles,marker,selected=null,running=true,raf=0,last=0,prepUntil=0,shownSeconds=-1;
  function choose(id){selected=id||null;picker.value=selected||'';render()}
  picker.onchange=()=>choose(picker.value);
  const hold=button(orders,'Hold',()=>{if(battleTestCommand(b,selected,'hold'))render()});
@@ -216,7 +219,7 @@ function openBattleTest(){
    if(u.squad){g.setAttribute('data-squad',u.squad);g.setAttribute('data-side',u.side);if(u.side===0){g.style.cursor='pointer';const hit=document.createElementNS(ns,'circle');hit.setAttribute('r','13');hit.setAttribute('fill','transparent');g.append(hit)}}
    g.append(ring,body,back,bar);svg.append(g);actors.push({g,bar,ring});
   }
-  svg.append(bubbles);running=true;last=0;pause.textContent='Pause';render();
+  svg.append(bubbles);running=true;last=0;prepUntil=performance.now()+battlePreparationMs;shownSeconds=-1;pause.textContent='Pause';updateCountdown(performance.now());render();
  }
  function render(){
   effects.replaceChildren();bubbles.replaceChildren();marker.replaceChildren();
@@ -251,13 +254,18 @@ function openBattleTest(){
   const [a,c]=battleTestCounts(b),leaders=[0,1].map(side=>b.units.find(u=>u.commander&&u.side===side)?.hp>0?'standing':'fallen');
   status.textContent='Blue '+a+' / 100 · Red '+c+' / 100 · Commanders: '+leaders.join(' / ')+' · '+(b.done?b.result:'Round '+b.tick);
  }
+ function updateCountdown(now){
+  const seconds=battlePreparationSeconds(prepUntil,now);
+  if(seconds!==shownSeconds){shownSeconds=seconds;countdown.textContent=seconds?'Battle begins in '+seconds+'…':'';countdown.hidden=!seconds;step.disabled=!!seconds;}
+  return seconds;
+ }
  function loop(now){
   if(!d.open||!TEST_UNLIMITED)return;
-  if(running&&!b.done&&now-last>=100){last=now;stepBattleTest(b);render()}
+  if(!updateCountdown(now)&&running&&!b.done&&now-last>=100){last=now;stepBattleTest(b);render()}
   raf=requestAnimationFrame(loop);
  }
  const pause=button(controls,'Pause',()=>{running=!running;pause.textContent=running?'Pause':'Resume'});
- button(controls,'Step',()=>{running=false;pause.textContent='Resume';stepBattleTest(b);render()});
+ const step=button(controls,'Step',()=>{if(updateCountdown(performance.now()))return;running=false;pause.textContent='Resume';stepBattleTest(b);render()});
  button(controls,'Restart',reset);button(controls,'Close',()=>d.close());
  d.onclose=()=>{cancelAnimationFrame(raf);running=false;svg.replaceChildren();actors=[]};
  reset();d.showModal();raf=requestAnimationFrame(loop);
