@@ -1643,19 +1643,24 @@ if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
 if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials? Any queued troops will be refunded.'))return;cancelFacilityTraining(i);Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;releaseDistrictPlot(s.tiles,i,cityWidth);t.building=null;delete t.remaining;draw();return say('Building removed.');}if(Object.hasOwn(districtNames,selected)?!districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure, reserved district or the map edge.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))reserveDistrictPlot(s.tiles,i,cityWidth);if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
-// One simulation step is one game hour. Each phase is its own function, in the same
-// order as before, so the clock can run them separately without changing results.
-function step(){
+// The clock. A work tick is the smallest slice of time: jobs, resources and construction move
+// on every work tick, and the wider world (raids, sieges, settlers, days) moves once per game
+// hour. CLOCK.workPerHour work ticks make an hour. At 1 an hour is a single work tick, which
+// is exactly how the game ran before, so each phase keeps its original order.
+const CLOCK={workMs:2000,workPerHour:1};
+function clockStep(){
   if(s.conquest?.winner>=0){speed=0;say(conquestStatus());return}
-  s.tick++;
+  const hourEnds=(s.work||0)+1>=CLOCK.workPerHour;
+  if(hourEnds){delete s.work;s.tick++}else s.work=(s.work||0)+1;
   advanceJobs();
-  realmTick();livingTick();
+  if(hourEnds){realmTick();livingTick()}
   accrueEconomy();
   advanceConstruction();
-  districtGrowthTick();
-  dailyEvents();
+  if(hourEnds){districtGrowthTick();dailyEvents()}
   stats();
 }
+// One whole game hour, however many work ticks that takes.
+function step(){for(let i=0;i<CLOCK.workPerHour;i++)clockStep()}
 // Training and research timers.
 function advanceJobs(){trainingTick();researchTick()}
 // Resource production and consumption for the hour.
@@ -2113,7 +2118,7 @@ function decodeSave(raw){
   }
   const region=i=>natural(i)&&i<(g?.size??20)**2;
   function check(ok){if(!ok)throw Error('Invalid settlement')}
-  check(record(v)&&natural(v.tick)&&natural(v.pop)&&v.pop<=10000&&stock(v.r));
+  check(record(v)&&natural(v.tick)&&(v.work===undefined||natural(v.work))&&natural(v.pop)&&v.pop<=10000&&stock(v.r));
   if(v.kingdom!==undefined){
     const k=v.kingdom;
     check(record(k)&&typeof k.name==='string'&&k.name.trim().length>0&&k.name.length<=32);
@@ -2673,20 +2678,23 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script>
 tools();controls();setup();setupArchives();draw();$('simulateBattle').onclick=openBattleTest;syncBattleTestButton();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
-// Two movement pulses per game hour. Only the full hour advances the
-// economy, citizens, combat clock and construction; scouts also move at :30.
-let phase=0,halfHour=false,clockWorld=s;
-function clockPulse(){
-  if(clockWorld!==s){clockWorld=s;phase=0;halfHour=false}
+// Real time drives the clock. Each frame adds the time that passed (times the speed) and runs
+// every work tick that has completed. Scouts also move once at the middle of each hour.
+// Time away is not counted: a frame never adds more than one second, so a hidden tab or a
+// sleeping phone does not skip ahead.
+let clockAcc=0,clockLast=performance.now(),scoutedAt=-1,clockWorld=s;
+function clockFrame(now=performance.now()){
+  const dt=Math.min(Math.max(0,now-clockLast),1000);clockLast=now;
+  if(clockWorld!==s){clockWorld=s;clockAcc=0;scoutedAt=-1}
   if(s.conquest?.winner>=0){if(speed){speed=0;say(conquestStatus())}return}
-  if(!speed||++phase<3/speed)return;
-  phase=0;halfHour=!halfHour;
-  if(halfHour){
+  if(!speed)return;
+  clockAcc+=dt*speed;
+  const hourMs=CLOCK.workMs*CLOCK.workPerHour;
+  if(scoutedAt!==s.tick&&((s.work||0)*CLOCK.workMs+clockAcc)*2>=hourMs){
+    scoutedAt=s.tick;
     if(s.frontier?.scouts?.length){advanceScouts();refreshWorldSight();updateWorldView()}
-  }else step()
+  }
+  for(let n=0;clockAcc>=CLOCK.workMs&&n<12&&speed;n++){clockAcc-=CLOCK.workMs;clockStep()}
 }
-setInterval(()=>{
-  clockPulse();
-  if(speed===6)clockPulse();
-},1000/3);
+setInterval(()=>clockFrame(),100);
 </script></html>
