@@ -15,7 +15,7 @@ function createBattleTest(stats){
    units.push({id:units.length,side,type,commander,squad,slot,x:side?800-px:px,y:py,hp,maxHP:hp,damage:commander?p.damage*1.25:p.damage,armor:p.armor,range:p.range*24,pace:type==='Cavalry'?8:4,cooldown:j%5,attack:-1,order:'',orderUntil:0,shout:'',shoutUntil:0});
   }
  }
- return {units,tick:0,done:false,result:'',lastDamage:0,brokenSquads:{}};
+ return {units,tick:0,done:false,result:'',lastDamage:0,brokenSquads:{},manual:{}};
 }
 function battleTestCounts(b){
  return [0,1].map(side=>b.units.filter(u=>u.side===side&&u.hp>0).length);
@@ -100,6 +100,18 @@ function battleTestSquadPlan(group,enemies,allies,tick,broken){
  const af=offsets.reduce((n,o)=>n+o.f,0)/group.length,al=offsets.reduce((n,o)=>n+o.l,0)/group.length;
  return new Map(offsets.map(({u,f,l})=>[u.id,{x:center.x+fx*(Math.min(pace,length)+f-af)-fy*(l-al),y:center.y+fy*(Math.min(pace,length)+f-af)+fx*(l-al)}]));
 }
+// Player overrides only blue squads. Move/hold remain until resumed by player.
+function battleTestCommand(b,id,mode,x,y){
+ if(b.done||typeof id!=='string'||!b.units.some(u=>u.side===0&&u.squad===id&&u.hp>0)||!['move','hold','auto'].includes(mode))return false;
+ const manual=b.manual??={};
+ if(mode==='auto'){delete manual[id];return true}
+ if(mode==='hold'){manual[id]={mode};return true}
+ if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+ manual[id]={mode,x:Math.max(24,Math.min(776,x)),y:Math.max(24,Math.min(476,y))};return true;
+}
+function battleTestManualGoal(u,cmd){
+ return {x:Math.max(12,Math.min(788,cmd.x-(Math.floor(u.slot/3)*16))),y:Math.max(12,Math.min(488,cmd.y+(u.slot%3-1)*16))};
+}
 function stepBattleTest(b){
  if(b.done)return;
  b.tick++;
@@ -118,7 +130,12 @@ function stepBattleTest(b){
   const dist=battleTestDist(u,target),ranged=battleTestRanged(u);
   let nearest=target;
   for(const v of enemies)if(battleTestDist(u,v)<battleTestDist(u,nearest)-1e-7)nearest=v;
-  const danger=battleTestDist(u,nearest),commander=allies.find(a=>a.commander);
+  const danger=battleTestDist(u,nearest),commander=allies.find(a=>a.commander),manual=u.side===0&&b.manual?.[u.squad];
+  if(manual){
+   if(dist<=u.range&&u.cooldown===0){u.attack=target.id;damage.set(target.id,(damage.get(target.id)||0)+u.damage*battleTestMorale(u,commander)*(1-target.armor/100));u.cooldown=6}
+   if(manual.mode==='move'){const goal=battleTestManualGoal(u,manual);if(battleTestDist(u,goal)>5)moves.push(battleTestMove(u,goal.x,goal.y,allies))}
+   continue;
+  }
   if(u.order==='Retreat!'){
    moves.push(battleTestMove(u,u.side?760:40,u.y,allies));continue;
   }
@@ -168,12 +185,25 @@ function openBattleTest(){
  const info=document.createElement('p');info.textContent='Each side: 1 commander · 39 infantry · 25 archers · 20 cavalry · 15 mages. Squads break formation on contact. Test only — no campaign casualties.';info.style.fontSize='13px';
  const status=document.createElement('p');status.setAttribute('role','status');
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 500');svg.style.cssText='display:block;width:100%;background:#758d58;border:1px solid #b8b18c;border-radius:8px';
- const controls=document.createElement('div');d.append(heading,info,status,svg,controls);
- let b,actors=[],effects,bubbles,running=true,raf=0,last=0;
+ const controls=document.createElement('div'),orders=document.createElement('div'),hint=document.createElement('p'),picker=document.createElement('select');
+ hint.style.cssText='font-size:13px;margin:4px 0';picker.setAttribute('aria-label','Select friendly squad');orders.append(picker);d.append(heading,info,status,svg,hint,orders,controls);
+ let b,actors=[],effects,bubbles,marker,selected=null,running=true,raf=0,last=0;
+ function choose(id){selected=id||null;picker.value=selected||'';render()}
+ picker.onchange=()=>choose(picker.value);
+ const hold=button(orders,'Hold',()=>{if(battleTestCommand(b,selected,'hold'))render()});
+ const auto=button(orders,'Auto',()=>{if(battleTestCommand(b,selected,'auto'))render()});
+ button(orders,'Deselect',()=>choose(null));
+ svg.style.touchAction='manipulation';
+ svg.addEventListener('click',e=>{const hit=e.target.closest?.('[data-squad]');if(hit?.getAttribute('data-side')==='0'){choose(hit.getAttribute('data-squad'));return}
+  if(!selected||b.done)return;const matrix=svg.getScreenCTM();if(!matrix)return;const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const pos=p.matrixTransform(matrix.inverse());if(battleTestCommand(b,selected,'move',pos.x,pos.y))render();
+ });
  function reset(){
-  b=createBattleTest(unitStats);actors=[];svg.replaceChildren();
+  b=createBattleTest(unitStats);actors=[];selected=null;svg.replaceChildren();picker.replaceChildren();
+  const empty=document.createElement('option');empty.value='';empty.textContent='Select a squad';picker.append(empty);
+  for(const id of new Set(b.units.filter(u=>u.side===0&&u.squad).map(u=>u.squad))){const opt=document.createElement('option');opt.value=id;const [,type,n]=id.split('-');opt.textContent=(type==='Guard'?'Infantry':type)+' '+(Number(n)+1);picker.append(opt)}
   effects=document.createElementNS(ns,'g');effects.setAttribute('pointer-events','none');svg.append(effects);
   bubbles=document.createElementNS(ns,'g');bubbles.setAttribute('pointer-events','none');
+  marker=document.createElementNS(ns,'g');marker.setAttribute('pointer-events','none');svg.append(marker);
   for(const u of b.units){
    const g=document.createElementNS(ns,'g'),ring=document.createElementNS(ns,'ellipse'),body=document.createElementNS(ns,'use'),bar=document.createElementNS(ns,'rect'),back=document.createElementNS(ns,'rect');
    ring.setAttribute('cy','9');ring.setAttribute('rx','9');ring.setAttribute('ry','3');ring.setAttribute('fill',u.side?'#9a3332':'#2c6099');
@@ -183,13 +213,17 @@ function openBattleTest(){
    for(const el of [back,bar]){el.setAttribute('x','-9');el.setAttribute('y','-18');el.setAttribute('height','3')}
    if(u.commander)for(const el of [back,bar]){el.setAttribute('y','-22');el.setAttribute('x','-11.25')}
    back.setAttribute('width',18*scale);back.setAttribute('fill','#243027');bar.setAttribute('fill',u.side?'#ef7b65':'#80c9fa');
-   if(u.squad)g.setAttribute('data-squad',u.squad);
+   if(u.squad){g.setAttribute('data-squad',u.squad);g.setAttribute('data-side',u.side);if(u.side===0){g.style.cursor='pointer';const hit=document.createElementNS(ns,'circle');hit.setAttribute('r','13');hit.setAttribute('fill','transparent');g.append(hit)}}
    g.append(ring,body,back,bar);svg.append(g);actors.push({g,bar,ring});
   }
   svg.append(bubbles);running=true;last=0;pause.textContent='Pause';render();
  }
  function render(){
-  effects.replaceChildren();bubbles.replaceChildren();
+  effects.replaceChildren();bubbles.replaceChildren();marker.replaceChildren();
+  if(selected&&!b.units.some(u=>u.squad===selected&&u.hp>0)){selected=null;picker.value=''}
+  hold.disabled=auto.disabled=!selected||b.done;
+  const cmd=b.manual?.[selected];hint.textContent=selected?(picker.selectedOptions[0]?.textContent||'Squad')+' · '+(cmd?.mode==='move'?'Moving to marker':cmd?.mode==='hold'?'Holding position':'Automatic combat')+' · Tap ground to move.':'Tap a friendly soldier or choose a squad, then tap ground to move.';
+  if(cmd?.mode==='move'){const mark=document.createElementNS(ns,'circle');for(const [k,v] of Object.entries({cx:cmd.x,cy:cmd.y,r:12,fill:'none',stroke:'#fff1a1','stroke-width':3,'stroke-dasharray':'4 3'}))mark.setAttribute(k,v);marker.append(mark)}
   for(const u of b.units){
    if(u.attack<0)continue;
    const v=b.units[u.attack],line=document.createElementNS(ns,'line');
@@ -200,7 +234,7 @@ function openBattleTest(){
    const {g,bar,ring}=actors[u.id];g.style.display=u.hp>0?'':'none';
    if(u.hp<=0)continue;
    g.setAttribute('transform','translate('+u.x.toFixed(1)+' '+u.y.toFixed(1)+')');
-   bar.setAttribute('width',18*(u.commander?battleTestCommanderScale:1)*u.hp/u.maxHP);ring.setAttribute('stroke',u.attack>=0?'#fff1b0':'none');
+   bar.setAttribute('width',18*(u.commander?battleTestCommanderScale:1)*u.hp/u.maxHP);ring.setAttribute('stroke',u.squad===selected?'#fff59a':u.attack>=0?'#fff1b0':'none');ring.setAttribute('stroke-width',u.squad===selected?'3':'1');
   }
   // Each recipient retains the order; stagger visible bubbles to keep 200 actors readable.
   for(const u of b.units){
