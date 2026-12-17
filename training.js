@@ -11,7 +11,9 @@ function spanText(ticks){
 const trainingHours={Guard:12,Archer:12,Cavalry:12,Mage:12};
 const trainingBuilding={Guard:'Barracks',Archer:'Archery Range',Cavalry:'Stable',Mage:'Mage Tower'};
 function facilityType(site,world=s){return Object.keys(trainingBuilding).find(type=>world.tiles?.[site]?.building===trainingBuilding[type]&&!world.tiles[site].remaining)}
-function trainingCapacity(){return Object.values(trainingBuilding).reduce((n,b)=>n+levels(b)*4,0)}
+// Military housing: 25 soldiers for every level of every training building.
+const soldiersPerLevel=25;
+function trainingCapacity(){return Object.values(trainingBuilding).reduce((n,b)=>n+levels(b)*soldiersPerLevel,0)}
 function facilityQueue(site){return (s.training||[]).filter(j=>j.site===site)}
 function queueHours(jobs){return jobs.reduce((n,j)=>n+j.left,0)}
 function queueTotal(jobs){return jobs[0]?.queueTotal??jobs.reduce((n,j)=>n+trainingHours[j.type],0)}
@@ -68,10 +70,15 @@ function trainingDelay(job){
  if(civilians()<=1)return 'Need another civilian';
  return '';
 }
+// A facility trains one soldier at a time per tier: tier I one, tier II two, tier III three.
+function trainingSlots(site){const x=s.tiles?.[site];return x&&Number.isInteger(x.level)?Math.max(1,Math.min(3,x.level)):1}
 function trainingTick(n=1){
- const first=new Map();
- for(const job of s.training||[])if(!first.has(job.site))first.set(job.site,job);
- for(const job of first.values())trainOne(job,n);
+ const active=new Map();
+ for(const job of [...(s.training||[])]){
+  const list=active.get(job.site)||[];
+  if(list.length<trainingSlots(job.site)){list.push(job);active.set(job.site,list)}
+ }
+ for(const list of active.values())for(const job of list)trainOne(job,n);
 }
 function trainOne(job,n=1){
  if(job.site!==undefined&&facilityType(job.site)!==job.type){cancelTraining(job);return}
@@ -137,10 +144,13 @@ function renderRecruitment(root,site){
  const submit=button(section,'Queue troops',()=>{if(s!==world||!recruitAt(site,Number(number.value)))return say('Check available citizens, resources and military capacity.');stats();showBuilding(site)});
  const sync=value=>{const max=facilityLimit(site),n=Math.min(max||1,Math.max(1,Math.floor(Number(value)||1)));
   range.max=number.max=String(max||1);range.value=number.value=String(n);range.disabled=number.disabled=submit.disabled=!max;
-  info.textContent=max?(TEST_RECRUIT?'Free':price(recruitCost(type,n)))+' · '+spanText(n*trainingHours[type])+' for this order · '+max+' available':'No available recruits or military capacity';
+  info.textContent=max?(TEST_RECRUIT?'Free':price(recruitCost(type,n)))+' · '+spanText(Math.ceil(n/trainingSlots(site))*trainingHours[type])+' for this order · '+max+' available':'No available recruits or military capacity';
  };
  range.oninput=()=>sync(range.value);number.onchange=()=>sync(number.value);number.oninput=()=>{if(number.value!=='')sync(number.value)};
- section.append(range,number,info,submit);
+ // Quick amounts: tap to fill the box with 10, 25, 50 or every recruit you can afford.
+ const quick=document.createElement('div');quick.className='quickRecruit';quick.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:6px 0';
+ for(const amount of [10,25,50,'Max']){const q=button(quick,amount==='Max'?'Max':'+'+amount,()=>sync(amount==='Max'?facilityLimit(site):Math.min(facilityLimit(site),amount)));q.dataset.amount=String(amount);q.style.minHeight='40px'}
+ section.append(range,number,quick,info,submit);
  const queue=document.createElement('div');queue.className='trainingQueue';queue.dataset.site=String(site);section.append(queue);
  root.append(section);sync(1);renderTraining();
 }

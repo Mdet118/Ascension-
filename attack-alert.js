@@ -28,7 +28,8 @@ function attackAlertState(world,geo){
       key:'raid:'+(q.raids??0)+':'+(forming?'forming':'attacking'),
       target:at===null?null:{view:'city',tile:at},
       title:forming?'Raiders gathering!':'Raiders attacking!',
-      detail:direction?'The enemy is coming from the '+direction+' of your city.':'The enemy is at your walls.'
+      detail:direction?'The enemy is coming from the '+direction+' of your city.':'The enemy is at your walls.',
+      countdown:forming&&Number.isFinite(b.fight?.muster)&&b.fight.muster>0?Math.ceil(b.fight.muster):0
     });
   }
   const war=world.conquest;
@@ -121,6 +122,9 @@ function updateAttackAlert(){
     // Restart the flash for each new warning; a steady red border remains while the threat lasts.
     ui.flash.classList.remove('flash');void ui.flash.offsetWidth;ui.flash.classList.add('flash');
   }
+  // While the raiders form up, say how long until the fight starts.
+  if(state.countdown>0)ui.detail.textContent=state.detail+' Battle starts in '+Math.floor(state.countdown/60)+':'+String(state.countdown%60).padStart(2,'0')+'.';
+  else if(state.key===attackShownKey)ui.detail.textContent=state.detail;
 }
 
 // Visual only: run a citizen from their work spot to their home, then they stay indoors.

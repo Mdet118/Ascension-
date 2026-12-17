@@ -28,7 +28,7 @@ with sync_playwright() as w:
         }""")
         groups = ev("fieldArmies()[0].groups.map(g=>[g.id,g.units.Guard,g.units.Archer,g.units.Cavalry,g.units.Mage])")
         assert groups == [[1, 6, 0, 0, 0], [2, 0, 2, 0, 0]], groups
-        assert ev("commanderCapacity(fieldArmies()[0])") == 10, 'army capacity is unchanged by groups'
+        assert ev("commanderCapacity(fieldArmies()[0])") == 90, 'army capacity is groups times group size (3 x 30 at level 1)'
 
         # Recruiting more soldiers joins the matching group; the totals never drift.
         ev("transferArmy(fieldArmies()[0],'Guard',2)")

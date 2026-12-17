@@ -28,7 +28,8 @@ function validArmyName(name){return typeof name==='string'&&name.trim()===name&&
 function renameArmy(a,name){if(!fieldArmies().includes(a)||typeof name!=='string')return false;name=name.trim();if(!validArmyName(name))return false;a.name=name;return true}
 function transferArmy(a,type,delta){if(!Number.isSafeInteger(delta)||delta===0)return false;return delta>0?assignReserve(a,type,delta):releaseReserve(a,type,-delta)}
 function emptyArmyUnits(){return {Guard:0,Archer:0,Cavalry:0,Mage:0}}
-function commanderCapacity(a){return 10*a.level}
+// An army can fill every group slot its commander has: 3 groups of 30 at level 1, 6 groups of 100 at level 10.
+function commanderCapacity(a){return typeof groupSlots==='function'?groupSlots(a.level)*groupLimit(a.level):10*a.level}
 function commanderVictory(a){
  if(!a||forceSize(a)<=0)return;
  a.victories++;const before=a.level;a.level=Math.min(commanderMax,a.level+1);

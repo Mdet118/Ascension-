@@ -1,7 +1,7 @@
 const assert=require('assert');
 globalThis.GroupBattle=require('../group-battle.js');globalThis.AiArmies=require('../ai-armies.js');
 const {resolveClash}=require('../clash.js');
-const stats={Guard:{hp:100,damage:18,armor:35,range:1},Archer:{hp:70,damage:14,armor:12,range:4},Cavalry:{hp:130,damage:24,armor:45,range:1},Mage:{hp:80,damage:26,armor:8,range:3},Raider:{hp:80,damage:16,armor:15,range:1}};
+const stats={Guard:{hp:100,damage:18,armor:35,range:1},Archer:{hp:70,damage:14,armor:12,range:4},Cavalry:{hp:130,damage:24,armor:45,range:1},Mage:{hp:80,damage:26,armor:8,range:3},Raider:{hp:80,damage:16,armor:15,range:1},Ram:{hp:220,damage:6,armor:20,range:1,siege:60}};
 let n=0;const ok=(c,m)=>{assert(c,m);n++};
 const fight=(a,d,wall=0)=>resolveClash({attackers:a,defenders:d,stats,wallArmor:wall});
 const r=fight({units:{Guard:30}},{units:{Guard:30}});
