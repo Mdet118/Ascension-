@@ -1188,7 +1188,7 @@ function downloadSave(raw,name){
 #tools .empty{grid-column:1/-1;padding:10px}
 #sitePlan{background:#23372e;padding:8px}
 #sitePlan button{min-height:44px;touch-action:manipulation}
-.tile .ghost{position:absolute;inset:0;pointer-events:none;background:#bdd86a77;box-shadow:inset 0 0 0 3px #e4df79}
+.tile .ghost{position:absolute;inset:0;pointer-events:none;background:#63cc7877;box-shadow:inset 0 0 0 3px #78e898}
 .tile .ghost.invalid{background:#9f414888;box-shadow:inset 0 0 0 3px #ff9b78}
 .tile .ghost svg{animation:none!important;transform:none;opacity:.88}.tile .ghost svg g{pointer-events:none!important}.wall-preview{position:absolute;inset:0;pointer-events:none;z-index:2}.wall-preview svg{overflow:visible;filter:none;pointer-events:none}.map-first:not(.city-placement-active) #map .tile:hover:not(:focus-visible){outline:none}
 #stockList{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px}
@@ -1203,7 +1203,7 @@ function downloadSave(raw,name){
 </div>
 <div id="sitePlan" hidden>
   <div id="siteText" role="status"></div>
-  <button id="placeSite">Build here</button><button id="rotateSite">Rotate 90°</button><button id="dropSite">Cancel</button>
+  <button id="placeSite">Confirm build</button><button id="rotateSite">Rotate 90°</button><button id="dropSite">Cancel</button>
 </div>
 <section id="stock">
   <div class="catalog"><input type="search" id="stockQuery" aria-label="Search resources" placeholder="Search resources"></div>
@@ -1216,7 +1216,7 @@ $('buildtabs').before($('buildFinder'));
 $('proposal').after($('sitePlan'));
 $('panel-economy').append($('stock'));
 let pendingSite=null,pendingPlacement=null,netRates={};
-function placementTileAt(x,y){const rect=$('map').getBoundingClientRect(),col=Math.floor((x-rect.left)*cityWidth/rect.width),row=Math.floor((y-rect.top)*cityRows()/rect.height);return col>=0&&col<cityWidth&&row>=0&&row<cityRows()?row*cityWidth+col:-1}
+function placementTileAt(x,y){const view=$('viewport').getBoundingClientRect(),rect=$('map').getBoundingClientRect();if(!Number.isFinite(x)||!Number.isFinite(y)||x<view.left||x>=view.right||y<view.top||y>=view.bottom||rect.width<=0||rect.height<=0)return -1;const col=Math.floor((x-rect.left)*cityWidth/rect.width),row=Math.floor((y-rect.top)*cityRows()/rect.height);return col>=0&&col<cityWidth&&row>=0&&row<cityRows()?row*cityWidth+col:-1}
 function pointPlacement(i,x,y,angle=0){const r=$('map').children[i].getBoundingClientRect(),clamp=v=>Math.max(-.49,Math.min(.49,v));return {x:clamp((x-r.left)/r.width-.5),y:clamp((y-r.top)/r.height-.5),angle}}
 function moveSite(i,p){cancelSite();pendingSite=i;pendingPlacement=Object.hasOwn(districtNames,selected)?null:p;showSite()}
 function price(cost){
@@ -1249,9 +1249,9 @@ function showSite(){
     ghost.innerHTML=art({building:selected,placement:pendingPlacement},i);
     tile.append(ghost);
   }
-  const blocked=!allowed||!!need;
+  const blocked=!allowed||!!need||camera.pan;
   ghost.classList.toggle('invalid',blocked);
-  $('placeSite').disabled=blocked||camera.pan;
+  $('placeSite').disabled=blocked;
   $('sitePlan').hidden=false;
   $('siteText').classList.toggle('missing',blocked);
   $('rotateSite').hidden=!pendingPlacement;
@@ -2287,8 +2287,11 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     clearTimeout(g.hold);
     if(g.start>=0&&points.size===1&&placing&&movableBuilding(selected)&&defs[selected]&&!camera.pan){
       const i=placementTileAt(e.clientX,e.clientY);
-      if(i>=0){const angle=pendingPlacement?.angle||0;moveSite(i,pointPlacement(i,e.clientX,e.clientY,angle));g.siteDrag=true;g.moving=true;return}
-      if(g.siteDrag)return;
+      if(!g.siteDrag)g.siteAngle=pendingPlacement?.angle||0;
+      g.siteDrag=true;g.moving=true;
+      if(i>=0)moveSite(i,pointPlacement(i,e.clientX,e.clientY,g.siteAngle));
+      else cancelSite();
+      return;
     }
     if(g.start>=0&&points.size===1&&placing&&lines.includes(selected)&&!camera.pan){
       if(!g.drawing){clearPlan();extend(g.start);g.drawing=true}
