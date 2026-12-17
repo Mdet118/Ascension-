@@ -265,7 +265,8 @@ function stepBattleTest(b){
 }
 function syncBattleTestButton(){
  const b=document.getElementById('simulateBattle');
- if(b)b.hidden=!TEST_UNLIMITED;
+ // The button starts a drill in your own city, which costs nothing, so it is always there.
+ if(b)b.hidden=false;
  if(!TEST_UNLIMITED){const d=document.getElementById('battleTestDialog');if(d?.open)d.close()}
 }
 const battlePreparationMs=15000;

@@ -1,0 +1,198 @@
+'use strict';
+(function(){
+// Group battle. Groups of soldiers fight groups of raiders inside the city, one step per
+// second. This file is only the rules: it never touches the page or the saved game, so it can
+// be tested alone and always plays the same way from the same start. The game passes in what
+// it knows about the city (which tiles can be walked, how to find a route, which bonuses apply).
+//
+// A group is { id, side:'ally'|'foe', name, units:{class:count}, pool:{class:hp left}, at:tile,
+// path:[tiles], prog:number, order:{kind,...}, routed:bool, start:number }.
+// `units` is derived from `pool` after every step, so counts never drift from health.
+
+// How much of a unit's attack lands each step. Lower is slower; 0.1 makes an even 30 against
+// 30 fight last about a minute instead of a few seconds.
+const battleRate=0.1;
+// Tiles moved per step. A group moves at the pace of its slowest class.
+const battleSpeed={Guard:.25,Archer:.25,Cavalry:.5,Mage:.25,Raider:.25};
+// A group that falls below this share of its starting size breaks and runs.
+const routShare=.25;
+const meleeFirst=['Guard','Cavalry','Raider','Archer','Mage'];
+
+function countOf(pool,stats,k){return Math.max(0,Math.ceil((pool[k]||0)/stats[k].hp-1e-9))}
+function groupCount(g){return Object.values(g.units).reduce((n,v)=>n+v,0)}
+function syncUnits(g,stats){for(const k of Object.keys(g.pool))g.units[k]=countOf(g.pool,stats,k)}
+
+function newGroup(def,side,stats){
+  const units={},pool={};
+  for(const k of Object.keys(def.units||{})){
+    const n=Math.max(0,Math.floor(def.units[k]||0));
+    if(!stats[k]||!n)continue;
+    units[k]=n;pool[k]=n*stats[k].hp;
+  }
+  const g={id:def.id,side,name:def.name||String(def.id),units,pool,at:def.at,path:[],prog:0,
+    order:def.order||(side==='foe'?{kind:'advance'}:{kind:'hold'}),routed:false,start:0};
+  g.start=groupCount(g);
+  return g;
+}
+
+// allies/foes: [{id,name,units:{Guard:30},at:tile}]. Ids must be unique across both sides.
+function createBattle({allies,foes,stats,width,hall}){
+  const ids=new Set(),groups=[];
+  for(const [side,list] of [['ally',allies],['foe',foes]])for(const def of list){
+    if(ids.has(def.id))throw new Error('duplicate group id '+def.id);
+    ids.add(def.id);
+    const g=newGroup(def,side,stats);
+    if(g.start>0)groups.push(g);
+  }
+  return {v:1,step:0,width,hall,groups,result:null};
+}
+
+const col=(b,i)=>i%b.width,row=(b,i)=>Math.floor(i/b.width);
+const distance=(b,a,c)=>Math.abs(col(b,a)-col(b,c))+Math.abs(row(b,a)-row(b,c));
+const alive=g=>!g.routed&&groupCount(g)>0;
+function reach(g,stats){let r=0;for(const k of Object.keys(g.units))if(g.units[k]>0)r=Math.max(r,stats[k].range);return r}
+function pace(g){let v=Infinity;for(const k of Object.keys(g.units))if(g.units[k]>0)v=Math.min(v,battleSpeed[k]??.25);return v===Infinity?0:v}
+
+function nearestEnemy(b,g){
+  let best=null,d=Infinity;
+  for(const o of b.groups)if(o.side!==g.side&&alive(o)){
+    const x=distance(b,g.at,o.at);
+    if(x<d||x===d&&best&&o.id<best.id){best=o;d=x}
+  }
+  return best&&{group:best,distance:d};
+}
+
+function setOrder(b,id,order){
+  const g=b.groups.find(x=>x.id===id);
+  if(!g||g.side!=='ally'||!alive(g))return false;
+  const kinds=['hold','move','attack'];
+  if(!kinds.includes(order?.kind))return false;
+  if(order.kind==='move'&&!(Number.isInteger(order.to)&&order.to>=0))return false;
+  if(order.kind==='attack'&&!b.groups.some(o=>o.id===order.target&&o.side==='foe'))return false;
+  g.order={...order};g.path=[];g.prog=0;
+  return true;
+}
+
+// Move one group along its path toward `goal`. `friendly` lets allies use gates.
+function advance(b,g,goal,ctx,events){
+  if(g.at===goal)return;
+  if(!g.path.length||g.pathGoal!==goal||b.step%5===0){
+    g.path=(ctx.route(g.at,goal,g.side==='ally')||[]).slice();
+    if(g.path[0]===g.at)g.path.shift();
+    g.pathGoal=goal;
+  }
+  g.prog+=pace(g);
+  while(g.prog>=1&&g.path.length){
+    const next=g.path[0];
+    if(!ctx.passable(next,g.side)){
+      // A foe stopped by a wall or gate attacks it with its whole group instead of walking.
+      if(g.side==='foe'&&ctx.breach){
+        let dmg=0;for(const k of Object.keys(g.units))dmg+=g.units[k]*ctx.stats[k].damage*battleRate;
+        const wrecked=ctx.breach(next,dmg);
+        events.push({t:'breach',group:g.id,tile:next,destroyed:!!wrecked});
+        if(!wrecked)return;
+      }else{g.prog=0;g.path=[];return}
+    }
+    g.path.shift();g.at=next;g.prog-=1;
+  }
+  if(!g.path.length)g.prog=Math.min(g.prog,.99);
+}
+
+function stepBattle(b,ctx){
+  const stats=ctx.stats,events=[];
+  if(b.result)return events;
+  b.step++;
+  const order=[...b.groups].sort((x,y)=>x.id-y.id);
+  // 1. Choose targets and move.
+  for(const g of order){
+    if(!alive(g))continue;
+    const near=nearestEnemy(b,g);
+    if(g.routed)continue;
+    const r=reach(g,stats);
+    const inReach=near&&near.distance<=r;
+    if(g.side==='foe'){
+      // Raiders press toward the nearest defenders and stop once they can strike.
+      if(near&&!inReach)advance(b,g,near.group.at,ctx,events);
+      else if(!near)advance(b,g,b.hall,ctx,events);
+    }else{
+      const o=g.order;
+      if(o.kind==='move')advance(b,g,o.to,ctx,events);
+      else if(o.kind==='attack'){
+        const t=b.groups.find(x=>x.id===o.target);
+        if(t&&alive(t)&&distance(b,g.at,t.at)>r)advance(b,g,t.at,ctx,events);
+      }
+    }
+  }
+  // 2. Everyone strikes at once, so the order of groups cannot decide a fight.
+  const hits=[];
+  for(const g of order){
+    if(!alive(g))continue;
+    const near=nearestEnemy(b,g);
+    if(!near)continue;
+    const mods=ctx.mods?.[g.side]||{};
+    for(const k of Object.keys(g.units)){
+      if(!g.units[k]||near.distance>stats[k].range)continue;
+      hits.push({from:g.id,to:near.group.id,raw:g.units[k]*stats[k].damage*battleRate*(1+(mods.damage||0)),kind:k});
+    }
+  }
+  const taken=new Map();
+  for(const h of hits){
+    const t=b.groups.find(x=>x.id===h.to),tmods=ctx.mods?.[t.side]||{};
+    const total=Object.values(t.pool).reduce((n,v)=>n+v,0);
+    if(total<=0)continue;
+    let dealt=0;
+    for(const k of Object.keys(t.pool)){
+      const share=t.pool[k]/total,armor=Math.min(80,stats[k].armor+(tmods.armor||0));
+      const dmg=h.raw*share*(1-armor/100);
+      taken.set(t.id+':'+k,(taken.get(t.id+':'+k)||0)+dmg);dealt+=dmg;
+    }
+    events.push({t:'hit',from:h.from,to:h.to,kind:h.kind,dmg:dealt});
+  }
+  for(const [key,dmg] of taken){
+    const [id,k]=key.split(':'),t=b.groups.find(x=>x.id===Number(id)||String(x.id)===id);
+    t.pool[k]=Math.max(0,t.pool[k]-dmg);
+  }
+  // 3. Count the fallen, break the beaten, and see whether the fight is over.
+  for(const g of order){
+    const before=groupCount(g);
+    syncUnits(g,stats);
+    const lost=before-groupCount(g);
+    if(lost>0)events.push({t:'fall',group:g.id,n:lost});
+    if(!g.routed&&groupCount(g)>0&&groupCount(g)<g.start*routShare){
+      g.routed=true;events.push({t:'rout',group:g.id});
+    }
+  }
+  const standing=side=>b.groups.some(g=>g.side===side&&alive(g));
+  if(!standing('foe'))b.result='victory';
+  else if(!standing('ally')){
+    const hallTaken=b.groups.some(g=>g.side==='foe'&&alive(g)&&distance(b,g.at,b.hall)<=1);
+    b.result=hallTaken?'breach':'defeat';
+  }
+  if(b.result)events.push({t:'end',result:b.result});
+  return events;
+}
+
+// What the fight cost: soldiers left in each ally group, for the game to write back.
+function survivors(b){
+  const out={};
+  for(const g of b.groups)if(g.side==='ally')out[g.id]={...g.units};
+  return out;
+}
+
+function validateBattle(b,check,stats){
+  const ok=x=>check(!!x);
+  ok(b&&b.v===1&&Number.isSafeInteger(b.step)&&b.step>=0&&Number.isInteger(b.width)&&b.width>0&&Array.isArray(b.groups));
+  ok(b.result===null||['victory','defeat','breach'].includes(b.result));
+  const ids=new Set();
+  for(const g of b.groups){
+    ok(g&&Number.isSafeInteger(g.id)&&!ids.has(g.id)&&['ally','foe'].includes(g.side));ids.add(g.id);
+    ok(Number.isInteger(g.at)&&g.at>=0&&Array.isArray(g.path)&&g.path.every(Number.isInteger));
+    ok(g.units&&g.pool&&Object.keys(g.units).every(k=>stats[k]&&Number.isSafeInteger(g.units[k])&&g.units[k]>=0&&Number.isFinite(g.pool[k])&&g.pool[k]>=0&&g.units[k]===countOf(g.pool,stats,k)));
+    ok(Number.isSafeInteger(g.start)&&g.start>0&&typeof g.routed==='boolean'&&g.order&&typeof g.order.kind==='string');
+  }
+}
+
+const api={battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
+if(typeof module!=='undefined')module.exports=api;
+if(typeof globalThis!=='undefined')globalThis.GroupBattle=api;
+})();
