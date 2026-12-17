@@ -35,7 +35,7 @@ function setupOrders(){
 
 function armyOrigin(){
   const b=realm().battle;
-  return b&&!b.done?b.home:cityHall;
+  return b&&!b.done?b.home:hallSite();
 }
 
 function refreshOrders(){
