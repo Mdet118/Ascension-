@@ -470,10 +470,13 @@ function worldOrders(id){
     control.hidden=!battle;
     if(!battle)continue;
     const side=slot==='attack'?battle.key:battle.def;
-    control.textContent='Help '+conquestName(side)+' · '+(battle.eta-s.tick)+'h';
+    const plan=supportPlan(battle,army,side);
+    control.disabled=!plan;
+    control.textContent='Join '+conquestName(side)+(plan?' · '+(plan.eta-s.tick)+'h ETA':' · Unavailable');
+    control.title=plan?'Arrive before the battle ends':'Select an uncommitted army with a timely friendly route';
     control.onclick=()=>{
       const ok=offerSupport(battle,selectedArmy(),side);
-      say(ok?'Support committed. Hold position.':'Use an available army on adjacent friendly land with enough time to arrive.');
+      say(ok?'Support committed. Keep the assigned route and staging position.':'No eligible army or timely friendly route.');
       updateWorldView(true);
     };
   }
