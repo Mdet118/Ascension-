@@ -4,6 +4,8 @@ const trainingBuilding={Guard:'Barracks',Archer:'Archery Range',Cavalry:'Stable'
 function facilityType(site,world=s){return Object.keys(trainingBuilding).find(type=>world.tiles?.[site]?.building===trainingBuilding[type]&&!world.tiles[site].remaining)}
 function trainingCapacity(){return Object.values(trainingBuilding).reduce((n,b)=>n+levels(b)*4,0)}
 function facilityQueue(site){return (s.training||[]).filter(j=>j.site===site)}
+function queueHours(jobs){return jobs.reduce((n,j)=>n+j.left,0)}
+function queueTotal(jobs){return jobs[0]?.queueTotal??jobs.reduce((n,j)=>n+trainingHours[j.type],0)}
 function facilityLimit(site){
  const type=facilityType(site);if(!type)return 0;
  const queued=s.training||[],reserved=new Set(queued.map(j=>j.person));
@@ -18,8 +20,10 @@ function recruitAt(site,n){
  const reserved=new Set((s.training||[]).map(j=>j.person));
  const volunteers=s.people.filter(p=>!p.service&&!reserved.has(p.id)&&p.health>=60&&p.mood>=50&&p.age>=18);
  if(!TEST_RECRUIT&&!spend(recruitCost(type,n)))return false;
+ const total=queueTotal(facilityQueue(site))+n*trainingHours[type];
  s.training??=[];
  for(const p of volunteers.slice(0,n))s.training.push({person:p.id,type,left:trainingHours[type],army:null,site,...(TEST_RECRUIT?{free:true}:{})});
+ facilityQueue(site)[0].queueTotal=total;
  return true;
 }
 function relocateTraining(from,to){for(const job of s.training||[])if(job.site===from)job.site=to}
@@ -28,19 +32,22 @@ function validateTraining(v,check){
  if(v.training===undefined)return;
  check(Array.isArray(v.people));
  check(Array.isArray(v.training)&&v.training.length<=(v.people?.length||0));
- const available=new Set((v.people||[]).filter(p=>!p.service).map(p=>p.id));
+ const available=new Set((v.people||[]).filter(p=>!p.service).map(p=>p.id)),sites=new Map();
  for(const job of v.training){
    check(job&&typeof job.type==='string'&&Object.hasOwn(trainingHours,job.type)&&available.delete(job.person));
    check(Number.isInteger(job.left)&&job.left>0&&job.left<=trainingHours[job.type]);
    check(job.army==null||[1,2,3].includes(job.army));
-   if(job.site!==undefined){check(Number.isSafeInteger(job.site)&&job.site>=0&&job.army==null&&facilityType(job.site,v)===job.type);check(job.free===undefined||job.free===true)}
-   else check(job.free===undefined);
+   if(job.site!==undefined){check(Number.isSafeInteger(job.site)&&job.site>=0&&job.army==null&&facilityType(job.site,v)===job.type);check(job.free===undefined||job.free===true);if(!sites.has(job.site))sites.set(job.site,[]);else check(job.queueTotal===undefined);sites.get(job.site).push(job)}
+   else check(job.free===undefined&&job.queueTotal===undefined);
  }
+ for(const jobs of sites.values())if(jobs[0].queueTotal!==undefined)check(Number.isSafeInteger(jobs[0].queueTotal)&&jobs[0].queueTotal>=queueHours(jobs));
 }
 function cancelTraining(job){
  const index=s.training?.indexOf(job)??-1;
  if(index<0)return;
+ const total=job.site===undefined?null:queueTotal(facilityQueue(job.site))-job.left;
  s.training.splice(index,1);
+ if(total!==null){const head=facilityQueue(job.site)[0];if(head)head.queueTotal=total}
  if(!job.free)for(const [k,n] of Object.entries(recruitCost(job.type)))s.r[k]+=n;
 }
 function trainingDelay(job){
@@ -64,7 +71,9 @@ function trainOne(job){
  if(trainingDelay(job)||--job.left>0)return;
  const army=job.army&&fieldArmies().find(a=>a.id===job.army);
  const assign=army&&canManageArmy(army)&&forceSize(army)<commanderCapacity(army);
+ const total=job.site===undefined?null:queueTotal(facilityQueue(job.site));
  s.training.splice(s.training.indexOf(job),1);
+ if(total!==null){const head=facilityQueue(job.site)[0];if(head)head.queueTotal=total}
  p.service=job.type;
  const units=troops();
  units[job.type]++;realm().army++;
@@ -135,7 +144,7 @@ function renderFacilityProgress(){
   const tile=map.children[site];if(!tile)continue;
   let el=tile.querySelector('.troop-progress');
   if(!el){el=document.createElement('div');el.className='troop-progress';el.dataset.site=String(site);el.style.cssText='position:absolute;top:0;left:3%;width:94%;z-index:8;pointer-events:none;background:#172b24;color:#fff;font-size:10px;text-align:center;border-radius:4px';el.append(document.createElement('span'),document.createElement('progress'));el.lastChild.style.cssText='display:block;width:100%;height:6px';tile.append(el)}
-  const hours=jobs.reduce((n,j)=>n+j.left,0),total=jobs.reduce((n,j)=>n+trainingHours[j.type],0);
+  const hours=queueHours(jobs),total=queueTotal(jobs);
   const label=jobs.length+' · '+(trainingDelay(jobs[0])||hours+'h');
   if(el.firstChild.textContent!==label)el.firstChild.textContent=label;
   el.lastChild.max=total;el.lastChild.value=total-hours;
