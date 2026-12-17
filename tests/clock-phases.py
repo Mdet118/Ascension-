@@ -10,6 +10,7 @@ from hosting import serve, enter_classic
 CHROME = next((c for c in ('/usr/bin/chromium', '/usr/bin/google-chrome') if Path(c).exists()), None)
 
 SETUP = """seed=>{
+  CLOCK.workPerHour=1;CLOCK.workMs=2000;CLOCK.battleWork=0;  // the old one-tick-per-hour clock
   s=fresh(seed);TEST_UNLIMITED=false;speed=0;
   s.r={food:900,wood:900,stone:900,gold:900};
   for(const k of classes)troops()[k]+=3;realm().army+=12;

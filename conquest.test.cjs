@@ -364,7 +364,7 @@ for(let side=1;side<=4;side++)assert(hallApproach(side)>=0);
 {
   const TEST_RECRUIT=false,TEST_UNLIMITED=false,people=()=>{},stats=()=>{},realm=()=>s.realm;
   ${section('const recruitRates=', 'function recruitCost(')}
-  ${(()=>{const src=fs.readFileSync('training.js','utf8');return src.slice(src.indexOf('const trainingHours='),src.indexOf('function renderTraining('))})()}
+  ${(()=>{const src=fs.readFileSync('training.js','utf8');return src.slice(src.indexOf('function spanText('),src.indexOf('function renderTraining('))})()}
   ${section('function recruitCost(', 'function recruitPrice(')}
   ${section('function levels(n)', 'function beds(')}
   ${section('function shortage(cost)', 'function cancelSite(')}

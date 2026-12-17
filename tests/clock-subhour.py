@@ -17,7 +17,7 @@ CHECK = """()=>{
   out.mid={tick:s.tick-t0,work:s.work,world,jobs};
   clockStep();clockStep();
   out.end={tick:s.tick-t0,work:s.work,world,jobs};
-  step();
+  step();  // finishes the hour in one go: one job pass, not four
   out.step={tick:s.tick-t0,work:s.work,world,jobs};
   // Real time: 500 ms per work tick, 2000 ms per hour, scaled by speed.
   const base=s.tick;let now=1000;clockLast=now;clockAcc=0;speed=1;
@@ -67,7 +67,7 @@ with sync_playwright() as w:
     assert not errors, errors
     assert r['mid'] == {'tick': 0, 'work': 2, 'world': 0, 'jobs': 2}, r['mid']
     assert r['end'] == {'tick': 1, 'work': None, 'world': 1, 'jobs': 4}, r['end']
-    assert r['step'] == {'tick': 2, 'work': None, 'world': 2, 'jobs': 8}, r['step']
+    assert r['step'] == {'tick': 2, 'work': None, 'world': 2, 'jobs': 5}, r['step']
     assert r['frame1'] == {'tick': 0, 'work': 1}, r['frame1']
     assert r['frame2'] == {'tick': 0, 'work': 3}, r['frame2']
     assert r['away'] == {'tick': 1, 'work': 1}, r['away']  # capped to 1000 ms = 2 ticks
