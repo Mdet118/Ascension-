@@ -127,9 +127,7 @@ function showArmyManagement(){
  dialog.append(header,reserves);
  const queue=document.createElement('section');queue.className='trainingQueue';dialog.append(queue);
  const add=(root,label,fn,disabled=false)=>{const b=button(root,label,()=>{if(s!==world){dialog.close();return}fn()});b.disabled=disabled;return b};
- add(dialog,'Recruit garrison guard · '+recruitPrice('Guard'),()=>{
-   enlist('Guard',1);showArmyManagement();
- });
+ dialog.append('Train troops at the Barracks, Archery Range, Stable or Mage Tower. Completed troops join the garrison first.');
  add(dialog,'Create army · Level 1 / 10 soldiers',()=>{if(createCommander()){stats();showArmyManagement()}},list.length>=armyLimit);
  for(const a of list){
   const row=document.createElement('section');row.style.cssText='border-top:1px solid #76846b;padding:10px 0';dialog.append(row);
@@ -139,10 +137,9 @@ function showArmyManagement(){
   if(!canManageArmy(a)){row.append('Return to the Town Hall to change this roster.');continue}
   for(const type of classes){
    const line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px';line.append(type+' ');
-   const room=commanderCapacity(a)-forceSize(a),available=reserveUnits()[type],n=Math.min(10,room,available),recruit=Math.min(10,room);
-   add(line,'Assign '+(n||1),()=>{if(assignReserve(a,type,n)){stats();showArmyManagement()}},!n);
-   add(line,'Recruit 1 · '+recruitPrice(type),()=>{enlist(type,1,null,a);showArmyManagement()},!room);
-   if(TEST_RECRUIT&&recruit>1)add(line,'Recruit '+recruit,()=>{enlist(type,recruit,null,a);showArmyManagement()});
+   const room=commanderCapacity(a)-forceSize(a),available=reserveUnits()[type],max=Math.min(room,available);
+   const quantity=document.createElement('input');quantity.type='number';quantity.min='1';quantity.max=String(Math.max(1,max));quantity.value=String(Math.max(1,max));quantity.inputMode='numeric';quantity.setAttribute('aria-label','Assign '+type+' quantity');quantity.style.width='66px';quantity.disabled=!max;line.append(quantity);
+   add(line,'Assign from garrison',()=>{if(assignReserve(a,type,Number(quantity.value))){stats();showArmyManagement()}},!max);
    add(line,'Garrison +1',()=>{if(releaseReserve(a,type,1)){stats();showArmyManagement()}},!a.units[type]);row.append(line)
   }
  }
