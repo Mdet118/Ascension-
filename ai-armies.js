@@ -20,7 +20,7 @@ function power(k,stats){const t=stats[k];return t.hp*t.damage/(1-t.armor/100)*(1
 
 // count: how many soldiers a plain Raider levy of this size would have. The army is rebuilt with the
 // same total fighting power out of the classes this ruler likes, so raids stay as hard as before.
-function planArmy({count,style='Aggressive',day=0,seed=0,faction='Raiders',stats,maxGroups=6,headcount=false}){
+function planArmy({count,style='Aggressive',day=0,seed=0,faction='Raiders',stats,maxGroups=6,headcount=false,groupMax:cap=groupMax}){
   const ok=available(day),infantry=ok.Guard?'Guard':'Raider';
   const share={};
   for(const [k,v] of Object.entries(mix[style]||mix.Aggressive)){
@@ -40,7 +40,7 @@ function planArmy({count,style='Aggressive',day=0,seed=0,faction='Raiders',stats
   const add=(role,name,u)=>{if(Object.values(u).some(v=>v>0)&&out.length<maxGroups)out.push({id:id++,role,name:faction+' '+name,units:u})};
   const split=(role,names,classes)=>{
     const total=classes.reduce((n,k)=>n+(units[k]||0),0);if(!total)return;
-    const parts=Math.max(1,Math.ceil(total/groupMax));
+    const parts=Math.max(1,Math.ceil(total/cap));
     for(let i=0;i<parts;i++){
       const u={};
       for(const k of classes){const n=units[k]||0,got=Math.floor(n/parts)+(i<n%parts?1:0);if(got)u[k]=got}
