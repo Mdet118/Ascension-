@@ -435,10 +435,10 @@ function conquestStatus(){
 function hallApproach(key){
   const start=battlefieldEntry(s.tiles,cityWidth,key);
   if(start<0)return -2;
-  const open=route(start,cityHall,false);
-  if(open.at(-1)===cityHall)return -1;
-  const path=route(start,cityHall,false,true);
-  if(path.at(-1)!==cityHall)return -2;
+  const open=route(start,hallSite(),false);
+  if(open.at(-1)===hallSite())return -1;
+  const path=route(start,hallSite(),false,true);
+  if(path.at(-1)!==hallSite())return -2;
   return path.find(i=>s.tiles[i].building==='Gate')??-2;
 }
 function siegeLabel(b){
