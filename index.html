@@ -1643,14 +1643,36 @@ if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
 if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials? Any queued troops will be refunded.'))return;cancelFacilityTraining(i);Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;releaseDistrictPlot(s.tiles,i,cityWidth);t.building=null;delete t.remaining;draw();return say('Building removed.');}if(Object.hasOwn(districtNames,selected)?!districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure, reserved district or the map edge.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))reserveDistrictPlot(s.tiles,i,cityWidth);if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
-function step(){if(s.conquest?.winner>=0){speed=0;say(conquestStatus());return} s.tick++;trainingTick();researchTick();realmTick();livingTick();let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
+// One simulation step is one game hour. Each phase is its own function, in the same
+// order as before, so the clock can run them separately without changing results.
+function step(){
+  if(s.conquest?.winner>=0){speed=0;say(conquestStatus());return}
+  s.tick++;
+  advanceJobs();
+  realmTick();livingTick();
+  accrueEconomy();
+  advanceConstruction();
+  districtGrowthTick();
+  dailyEvents();
+  stats();
+}
+// Training and research timers.
+function advanceJobs(){trainingTick();researchTick()}
+// Resource production and consumption for the hour.
+function accrueEconomy(){
+let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));}
+// Builders work through the construction queue.
+function advanceConstruction(){
+const active=constructionSites().slice(0,builders());for(const i of active){
   const t=s.tiles[i];
   const work=(t.workFraction||0)+techBoost('Engineering');t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
 }
 if(active.length)updateConstructionTiles(active);
-districtGrowthTick();
+}
+// Hourly and daily events: new days, settlers arriving, hunger.
+function dailyEvents(){
 if(s.tick%24===0)civilizationDay();
-if(s.tick%12===0&&civilizationCanMigrate(s,civilizationNeeds(s,TEST_UNLIMITED),TEST_UNLIMITED)&&s.pop<housing()){s.pop++;note('Population','New settler arrived · '+s.pop+' in the capital.');if(!TEST_UNLIMITED){const raw=Math.min(5,s.r.food);s.r.food-=raw;if(raw<5&&s.civilization)s.civilization.provisions=Math.max(0,s.civilization.provisions-(5-raw))}say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&!(s.civilization?.provisions>0)&&s.pop>1){s.pop--;note('Population','Hunger drove a settler away · '+s.pop+' in the capital.');say('A settler left because of hunger.');}stats();}
+if(s.tick%12===0&&civilizationCanMigrate(s,civilizationNeeds(s,TEST_UNLIMITED),TEST_UNLIMITED)&&s.pop<housing()){s.pop++;note('Population','New settler arrived · '+s.pop+' in the capital.');if(!TEST_UNLIMITED){const raw=Math.min(5,s.r.food);s.r.food-=raw;if(raw<5&&s.civilization)s.civilization.provisions=Math.max(0,s.civilization.provisions-(5-raw))}say('A new settler has arrived.');}if(!TEST_UNLIMITED&&s.tick%12===0&&s.r.food===0&&!(s.civilization?.provisions>0)&&s.pop>1){s.pop--;note('Population','Hunger drove a settler away · '+s.pop+' in the capital.');say('A settler left because of hunger.');}}
 
 function realm(){if(!s.realm)s.realm={army:0,xp:0,style:'Magic',explored:0,relations:0,outposts:0,hard:s.kingdom?.difficulty==='Hard',last:'The frontier awaits.'};let q=s.realm;q.mana??=0;q.ward??=0;q.raids??=0;q.wins??=0;return q}
 function grade(){return ['F','E','D','C','B','A','S'][Math.min(6,Math.floor(realm().xp/50))]}
