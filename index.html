@@ -757,7 +757,7 @@ function renderCrew(){
   const staff=s.people.filter(p=>!p.service);
   const homes=citizenHomes(s.tiles,hallSite(),s.people);
   const visibleStaff=staff.length<=24?staff:Array.from({length:24},(_,i)=>staff[Math.floor(i*staff.length/24)]);
-  const key=JSON.stringify([quietMotion.matches,sites,visibleStaff.map(p=>[p.id,p.job,p.post,homes.get(p.id)]),staff.filter(p=>p.job==='Builder').slice(0,sites.length).map(p=>p.id),reserveUnits().Guard,fieldArmies().map(a=>[a.id,a.units.Guard,canManageArmy(a)])]);
+  const key=JSON.stringify([quietMotion.matches,sites,visibleStaff.map(p=>[p.id,p.job,p.post,homes.get(p.id)]),staff.filter(p=>p.job==='Builder').slice(0,sites.length).map(p=>p.id),reserveUnits().Guard,fieldArmies().map(a=>[a.id,a.units.Guard,canManageArmy(a)]),typeof attackShelter==='function'&&attackShelter()]);
   const builders=staff.filter(p=>p.job==='Builder');
   sites.forEach((i,k)=>{
     const tile=map.children[i],p=builders[k],t=s.tiles[i];
@@ -793,6 +793,11 @@ function renderCrew(){
     const figure=citizenFigure(builder,p.id,p.job);
     figure.style.transform=crewPosition(path.at(-1));
     layer.append(figure);
+    if(typeof attackShelter==='function'&&attackShelter()){
+      const home=homes.get(p.id)??hallSite();let route;
+      try{route=workerRoute(home,target).slice().reverse()}catch{route=[]}
+      shelterFigure(figure,route.length>1?route:[target,home],p.id);continue;
+    }
     if(quietMotion.matches)continue;
     if(builder){
       figure.querySelector('.tool').animate([{transform:'rotate(-35deg)'},{transform:'rotate(55deg)'}],
@@ -1378,7 +1383,7 @@ bindTap($('placeSite'),()=>{
 </script>
 <script id="settlement-interface">
 'use strict';
-function stats(){refreshWorldSight();people();renderTraining();renderFacilityProgress();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
+function stats(){if(typeof updateAttackAlert==='function')updateAttackAlert();refreshWorldSight();people();renderTraining();renderFacilityProgress();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
 function renderRoster(){
   const roster=$('roster');
   const write=(el,value)=>{if(el.textContent!==String(value))el.textContent=String(value)};
@@ -2620,6 +2625,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 </script>
 <link rel="stylesheet" href="./interface.css?v=living8">
 <link rel="stylesheet" href="./hud.css">
+<link rel="stylesheet" href="./attack-alert.css?v=1">
 <link rel="stylesheet" href="./village.css"><link rel="stylesheet" href="./graphics-preview-terrain.css?v=3">
 <dialog id="armyMenu" aria-labelledby="armyTitle">
 <strong id="armyTitle">Army orders</strong><div id="armyHint"></div>
@@ -2647,6 +2653,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script src="./political.js"></script>
 <script src="./field-orders.js?v=armyname1"></script>
 <script src="./world-view.js?v=6"></script>
+<script src="./attack-alert.js?v=1"></script>
 <script src="./battle-test.js?v=1"></script>
 <script>
 tools();controls();setup();setupArchives();draw();$('simulateBattle').onclick=openBattleTest;syncBattleTestButton();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
