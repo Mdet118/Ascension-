@@ -363,6 +363,9 @@ assert(!s.tiles.some(t=>t.districtOwner!=null&&t.building));
 for(let side=1;side<=4;side++)assert(hallApproach(side)>=0);
 {
   const TEST_RECRUIT=false,TEST_UNLIMITED=false,people=()=>{},stats=()=>{},realm=()=>s.realm;
+  ${section('const recruitRates=', 'function recruitCost(')}
+  ${(()=>{const src=fs.readFileSync('training.js','utf8');return src.slice(src.indexOf('const trainingHours='),src.indexOf('function renderTraining('))})()}
+  ${section('function recruitCost(', 'function recruitPrice(')}
   ${section('function levels(n)', 'function beds(')}
   ${section('function shortage(cost)', 'function cancelSite(')}
   ${section('function spend(cost', 'function outpostCredits(')}
@@ -370,8 +373,12 @@ for(let side=1;side<=4;side++)assert(hallApproach(side)>=0);
   ${html.match(/function civilians.*$/m)[0]}
   const starter=s.frontier.armies[0];
   assert(enlist('Guard',2,null,starter));
-  assert.equal(forceSize(starter),8);
+  // Normal economy: recruits are paid for now and queued; they join the army only when training completes.
+  assert.equal(forceSize(starter),6);assert.equal(s.training.length,2);
   assert.equal(s.r.food,100);assert.equal(s.r.gold,25);
+  // One recruit trains at a time per queue, so two Guards take two training periods.
+  for(let i=0;i<trainingHours.Guard*2;i++)trainingTick();
+  assert.equal(s.training.length,0);assert.equal(forceSize(starter),8);
   s.generation.deposits[hub].remaining=0;
   starter.armyAt=hub;conquestTick();
   assert.equal(s.conquest.land[hub],0);

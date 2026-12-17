@@ -25,7 +25,7 @@ for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if
 new Function(world);
 console.log('Reborn presentation: '+figures+' citizen variants, '+formations+' formation cases, script syntax passed.');
 
-const castle=new Function('realmFlag',section(world,'function artPoly(','function artPine(')+section(world,'function drawCampaignCastle(','// Routes are presentation-only')+'return drawCampaignCastle;')(()=>({}));
+const castle=new Function('realmFlag','campaignModel',section(world,'function artPoly(','function artPine(')+section(world,'function drawCampaignCastle(','// Routes are presentation-only')+'return drawCampaignCastle;')(()=>({}),()=>false);
 let castles=0;
 for(const zoom of [12,27,36,54,90])for(const capital of [false,true]){
  let stack=0;
