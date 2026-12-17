@@ -162,7 +162,7 @@ function syncArmySheet(){
   if(!$('armySheet'))return;
   const armies=s.frontier?.armies||[];
   const a=armies.find(unit=>unit.id===strategic.armyId)||armies[0];
-  const title=a?armyNames[a.id-1]+' · Level '+a.level+' · '+forceSize(a)+'/'+commanderCapacity(a):'Capital reserves';
+  const title=a?armyDisplayName(a)+' · Level '+a.level+' · '+forceSize(a)+'/'+commanderCapacity(a):'Capital reserves';
   const detail=a?Object.entries(a.units).map(([name,n])=>name+' '+n).join(' · ')+
     (a.goal!=null?' · Marching to '+a.goal:forcePosition(a)===capitalIndex()?' · At home':' · Region '+forcePosition(a)):
     'Create a command at the Town Hall to lead your reserves.';

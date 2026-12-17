@@ -23,12 +23,16 @@ function adjacentRegions(id){
 }
 const armyLimit=3, commanderMax=10;
 const armyNames=['First Army','Second Army','Third Army'];
+function armyDisplayName(a){return a?.name||armyNames[(a?.id||1)-1]}
+function validArmyName(name){return typeof name==='string'&&name.trim()===name&&name.length>=1&&name.length<=32&&!/[\x00-\x1f\x7f]/.test(name)}
+function renameArmy(a,name){if(!fieldArmies().includes(a)||typeof name!=='string')return false;name=name.trim();if(!validArmyName(name))return false;a.name=name;return true}
+function transferArmy(a,type,delta){if(!Number.isSafeInteger(delta)||delta===0)return false;return delta>0?assignReserve(a,type,delta):releaseReserve(a,type,-delta)}
 function emptyArmyUnits(){return {Guard:0,Archer:0,Cavalry:0,Mage:0}}
 function commanderCapacity(a){return 10*a.level}
 function commanderVictory(a){
  if(!a||forceSize(a)<=0)return;
  a.victories++;const before=a.level;a.level=Math.min(commanderMax,a.level+1);
- if(a.level>before)note('Raids',armyNames[a.id-1]+' commander reached level '+a.level+' · '+commanderCapacity(a)+' soldier capacity.')
+ if(a.level>before)note('Raids',armyDisplayName(a)+' commander reached level '+a.level+' · '+commanderCapacity(a)+' soldier capacity.')
 }
 function makeCommander(id,size=0,at=capitalIndex()){
  return {id,level:Math.max(1,Math.ceil(size/10)),victories:0,units:emptyArmyUnits(),armyAt:at}
@@ -108,7 +112,7 @@ function armyControls(){
  const manage=$('splitArmy'),select=$('selectArmy'),list=fieldArmies(),a=selectedArmy();
  manage.hidden=false;manage.disabled=false;manage.textContent='Armies '+list.length+'/'+armyLimit;
  select.hidden=!a;
- if(a){const label=armyNames[a.id-1]+' · Lv '+a.level+' · '+forceSize(a)+'/'+commanderCapacity(a)+' ⇄';if(select.textContent!==label)select.textContent=label;select.setAttribute('aria-label',label+' Switch armies');}
+ if(a){const label=armyDisplayName(a)+' · Lv '+a.level+' · '+forceSize(a)+'/'+commanderCapacity(a)+' ⇄';if(select.textContent!==label)select.textContent=label;select.setAttribute('aria-label',label+' Switch armies');}
 }
 function reorganize(){showArmyManagement()}
 function showArmyManagement(){
@@ -127,23 +131,26 @@ function showArmyManagement(){
  dialog.append(header,reserves);
  const queue=document.createElement('section');queue.className='trainingQueue';dialog.append(queue);
  const add=(root,label,fn,disabled=false)=>{const b=button(root,label,()=>{if(s!==world){dialog.close();return}fn()});b.disabled=disabled;return b};
- add(dialog,'Recruit garrison guard · '+recruitPrice('Guard'),()=>{
-   enlist('Guard',1);showArmyManagement();
- });
+ dialog.append('Train troops at the Barracks, Archery Range, Stable or Mage Tower. Completed troops join the garrison first.');
  add(dialog,'Create army · Level 1 / 10 soldiers',()=>{if(createCommander()){stats();showArmyManagement()}},list.length>=armyLimit);
  for(const a of list){
   const row=document.createElement('section');row.style.cssText='border-top:1px solid #76846b;padding:10px 0';dialog.append(row);
-  const h=document.createElement('strong');h.textContent=armyNames[a.id-1]+' · Commander Lv '+a.level+' · '+forceSize(a)+'/'+commanderCapacity(a)+' soldiers';row.append(h);
+  const h=document.createElement('strong');h.textContent=armyDisplayName(a)+' · Commander Lv '+a.level+' · '+forceSize(a)+'/'+commanderCapacity(a)+' soldiers';row.append(h);
+  const nameField=document.createElement('input');nameField.type='text';nameField.maxLength=32;nameField.value=armyDisplayName(a);nameField.setAttribute('aria-label','Army name');nameField.style.cssText='width:95%;min-height:36px';row.append(nameField);
+  add(row,'Save army name',()=>{if(renameArmy(a,nameField.value)){stats();showArmyManagement()}else say('Enter a name of 1–32 characters.')});
   const p=document.createElement('p');p.textContent=a.victories+' victories · '+(forcePosition(a)===capitalIndex()?'Capital':'Region '+forcePosition(a))+(a.goal!=null?' · Marching':'')+' · '+Object.entries(a.units).map(([k,n])=>k+' '+n).join(' · ');row.append(p);
   add(row,'Select on World map',()=>{strategic.armyId=a.id;dialog.close();setWorldView(true);updateWorldView(true)},!forceSize(a));
   if(!canManageArmy(a)){row.append('Return to the Town Hall to change this roster.');continue}
   for(const type of classes){
    const line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px';line.append(type+' ');
-   const room=commanderCapacity(a)-forceSize(a),available=reserveUnits()[type],n=Math.min(10,room,available),recruit=Math.min(10,room);
-   add(line,'Assign '+(n||1),()=>{if(assignReserve(a,type,n)){stats();showArmyManagement()}},!n);
-   add(line,'Recruit 1 · '+recruitPrice(type),()=>{enlist(type,1,null,a);showArmyManagement()},!room);
-   if(TEST_RECRUIT&&recruit>1)add(line,'Recruit '+recruit,()=>{enlist(type,recruit,null,a);showArmyManagement()});
-   add(line,'Garrison +1',()=>{if(releaseReserve(a,type,1)){stats();showArmyManagement()}},!a.units[type]);row.append(line)
+   const room=commanderCapacity(a)-forceSize(a),available=reserveUnits()[type],max=Math.max(0,Math.min(room,available)),min=-a.units[type];
+   const range=document.createElement('input'),quantity=document.createElement('input'),label=document.createElement('span');
+   range.type='range';range.min=quantity.min=String(min);range.max=quantity.max=String(max);range.step=quantity.step='1';range.value=quantity.value='0';range.style.width='100%';range.setAttribute('aria-label',type+' transfer; left returns to garrison, right adds to army');
+   quantity.type='number';quantity.inputMode='numeric';quantity.setAttribute('aria-label',type+' transfer quantity');quantity.style.width='80px';
+   const apply=add(line,'Confirm transfer',()=>{if(transferArmy(a,type,Number(quantity.value))){stats();showArmyManagement()}else say('Check garrison availability and commander capacity.')},true);
+   const sync=value=>{const n=Math.max(min,Math.min(max,Math.trunc(Number(value)||0)));range.value=quantity.value=String(n);label.textContent=n>0?'Add '+n+' from garrison':n<0?'Return '+(-n)+' to garrison':'No change · '+available+' available';apply.disabled=!n;};
+   range.oninput=()=>sync(range.value);quantity.onchange=()=>sync(quantity.value);
+   range.disabled=quantity.disabled=min===max;line.append(range,quantity,label,apply);sync(0);row.append(line)
   }
  }
  add(dialog,'Close',()=>dialog.close());renderTraining();if(!dialog.open)dialog.showModal()
@@ -278,7 +285,7 @@ function showSendArmy(id){
   const choices=sendArmyChoices(id);
   for(const a of fieldArmies()){
     const available=choices.includes(a),eta=marchETA(id,a);
-    const label=armyNames[a.id-1]+' · '+forceSize(a)+' troops · '+(available?(forcePosition(a)===id?'Halt here':journeyLabel(eta)):forcePosition(a)===id&&a.goal==null?'Already here':marchBusy(a)?'Unavailable':'No route');
+    const label=armyDisplayName(a)+' · '+forceSize(a)+' troops · '+(available?(forcePosition(a)===id?'Halt here':journeyLabel(eta)):forcePosition(a)===id&&a.goal==null?'Already here':marchBusy(a)?'Unavailable':'No route');
     const control=button(dialog,label,()=>{if(s!==world){dialog.close();return}if(!sendArmyChoices(id).includes(a))return showSendArmy(id);strategic.armyId=a.id;if(orderMarch(id,a))dialog.close()});
     control.style.cssText='display:block;width:100%;min-height:44px;margin:6px 0';control.disabled=!available;
   }
@@ -358,7 +365,7 @@ function interceptMarch(a,next){
   // friendly ground so the normal defense and reinforcement rules apply.
   m.eta=s.tick;
   clearMarch(a);
-  say(armyNames[a.id-1]+' intercepted '+conquestName(m.key)+' at '+at);
+  say(armyDisplayName(a)+' intercepted '+conquestName(m.key)+' at '+at);
   return true;
 }
 function advanceArmy(){
@@ -372,7 +379,7 @@ function advanceArmy(){
     if(army.pursuit!=null){
       const track=rivalTrack(army.pursuit,fogEnabled?currentSight():mapSight());
       if(!track){
-        clearMarch(army);say(armyNames[army.id-1]+' lost sight of the target. Holding position.');continue;
+        clearMarch(army);say(armyDisplayName(army)+' lost sight of the target. Holding position.');continue;
       }
       const target=pursuitGoal(army,track);
       if(target!==army.goal){
@@ -396,7 +403,7 @@ function advanceArmy(){
       s.conquest.land[m.from]===m.key&&s.factions[m.key-1].power>=2);
     if(contact){
       clearMarch(army);
-      say(armyNames[army.id-1]+' intercepted '+conquestName(contact.key)+' at '+army.armyAt);
+      say(armyDisplayName(army)+' intercepted '+conquestName(contact.key)+' at '+army.armyAt);
       continue;
     }
     if(path.length===1){
@@ -512,7 +519,7 @@ function worldOrders(id){
     const owner=s.conquest?.land[id];
     info.push((owner>0?conquestName(owner)+' · ':f?.hubs?.includes(id)?'Hub · ':'')+vein.kind+' · 1/hour');
   }
-  if(army){const u=armyComposition(army);info.push(armyNames[army.id-1]+' · Lv '+army.level+' · '+forceSize(army)+'/'+commanderCapacity(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
+  if(army){const u=armyComposition(army);info.push(armyDisplayName(army)+' · Lv '+army.level+' · '+forceSize(army)+'/'+commanderCapacity(army)+' · '+u.Cavalry+' mounted · '+marchHours(army)+'h/region');}
   if(army?.goal!=null)info.push((army.pursuit!=null?'Pursuing · ':army.patrolFrom!=null?'Patrolling · ':'Marching · ')+journeyLabel(marchETA(army.goal,army))+' remaining');
   else if(army&&hasWarCamp(forcePosition(army)))info.push('Camp defense '+forceDefense(army).toFixed(1)+' (+10%)');
   return info.length?' · '+info.join(' · '):'';
@@ -530,6 +537,7 @@ function validateMarch(v,check,region){
     const sum=emptyArmyUnits(),ids=new Set();
     for(const a of f.armies){
       check(a&&[1,2,3].includes(a.id)&&!ids.has(a.id)&&Number.isInteger(a.level)&&a.level>=1&&a.level<=10&&Number.isSafeInteger(a.victories)&&a.victories>=0&&a.units&&classes.every(k=>Number.isSafeInteger(a.units[k])&&a.units[k]>=0)&&Object.keys(a.units).length===4);
+      if(a.name!==undefined)check(validArmyName(a.name));
       if(a.departureHP!==undefined)check(Number.isSafeInteger(a.departureHP)&&a.departureHP>0&&a.departureHP<=13000);
       ids.add(a.id);check(forceSize(a)<=commanderCapacity(a));for(const k of classes)sum[k]+=a.units[k];
     }
