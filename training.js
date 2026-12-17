@@ -78,7 +78,7 @@ function trainOne(job){
  const units=troops();
  units[job.type]++;realm().army++;
  if(assign)army.units[job.type]++;
- realm().last=job.type+' trained · '+(assign?armyNames[army.id-1]:'Capital reserves');
+ realm().last=job.type+' trained · '+(assign?(typeof armyDisplayName==='function'?armyDisplayName(army):armyNames[army.id-1]):'Capital reserves');
  note('Population',realm().last);
 }
 function renderTraining(){
@@ -105,7 +105,7 @@ function renderTraining(){
      const state=i?'Queued':trainingDelay(job)||'Training';
      const label=document.createElement('span');
      label.textContent=state+' · '+job.type+' · '+job.left+'h';
-     row.append(label,' · '+(job.army?armyNames[job.army-1]:'Reserves')+' ');
+     row.append(label,' · '+(job.army?(typeof armyDisplayName==='function'?armyDisplayName(fieldArmies().find(a=>a.id===job.army)||{id:job.army}):armyNames[job.army-1]):'Reserves')+' ');
      if(!i){
        const bar=document.createElement('progress');
        bar.max=duration;bar.value=duration-job.left;bar.setAttribute('aria-label',job.type+' training');
