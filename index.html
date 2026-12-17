@@ -157,9 +157,9 @@
 <script src="./graphics-preview-unit-manifest.js"></script>
 <script src="./graphics-preview-adapter.js?v=6"></script>
 <script src="./city-art.js?v=relocation1"></script>
-<script src="./city-render.js"></script><script src="./training.js?v=garrison1"></script><script src="./march.js?v=garrison1"></script><script src="./districts.js?v=relocation1"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
+<script src="./city-render.js"></script><script src="./training.js?v=facilities1"></script><script src="./march.js?v=facilities1"></script><script src="./districts.js?v=relocation1"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
 'use strict';
-const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
+const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Archery Range":{icon:'🏹',cost:{wood:30,stone:15}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
 const worldSizes=[14,20,30,fixedWorldSize];
 const landscapes={
@@ -239,7 +239,7 @@ function count(n){return s.tiles.filter(t=>t.building===n&&!t.remaining).length}
 const production=[['Farm','food',4,'Farmer'],['Lumbermill','wood',3,'Woodcutter'],['Quarry','stone',3,'Miner'],['Mine','gold',3,'Miner'],['Trade Post','gold',4,'Trader'],['Inn','gold',2,'Innkeeper']];
 const retiredCity={Orchard:'Farm',Fishery:'Farm',Hunter:'Farm',Bakery:'Farm',Mill:'Farm',Herbalist:'Farm',Sawmill:'Lumbermill',Lodge:'Lumbermill',Stoneworks:'Quarry',Market:'Trade Post',Workshop:'Forge',Granary:'Warehouse',School:'Academy',Library:'Academy','Guild Hall':'Academy','Training Yard':'Barracks',Armory:'Forge','Alchemy Lab':'Temple',Fort:'Watchtower'};
 const tier=t=>Math.max(1,Math.min(3,Number.isInteger(t.level)?t.level:1));
-const upgradeable=new Set(['Hall','House','Inn','Farm','Lumbermill','Quarry','Mine','Warehouse','Forge','Barracks','Stable','Wall','Gate','Watchtower','Temple','Mage Tower','Academy','Trade Post','Scout Post']);
+const upgradeable=new Set(['Hall','House','Inn','Farm','Lumbermill','Quarry','Mine','Warehouse','Forge','Barracks','Archery Range','Stable','Wall','Gate','Watchtower','Temple','Mage Tower','Academy','Trade Post','Scout Post']);
 function levels(n){return s.tiles.reduce((a,t)=>a+(t.building===n&&!t.remaining?tier(t):0),0)}
 function beds(t){return t.building==='House'?4*tier(t):t.building==='Inn'?2*tier(t):0}
 function migrateCity(v){
@@ -838,7 +838,7 @@ function renderCrew(){
 quietMotion.addEventListener('change',renderCrew);
 
 /* Original overhead medieval miniatures. The footprint stays 64×64. */
-const illustratedBuildings=new Set(['House','Inn','Clinic','Well','Temple','Garden','Farm','Lumbermill','Quarry','Mine','Warehouse','Forge','Barracks','Stable','Mage Tower','Academy','Trade Post','Scout Post','Watchtower']);
+const illustratedBuildings=new Set(['House','Inn','Clinic','Well','Temple','Garden','Farm','Lumbermill','Quarry','Mine','Warehouse','Forge','Barracks','Archery Range','Stable','Mage Tower','Academy','Trade Post','Scout Post','Watchtower']);
 function detailedBuilding(t){
  const L=tier(t),stone=['','#c3aa7d','#a9a79c','#c2c5bc'][L],roof=['','#80513b','#985140','#4b6471'][L],ink='#443c32';
  const p=(d,f,s=ink,w=1.1)=>'<path d="'+d+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
@@ -890,6 +890,8 @@ function detailedBuilding(t){
  case 'Barracks':
   a+=r(9,24,44,30,stone)+p('M7 29V13h8v6h8v-6h8v6h9v-6h8v6h7v10Z','#9c9d94')+door(26,36,12,18)+win(14,33)+win(43,33)+flag(31,4)+l('M11 42h12m18 0h10','#766f62',1);
   if(L>1)a+=r(5,25,9,29,'#a6aaa4')+r(50,25,9,29,'#a6aaa4');if(L===3)a+=p('M3 27V18h4v3h5v-3h4v9Zm45 0V18h4v3h5v-3h4v9Z','#c7c8bd');break;
+ case 'Archery Range':
+  a+=house(5,29,27,25,'#78664b')+door(14,41,10,13)+r(35,29,23,25,'#b3a183')+e(46,40,10,10,'#e0c9a0')+e(46,40,7,7,'#b34e46')+e(46,40,4,4,'#e0c9a0')+e(46,40,1.5,1.5,'#3f3831')+flag(29,9);if(L>1)a+=r(34,16,18,9,stone);if(L===3)a+=flag(53,5);break;
  case 'Stable':
   a+=house(7,27,43,27,'#796344')+p('M13 54V37h13v17ZM33 54V37h13v17Z','#493b2e')+l('M14 44h11m9 0h11','#b8935f',2)+p('M5 50l7-4 4 3-3 7H5Z','#a1885b')+l('M51 39v15m7-15v15m-7-11h7','#b99868',2);
   if(L>1)a+=r(17,25,10,7,'#bba879');if(L===3)a+=house(40,21,13,14,'#5d6c69');break;
@@ -1113,7 +1115,7 @@ function extras(){
       const row=document.createElement('div');
       row.append(document.createElement('span'));
       row.insertAdjacentHTML('afterbegin','<svg width="34" height="34" aria-hidden="true"><use href="#unit-'+type+'" width="34" height="34"/></svg>');
-      for(const n of TEST_RECRUIT?[1,10,100]:[1])button(row,'+'+n,()=>enlist(type,n));
+      button(row,'Open '+trainingBuilding[type],()=>openRecruitmentBuilding(type));
       military.append(row);
     }
     button(military,'Orders · '+(realm().order||'Intercept'),()=>{
@@ -1266,6 +1268,7 @@ function showRelocation(){
 function confirmRelocation(i,p){
  const next=relocationCandidate(i,p);if(!next||camera.pan){showSite();return}
  const name=relocation.name;
+ relocateTraining(relocation.from,i);
  s.tiles=next;
  if(name==='Hall'&&s.capitalGrid)s.capitalGrid.hall=i;
  disarmTool();draw();note('Building',name+' relocated.');say(districtLabel(name)+' moved.');
@@ -1367,7 +1370,7 @@ bindTap($('placeSite'),()=>{
 </script>
 <script id="settlement-interface">
 'use strict';
-function stats(){refreshWorldSight();people();renderTraining();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
+function stats(){refreshWorldSight();people();renderTraining();renderFacilityProgress();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
 function renderRoster(){
   const roster=$('roster');
   const write=(el,value)=>{if(el.textContent!==String(value))el.textContent=String(value)};
@@ -1408,8 +1411,8 @@ function renderRoster(){
     if(p.service){offer?.remove();continue}
     const willing=!s.training?.some(j=>j.person===p.id)&&p.age>=18&&p.health>=60&&p.mood>=50;
     const action=offer||button(el,'',null);
-    write(action,willing?'Offer guard post · '+recruitPrice('Guard'):'Unavailable');
-    action.onclick=()=>enlist('Guard',1,p);
+    write(action,willing?'Recruit at Barracks':'Unavailable');
+    action.onclick=()=>openRecruitmentBuilding('Guard');
     action.disabled=!willing;
   }
 }
@@ -1418,7 +1421,7 @@ let buildTab='Housing';
 const groups={
   Housing:['House','Inn','Clinic','Garden'],Food:['Farm','Well'],
   Industry:['Lumbermill','Quarry','Mine','Warehouse','Forge'],
-  Infrastructure:['Trade Post'],Defense:['Barracks','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],
+  Infrastructure:['Trade Post'],Defense:['Barracks','Archery Range','Wall','Gate','Watchtower','Stable','Mage Tower','Scout Post'],
   Government:['Academy','Temple']
 };
 const activeBuildings=Object.values(groups).flat();
@@ -1561,6 +1564,7 @@ function upgradeFromOverview(i,world,building){
  if(!cost||!confirm('Upgrade '+building+' to tier '+(tier(t)+1)+'? '+(TEST_UNLIMITED?'Free in test mode':price(cost))))return;
  if(spend(cost)){t.level=tier(t)+1;note('Building',building+' upgraded to tier '+t.level+'.');draw();showBuilding(i)}
 }
+function openRecruitmentBuilding(type){const i=s.tiles.findIndex((t,i)=>facilityType(i)===type);if(i<0)return say('Complete a '+trainingBuilding[type]+' first.');showBuilding(i)}
 function showBuilding(i,quick=false){
  const t=s.tiles[i];if(!t?.building)return;
  let d=$('buildingOverview');
@@ -1586,7 +1590,8 @@ function showBuilding(i,quick=false){
  const cost=buildingUpgradeCost(t);if(cost)add('Upgrade · '+(TEST_UNLIMITED?'Free':price(cost)),()=>upgradeFromOverview(i,world,name));
  if(!quick&&!t.remaining){
  if(name==='Academy')add('Research',()=>{d.close();showResearch()});
- if(['Barracks','Stable','Watchtower'].includes(name))add('Military management',()=>{d.close();openPanel('military')});
+ if(facilityType(i))renderRecruitment(d,i);
+ if(name==='Watchtower')add('Military management',()=>{d.close();openPanel('military')});
  if(name==='Scout Post')add('Dispatch scouts on World map',()=>{d.close();setWorldView(true)});
  if(name==='Trade Post')add('Trade with factions',()=>{d.close();openPanel('realm');$('worldpanel').open=true;worldRender()});
  if(name==='Mage Tower')add('Activate defensive Ward',()=>{if(confirm('Activate Ward? '+(TEST_UNLIMITED?'Free in test mode':'Costs 10 mana'))){action('Ward');showBuilding(i)}});
@@ -1627,7 +1632,7 @@ if(selected==='Upgrade'){
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
  if(spend(d.cost)){t.building=selected;delete t.wallPoint;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
-if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;releaseDistrictPlot(s.tiles,i,cityWidth);t.building=null;delete t.remaining;draw();return say('Building removed.');}if(Object.hasOwn(districtNames,selected)?!districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure, reserved district or the map edge.');
+if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials? Any queued troops will be refunded.'))return;cancelFacilityTraining(i);Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;releaseDistrictPlot(s.tiles,i,cityWidth);t.building=null;delete t.remaining;draw();return say('Building removed.');}if(Object.hasOwn(districtNames,selected)?!districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure, reserved district or the map edge.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))reserveDistrictPlot(s.tiles,i,cityWidth);if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
 function step(){if(s.conquest?.winner>=0){speed=0;say(conquestStatus());return} s.tick++;trainingTick();researchTick();realmTick();livingTick();let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
@@ -1654,7 +1659,7 @@ function spend(cost,report=say){
   return true;
 }
 function outpostCredits(q=realm()){return q.outpostCredits??q.outposts??0}
-function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return enlist('Guard',1);else if(a==='Train'||a==='Martial stance')return say('Manual training has been retired.');else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored=(q.explored||0)+1;q.outpostCredits=outpostCredits(q)+1;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if((q.outposts||0)>=outpostCredits(q))return say('Complete an Explore mission first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts=(q.outposts||0)+1;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(!count('Mage Tower'))return say('Build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style='Magic';return say('Martial stance has been retired.')}else if(a==='Difficulty'){const level=raidDifficulty(q);
+function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){frontierAction(a);stats();return;}if(a==='Recruit')return openRecruitmentBuilding('Guard');else if(a==='Train'||a==='Martial stance')return say('Manual training has been retired.');else if(a==='Explore'){if(!q.army)return say('Recruit a soldier first.');if(!spend({food:10}))return;q.explored=(q.explored||0)+1;q.outpostCredits=outpostCredits(q)+1;q.xp+=15;s.r.gold+=8;q.last='Discovered '+['ancient ruins','a forest shrine','a mountain pass','a merchant camp'][q.explored%4]+'.'}else if(a==='Outpost'){if((q.outposts||0)>=outpostCredits(q))return say('Complete an Explore mission first.');if(!spend({wood:50,stone:30,food:20}))return;q.outposts=(q.outposts||0)+1;q.last='Outpost established.'}else if(a==='Diplomacy'){if(!spend({gold:10}))return;q.relations=Math.min(100,q.relations+15);q.last=q.relations>=60?'Silver League alliance established.':'Relations improved.'}else if(a==='Ward'){if(!count('Mage Tower'))return say('Build a Mage Tower.');if(!TEST_UNLIMITED&&q.mana<10)return say('Need 10 mana.');if(q.ward)return say('A ward is already active.');if(!TEST_UNLIMITED)q.mana-=10;q.ward=12;q.last='Arcane ward protects the next raid.'}else if(a==='Disband')return disband();else if(a==='Style'){q.style='Magic';return say('Martial stance has been retired.')}else if(a==='Difficulty'){const level=raidDifficulty(q);
   q.hard=level==='Normal';
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
@@ -2462,7 +2467,7 @@ const guideEffects={
   'Guild Hall':'Decorative for now. No simulation bonus yet.',
   'Trade Post':'Unlocks faction trade and trade convoys.',
   'Training Yard':'Adds 2 defense and 2 XP per training session. Unlocks Martial stance.',
-  Armory:'Retired legacy structure.',Stable:'Required for cavalry recruitment in normal play.',Fort:'Retired capital structure.',
+  Armory:'Retired legacy structure.','Archery Range':'Train archers for the town garrison.',Stable:'Train cavalry for the town garrison.',Fort:'Retired capital structure.',
   Watchtower:'Adds 4 defense and ranged support. Can replace a wall.',
   Wall:'Adds 1 defense per section. Blocks movement. Drag a route, then confirm.',
   Gate:'Adds 1 defense and lets friendly units pass. Can replace a wall.',
@@ -2488,7 +2493,7 @@ const buildingPurposes={
   Wall:'Blocks enemy movement and adds defense.',
   Gate:'Lets friendly troops pass and adds defense.',
   Watchtower:'Adds defense and ranged support.',
-  Stable:'Unlocks cavalry recruitment in normal mode.',
+  'Archery Range':'Trains archers.',Stable:'Trains cavalry.',
   'Mage Tower':'Increases mana storage and unlocks defensive Ward.',
   Academy:'Researches permanent kingdom upgrades.',
   'Scout Post':'Sends fast scouts into fog; upgrades improve range and capacity.',
