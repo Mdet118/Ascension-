@@ -156,8 +156,8 @@
 <script src="./graphics-preview-assets-8.js"></script>
 <script src="./graphics-preview-unit-manifest.js"></script>
 <script src="./graphics-preview-adapter.js?v=6"></script>
-<script src="./city-art.js?v=4"></script>
-<script src="./city-render.js"></script><script src="./training.js?v=garrison1"></script><script src="./march.js?v=garrison1"></script><script src="./districts.js"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
+<script src="./city-art.js?v=relocation1"></script>
+<script src="./city-render.js"></script><script src="./training.js?v=garrison1"></script><script src="./march.js?v=garrison1"></script><script src="./districts.js?v=relocation1"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -564,6 +564,7 @@ function wallPointFor(path,k,width=cityWidth){
 function validWallPoint(p){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=.32&&Math.abs(p.y)<=.32}
 function wallCenter(t){return {x:32+64*(t?.wallPoint?.x||0),y:32+64*(t?.wallPoint?.y||0)}}
 function clearPlan(){
+  if(relocation)selected=relocation.previous;
   relocation=null;
   cancelSite();
   plan=[];
@@ -1221,7 +1222,7 @@ function placementTileAt(x,y){const view=$('viewport').getBoundingClientRect(),r
 function pointPlacement(i,x,y,angle=0){const r=$('map').children[i].getBoundingClientRect(),clamp=v=>Math.max(-.49,Math.min(.49,v));return {x:clamp((x-r.left)/r.width-.5),y:clamp((y-r.top)/r.height-.5),angle}}
 function moveSite(i,p){cancelSite();pendingSite=i;pendingPlacement=relocation?(movableBuilding(relocation.name)?p:null):Object.hasOwn(districtNames,selected)?null:p;showSite()}
 function relocationBlocked(world){
- return !!(world.realm?.battle&&!world.realm.battle.done)||(world.conquest?.assaults||[]).some(a=>a.id===capitalIndex())||(world.conquest?.marches||[]).some(a=>a.def===0&&a.to===capitalIndex());
+ return !!(world.realm?.battle&&!world.realm.battle.done)||(world.conquest?.assaults||[]).some(a=>a.id===capitalIndex())||(world.conquest?.marches||[]).some(a=>a.def===0&&a.id===capitalIndex());
 }
 function relocationTiles(tiles,from,to,p,width){
  const source=tiles[from];
@@ -1239,8 +1240,8 @@ function relocationTiles(tiles,from,to,p,width){
 function beginRelocation(i){
  if(relocationBlocked(s))return say('Buildings cannot move during a capital attack.');
  const t=s.tiles[i];if(!t?.building)return;
- disarmTool();selected='Move building';armTool();
- relocation={world:s,from:i,name:t.building};
+ disarmTool();const previous=selected;selected='Move building';armTool();
+ relocation={world:s,from:i,name:t.building,previous};
  if(mapFirst())closePanel();
  moveSite(i,movableBuilding(t.building)?t.placement||{x:0,y:0,angle:0}:null);
  say('Drag or tap to relocate '+districtLabel(t.building)+'. Confirm to move; no rebuilding cost.');
@@ -2547,7 +2548,7 @@ function updateGuide(){
   $('guideBadge').textContent=stage===3?'Complete':'Step '+(stage+1)+' of 3';
   let tip=queued?(speed?'Builders are working. ':'Open Settings and choose 1× or 3×. ')+
     queued.remaining+' work ticks remaining. A waiting site needs an available builder.':tips[next];
-  if(!queued&&preview)tip+=' Confirm the preview with Build here.';
+  if(!queued&&preview)tip+=' Confirm the preview with Confirm build.';
   if(activePlan)tip=$('accept').disabled?'Adjust the highlighted route, or cancel and try again.':
     'Connect at least two neighboring road tiles, then tap Confirm.';
   if(!queued&&stage<2&&!TEST_UNLIMITED){
@@ -2599,7 +2600,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <div id="armyActions"></div><button id="dismissOrders">Cancel</button>
 </dialog>
 <script src="./bandits.js"></script>
-<script src="./orders.js"></script>
+<script src="./orders.js?v=relocation1"></script>
 <dialog id="townBoard" aria-labelledby="townTitle">
   <div id="townContents">
     <div id="townHeader"><strong id="townTitle"></strong><div id="townClock"></div><button id="townBack">Back</button></div>
@@ -2613,10 +2614,10 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script src="./towns.js"></script>
 <dialog id="cityResearch" aria-labelledby="researchTitle" style="max-width:min(94vw,500px);max-height:85vh;overflow:auto;background:#26382d;color:#f0ead7;border:1px solid #788b6d;border-radius:12px"><strong id="researchTitle">Academy research</strong><button id="researchClose">Close</button><p id="researchStatus" role="status"></p><div id="researchChoices"></div></dialog>
 <script src="./hud.js?v=resource1"></script>
-<script src="./interface.js"></script>
+<script src="./interface.js?v=relocation1"></script>
 <script src="./title.js"></script>
 <script src="./atlas-art.js"></script>
-<script src="./conquest.js?v=resource1"></script><script src="./provinces.js"></script>
+<script src="./conquest.js?v=relocation1"></script><script src="./provinces.js"></script>
 <script src="./political.js"></script>
 <script src="./field-orders.js"></script>
 <script src="./world-view.js?v=5"></script>
