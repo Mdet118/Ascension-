@@ -118,9 +118,10 @@ function battleTestStrike(u,target,commander,tick,damage){
  u.attack=target.id;
  const shield=target.type==='Guard'&&u.type!=='Mage';
  const block=shield&&((Math.imul(u.id+target.id+1,17)+tick*13)>>>0)%5===0;
- const hit=u.damage*battleTestMorale(u,commander)*(1-target.armor/100)*(block?.5:1);
+ const hit=block?0:u.damage*battleTestMorale(u,commander)*(1-target.armor/100);
+ u.attackBlocked=block;
  target.impact=block?'block':target.impact==='block'?'block':'hit';
- damage.set(target.id,(damage.get(target.id)||0)+hit);
+ if(hit>0)damage.set(target.id,(damage.get(target.id)||0)+hit);
  u.cooldown=Math.max(4,battleTestRhythm(u,tick)-(u.order==='Archers, fire!'?1:0));
 }
 function battleTestPose(u,b){
@@ -134,7 +135,7 @@ function stepBattleTest(b){
  if(b.done)return;
  b.tick++;
  const living=b.units.filter(u=>u.hp>0),teams=[living.filter(u=>u.side===0),living.filter(u=>u.side===1)],damage=new Map(),moves=[];
- for(const u of b.units){u.attack=-1;u.impact='';u.moving=false;if(u.orderUntil<=b.tick)u.order='';if(u.shoutUntil<=b.tick)u.shout=''}
+ for(const u of b.units){u.attack=-1;u.attackBlocked=false;u.impact='';u.moving=false;if(u.orderUntil<=b.tick)u.order='';if(u.shoutUntil<=b.tick)u.shout=''}
  battleTestOrders(b,teams);
  const march=new Map(),broken=b.brokenSquads??={};
  for(const group of battleTestSquads(living).values()){
@@ -257,7 +258,7 @@ function openBattleTest(){
    if(ranged){const projectile=document.createElementNS(ns,u.type==='Mage'?'circle':'path');if(u.type==='Mage'){projectile.setAttribute('r','3');projectile.setAttribute('fill','#e5beff')}else{projectile.setAttribute('d','M-8 0H3L0 -2M3 0L0 2');projectile.setAttribute('stroke','#fff0b0');projectile.setAttribute('fill','none');projectile.setAttribute('transform','rotate('+Math.atan2(dy,dx)*180/Math.PI+')')}
     const fly=document.createElementNS(ns,'g');fly.append(projectile);const anim=document.createElementNS(ns,'animateTransform');for(const [k,val] of Object.entries({attributeName:'transform',type:'translate',from:x+' '+y,to:ex+' '+ey,dur:'.09s',fill:'freeze'}))anim.setAttribute(k,val);fly.append(anim);effects.append(fly);
    }
-   const impact=document.createElementNS(ns,'circle');for(const [k,val] of Object.entries({cx:v.x,cy:v.y-4,r:v.impact==='block'?7:4,fill:'none',stroke:v.impact==='block'?'#8ee8ff':'#ffcf8c','stroke-width':2}))impact.setAttribute(k,val);effects.append(impact);
+   const impact=document.createElementNS(ns,'circle');for(const [k,val] of Object.entries({cx:v.x,cy:v.y-4,r:u.attackBlocked?7:4,fill:'none',stroke:u.attackBlocked?'#8ee8ff':'#ffcf8c','stroke-width':2}))impact.setAttribute(k,val);effects.append(impact);
   }
   for(const u of b.units){
    const {g,bar,ring,body,pose,gesture}=actors[u.id];g.style.display=u.hp>0?'':'none';
