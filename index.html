@@ -564,6 +564,7 @@ function wallPointFor(path,k,width=cityWidth){
 function validWallPoint(p){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=.32&&Math.abs(p.y)<=.32}
 function wallCenter(t){return {x:32+64*(t?.wallPoint?.x||0),y:32+64*(t?.wallPoint?.y||0)}}
 function clearPlan(){
+  relocation=null;
   cancelSite();
   plan=[];
   $('proposal').hidden=true;updateGuide();
@@ -751,7 +752,7 @@ function wildlifeMarkup(kind,id){
 function renderCrew(){
   const map=$('map'),layer=$('crew'),sites=constructionSites();
   const staff=s.people.filter(p=>!p.service);
-  const homes=citizenHomes(s.tiles,cityHall,s.people);
+  const homes=citizenHomes(s.tiles,hallSite(),s.people);
   const visibleStaff=staff.length<=24?staff:Array.from({length:24},(_,i)=>staff[Math.floor(i*staff.length/24)]);
   const key=JSON.stringify([quietMotion.matches,sites,visibleStaff.map(p=>[p.id,p.job,p.post,homes.get(p.id)]),staff.filter(p=>p.job==='Builder').slice(0,sites.length).map(p=>p.id),reserveUnits().Guard,fieldArmies().map(a=>[a.id,a.units.Guard,canManageArmy(a)])]);
   const builders=staff.filter(p=>p.job==='Builder');
@@ -785,7 +786,7 @@ function renderCrew(){
     const builder=p.job==='Builder';
     const target=builder?sites[nextSite++]:p.job==='Gatherer'?outdoors[nextField++]:available.get(p.post)?.shift();
     if(target===undefined)continue;
-    const path=builder?[target]:workerRoute(homes.get(p.id)??cityHall,target);
+    const path=builder?[target]:workerRoute(homes.get(p.id)??hallSite(),target);
     const figure=citizenFigure(builder,p.id,p.job);
     figure.style.transform=crewPosition(path.at(-1));
     layer.append(figure);
@@ -1215,10 +1216,60 @@ function downloadSave(raw,name){
 $('buildtabs').before($('buildFinder'));
 $('proposal').after($('sitePlan'));
 $('panel-economy').append($('stock'));
-let pendingSite=null,pendingPlacement=null,netRates={};
+let pendingSite=null,pendingPlacement=null,netRates={},relocation=null;
 function placementTileAt(x,y){const view=$('viewport').getBoundingClientRect(),rect=$('map').getBoundingClientRect();if(!Number.isFinite(x)||!Number.isFinite(y)||x<view.left||x>=view.right||y<view.top||y>=view.bottom||rect.width<=0||rect.height<=0)return -1;const col=Math.floor((x-rect.left)*cityWidth/rect.width),row=Math.floor((y-rect.top)*cityRows()/rect.height);return col>=0&&col<cityWidth&&row>=0&&row<cityRows()?row*cityWidth+col:-1}
 function pointPlacement(i,x,y,angle=0){const r=$('map').children[i].getBoundingClientRect(),clamp=v=>Math.max(-.49,Math.min(.49,v));return {x:clamp((x-r.left)/r.width-.5),y:clamp((y-r.top)/r.height-.5),angle}}
-function moveSite(i,p){cancelSite();pendingSite=i;pendingPlacement=Object.hasOwn(districtNames,selected)?null:p;showSite()}
+function moveSite(i,p){cancelSite();pendingSite=i;pendingPlacement=relocation?(movableBuilding(relocation.name)?p:null):Object.hasOwn(districtNames,selected)?null:p;showSite()}
+function relocationBlocked(world){
+ return !!(world.realm?.battle&&!world.realm.battle.done)||(world.conquest?.assaults||[]).some(a=>a.id===capitalIndex())||(world.conquest?.marches||[]).some(a=>a.def===0&&a.to===capitalIndex());
+}
+function relocationTiles(tiles,from,to,p,width){
+ const source=tiles[from];
+ if(!source?.building||!Number.isInteger(to)||!tiles[to]||battlefieldEdge(to,tiles.length,width))return null;
+ const next=tiles.map(t=>({...t})), district=source.districtPlot===2;
+ if(district)releaseDistrictPlot(next,from,width);
+ next[from]={terrain:source.terrain,building:null};
+ if(district?!districtPlotAllowed(next,to,width,placementAllowed):!placementAllowed(next,to,p,width))return null;
+ next[to]={...source,terrain:'grass'};
+ delete next[to].districtOwner;
+ if(p&&movableBuilding(source.building))next[to].placement={...p};else delete next[to].placement;
+ if(district)reserveDistrictPlot(next,to,width);
+ return next;
+}
+function beginRelocation(i){
+ if(relocationBlocked(s))return say('Buildings cannot move during a capital attack.');
+ const t=s.tiles[i];if(!t?.building)return;
+ disarmTool();selected='Move building';armTool();
+ relocation={world:s,from:i,name:t.building};
+ if(mapFirst())closePanel();
+ moveSite(i,movableBuilding(t.building)?t.placement||{x:0,y:0,angle:0}:null);
+ say('Drag or tap to relocate '+districtLabel(t.building)+'. Confirm to move; no rebuilding cost.');
+}
+function relocationCandidate(i,p){
+ if(!relocation||relocation.world!==s||s.tiles[relocation.from]?.building!==relocation.name||relocationBlocked(s))return null;
+ return relocationTiles(s.tiles,relocation.from,i,p,cityWidth);
+}
+function showRelocation(){
+ const i=pendingSite,t=s.tiles[relocation.from],tile=$('map').children[i];
+ if(!t||!tile){disarmTool();return}
+ const allowed=!!relocationCandidate(i,pendingPlacement)&&!camera.pan;
+ if(t.districtPlot===2)for(const j of districtPlotCells(i,cityWidth,s.tiles.length)){const el=$('map').children[j];el.classList.add('district-preview');el.classList.toggle('district-invalid',!allowed)}
+ let ghost=tile.querySelector('.ghost');
+ if(!ghost){ghost=document.createElement('div');ghost.className='ghost';ghost.setAttribute('aria-hidden','true');ghost.innerHTML=art({...t,placement:pendingPlacement},i);tile.append(ghost)}
+ ghost.classList.toggle('invalid',!allowed);
+ $('placeSite').textContent='Confirm move';$('placeSite').disabled=!allowed;
+ $('sitePlan').hidden=false;$('rotateSite').hidden=!pendingPlacement;
+ $('siteText').classList.toggle('missing',!allowed);
+ $('siteText').textContent='Move '+districtLabel(t.building)+' · '+(allowed?'Valid site · No cost':relocationBlocked(s)?'Capital under attack':camera.pan?'Turn off Pan only':'Blocked site')+' · Keep tier and progress';
+}
+function confirmRelocation(i,p){
+ const next=relocationCandidate(i,p);if(!next||camera.pan){showSite();return}
+ const name=relocation.name;
+ s.tiles=next;
+ if(name==='Hall'&&s.capitalGrid)s.capitalGrid.hall=i;
+ disarmTool();draw();note('Building',name+' relocated.');say(districtLabel(name)+' moved.');
+}
+
 function price(cost){
   return Object.entries(cost).map(([name,n])=>n+' '+name).join(', ');
 }
@@ -1229,12 +1280,14 @@ function shortage(cost){
 }
 function cancelSite(){
   pendingSite=null;pendingPlacement=null;
+  $('placeSite').textContent='Confirm build';
   $('sitePlan').hidden=true;
   $('map').querySelector('.ghost')?.remove();
   for(const el of $('map').querySelectorAll('.district-preview'))el.classList.remove('district-preview','district-invalid');
 }
 function showSite(){
   if(pendingSite===null)return;
+  if(relocation){showRelocation();return}
   const i=pendingSite,t=s.tiles[i],tile=$('map').children[i],cost=defs[selected].cost;
   const replace=t.building==='Wall'&&['Watchtower','Gate'].includes(selected);
   const district=Object.hasOwn(districtNames,selected);
@@ -1300,13 +1353,14 @@ function refreshCatalog(net){
 $('buildingQuery').oninput=()=>{tools();$('tools').scrollTop=0};
 $('stockQuery').oninput=inventory;
 $('previewMode').onchange=cancelSite;
-bindTap($('dropSite'),cancelSite);
+bindTap($('dropSite'),()=>{if(relocation)disarmTool();else cancelSite()});
 bindTap($('rotateSite'),()=>{if(pendingPlacement){const i=pendingSite,p={...pendingPlacement,angle:(pendingPlacement.angle+90)%360};moveSite(i,p)}});
 bindTap($('placeSite'),()=>{
   if(pendingSite===null)return;
   showSite();
   if($('placeSite').disabled)return;
   const i=pendingSite,p=pendingPlacement;
+  if(relocation){confirmRelocation(i,p);return}
   cancelSite();place(i,true,p);
 });
 </script>
@@ -1400,7 +1454,7 @@ function tools(){
     const b=button(el,'',()=>choose(n));
     const sample=document.createElement('span');
     sample.className='build-sample';sample.setAttribute('aria-hidden','true');
-    sample.innerHTML=art({building:n,level:1},cityHall);
+    sample.innerHTML=art({building:n,level:1},hallSite());
     const label=document.createElement('strong');label.textContent=districtLabel(n);
     const cost=document.createElement('span');cost.textContent=TEST_UNLIMITED?'Free':price(d.cost);
     b.append(sample,label,cost);
@@ -1527,6 +1581,7 @@ function showBuilding(i,quick=false){
  }
  const add=(label,fn)=>{const a=button(d,label,fn);a.style.cssText='display:block;width:100%;min-height:44px;margin:6px 0';return a};
  if(quick)add('Enter building',()=>showBuilding(i));
+ add('Move building',()=>{if(s===world&&s.tiles[i]?.building===name){d.close();beginRelocation(i)}});
  const cost=buildingUpgradeCost(t);if(cost)add('Upgrade · '+(TEST_UNLIMITED?'Free':price(cost)),()=>upgradeFromOverview(i,world,name));
  if(!quick&&!t.remaining){
  if(name==='Academy')add('Research',()=>{d.close();showResearch()});
@@ -1541,6 +1596,7 @@ function showBuilding(i,quick=false){
 }
 function place(i,confirmed=false,position=null){
   if(camera.pan)return;
+  if(relocation){moveSite(i,movableBuilding(relocation.name)?position||{x:0,y:0,angle:0}:null);return}
   if(s.tiles[i]?.districtOwner!=null&&(!placing||selected==='Demolish'||selected==='Upgrade'))i=s.tiles[i].districtOwner;
   if(battlefieldEdge(i,s.tiles.length,cityWidth)&&!s.tiles[i]?.building)return say('Outer battlefield · reserved for army assembly and movement, no construction.');
   if(!placing){
@@ -1681,12 +1737,12 @@ function raiderPlan(b,local){
     if(intercept.length>1&&intercept.length<=4)return intercept;
     if(b.at===b.home)return [b.at];
   }
-  const open=route(b.at,cityHall,false);
-  return open.length>1||b.at===cityHall?open:route(b.at,cityHall,false,true);
+  const open=route(b.at,hallSite(),false);
+  return open.length>1||b.at===hallSite()?open:route(b.at,hallSite(),false,true);
 }
 function defenderStep(b,u,q){
   if(q.order==='Hold')return b.home;
-  const target=q.order==='Move'?q.destination:q.order==='Defend Hall'?cityHall:b.at;
+  const target=q.order==='Move'?q.destination:q.order==='Defend Hall'?hallSite():b.at;
   if(!Number.isInteger(target)||target<0)return b.home;
   const ordered=q.order==='Move'||q.order==='Defend Hall';
   if(ordered&&target===b.home)return b.home;
@@ -1748,13 +1804,13 @@ function battleTick(){
     const entry=battlefieldEntry(s.tiles,cityWidth,Math.floor(s.tick/48));
     if(entry<0)return;
     const hp=5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2);
-    q.battle={hp,maxHp:hp,at:entry,home:cityHall,round:0,wounds:{},losses:0,musterUntil:2};
+    q.battle={hp,maxHp:hp,at:entry,home:hallSite(),round:0,wounds:{},losses:0,musterUntil:2};
     normalizeRaidHP(q.battle);
     q.raids++;q.last='Enemy assembling outside the city!';note('Raids','Raid '+q.raids+' assembling in the outer battlefield.');return;
   }
   const b=q.battle;if(!b)return;
   if(b.done){q.battle=null;return}
-  b.round++;b.at??=0;b.home??=cityHall;
+  b.round++;b.at??=0;b.home??=hallSite();
   normalizeRaidHP(b);b.maxHp=Math.max(1,b.maxHp||b.hp,b.hp);b.wounds??={};b.losses??=0;
   if(!raidPassable(b.at,false)){b.done='Retreat';q.last='Raiders blocked by fortifications.';q.ward=0;return}
   if(!raidPassable(b.home,true))b.home=neighbors(b.home).find(i=>raidPassable(i,true))??b.home;
@@ -1790,9 +1846,9 @@ function battleTick(){
   b.incoming=contact?raidWound(b,u,enemyCount*unitStats.Raider.damage):0;
   b.hp=Math.max(0,b.hp-b.hit);
   const holding=contact&&classes.some(k=>localRaidTroops()[k]>0);
-  const blocked=!holding&&path.length<=1&&b.at!==cityHall&&route(b.at,cityHall,false,true).length<=1;
-  if(b.hp<=.00001||blocked||(!holding&&b.at===cityHall)||b.round>=24){
-    b.done=b.hp<=.00001?'Fallen':b.at===cityHall&&!holding?'Breach':'Retreat';
+  const blocked=!holding&&path.length<=1&&b.at!==hallSite()&&route(b.at,hallSite(),false,true).length<=1;
+  if(b.hp<=.00001||blocked||(!holding&&b.at===hallSite())||b.round>=24){
+    b.done=b.hp<=.00001?'Fallen':b.at===hallSite()&&!holding?'Breach':'Retreat';
     if(b.done==='Fallen')b.hp=0;
     if(b.done==='Breach'){
       const loss=TEST_UNLIMITED?0:Math.min(s.r.food,Math.ceil(b.hp/20));
@@ -1887,7 +1943,7 @@ function battleRender(){
     const defending=order==='Defend Hall';
     const status=order==='Move'?(b.home===q.destination?'In position':canMarch(b.home,q.destination)?'Moving':'Blocked'):
       order==='Surround'?(canSurround(q,b)?'Surrounding':'Closing in'):
-      defending&&b.home===cityHall?'At Hall':
+      defending&&b.home===hallSite()?'At Hall':
       order==='Hold'?'Holding':defending?'Defending Hall':'Intercepting';
     $('raidReport').textContent+=' · '+status;
   }
@@ -2053,7 +2109,7 @@ function decodeSave(raw){
     if(q.battle!=null){
       const b=q.battle;
       // Pre-frontier raids stored only hp and round. Match battleTick defaults.
-      if(record(b)&&!("at" in b)&&!("home" in b)){b.at=0;b.home=cityHall}
+      if(record(b)&&!("at" in b)&&!("home" in b)){b.at=0;b.home=hallSite(v)}
       check(numbers(b,['hp','round','at','home'])&&natural(b.home)&&b.home<v.tiles.length&&
         (b.at===-1||natural(b.at)&&b.at<v.tiles.length));
       check(b.hit==null||Number.isFinite(b.hit));
@@ -2272,7 +2328,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(points.size&&gesture?.siteDrag)cancelSite();
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     v.setPointerCapture(e.pointerId);
-    const buildMode=placing&&movableBuilding(selected)&&defs[selected];
+    const buildMode=!!relocation||placing&&movableBuilding(selected)&&defs[selected];
     anchor(points.size===1&&!camera.pan?(buildMode?$('map').children[placementTileAt(e.clientX,e.clientY)]:e.target.closest('.tile')):null);
     if(!placing&&gesture.start>=0&&s.tiles[gesture.start]?.building){
       const g=gesture,world=s;g.hold=setTimeout(()=>{if(gesture===g&&points.size===1&&!g.moving&&s===world){g.command=true;showBuilding(g.start,true)}},500);
@@ -2285,6 +2341,13 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(g.command)return;
     if(!g.moving && Math.hypot(p.x-g.x,p.y-g.y)<8)return;
     clearTimeout(g.hold);
+    if(g.start>=0&&points.size===1&&relocation&&!camera.pan){
+      const i=placementTileAt(e.clientX,e.clientY);
+      if(!g.siteDrag)g.siteAngle=pendingPlacement?.angle||0;
+      g.siteDrag=true;g.moving=true;
+      if(i>=0)moveSite(i,movableBuilding(relocation.name)?pointPlacement(i,e.clientX,e.clientY,g.siteAngle):null);else cancelSite();
+      return;
+    }
     if(g.start>=0&&points.size===1&&placing&&movableBuilding(selected)&&defs[selected]&&!camera.pan){
       const i=placementTileAt(e.clientX,e.clientY);
       if(!g.siteDrag)g.siteAngle=pendingPlacement?.angle||0;
@@ -2327,7 +2390,7 @@ function cameraSetup(){let v=$('viewport');$('panmode').onclick=()=>{
     if(points.size){anchor();return}
     gesture=null;
     if(e.type==='pointerup'&&!g.command&&!g.moving && g.start>=0&&(placementTileAt(e.clientX,e.clientY)===g.start||$('map').children[g.start]?.contains(document.elementFromPoint(e.clientX,e.clientY)))){
-      const p=placing&&movableBuilding(selected)&&defs[selected]?pointPlacement(g.start,e.clientX,e.clientY,pendingPlacement?.angle||0):null;
+      const p=(relocation?movableBuilding(relocation.name):placing&&movableBuilding(selected)&&defs[selected])?pointPlacement(g.start,e.clientX,e.clientY,pendingPlacement?.angle||0):null;
       place(g.start,false,p);
     }
   }
