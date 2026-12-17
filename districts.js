@@ -5,6 +5,8 @@
 const cityWidth=12,initialRows=12,cityHall=78,districtRows=2,maxRows=44;
 function hallSite(state=s){return state.tiles.findIndex(t=>t.building==='Hall')}
 const districtPrice={wood:40,stone:20};
+// Each expansion past the starting capital costs half as much again as the one before it (up to six times the base price).
+function districtCost(state=s){const n=Math.max(0,(cityRows(state)-24)/districtRows),k=1+n/2;return Object.fromEntries(Object.entries(districtPrice).map(([r,v])=>[r,Math.round(v*k)]))}
 const cityRows=(state=s)=>state.capitalGrid?.height??initialRows;
 const tileColumn=i=>i%cityWidth;
 const tileRow=i=>Math.floor(i/cityWidth);
@@ -83,21 +85,21 @@ function districtControls(){
   $('districtSize').textContent='Capital · '+cityWidth+' × '+rows;
   expand.disabled=rows>=maxRows;
   expand.textContent=expand.disabled?'Southern limit reached':
-    'Expand south · +24 tiles · '+(TEST_UNLIMITED?'Free':price(districtPrice));
+    'Expand south · +24 tiles · '+(TEST_UNLIMITED?'Free':price(districtCost()));
   $('districtNotice').textContent='';
 }
 
 function expandCapital(){
   const rows=cityRows(),message=$('districtNotice');
   if(rows>=maxRows)return;
-  const missing=shortage(districtPrice);
+  const missing=shortage(districtCost());
   if(missing){
     message.textContent='Capital short by '+missing+'.';
     return;
   }
   const warning=rows===initialRows?
     'Older versions cannot load expanded capitals. Export the original kingdom or keep its manual slot. A separate copy will be kept in Settings → Pre-expansion backups.\n\n':'';
-  if(!confirm(warning+'Add two southern rows for '+(TEST_UNLIMITED?'free':price(districtPrice))+
+  if(!confirm(warning+'Add two southern rows for '+(TEST_UNLIMITED?'free':price(districtCost()))+
     '? This replaces Recovery. Enabled Autosave will save the larger capital during play.'))return;
   let next;
   try{
@@ -105,7 +107,7 @@ function expandCapital(){
     next=decodeSave(original);
     next.tiles.push(...districtTiles(next));
     next.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:hallSite(next),dry:true};
-    if(!TEST_UNLIMITED)for(const [key,n] of Object.entries(districtPrice))next.r[key]-=n;
+    if(!TEST_UNLIMITED)for(const [key,n] of Object.entries(districtCost()))next.r[key]-=n;
     decodeSave(JSON.stringify(next));
     if(rows===initialRows)keepOriginal(original);
     localStorage.setItem(recoveryKey,original);
