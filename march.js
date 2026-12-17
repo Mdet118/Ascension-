@@ -388,6 +388,10 @@ function advanceArmy(){
     army.travel=(army.travel||0)+1;
     if(interceptMarch(army,path[0]))continue;
     if(army.travel<marchHours(army))continue;
+    // A siege's outcome is final before a deadline-equal column enters the city.
+    if(typeof siegeArrivalDeferred==='function'&&siegeArrivalDeferred(s.conquest,path[0],s.tick)){
+      army.travel=marchHours(army)-1;continue;
+    }
     delete army.travel;army.armyAt=path[0];
     if(army.withdrawing!=null)army.withdrawing=army.armyAt;
     // A column cannot march through a friendly region under active attack.
