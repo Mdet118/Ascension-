@@ -1,6 +1,8 @@
 'use strict';
 // Developer-only sandbox. No campaign state or resources are touched.
 const battleTestMix=Object.freeze({Guard:40,Archer:25,Cavalry:20,Mage:15});
+// Movement rates relative to infantry; used for individual movement and squad marching.
+const battleTestPace=Object.freeze({Guard:4,Archer:4.4,Cavalry:8,Mage:4});
 function createBattleTest(stats){
  const units=[];
  for(const side of [0,1])for(const [type,n] of Object.entries(battleTestMix)){
@@ -12,7 +14,7 @@ function createBattleTest(stats){
    const commander=type==='Guard'&&j===15,px=commander?182:x,py=commander?250:y;
    const hp=commander?Math.round(p.hp*1.5):p.hp;
    const k=type==='Guard'&&j>15?j-1:j,squad=commander?null:side+'-'+type+'-'+Math.floor(k/5),slot=k%5;
-   units.push({id:units.length,side,type,commander,squad,slot,x:side?800-px:px,y:py,hp,maxHP:hp,damage:commander?p.damage*1.25:p.damage,armor:p.armor,range:p.range*24,pace:type==='Cavalry'?8:4,cooldown:j%5,attack:-1,order:'',orderUntil:0,shout:'',shoutUntil:0});
+   units.push({id:units.length,side,type,commander,squad,slot,x:side?800-px:px,y:py,hp,maxHP:hp,damage:commander?p.damage*1.25:p.damage,armor:p.armor,range:p.range*24,pace:battleTestPace[type],cooldown:j%5,attack:-1,order:'',orderUntil:0,shout:'',shoutUntil:0});
   }
  }
  return {units,tick:0,done:false,result:'',lastDamage:0,brokenSquads:{},manual:{}};
