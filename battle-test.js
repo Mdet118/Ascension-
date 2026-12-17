@@ -241,6 +241,28 @@ function syncBattleTestButton(){
 }
 const battlePreparationMs=15000;
 function battlePreparationSeconds(deadline,now){return Math.max(0,Math.ceil((deadline-now)/1000))}
+// Tactical callouts use actual combat events, grouped by affected squad.
+function battleTestAlerts(b){
+ const groups=new Map(),prior=b.alertActive??new Set(),last=b.alertLast??new Map(),out=[];
+ function add(u,type){
+  const key=(u.squad||'leader-'+u.side)+':'+type;
+  let g=groups.get(key);if(!g){g={key,type,side:u.side,x:0,y:0,count:0};groups.set(key,g)}
+  g.x+=u.x;g.y+=u.y;g.count++;
+ }
+ for(const u of b.units){
+  if(u.hp<=0){if(u.commander)add(u,'COMMANDER FALLEN!');continue}
+  if(u.routing)add(u,'ROUTING!');
+  else if(u.surrounded)add(u,'SURROUNDED!');
+  if(u.attack>=0&&u.flanking){const victim=b.units[u.attack];if(victim)add(victim,'FLANKED!')}
+ }
+ for(const g of groups.values()){
+  if(!prior.has(g.key)&&b.tick-(last.get(g.key)??-Infinity)>=25){
+   out.push({...g,x:g.x/g.count,y:g.y/g.count});last.set(g.key,b.tick);
+  }
+ }
+ b.alertActive=new Set(groups.keys());b.alertLast=last;
+ return out.sort((a,b)=>Number(b.type==='COMMANDER FALLEN!')-Number(a.type==='COMMANDER FALLEN!')||Number(b.side===0)-Number(a.side===0)||b.count-a.count).slice(0,4);
+}
 function openBattleTest(){
  if(!TEST_UNLIMITED)return;
  let d=document.getElementById('battleTestDialog');
@@ -253,7 +275,26 @@ function openBattleTest(){
  const countdown=document.createElement('div');countdown.setAttribute('role','status');countdown.style.cssText='text-align:center;font:bold 22px system-ui;color:#ffdf83;padding:6px';
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 500');svg.style.cssText='display:block;width:100%;background:#758d58;border:1px solid #b8b18c;border-radius:8px';
  const controls=document.createElement('div'),orders=document.createElement('div'),hint=document.createElement('p'),picker=document.createElement('select');
- hint.style.cssText='font-size:13px;margin:4px 0';picker.setAttribute('aria-label','Select friendly squad');orders.append(picker);d.append(heading,info,countdown,status,svg,hint,orders,controls);
+ const field=document.createElement('div');field.style.cssText='position:relative;width:100%';field.append(svg);
+ const alertLayer=document.createElement('div');alertLayer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2';alertLayer.setAttribute('aria-hidden','true');field.append(alertLayer);
+ const alertStatus=document.createElement('div');alertStatus.setAttribute('role','status');alertStatus.style.cssText='min-height:1.2em;font-size:12px;color:#ffe4a0;font-weight:bold';
+ hint.style.cssText='font-size:13px;margin:4px 0';picker.setAttribute('aria-label','Select friendly squad');orders.append(picker);d.append(heading,info,countdown,status,field,alertStatus,hint,orders,controls);
+ function showTacticalAlerts(){
+  const alerts=battleTestAlerts(b);if(!alerts.length)return;
+  alertStatus.textContent=alerts.map(a=>(a.side?'Enemy':'Friendly')+' '+a.type).join(' · ');
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  for(const a of alerts){
+   while(alertLayer.childElementCount>=6)alertLayer.firstElementChild.remove();
+   const node=document.createElement('div'),friendly=a.side===0;
+   const color=a.type==='FLANKED!'?'#ffe06e':a.type==='SURROUNDED!'?'#ffad72':a.type==='ROUTING!'?'#ff8b85':'#ffd2a3';
+   node.textContent=(friendly?'◆ ':'⚔ ')+a.type;
+   node.style.cssText='position:absolute;left:'+Math.max(15,Math.min(85,a.x/8))+'%;top:'+Math.max(12,Math.min(85,a.y/5))+'%;transform:translate(-50%,-50%);white-space:nowrap;font:900 clamp(10px,2.5vw,18px) system-ui;letter-spacing:.04em;color:'+color+';background:#251b17e8;border:2px solid '+color+';border-radius:6px;padding:3px 7px;text-shadow:1px 2px #000;box-shadow:0 0 9px '+color+';pointer-events:none';
+   alertLayer.append(node);
+   if(!reduce&&typeof node.animate==='function'){
+    const anim=node.animate([{transform:'translate(-50%,-40%) scale(.65) rotate(-8deg)',opacity:0},{transform:'translate(-50%,-65%) scale(1.2) rotate(3deg)',opacity:1,offset:.17},{transform:'translate(-50%,-90%) scale(1)',opacity:1,offset:.65},{transform:'translate(-50%,-160%) scale(.95)',opacity:0}],{duration:1500,easing:'ease-out',fill:'forwards'});anim.onfinish=()=>node.remove();
+   }else setTimeout(()=>node.remove(),1500);
+  }
+ }
  let b,actors=[],effects,bubbles,marker,selected=null,running=true,raf=0,last=0,prepUntil=0,shownSeconds=-1;
  function choose(id){selected=id||null;picker.value=selected||'';render()}
  picker.onchange=()=>choose(picker.value);
@@ -265,7 +306,7 @@ function openBattleTest(){
   if(!selected||b.done)return;const matrix=svg.getScreenCTM();if(!matrix)return;const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const pos=p.matrixTransform(matrix.inverse());if(battleTestCommand(b,selected,'move',pos.x,pos.y))render();
  });
  function reset(){
-  b=createBattleTest(unitStats);actors=[];selected=null;svg.replaceChildren();picker.replaceChildren();
+  b=createBattleTest(unitStats);actors=[];selected=null;svg.replaceChildren();picker.replaceChildren();alertLayer.replaceChildren();alertStatus.textContent='';
   const empty=document.createElement('option');empty.value='';empty.textContent='Select a squad';picker.append(empty);
   for(const id of new Set(b.units.filter(u=>u.side===0&&u.squad).map(u=>u.squad))){const opt=document.createElement('option');opt.value=id;const [,type,n]=id.split('-');opt.textContent=(type==='Guard'?'Infantry':type)+' '+(Number(n)+1);picker.append(opt)}
   effects=document.createElementNS(ns,'g');effects.setAttribute('pointer-events','none');svg.append(effects);
@@ -329,6 +370,7 @@ function openBattleTest(){
    text.setAttribute('x',x);text.setAttribute('y',y-1);text.setAttribute('text-anchor','middle');text.setAttribute('font-size','10');text.setAttribute('font-weight',u.commander?'bold':'normal');text.setAttribute('fill','#202924');text.textContent=label;
    g.append(tail,rect,text);bubbles.append(g);
   }
+  showTacticalAlerts();
   const [a,c]=battleTestCounts(b),leaders=[0,1].map(side=>b.units.find(u=>u.commander&&u.side===side)?.hp>0?'standing':'fallen');
   const spirits=[0,1].map(side=>{const team=b.units.filter(u=>u.side===side&&u.hp>0);return team.length?Math.round(team.reduce((sum,u)=>sum+(u.spirit??100),0)/team.length):0});
   const encircled=[0,1].map(side=>b.units.filter(u=>u.side===side&&u.hp>0&&u.surrounded).length);
@@ -347,6 +389,6 @@ function openBattleTest(){
  const pause=button(controls,'Pause',()=>{running=!running;pause.textContent=running?'Pause':'Resume'});
  const step=button(controls,'Step',()=>{if(updateCountdown(performance.now()))return;running=false;pause.textContent='Resume';stepBattleTest(b);render()});
  button(controls,'Restart',reset);button(controls,'Close',()=>d.close());
- d.onclose=()=>{cancelAnimationFrame(raf);running=false;svg.replaceChildren();actors=[]};
+ d.onclose=()=>{cancelAnimationFrame(raf);running=false;svg.replaceChildren();alertLayer.replaceChildren();actors=[]};
  reset();d.showModal();raf=requestAnimationFrame(loop);
 }
