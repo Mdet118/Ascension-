@@ -112,11 +112,29 @@ function battleTestCommand(b,id,mode,x,y){
 function battleTestManualGoal(u,cmd){
  return {x:Math.max(12,Math.min(788,cmd.x-(Math.floor(u.slot/3)*16))),y:Math.max(12,Math.min(488,cmd.y+(u.slot%3-1)*16))};
 }
+// Stable per-soldier variation, independent of array traversal and rendering.
+function battleTestRhythm(u,tick){return 5+((Math.imul(u.id+1,17)+tick*13)>>>0)%4}
+function battleTestStrike(u,target,commander,tick,damage){
+ u.attack=target.id;
+ const shield=target.type==='Guard'&&u.type!=='Mage';
+ const block=shield&&((Math.imul(u.id+target.id+1,17)+tick*13)>>>0)%5===0;
+ const hit=u.damage*battleTestMorale(u,commander)*(1-target.armor/100)*(block?.5:1);
+ target.impact=block?'block':target.impact==='block'?'block':'hit';
+ damage.set(target.id,(damage.get(target.id)||0)+hit);
+ u.cooldown=Math.max(4,battleTestRhythm(u,tick)-(u.order==='Archers, fire!'?1:0));
+}
+function battleTestPose(u,b){
+ const t=b.tick,phase=(t+u.id*3)%12, facing=u.facing??(u.side?-1:1);
+ const action=u.attack>=0?'attack':u.impact==='block'?'block':u.impact==='hit'?'hit':u.type==='Archer'&&u.cooldown>0&&u.cooldown<=3?'draw':u.moving?'walk':'idle';
+ const lean=action==='attack'?facing*12:action==='block'?-facing*9:action==='hit'?-facing*12:action==='draw'?-facing*4:0;
+ const bob=action==='walk'?Math.sin(phase*Math.PI/3)*1.6:action==='idle'?Math.sin(phase*Math.PI/6)*.4:0;
+ return {action,lean,bob,facing};
+}
 function stepBattleTest(b){
  if(b.done)return;
  b.tick++;
  const living=b.units.filter(u=>u.hp>0),teams=[living.filter(u=>u.side===0),living.filter(u=>u.side===1)],damage=new Map(),moves=[];
- for(const u of b.units){u.attack=-1;if(u.orderUntil<=b.tick)u.order='';if(u.shoutUntil<=b.tick)u.shout=''}
+ for(const u of b.units){u.attack=-1;u.impact='';u.moving=false;if(u.orderUntil<=b.tick)u.order='';if(u.shoutUntil<=b.tick)u.shout=''}
  battleTestOrders(b,teams);
  const march=new Map(),broken=b.brokenSquads??={};
  for(const group of battleTestSquads(living).values()){
@@ -132,7 +150,7 @@ function stepBattleTest(b){
   for(const v of enemies)if(battleTestDist(u,v)<battleTestDist(u,nearest)-1e-7)nearest=v;
   const danger=battleTestDist(u,nearest),commander=allies.find(a=>a.commander),manual=u.side===0&&b.manual?.[u.squad];
   if(manual){
-   if(dist<=u.range&&u.cooldown===0){u.attack=target.id;damage.set(target.id,(damage.get(target.id)||0)+u.damage*battleTestMorale(u,commander)*(1-target.armor/100));u.cooldown=6}
+   if(dist<=u.range&&u.cooldown===0){u.facing=target.x>=u.x?1:-1;battleTestStrike(u,target,commander,b.tick,damage)}
    if(manual.mode==='move'){const goal=battleTestManualGoal(u,manual);if(battleTestDist(u,goal)>5)moves.push(battleTestMove(u,goal.x,goal.y,allies))}
    continue;
   }
@@ -151,9 +169,7 @@ function stepBattleTest(b){
    moves.push(battleTestMove(u,u.side?320:480,edge,allies));continue;
   }
   if(dist<=u.range&&u.cooldown===0){
-   u.attack=target.id;
-   damage.set(target.id,(damage.get(target.id)||0)+u.damage*battleTestMorale(u,commander)*(1-target.armor/100));
-   u.cooldown=u.order==='Archers, fire!'?5:6;
+   u.facing=target.x>=u.x?1:-1;battleTestStrike(u,target,commander,b.tick,damage);
   }
   if(ranged&&danger<u.range*(u.order==='Mages, hold range!'?.65:.45)&&danger>1e-6){
    // Fire when ready, then use the reload window to stay out of melee.
@@ -164,7 +180,7 @@ function stepBattleTest(b){
   }
  }
  // Apply damage simultaneously so array order cannot decide who fires first.
- for(const [u,x,y] of moves){u.x=x;u.y=y}
+ for(const [u,x,y] of moves){u.moving=Math.hypot(x-u.x,y-u.y)>.5;if(u.attack<0&&Math.abs(x-u.x)>.5)u.facing=x>u.x?1:-1;u.x=x;u.y=y}
  for(const [id,n] of damage)b.units[id].hp=Math.max(0,b.units[id].hp-n);
  if(damage.size)b.lastDamage=b.tick;
  const [a,c]=battleTestCounts(b);
@@ -217,7 +233,7 @@ function openBattleTest(){
    if(u.commander)for(const el of [back,bar]){el.setAttribute('y','-22');el.setAttribute('x','-11.25')}
    back.setAttribute('width',18*scale);back.setAttribute('fill','#243027');bar.setAttribute('fill',u.side?'#ef7b65':'#80c9fa');
    if(u.squad){g.setAttribute('data-squad',u.squad);g.setAttribute('data-side',u.side);if(u.side===0){g.style.cursor='pointer';const hit=document.createElementNS(ns,'circle');hit.setAttribute('r','13');hit.setAttribute('fill','transparent');g.append(hit)}}
-   g.append(ring,body,back,bar);svg.append(g);actors.push({g,bar,ring});
+   const pose=document.createElementNS(ns,'g');pose.style.cssText='transition:transform 85ms ease-out;pointer-events:none';pose.append(body);g.append(ring,pose,back,bar);svg.append(g);actors.push({g,bar,ring,body,pose});
   }
   svg.append(bubbles);running=true;last=0;prepUntil=performance.now()+battlePreparationMs;shownSeconds=-1;pause.textContent='Pause';updateCountdown(performance.now());render();
  }
@@ -229,14 +245,23 @@ function openBattleTest(){
   if(cmd?.mode==='move'){const mark=document.createElementNS(ns,'circle');for(const [k,v] of Object.entries({cx:cmd.x,cy:cmd.y,r:12,fill:'none',stroke:'#fff1a1','stroke-width':3,'stroke-dasharray':'4 3'}))mark.setAttribute(k,v);marker.append(mark)}
   for(const u of b.units){
    if(u.attack<0)continue;
-   const v=b.units[u.attack],line=document.createElementNS(ns,'line');
-   for(const [key,value] of Object.entries({x1:u.x,y1:u.y,x2:v.x,y2:v.y,stroke:u.type==='Mage'?'#cda2ff':u.type==='Archer'?'#f3df9c':'#fff1b0','stroke-width':u.type==='Mage'?3:1.5,'stroke-linecap':'round',opacity:.85}))line.setAttribute(key,value);
-   effects.append(line);
+   const v=b.units[u.attack],dx=v.x-u.x,dy=v.y-u.y,d=Math.hypot(dx,dy)||1,fx=dx/d,fy=dy/d;
+   const path=document.createElementNS(ns,'path'),ranged=battleTestRanged(u);
+   const x=u.x+fx*8,y=u.y-4+fy*8;
+   const ex=ranged?v.x:u.x+fx*Math.min(d,19),ey=(ranged?v.y:u.y+fy*Math.min(d,19))-4;
+   path.setAttribute('d',ranged?'M'+x+' '+y+'L'+ex+' '+ey:'M'+(ex-fy*8)+' '+(ey+fx*8)+' Q'+(ex+fx*7)+' '+(ey+fy*7)+' '+(ex+fy*8)+' '+(ey-fx*8));
+   path.setAttribute('fill','none');path.setAttribute('stroke',u.type==='Mage'?'#cda2ff':u.type==='Archer'?'#f3df9c':'#fff1b0');path.setAttribute('stroke-width',u.type==='Mage'?3:2);path.setAttribute('stroke-linecap','round');
+   effects.append(path);
+   if(ranged){const projectile=document.createElementNS(ns,u.type==='Mage'?'circle':'path');if(u.type==='Mage'){projectile.setAttribute('r','3');projectile.setAttribute('fill','#e5beff')}else{projectile.setAttribute('d','M-8 0H3L0 -2M3 0L0 2');projectile.setAttribute('stroke','#fff0b0');projectile.setAttribute('fill','none');projectile.setAttribute('transform','rotate('+Math.atan2(dy,dx)*180/Math.PI+')')}
+    const fly=document.createElementNS(ns,'g');fly.append(projectile);const anim=document.createElementNS(ns,'animateTransform');for(const [k,val] of Object.entries({attributeName:'transform',type:'translate',from:x+' '+y,to:ex+' '+ey,dur:'.09s',fill:'freeze'}))anim.setAttribute(k,val);fly.append(anim);effects.append(fly);
+   }
+   const impact=document.createElementNS(ns,'circle');for(const [k,val] of Object.entries({cx:v.x,cy:v.y-4,r:v.impact==='block'?7:4,fill:'none',stroke:v.impact==='block'?'#8ee8ff':'#ffcf8c','stroke-width':2}))impact.setAttribute(k,val);effects.append(impact);
   }
   for(const u of b.units){
-   const {g,bar,ring}=actors[u.id];g.style.display=u.hp>0?'':'none';
+   const {g,bar,ring,body,pose}=actors[u.id];g.style.display=u.hp>0?'':'none';
    if(u.hp<=0)continue;
    g.setAttribute('transform','translate('+u.x.toFixed(1)+' '+u.y.toFixed(1)+')');
+   const p=battleTestPose(u,b);g.setAttribute('data-action',p.action);body.setAttribute('transform','scale('+p.facing+' 1)');pose.setAttribute('transform','translate('+(p.action==='attack'?p.facing*3:0)+' '+p.bob.toFixed(2)+') rotate('+p.lean+')');
    bar.setAttribute('width',18*(u.commander?battleTestCommanderScale:1)*u.hp/u.maxHP);ring.setAttribute('stroke',u.squad===selected?'#fff59a':u.attack>=0?'#fff1b0':'none');ring.setAttribute('stroke-width',u.squad===selected?'3':'1');
   }
   // Each recipient retains the order; stagger visible bubbles to keep 200 actors readable.
