@@ -39,6 +39,8 @@
   background:radial-gradient(ellipse at center,#314e40,#142923)}
 #viewport:active{cursor:grabbing}
 #mapbar button{touch-action:manipulation}
+#simulateBattle[hidden],body.world-view #simulateBattle{display:none!important}
+#simulateBattle{border-radius:999px;border-color:#c9a65c;min-height:42px}
 #raidView{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin:4px 0;min-height:44px;background:#482730;color:#fff2cc;border-color:#bc795b;font-size:14px;touch-action:manipulation}
 #raidDamage{color:#ffac92}
 #muster svg{vertical-align:middle;margin-right:5px}
@@ -60,7 +62,7 @@
 #panel-people #policy{max-width:100%;min-height:44px}
 @media(min-width:700px){#laborOverview .laborCounts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
-</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div id="raidBar"><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button>
+</style><main><h1>Ascension: The Shattered Realms</h1><small>Version 0.7 preview · The Living Kingdom</small><div id="stats"></div><div id="mapbar"><button id="overview" aria-expanded="false" aria-controls="navigator">Minimap</button><button id="panmode" aria-pressed="false">Pan only</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="resetview">Reset view</button><button id="simulateBattle" type="button" hidden>Simulate battle</button></div><div id="gameframe"><div id="viewport"><div id="map"></div><div id="crew" aria-hidden="true"></div><div id="battleoverlay" aria-hidden="true"></div></div><aside id="navigator" hidden><div class="navtitle">CITY MAP <span>✦ N</span></div><div id="minimap" aria-label="Minimap"></div><div class="navhint">Tap to navigate</div></aside></div><div id="raidBar"><button id="raidView" hidden><strong id="raidReport"></strong><span id="raidDamage"></span><span>Show raid ◎</span></button>
 <select id="raidOrder" aria-label="Standing army order" hidden>
   <option>Intercept</option><option>Hold</option><option>Defend Hall</option><option>Surround</option><option disabled>Move</option>
 </select></div><div hidden id="proposal"><span id="estimate"></span><button id="accept">Confirm</button><button id="reject">Cancel</button></div><div id="status" role="status">Choose a building, then tap an open grass tile.</div><nav id="mainnav" aria-label="Game menus"></nav><div id="panel-build" class="gamepanel"><div id="buildtabs"></div><div id="selectedBuildingInfo" aria-live="polite"><strong id="selectedBuildingName"></strong><span id="selectedBuildingPurpose"></span></div><div id="tools"></div></div><div id="panel-realm" class="gamepanel" hidden><section id="adventure"><h3>Realm & adventure</h3><div id="district"><strong id="districtSize"></strong> <button id="expandCity"></button><div role="status" id="districtNotice"></div></div><div id="realm"></div><div id="actions"></div><div id="muster"></div><details id="atlas"><summary>Frontier · explore and manage towns</summary><div id="regions"></div><fieldset id="atlasScout"><legend>Scout mission</legend><p id="atlasScoutStatus" role="status" aria-live="polite">Select any region to plan a scout mission.</p><button id="atlasSendScout" disabled>Send scout</button><button id="atlasClearScout">Clear destination</button></fieldset><div id="regionInfo"></div><div id="regionNotice" role="status" aria-atomic="true"></div></details><details id="worldpanel"><summary>World factions & expeditions</summary><div id="worldsummary"></div><div id="worldlist"></div><button id="worldprev">Previous</button><button id="worldnext">Next</button></details></section></div><div id="panel-people" class="gamepanel" hidden><section id="laborOverview" aria-label="Workforce overview"><h3>Workforce</h3><div class="laborCounts"><div><strong id="laborTotal">0</strong><small>Citizens</small></div><div><strong id="laborAssigned">0</strong><small>Assigned</small></div><div><strong id="laborGathering">0</strong><small>Gathering</small></div><div><strong id="laborService">0</strong><small>Military</small></div></div><p id="laborJobs"></p><small>Citizens choose available jobs automatically. Set training and wage priorities below.</small></section><label>Priority training & wage bonus <select id="policy"><option value="">Balanced</option></select></label><details id="citizens"><summary>Settlement citizens</summary><div id="roster"></div></details></div><div id="panel-economy" class="gamepanel" hidden><div id="economy" style="padding:8px;font-size:14px"></div><section id="civilizationPanel" style="padding:10px;border:1px solid #859575;border-radius:8px"><h3 style="margin:0 0 6px">Civilization</h3><strong id="civRank"></strong><p id="civNeeds" style="font-size:13px"></p><p id="civWarnings" style="font-size:13px"></p><h4 style="margin:8px 0 4px">Production chains</h4><p id="civStock"></p><button id="civProvisions" style="min-height:44px" aria-pressed="false">Pack provisions: Off</button><p style="font-size:12px">Staffed Inn: 4 surplus food + 1 wood → 6 emergency provisions. Automatically cover food shortages.</p><button id="civWorkshops" style="min-height:44px" aria-pressed="false">Craft &amp; sell goods: Off</button><p style="font-size:12px">Forge: 3 wood + 2 stone → 1 trade crate. Staffed Trade Post sells crates for 5 gold. Both industries preserve raw-material reserves.</p></section></div><div id="panel-settings" class="gamepanel" hidden><div id="controls"></div><fieldset style="min-width:0;margin:12px 0;border:1px solid #879775">
@@ -2212,10 +2214,10 @@ function replaceSettlement(next,initial=false,sourceRaw=null){
   }catch{return notice('Original or recovery backup failed. Settlement unchanged. Free storage or export your save.')}
   try{
     if($('townBoard').open)$('townBoard').close();
-    setWorldView(false);speed=0;s=migrateCity(next);worldPage=0;disarmTool();applyKingdom();draw();
+    setWorldView(false);speed=0;s=migrateCity(next);worldPage=0;disarmTool();applyKingdom();syncBattleTestButton();draw();
     confirmManualSave=migrating;archiveInfo();notice(migrating?'Migrated settlement loaded. Original preserved in Settings → Original kingdom backups.':'Settlement loaded and paused.');return true;
   }catch{
-    s=previous;speed=oldSpeed;applyKingdom();draw();notice('Could not open settlement. Previous game restored.');
+    s=previous;speed=oldSpeed;applyKingdom();syncBattleTestButton();draw();notice('Could not open settlement. Previous game restored.');
   }
 }
 function readSave(key){
@@ -2645,8 +2647,9 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script src="./political.js"></script>
 <script src="./field-orders.js?v=armyname1"></script>
 <script src="./world-view.js?v=6"></script>
+<script src="./battle-test.js?v=1"></script>
 <script>
-tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
+tools();controls();setup();setupArchives();draw();$('simulateBattle').onclick=openBattleTest;syncBattleTestButton();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
 // Two movement pulses per game hour. Only the full hour advances the
 // economy, citizens, combat clock and construction; scouts also move at :30.
