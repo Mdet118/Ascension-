@@ -89,8 +89,8 @@ function resetCamera(centerHall=false){
   camera.x=mapFirst()?(v.clientWidth-m.offsetWidth)/2:0;
   camera.y=mapFirst()?(v.clientHeight-m.offsetHeight)/2:0;
   if(centerHall && mapFirst()){
-    camera.x=v.clientWidth/2-(tileColumn(cityHall)+.5)*m.offsetWidth/cityWidth;
-    camera.y=v.clientHeight/2-(tileRow(cityHall)+.5)*m.offsetHeight/cityRows();
+    camera.x=v.clientWidth/2-(tileColumn(hallSite())+.5)*m.offsetWidth/cityWidth;
+    camera.y=v.clientHeight/2-(tileRow(hallSite())+.5)*m.offsetHeight/cityRows();
   }
   cameraApply();
 }
