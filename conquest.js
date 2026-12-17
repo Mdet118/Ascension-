@@ -22,6 +22,8 @@ function pruneSiegeCooldowns(war,tick){for(const id of Object.keys(war.siegeCool
 function battleHours(v,id){return fortifiedSite(v,id)?siegeHours:fieldHours}
 // City siege support must arrive before resolution; field battles and raids retain inclusive deadlines.
 function battleArrivalAllowed(id,arrival,deadline){return fortifiedSite(s,id)?arrival<deadline:arrival<=deadline}
+// A column reaching a city at its deadline waits outside until resolution.
+function siegeArrivalDeferred(war,id,arrival){return !!war&&!!fortifiedSite(s,id)&&activeBattles(war).some(b=>b.id===id&&(b.end??b.eta)<=arrival)}
 function fortifiedSite(v,id){
   const n=v.generation.size;
   return id===(n+1)*n/2||v.generation.homes[id]!=null||
@@ -576,16 +578,18 @@ function conquestTick(){
     }
     if(score.totals[key]*5>=4*score.total)war.winner=key;
   }
-  // Friendly relief completing on the deadline counts regardless of queue order.
+  // Field and raid relief remain inclusive; city relief must precede the deadline.
   for(const a of s.factions)for(const r of [a.reserve,a.third]){
     if(r?.to!=null&&r.raid==null&&r.eta<=s.tick){
+      if(land[r.to]===a.id+1&&siegeArrivalDeferred(war,r.to,r.eta)){r.eta=s.tick+1;continue}
       if(land[r.to]===a.id+1)r.at=r.to;
       delete r.to;delete r.eta;
     }
   }
-  const arriving=new Set();
+  const arriving=new Set(),lateRelief=new Set();
   for(const m of war.marches||[]){
     if(m.eta<=s.tick&&m.def===undefined&&land[m.from]===m.key&&land[m.id]===m.key){
+      if(siegeArrivalDeferred(war,m.id,m.eta)){lateRelief.add(m);continue}
       s.factions[m.key-1].fieldAt=m.id;
       arriving.add(m);
     }
@@ -657,7 +661,7 @@ function conquestTick(){
     capture(id,0);
     if(war.winner>=0)break;
   }
-  // Player moves resolve first so relief arriving this hour counts.
+  // Ordinary field arrivals still resolve before rival battles.
   const pending=[];
   const rivalAttack=key=>3+Math.floor(s.factions[key-1].power/8)+Math.min(12,Math.floor(score.totals[key]/75));
   for(const [index,move] of (war.marches||[]).entries()){
@@ -665,6 +669,7 @@ function conquestTick(){
     const {key,from,id,eta}=move,ai=s.factions[key-1];
     if(war.winner>=0)break;
     if(land[from]!==key||ai.power<2)continue;
+    if(lateRelief.has(move)){if(land[id]===key)pending.push({...move,eta:s.tick+1});continue}
     if(assaults.some(a=>a.id===from&&a.def===key)&&move.def===undefined)continue;
     if(move.def!==undefined&&move.def!==land[id])continue;
     // Understrength forces cannot damage the capital gates on a failed rush.
