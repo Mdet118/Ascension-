@@ -157,7 +157,7 @@
 <script src="./graphics-preview-unit-manifest.js"></script>
 <script src="./graphics-preview-adapter.js?v=6"></script>
 <script src="./city-art.js?v=4"></script>
-<script src="./city-render.js"></script><script src="./march.js?v=resource1"></script><script src="./districts.js"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
+<script src="./city-render.js"></script><script src="./training.js?v=garrison1"></script><script src="./march.js?v=garrison1"></script><script src="./districts.js"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -414,17 +414,29 @@ function troops(){
   const q=realm();
   return q.units??={Guard:q.army,Archer:0,Cavalry:0,Mage:0};
 }
+const recruitRates={Guard:[10,5],Archer:[8,7],Cavalry:[16,12],Mage:[8,12]};
+function recruitCost(type,n=1){
+  const [food,gold]=recruitRates[type];
+  return {food:food*n,gold:gold*n};
+}
+function recruitPrice(type){return TEST_RECRUIT?'Free':price(recruitCost(type))+' · '+trainingHours[type]+'h'}
 function enlist(type,n,target,force=null){
   fieldArmies();people();
   const q=realm(),units=troops();
   if(!classes.includes(type)||!Number.isSafeInteger(n)||n<=0)return false;
-  if(force&&(!canManageArmy(force)||forceSize(force)+n>commanderCapacity(force)))return say('Commander capacity reached or army is away.');
+  if(force&&(!canManageArmy(force)||forceSize(force)+n+(s.training||[]).filter(j=>j.army===force.id).length>commanderCapacity(force)))return say('Commander capacity reached or army is away.');
   if(!TEST_RECRUIT&&type==='Cavalry'&&!count('Stable'))return say('Build a Stable to recruit cavalry.');
-  const volunteers=s.people.filter(p=>!p.service&&p.health>=60&&p.mood>=50&&p.age>=18&&(!target||target===p));
+  const queued=s.training||[];
+  const volunteers=s.people.filter(p=>!queued.some(j=>j.person===p.id)&&!p.service&&p.health>=60&&p.mood>=50&&p.age>=18&&(!target||target===p));
   if(target||!TEST_RECRUIT){
-    if(volunteers.length<n||civilians()<=n||(!TEST_RECRUIT&&q.army+n>levels('Barracks')*4))
+    if(volunteers.length<n||civilians()<=n+queued.length||(!TEST_RECRUIT&&q.army+queued.length+n>levels('Barracks')*4))
       return say('Need willing adults, space in barracks and a civilian remaining.');
-    if(!spend({food:10*n,gold:5*n}))return;
+    if(!spend(recruitCost(type,n)))return;
+    if(!TEST_RECRUIT){
+      s.training??=[];
+      for(const p of volunteers.slice(0,n))s.training.push({person:p.id,type,left:trainingHours[type],army:force?.id??null});
+      q.last=type+' queued · '+trainingHours[type]+'h each';stats();return true;
+    }
     for(const p of volunteers.slice(0,n))p.service=type;
   }
   units[type]+=n;q.army+=n;if(force)force.units[type]+=n;q.last=n+' '+type+' recruited'+(force?' to '+armyNames[force.id-1]:' to capital reserves')+'.';stats();return true;
@@ -444,6 +456,7 @@ function people(){
   s.people??=[];s.nextPerson??=s.people.length;
   while(s.people.length>s.pop){
     const p=s.people.pop();
+    const pending=s.training?.find(j=>j.person===p.id);if(pending)cancelTraining(pending);
     if(p.service){troops()[p.service]--;realm().army--;reconcileForces()}
   }
   while(s.people.length<s.pop){
@@ -1108,7 +1121,7 @@ function extras(){
     });
   }
   for(const [i,type] of classes.entries()){
-    military.children[i].querySelector('span').textContent=type+' × '+troops()[type]+' · '+unitStats[type].hp+' HP · '+unitStats[type].damage+' DMG · '+unitStats[type].armor+'% armor · '+({Guard:'Shield',Archer:'Volley',Cavalry:'Charge',Mage:'Arc lightning'})[type]+' ';
+    military.children[i].querySelector('span').textContent=type+' × '+troops()[type]+' · '+unitStats[type].hp+' HP · '+unitStats[type].damage+' DMG · '+unitStats[type].armor+'% armor · '+({Guard:'Shield',Archer:'Volley',Cavalry:'Charge',Mage:'Arc lightning'})[type]+' · '+recruitPrice(type)+' ';
   }
   military.lastChild.textContent='Orders · '+(realm().order||'Intercept');
   $('policy').value=s.policy||'';
@@ -1299,7 +1312,7 @@ bindTap($('placeSite'),()=>{
 </script>
 <script id="settlement-interface">
 'use strict';
-function stats(){refreshWorldSight();people();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
+function stats(){refreshWorldSight();people();renderTraining();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
 function renderRoster(){
   const roster=$('roster');
   const write=(el,value)=>{if(el.textContent!==String(value))el.textContent=String(value)};
@@ -1338,9 +1351,9 @@ function renderRoster(){
     write(el.children[3].children[1],'Skill '+Math.floor(p.xp/24)+' · Gold '+Math.floor(p.wealth)+' · Goal: '+p.goal+' · Interest '+p.interest+' · Aptitude '+p.aptitude.toFixed(1)+' · Wage '+(p.job==='Gatherer'?.03:p.service||p.job==='Builder'?.1:wage(p.post)).toFixed(2));
     const offer=el.querySelector('button');
     if(p.service){offer?.remove();continue}
-    const willing=p.age>=18&&p.health>=60&&p.mood>=50;
+    const willing=!s.training?.some(j=>j.person===p.id)&&p.age>=18&&p.health>=60&&p.mood>=50;
     const action=offer||button(el,'',null);
-    write(action,willing?'Offer guard post':'Unavailable');
+    write(action,willing?'Offer guard post · '+recruitPrice('Guard'):'Unavailable');
     action.onclick=()=>enlist('Guard',1,p);
     action.disabled=!willing;
   }
@@ -1560,7 +1573,7 @@ if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
 if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials?'))return;Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;releaseDistrictPlot(s.tiles,i,cityWidth);t.building=null;delete t.remaining;draw();return say('Building removed.');}if(Object.hasOwn(districtNames,selected)?!districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure, reserved district or the map edge.');
 if(!spend(d.cost))return;
 t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))reserveDistrictPlot(s.tiles,i,cityWidth);if(position&&movableBuilding(selected))t.placement={...position};else delete t.placement;t.remaining=constructionDuration(selected);if(!t.remaining)note('Building',selected+' completed.');draw();say(t.remaining?selected+' queued for construction. Start time to build.':selected+' built.');}
-function step(){if(s.conquest?.winner>=0){speed=0;say(conquestStatus());return} s.tick++;researchTick();realmTick();livingTick();let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
+function step(){if(s.conquest?.winner>=0){speed=0;say(conquestStatus());return} s.tick++;trainingTick();researchTick();realmTick();livingTick();let e=economy();e.net.food=civilizationCoverFood(s,e.net.food,TEST_UNLIMITED);for(let [k,v] of Object.entries(e.net))s.r[k]=Math.max(0,Math.min(Math.max(s.r[k],capacity(k)),s.r[k]+v));const active=constructionSites().slice(0,builders());for(const i of active){
   const t=s.tiles[i];
   const work=(t.workFraction||0)+techBoost('Engineering');t.remaining=Math.max(0,t.remaining-Math.floor(work+1e-9));t.workFraction=Math.max(0,work-Math.floor(work+1e-9));if(t.remaining===0){delete t.workFraction;note('Building',t.building+' completed at '+(tileColumn(i)+1)+', '+(tileRow(i)+1)+'.');}
 }
@@ -2008,7 +2021,7 @@ function decodeSave(raw){
     for(const e of v.events)check(record(e)&&natural(e.tick)&&eventKinds.includes(e.kind)&&
       typeof e.message==='string'&&e.message.length<=240);
   }
-  validateCapital(v,check);validateResearch(v,check);validateCivilization(v,check);
+  validateTraining(v,check);validateCapital(v,check);validateResearch(v,check);validateCivilization(v,check);
   for(const t of v.tiles){
     check(record(t)&&['grass','forest','rock','water'].includes(t.terrain));
     check(t.building==null||t.building==='Hall'||(typeof t.building==='string'&&Object.hasOwn(defs,t.building)));

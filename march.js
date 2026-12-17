@@ -125,8 +125,9 @@ function showArmyManagement(){
  reserves.textContent='Town watch '+g.watch+' · '+Object.entries(g.units).map(([k,n])=>k+' '+n).join(' · ')+
    '. Unassigned troops defend the city. Stationed armies join them. Upgrade the Hall to grow the watch. Commanders gain a level per victory (max 10).';
  dialog.append(header,reserves);
+ const queue=document.createElement('section');queue.className='trainingQueue';dialog.append(queue);
  const add=(root,label,fn,disabled=false)=>{const b=button(root,label,()=>{if(s!==world){dialog.close();return}fn()});b.disabled=disabled;return b};
- add(dialog,'Recruit garrison guard'+(TEST_RECRUIT?'':' · 10 food, 5 gold'),()=>{
+ add(dialog,'Recruit garrison guard · '+recruitPrice('Guard'),()=>{
    enlist('Guard',1);showArmyManagement();
  });
  add(dialog,'Create army · Level 1 / 10 soldiers',()=>{if(createCommander()){stats();showArmyManagement()}},list.length>=armyLimit);
@@ -140,12 +141,12 @@ function showArmyManagement(){
    const line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px';line.append(type+' ');
    const room=commanderCapacity(a)-forceSize(a),available=reserveUnits()[type],n=Math.min(10,room,available),recruit=Math.min(10,room);
    add(line,'Assign '+(n||1),()=>{if(assignReserve(a,type,n)){stats();showArmyManagement()}},!n);
-   add(line,'Recruit 1',()=>{enlist(type,1,null,a);showArmyManagement()},!room);
+   add(line,'Recruit 1 · '+recruitPrice(type),()=>{enlist(type,1,null,a);showArmyManagement()},!room);
    if(TEST_RECRUIT&&recruit>1)add(line,'Recruit '+recruit,()=>{enlist(type,recruit,null,a);showArmyManagement()});
    add(line,'Garrison +1',()=>{if(releaseReserve(a,type,1)){stats();showArmyManagement()}},!a.units[type]);row.append(line)
   }
  }
- add(dialog,'Close',()=>dialog.close());if(!dialog.open)dialog.showModal()
+ add(dialog,'Close',()=>dialog.close());renderTraining();if(!dialog.open)dialog.showModal()
 }
 function marchPath(goal,force=selectedArmy()){
   const start=forcePosition(force),land=fogEnabled?new Set(s.frontier?.known||[]):mapSight();
