@@ -99,5 +99,26 @@ const play=(b,c,n)=>{let ev=[];for(let i=0;i<n&&!b.result;i++)ev=ev.concat(B2.st
 {let gate=500;const c=ctx2({passable:i=>i!==at(3,0),breach:(i,dmg)=>{gate-=dmg;return gate<=0},route:(a,b)=>{const o=[a];let x=a%W;while(x>b%W){x--;o.push(at(x,0))}return o}});
  const b=mk([{id:1,name:'G',units:{Guard:5},at:at(0,5)}],[{id:200,name:'Ram',role:'siege',units:{Ram:2},at:at(6,0)}]);
  const ev=play(b,c,200);ok(ev.some(e=>e.t==='breach'&&e.destroyed),'rams break the gate ('+gate+' left)');}
+// Counters, cavalry splash and commander passives.
+{const B3=require('../group-battle.js');
+ const mk=(a,f)=>B3.createBattle({allies:a,foes:f,stats,width:W,hall:at(0,0)});
+ const dmgTo=(b,id,kind)=>B3.stepBattle(b,{stats,route:ctx.route,passable:()=>true,mods:{}}).filter(e=>e.t==='hit'&&e.to===id&&(!kind||e.kind===kind)).reduce((n,e)=>n+e.dmg,0);
+ // Archers hurt infantry more than cavalry would (same armor class aside): compare counter factor directly.
+ ok(B3.counterOf('Archer','Guard')>1&&B3.counterOf('Guard','Cavalry')>1&&B3.counterOf('Cavalry','Archer')>1,'the counter triangle exists');
+ ok(B3.counterOf('Guard','Archer')===1&&B3.counterOf('Archer','Cavalry')===1,'no counter the other way');
+ // Same attackers, targets of different classes: the counter shows up in the damage.
+ const vs=(target)=>dmgTo(mk([{id:1,name:'T',units:{[target]:10},at:at(5,5)}],[{id:200,name:'A',units:{Guard:10},at:at(5,4)}]),1);
+ const guardHit=vs('Cavalry')/(1-stats.Cavalry.armor/100),archerHit=vs('Archer')/(1-stats.Archer.armor/100);
+ ok(Math.abs(guardHit/archerHit-1.3)<.02,'infantry deal 30% more to cavalry ('+guardHit/archerHit+')');
+ // Cavalry splash hits a neighbouring group.
+ const b=mk([{id:1,name:'A',units:{Guard:10},at:at(5,5)},{id:2,name:'B',units:{Guard:10},at:at(6,5)}],[{id:200,name:'C',units:{Cavalry:10},at:at(5,4)}]);
+ const ev=B3.stepBattle(b,{stats,route:ctx.route,passable:()=>true,mods:{}});
+ ok(ev.some(e=>e.t==='hit'&&e.to===2&&e.from===200),'cavalry splash reaches the next group');
+ // Commander passive: the main class hits harder.
+ const run=(cd)=>dmgTo(mk([{id:1,name:'T',units:{Guard:10},at:at(5,5)}],[{id:200,name:'A',units:{Guard:10},at:at(5,4)}]),1);
+ const withMods=(m)=>{const bb=mk([{id:1,name:'T',units:{Guard:10},at:at(5,5)}],[{id:200,name:'A',units:{Guard:10},at:at(5,4)}]);return B3.stepBattle(bb,{stats,route:ctx.route,passable:()=>true,mods:{foe:m}}).filter(e=>e.t==='hit'&&e.to===1).reduce((n,e)=>n+e.dmg,0)};
+ ok(Math.abs(withMods({classDamage:{Guard:.2}})/withMods({})-1.2)<.01,'commander passive adds damage to the chosen class');
+ ok(withMods({classDamage:{Cavalry:.2}})===withMods({}),'and only to that class');
+}
 console.log('walls, towers, reserves and rams passed');
 }

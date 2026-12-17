@@ -17,6 +17,12 @@ const battleSpeed={Guard:.25,Archer:.25,Cavalry:.5,Mage:.25,Raider:.25,Ram:.12};
 // Soldiers standing on a wall or tower: melee cannot reach them, archers shoot a tile further,
 // and the stone is cover.
 const wallArmor=25;
+// Counters: infantry check cavalry, cavalry ride down archers and mages, archers shoot infantry.
+const counterBonus=.3;
+const counters={Guard:{Cavalry:1},Raider:{Cavalry:1},Cavalry:{Archer:1,Mage:1},Archer:{Guard:1,Raider:1}};
+const counterOf=(attacker,target)=>1+(counters[attacker]?.[target]?counterBonus:0);
+// Cavalry strikes spill over onto neighbouring groups.
+const splashShare=.25,splashRange=2;
 // A group that falls below this share of its starting size breaks and runs.
 const routShare=.25;
 const meleeFirst=['Guard','Cavalry','Raider','Archer','Mage'];
@@ -35,6 +41,7 @@ function newGroup(def,side,stats){
   const g={id:def.id,side,name:def.name||String(def.id),units,pool,at:def.at,path:[],prog:0,
     order:def.order||(side==='foe'?{kind:'advance'}:{kind:'hold'}),routed:false,start:0,run:0};
   if(def.role)g.role=def.role;
+  if(def.ai)g.ai=true;
   if(def.pending){g.pending=true;if(def.auto)g.auto=true;if(def.releaseAt!=null)g.releaseAt=def.releaseAt}
   g.start=groupCount(g);
   return g;
@@ -146,8 +153,8 @@ function stepBattle(b,ctx){
     if(g.routed)continue;
     const r=reach(g,stats),was=g.at;
     const inReach=near&&near.distance<=r;
-    if(g.side==='foe'){
-      const lines=b.groups.filter(x=>x.side==='foe'&&x.role==='line'&&alive(x));
+    if(g.side==='foe'||g.ai){
+      const lines=b.groups.filter(x=>x.side===g.side&&x.role==='line'&&alive(x));
       if(g.role==='reserve'){
         // The reserve waits, then joins once the fight has gone on a while or a line is hurting.
         const hurt=lines.some(x=>groupCount(x)<x.start*.6);
@@ -186,7 +193,9 @@ function stepBattle(b,ctx){
       if(!g.units[k]||near.distance>stats[k].range+(stats[k].range>1&&onWall(g)?1:0))continue;
       // A cavalry charge: riders who have galloped into contact hit hard once.
       const charge=k==='Cavalry'&&(g.run||0)>=2?1.6:1;
-      hits.push({from:g.id,to:near.group.id,raw:g.units[k]*stats[k].damage*battleRate*(1+(mods.damage||0))*charge,kind:k});
+      const raw=g.units[k]*stats[k].damage*battleRate*(1+(mods.damage||0))*(1+(mods.classDamage?.[k]||0))*charge;
+      hits.push({from:g.id,to:near.group.id,raw,kind:k});
+      if(k==='Cavalry')for(const o of b.groups)if(o.side!==g.side&&o.id!==near.group.id&&alive(o)&&distance(b,near.group.at,o.at)<=splashRange)hits.push({from:g.id,to:o.id,raw:raw*splashShare,kind:k,splash:true});
       if(charge>1)events.push({t:'charge',group:g.id});
       struck=true;
     }
@@ -207,7 +216,7 @@ function stepBattle(b,ctx){
     events.push({t:'shot',from:tw.at,to:best.id});
   });
   // Attacked from two or more groups at once, a group is flanked and takes a fifth more.
-  for(const h of hits)if(attackers.get(h.to).size>=2)h.raw*=1.2;
+  for(const h of hits)if(!h.splash&&attackers.get(h.to)?.size>=2)h.raw*=1.2;
   const taken=new Map();
   for(const h of hits){
     const t=b.groups.find(x=>x.id===h.to),tmods=ctx.mods?.[t.side]||{},cover=onWall(t)?wallArmor:0;
@@ -216,7 +225,7 @@ function stepBattle(b,ctx){
     let dealt=0;
     for(const k of Object.keys(t.pool)){
       const share=t.pool[k]/total,armor=Math.min(80,stats[k].armor+(tmods.armor||0)+cover);
-      const dmg=h.raw*share*(1-armor/100);
+      const dmg=h.raw*share*(1-armor/100)*counterOf(h.kind,k);
       taken.set(t.id+':'+k,(taken.get(t.id+':'+k)||0)+dmg);dealt+=dmg;
     }
     events.push({t:'hit',from:h.from,to:h.to,kind:h.kind,dmg:dealt});
@@ -267,7 +276,7 @@ function validateBattle(b,check,stats){
   }
 }
 
-const api={releaseGroup,wallArmor,targetOf,battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
+const api={counters,counterBonus,counterOf,releaseGroup,wallArmor,targetOf,battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
 if(typeof module!=='undefined')module.exports=api;
 if(typeof globalThis!=='undefined')globalThis.GroupBattle=api;
 })();

@@ -110,9 +110,17 @@ function startGroupFight(b,drill,count){
 }
 
 // Bonuses from the Forge and research.
+// A commander's passive: the class that makes up most of the army hits harder, 2% a level (up to 20%).
+function topClass(groups){
+  const n={};for(const g of groups)for(const k of Object.keys(g.units))n[k]=(n[k]||0)+g.units[k];
+  return Object.keys(n).sort((a,b)=>n[b]-n[a])[0];
+}
 function fightMods(foe,f){
   const rally=f?.rally&&f.step<f.rally.until?f.rally.bonus:0,foeRally=f?.foeRally&&f.step<f.foeRally.until?f.foeRally.bonus:0;
-  return {ally:{damage:rally+.05*levels('Forge')+(techBoost('Weaponry')-1),armor:levels('Forge')*2+(techBoost('Reinforced Armor')-1)*100},foe:{damage:foeRally+(foe?.mods?.damage||0),armor:foe?.mods?.armor||0}};
+  const lvl=Math.max(1,...fieldArmies().filter(a=>forcePosition(a)===capitalIndex()).map(a=>a.level||1));
+  const mine=f?.groups?topClass(f.groups.filter(g=>g.side==='ally')):null,theirs=f?.groups&&foe?.commander?topClass(f.groups.filter(g=>g.side==='foe')):null;
+  return {ally:{damage:rally+.05*levels('Forge')+(techBoost('Weaponry')-1),armor:levels('Forge')*2+(techBoost('Reinforced Armor')-1)*100,classDamage:mine?{[mine]:Math.min(.2,.02*lvl)}:{}},
+    foe:{damage:foeRally+(foe?.mods?.damage||0),armor:foe?.mods?.armor||0,classDamage:theirs?{[theirs]:Math.min(.2,.02*foe.commander.level)}:{}}};
 }
 function fightContext(b){
   const f=b.fight;

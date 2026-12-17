@@ -28,7 +28,10 @@ function build(spec,stats){
   const total=sum(spec.units)+Math.max(0,spec.extra||0),limit=Math.max(30,Math.ceil(total/5));
   let groups=groupsFromUnits(spec.units||{},limit);
   if((spec.extra||0)>0){
-    const plan=AiArmies.planArmy({count:spec.extra,headcount:true,style:spec.style||'Defensive',day:spec.day||0,seed:spec.seed||0,faction:spec.faction||'Levy',stats,maxGroups:6,groupMax:limit});
+    // `quality` says how strong one counted soldier is next to a plain raider; it keeps the campaign
+    // numbers (one soldier, one point) fair when the other side is made of real, better trained units.
+    const q=spec.quality||0;
+    const plan=AiArmies.planArmy({count:q?Math.max(1,Math.round(spec.extra*q)):spec.extra,headcount:!q,style:spec.style||'Defensive',day:spec.day||0,seed:spec.seed||0,faction:spec.faction||'Levy',stats,maxGroups:6,groupMax:limit});
     groups=groups.concat(plan.groups);
     spec.commander=plan.commander;spec.mods=plan.mods;
   }
@@ -41,12 +44,22 @@ function build(spec,stats){
   return groups;
 }
 
+function unitPower(k,stats){const t=stats[k];return t.hp*t.damage/(1-t.armor/100)*(1+.15*(t.range-1))}
+function averageQuality(units,stats){
+  const n=sum(units);if(!n)return 0;
+  const p=Object.keys(units).reduce((t,k)=>t+units[k]*unitPower(k,stats),0)/n;
+  return Math.max(1,p/unitPower('Raider',stats));
+}
 function resolveClash({attackers,defenders,stats,wallArmor=0,maxSteps=1500}){
+  // One side real and the other just a count: the count is worth soldiers of the real side's quality.
+  const aReal=sum(attackers.units)>0,dReal=sum(defenders.units)>0;
+  if(aReal&&!dReal&&!defenders.quality)defenders={...defenders,quality:averageQuality(attackers.units,stats)};
+  if(dReal&&!aReal&&!attackers.quality)attackers={...attackers,quality:averageQuality(defenders.units,stats)};
   const at=(x,y)=>y*width+x;
   const aGroups=build(attackers,stats),dGroups=build(defenders,stats);
   const place=(groups,x0,dir)=>groups.map((g,i)=>({...g,at:at(x0+(g.role==='line'?-dir*2:g.role==='flank'?0:dir*2)*1,i)}));
   const foes=place(aGroups,24,1).map((g,i)=>({...g,id:200+i}));
-  const allies=place(dGroups,5,-1).map((g,i)=>({...g,id:100+i,order:{kind:'hold'}}));
+  const allies=place(dGroups,5,-1).map((g,i)=>({...g,id:100+i,ai:true,order:{kind:'hold'}}));
   const b=GroupBattle.createBattle({allies,foes,stats,width,hall:at(0,0)});
   const startA=b.groups.filter(g=>g.side==='foe').reduce((n,g)=>n+g.start,0),startD=b.groups.filter(g=>g.side==='ally').reduce((n,g)=>n+g.start,0);
   const ctx={stats,

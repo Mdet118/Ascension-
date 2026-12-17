@@ -14,9 +14,9 @@ function conquestScore(land,count){
 
 // Armies meeting on the campaign map fight as real mixed armies (clash.js), not as two numbers.
 const warDay=()=>Math.floor(s.tick/24);
-function partyUnits(party){const u={};for(const a of party||[])for(const k of classes)if(a.units?.[k])u[k]=(u[k]||0)+a.units[k];return u}
+function partyUnits(party){const u={};for(const a of party||[])for(const k of Object.keys(a.units||{}))if(a.units[k]>0)u[k]=(u[k]||0)+a.units[k];return u}
 function rivalSpec(ai,count){return {extra:Math.max(1,count),style:rulerStyle(ai),day:warDay(),seed:ai.id,faction:ai.name}}
-function armyClash(attackers,defenders,site){return Clash.resolveClash({attackers,defenders,stats:unitStats,wallArmor:Math.min(30,site*2)})}
+function armyClash(attackers,defenders,site){return Clash.resolveClash({attackers,defenders,stats:unitStats,wallArmor:Math.min(30,site)})}
 function clashLine(c,aName){
   const fmt=u=>Object.keys(u).filter(k=>u[k]>0).map(k=>u[k]+' '+k).join(', ')||'no one';
   return aName+' ('+fmt(c.attackerUnits)+') vs ('+fmt(c.defenderUnits)+') · lost '+c.attackerLost+' and '+c.defenderLost;
@@ -691,7 +691,7 @@ function conquestTick(){
       const offense=strength(id)+aid.attack+(fortifiedSite(s,id)?0:formationBonus(party,true));
       const site=fortifiedSite(s,id)?9:guardedDeposit(id)?5:0;
       const extraAttack=Math.max(0,offense-party.reduce((n,a)=>n+forceSize(a),0));
-      const clash=armyClash({units:partyUnits(party),extra:extraAttack},rivalSpec(enemy,Math.max(1,militia+aid.defense-site)),site);
+      const clash=armyClash({units:partyUnits(party),extra:extraAttack},rivalSpec(enemy,Math.max(1,militia+aid.defense)),site);
       const won=clash.attackerWon;
       // A close assault after a breach wears down the paid watch.
       if(enemy.city&&homeGuard(enemy,id)&&offense>=militia+aid.defense-4){
@@ -780,8 +780,8 @@ function conquestTick(){
       const defenders=[...(groups.get(id)||[])];
       if(garrison?.count)defenders.push({units:garrison.units});
       const realDefenders=rival?{}:partyUnits(defenders);
-      const clash=armyClash(rivalSpec(ai,attack),rival?rivalSpec(rival,Math.max(1,defense-site)):
-        {units:realDefenders,extra:Math.max(0,defense-site-Object.values(realDefenders).reduce((n,v)=>n+v,0)),style:'Defensive',day:warDay(),seed:id,faction:'Defenders'},site);
+      const clash=armyClash(rivalSpec(ai,attack),rival?rivalSpec(rival,Math.max(1,defense)):
+        {units:realDefenders,extra:Math.max(0,defense-Object.values(realDefenders).reduce((n,v)=>n+v,0)),style:'Defensive',day:warDay(),seed:id,faction:'Defenders'},site);
       const attackerWon=clash.attackerWon;
       ai.power=Math.max(0,ai.power-(attackerWon?(defense>=4?1:0):5));
       if(rival&&rival.fieldAt===id)rival.power=Math.max(0,rival.power-5);
