@@ -83,7 +83,7 @@ with sync_playwright() as w:
         ev(SETUP);ev("startDrill('even')")
         assert ev("!!document.querySelector('#battleHud .bh-tray .card')"), 'a card per defender group'
         ev("document.querySelector('#battleHud .bh-tray .card').click()")
-        assert ev("fightPick!=null && !document.querySelector('#battleHud .bh-orders').hidden"), 'picking a card shows the orders'
+        assert ev("fightPick!=null && !document.querySelector('#battleHud .bh-orders:not(.bh-all)').hidden"), 'picking a card shows the orders'
         zone = ev("realm().battle.fight.zone")
         assert len(zone)>5
         far = ev("realm().battle.fight.zone[realm().battle.fight.zone.length-1]")
@@ -97,6 +97,16 @@ with sync_playwright() as w:
         assert ev("realm().battle.fight.muster")==0, 'Start battle ends the forming-up wait'
         ev("document.querySelector('[data-order=advance]').click()")
         assert ev("realm().battle.fight.groups.find(g=>g.id===fightPick).order.kind")=='attack'
+        assert ev("realm().battle.fight.foeArmy.faction.length>0 && realm().battle.fight.foeArmy.commander.level>=1"), 'raiders come from a named kingdom with a commander'
+        assert ev("document.querySelector('#battleHud .bh-side.foe .lab').textContent")==ev("realm().battle.fight.foeArmy.faction")
+        ev("document.querySelector('[data-all=hold]').click()")
+        ev("document.querySelector('[data-all=advance]').click()")
+        assert ev("fightGroups('ally').every(g=>g.order.kind==='attack')"), 'All advance orders every group'
+        ev("document.querySelector('#bhRally').click()")
+        assert ev("realm().battle.fight.rally.bonus>0 && document.querySelector('#bhRally').disabled"), 'rally boosts and then cools down'
+        assert ev("fightMods(null,realm().battle.fight).ally.damage")>=.2
+        for _ in range(61): ev("clockStep()")
+        assert ev("rallyReady(realm().battle.fight)"), 'rally comes back after its cooldown'
         ev("realm().battle.fight.groups.filter(g=>g.side==='foe').forEach(g=>{g.units.Raider=0;g.pool.Raider=0})")
         ev("clockStep();clockStep()")
         assert ev("realm().battle.done")=='Fallen'
@@ -113,8 +123,10 @@ with sync_playwright() as w:
         assert not ev("document.body.classList.contains('battle-mode')"), 'a real raid does not take over the screen until you choose to defend'
         ev("battleEnter()");assert ev("document.body.classList.contains('battle-mode')")
         ev("document.querySelector('#bhBack').click()");assert not ev("document.body.classList.contains('battle-mode')")
+        ev("()=>{window.__w=-1;window.__o=finishGroupFight;finishGroupFight=function(q,b,r){window.__o(q,b,r);window.__w=b.wounded}}")
         ev(RUN, 2000)
         assert not ev("realm().battle")
+        assert ev("window.__w")>=0, 'wounded are counted when a raid ends'
         ev("fieldArmies();")
         assert ev("fieldArmies()[0].units.Guard+fieldArmies()[0].units.Archer+fieldArmies()[0].units.Cavalry+fieldArmies()[0].units.Mage")<=ev("realm().army"), 'army never exceeds the total'
         assert ev("Object.values(troops()).reduce((a,b)=>a+b,0)")==ev("realm().army"), 'totals agree after losses'

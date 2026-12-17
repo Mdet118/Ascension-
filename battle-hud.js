@@ -45,6 +45,11 @@ function battleHudBuild(){
   const banner=hudEl('div','bh-banner',h);banner.hidden=true;hudEl('span','',banner);
   const go=hudEl('button','',banner,'Start battle');go.id='bhStart';go.onclick=()=>{const b=realm().battle;if(b?.fight)b.fight.muster=0;battleHud()};
   const bottom=hudEl('div','bh-bottom',h);
+  const all=hudEl('div','bh-orders bh-all',bottom);
+  for(const [label,key] of [['All hold','hold'],['All advance','advance'],['All fall back','back']]){
+    const b=hudEl('button','',all,label);b.dataset.all=key;b.onclick=()=>fightCommandAll(key);
+  }
+  const rally=hudEl('button','',all,'Rally');rally.id='bhRally';rally.onclick=()=>fightRally();
   const orders=hudEl('div','bh-orders',bottom);orders.hidden=true;
   hudEl('b','',orders);
   for(const [label,key] of [['Hold','hold'],['Advance','advance'],['Fall back','back']]){
@@ -66,6 +71,7 @@ function battleHud(){
   for(const side of ['ally','foe']){
     const el=h.querySelector('.bh-side.'+side),s=hudSide(f,side);
     el.querySelector('.n').textContent=s.count;
+    if(side==='foe'&&f.foeArmy){el.querySelector('.lab').textContent=f.foeArmy.faction;el.title=f.foeArmy.faction+' · Commander '+f.foeArmy.commander.name+' (level '+f.foeArmy.commander.level+')'}
     el.querySelector('u').style.width=Math.round(s.share*100)+'%';
     el.setAttribute('aria-label',(side==='ally'?'Defenders':'Raiders')+': '+s.count+' soldiers, '+Math.round(s.share*100)+' percent health');
   }
@@ -98,8 +104,12 @@ function battleHud(){
     c.setAttribute('aria-label',g.name+': '+n+' soldiers, '+Math.round(hudHP(g,f)*100)+' percent health');
   }
   for(const id of Object.keys(hudCards))if(!seen.has(Number(id))){hudCards[id].remove();delete hudCards[id]}
+  const allRow=h.querySelector('.bh-all');allRow.hidden=!!b.done||mustering;
+  const rb=h.querySelector('#bhRally'),ready=rallyReady(f);
+  rb.disabled=!ready;rb.classList.toggle('on',!!f.rally&&f.step<f.rally.until);
+  rb.textContent=f.rally&&f.step<f.rally.until?'Rallying':ready?'Rally':'Rally '+Math.max(0,(f.rallyAt||0)-f.step)+'s';
   // Orders for the picked group
-  const orders=h.querySelector('.bh-orders'),g=f.groups.find(x=>x.id===fightPick&&x.side==='ally');
+  const orders=h.querySelector('.bh-orders:not(.bh-all)'),g=f.groups.find(x=>x.id===fightPick&&x.side==='ally');
   orders.hidden=!g||!!b.done;
   if(g)orders.querySelector('b').textContent=g.name.replace(/^.* · /,'')||g.name;
   h.querySelector('.bh-bottom').hidden=false;
@@ -117,9 +127,10 @@ function battleResult(h,b,f){
   const card=hudEl('div','',r);
   if(b.drill)hudEl('span','tag',card,'DRILL');
   hudEl('h2','',card,win?'Victory':'Defeat');
+  if(f.foeArmy)hudEl('p','',card,f.foeArmy.faction+' · Commander '+f.foeArmy.commander.name+' · level '+f.foeArmy.commander.level);
   hudEl('p','',card,b.drill?'Nothing was lost. This was only a test.':win?'The raid is repelled.':'The defenses were breached.');
   const dl=hudEl('dl','',card);
-  for(const [k,v] of [['Time',hudClock(f.step)],['Raiders felled',Math.max(0,foe.start-foe.count)+' of '+foe.start],['Defenders lost',lostSoldiers+' of '+ally.start],
+  for(const [k,v] of [['Time',hudClock(f.step)],...(b.wounded?[['Wounded, recovered',b.wounded]]:[]),['Raiders felled',Math.max(0,foe.start-foe.count)+' of '+foe.start],['Defenders lost',lostSoldiers+' of '+ally.start],
     ...(b.drill?[]:win?[['Reward','+20 XP']]:[])]){hudEl('dt','',dl,k);hudEl('dd','',dl,v)}
   const ok=hudEl('button','',card,'Continue');ok.id='bhContinue';
   ok.onclick=()=>{realm().battle=null;battleRender();stats()};

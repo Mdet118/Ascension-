@@ -1,39 +1,61 @@
-'use strict';
-const fs=require('node:fs'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8'),source=fs.readFileSync('battle-test.js','utf8');
-const stats=html.match(/const unitStats=Object\.freeze\(\{[\s\S]*?\n\}\);/)[0];
-const result=new Function('assert',stats+'\n'+source+`
-let checks=0;
-const eq=(a,b)=>{assert.equal(a,b);checks++};
-const b=createBattleTest(unitStats);eq(b.units.length,200);
-const u={id:0,side:0,type:'Cavalry',x:0,y:0,range:24,hp:130,maxHP:130},
- guard={id:1,side:1,type:'Guard',x:40,y:0,hp:100,maxHP:100},
- archer={id:2,side:1,type:'Archer',x:60,y:0,hp:70,maxHP:70};
-eq(battleTestTarget(u,[guard,archer],[]).id,2);
-const g={...u,type:'Guard'},friendly={...archer,side:0,x:110},
- other={...guard,id:3,x:45},threat={...guard,id:4,x:65};
-eq(battleTestTarget(g,[other,threat],[friendly]).id,4);
-const sample=createBattleTest(unitStats),cav=sample.units.find(v=>v.type==='Cavalry'&&v.side===0),oldX=cav.x;
-stepBattleTest(sample);eq(cav.x>oldX,true);
-const ranged={...archer,id:0,side:0,x:200,y:200,range:96,pace:4,damage:14,cooldown:3,armor:12},
- foe={...guard,id:1,side:1,x:210,y:200,range:24,pace:4,damage:18,cooldown:3,armor:35};
-stepBattleTest({units:[ranged,foe],tick:21,done:false,result:''});eq(ranged.x<200,true);
-const a={...u,id:0,x:300,y:200,hp:1,maxHP:1,damage:20,armor:0,pace:8,cooldown:0},z={...a,id:1,side:1,x:310};
-const duel={units:[a,z],tick:21,done:false,result:''};stepBattleTest(duel);
-eq(duel.result,'Draw');eq(a.hp,0);eq(z.hp,0);
-const space={...a,x:400,y:200,pace:4},mate={...space,id:5,x:402};
-const [,mx,my]=battleTestMove(space,400,200,[space,mate]);eq(mx<400,true);eq(Math.hypot(mx-400,my-200)<=4,true);
-let attacks=0,types=new Set(),stale=0;
-for(let i=0;i<1800&&!b.done;i++){
- const dead=new Set(b.units.filter(u=>u.hp<=0).map(u=>u.id));
- stepBattleTest(b);
- for(const v of b.units){
-  assert(Number.isFinite(v.hp)&&v.hp>=0&&v.hp<=v.maxHP&&v.x>=12&&v.x<=788&&v.y>=12&&v.y<=488);
-  if(v.attack>=0){attacks++;types.add(v.type);if(dead.has(v.id))stale++}
- }
-}
-eq(b.done,true);eq(attacks>0,true);eq(types.size,4);eq(stale,0);
-const final=JSON.stringify(b);stepBattleTest(b);eq(JSON.stringify(b),final);
-return {checks,rounds:b.tick,survivors:battleTestCounts(b),result:b.result};
-`)(assert);
-console.log(result.checks+' tactical battle checks passed',result);
+// AI armies and the new battle tactics: mixed armies, roles, charge, flanking, determinism.
+const assert=require('assert');
+const B=require('../group-battle.js'),A=require('../ai-armies.js');
+const stats={Guard:{hp:100,damage:18,armor:35,range:1},Archer:{hp:70,damage:14,armor:12,range:4},Cavalry:{hp:130,damage:24,armor:45,range:1},Mage:{hp:80,damage:26,armor:8,range:3},Raider:{hp:80,damage:16,armor:15,range:1}};
+let checks=0;const ok=(c,m)=>{assert(c,m);checks++};
+
+// Armies follow the ruler's style and the era.
+const early=A.planArmy({count:6,style:'Aggressive',day:0,seed:1,stats});
+ok(Object.keys(early.units).join()==='Raider','early raids are plain raiders');
+const aggressive=A.planArmy({count:60,style:'Aggressive',day:30,seed:2,stats});
+const defensive=A.planArmy({count:60,style:'Defensive',day:30,seed:2,stats});
+ok((aggressive.units.Cavalry||0)>(defensive.units.Cavalry||0),'aggressive rulers field more cavalry');
+ok((defensive.units.Archer||0)>(aggressive.units.Archer||0),'defensive rulers field more archers');
+ok(A.planArmy({count:60,style:'Economic',day:40,seed:2,stats}).units.Mage>0,'late armies include mages');
+ok(!A.planArmy({count:60,style:'Economic',day:10,seed:2,stats}).units.Mage,'no mages early');
+// Same fighting power as a plain levy of the same size, or an exact head count for drills.
+const power=(u)=>Object.keys(u).reduce((n,k)=>n+u[k]*stats[k].hp*stats[k].damage/(1-stats[k].armor/100)*(1+.15*(stats[k].range-1)),0);
+const p=A.planArmy({count:40,style:'Expansionist',day:30,seed:5,stats});
+ok(Math.abs(power(p.units)/power({Raider:40})-1)<.12,'raid strength matches the levy it replaces');
+ok(A.planArmy({count:40,style:'Expansionist',day:30,seed:5,stats,headcount:true}).total===40,'drills get an exact head count');
+ok(p.groups.length<=6&&p.groups.every(g=>Object.values(g.units).reduce((a,b)=>a+b,0)<=30),'groups are at most 30 and at most 6');
+ok(p.groups.some(g=>g.role==='line')&&p.groups.some(g=>g.role==='ranged')&&p.groups.some(g=>g.role==='flank'),'line, ranged and flank groups');
+ok(p.commander.name&&p.commander.level>=1,'a named commander');
+ok(JSON.stringify(A.planArmy({count:40,style:'Expansionist',day:30,seed:5,stats}))===JSON.stringify(p),'same raid, same army');
+
+// Fight helpers.
+const W=12,at=(x,y)=>y*W+x;
+const ctx={stats,route:(a,b)=>{const out=[a];let x=a%W,y=Math.floor(a/W);const tx=b%W,ty=Math.floor(b/W);while(x!==tx||y!==ty){if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);out.push(at(x,y))}return out},passable:()=>true,mods:{}};
+const make=(allies,foes)=>B.createBattle({allies,foes,stats,width:W,hall:at(0,0)});
+const run=(b,n)=>{let ev=[];for(let i=0;i<n&&!b.result;i++)ev=ev.concat(B.stepBattle(b,ctx));return ev};
+
+// Archers trail the line: they do not walk ahead of it.
+{const b=make([{id:1,name:'D',units:{Guard:30},at:at(0,0)}],[
+  {id:200,name:'L',role:'line',units:{Guard:30},at:at(10,0)},{id:201,name:'A',role:'ranged',units:{Archer:30},at:at(11,0)}]);
+ const lineX=()=>b.groups[1].at%W,arX=()=>b.groups[2].at%W;
+ for(let i=0;i<60&&!b.result;i++){B.stepBattle(b,ctx);ok(arX()>=lineX(),'archers stay behind their line')}}
+// Riders hunt the ranged groups, not the nearest.
+{const b=make([{id:1,name:'G',units:{Guard:20},at:at(2,0)},{id:2,name:'Bows',units:{Archer:20},at:at(2,6)}],[{id:200,name:'R',role:'flank',units:{Cavalry:20},at:at(8,0)}]);
+ run(b,40);const cav=b.groups.find(g=>g.id===200);
+ ok(B.targetOf(b,cav,stats).group.id===2,'riders aim at the archers');}
+// A charge hits harder than a standing fight.
+{const mk=()=>make([{id:1,name:'G',units:{Guard:20},at:at(8,0)}],[{id:200,name:'R',units:{Cavalry:20},at:at(0,0)}]);
+ const charged=mk(),stood=mk();stood.groups[1].at=at(7,0);
+ const ev=[];for(let i=0;i<30&&!ev.some(e=>e.t==='charge');i++)ev.push(...B.stepBattle(charged,ctx));
+ ok(ev.some(e=>e.t==='charge'),'cavalry charge once they gallop into contact');
+ const first=ev.filter(e=>e.t==='hit'&&e.from===200).pop().dmg;
+ const flat=B.stepBattle(stood,ctx).filter(e=>e.t==='hit'&&e.from===200)[0].dmg;
+ ok(first>flat*1.4,'the charge hits about 60% harder ('+first+' vs '+flat+')');}
+// Two groups on one target flank it.
+{const one=make([{id:1,name:'G',units:{Guard:20},at:at(5,5)}],[{id:200,name:'A',units:{Guard:20},at:at(5,4)}]);
+ const two=make([{id:1,name:'G',units:{Guard:20},at:at(5,5)}],[{id:200,name:'A',units:{Guard:10},at:at(5,4)},{id:201,name:'B',units:{Guard:10},at:at(5,6)}]);
+ const d=b=>B.stepBattle(b,ctx).filter(e=>e.t==='hit'&&e.to===1).reduce((n,e)=>n+e.dmg,0);
+ const x=d(one),y=d(two);ok(Math.abs(y/x-1.2)<.02,'flanked groups take 20% more ('+y/x+')');}
+// The reserve waits.
+{const b=make([{id:1,name:'G',units:{Guard:30},at:at(0,0)}],[{id:200,name:'L',role:'line',units:{Guard:30},at:at(10,0)},{id:201,name:'Res',role:'reserve',units:{Guard:30},at:at(11,5)}]);
+ run(b,10);ok(b.groups[2].at===at(11,5),'the reserve holds at first');}
+// Determinism with roles.
+{const mk=()=>make([{id:1,name:'G',units:{Guard:30,Archer:10},at:at(0,0)}],A.planArmy({count:30,style:'Aggressive',day:30,seed:4,stats}).groups.map((g,i)=>({...g,id:200+i,at:at(9+i%2,i)})));
+ const a=mk(),c=mk();run(a,200);run(c,200);ok(JSON.stringify(a)===JSON.stringify(c),'deterministic');
+ let bad=false;B.validateBattle(a,x=>{if(!x)bad=true},stats);ok(!bad,'valid after a long fight');}
+console.log('battle tactics passed ('+checks+' checks)');

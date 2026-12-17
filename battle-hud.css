@@ -65,3 +65,6 @@ svg.groupfight .float.ally{fill:#ffe9b0}
 @keyframes bh-float{from{transform:translateY(0);opacity:1}to{transform:translateY(-26px);opacity:0}}
 @media(prefers-reduced-motion:reduce){svg.groupfight .float{animation:none;opacity:0}#battleHud .bar u{transition:none}}
 @media(max-width:420px){#battleHud .card{width:80px}#battleHud .bh-side .n{font-size:18px}}
+#battleHud .bh-side .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#battleHud .bh-all button{min-height:40px}#battleHud button:disabled{opacity:.5}
+#battleHud .bh-all{flex-wrap:nowrap;gap:4px}#battleHud .bh-all button{padding:0 8px;font-size:13px}
