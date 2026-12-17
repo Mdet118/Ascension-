@@ -296,15 +296,39 @@ function fieldLosses(party,loss){
 function activeBattles(war){
   return [...(war.assaults||[]),...(war.marches||[]).filter(m=>m.def!==undefined)];
 }
+// Third-party support may stage on reachable friendly land, then join either side.
+function supportPlan(battle,army,side){
+  const war=s.conquest;
+  if(!war||!battle||!army||battle.def<=0||!battle.key||
+     !activeBattles(war).includes(battle)||s.tick>=(battle.end??battle.eta))return null;
+  if(side!==battle.key&&side!==battle.def)return null;
+  const at=forcePosition(army);
+  if(!fieldArmies().includes(army)||army.goal!=null||marchBusy(army)||war.land[at]!==0||
+     activeBattles(war).some(b=>b.id===at||b.aid?.some(a=>!a.key&&a.army===army.id)))return null;
+  let best=null;
+  for(const from of adjacentRegions(battle.id)){
+    if(war.land[from]!==0)continue;
+    const path=from===at?[]:marchPath(from,army);
+    if(!path||path.some(id=>war.land[id]!==0||activeBattles(war).some(b=>b.id===id)))continue;
+    const eta=s.tick+(path.length+1)*marchHours(army);
+    if(!battleArrivalAllowed(battle.id,eta,battle.end??battle.eta))continue;
+    if(!best||eta<best.eta)best={from,eta};
+  }
+  return best;
+}
 function offerSupport(battle,army,side){
-  if(!battle||!army||battle.def<=0||!battle.key||!activeBattles(s.conquest).includes(battle))return false;
-  const from=forcePosition(army);
-  if(!fieldArmies().includes(army)||army.goal!=null||marchBusy(army)||s.conquest.land[from]!==0||
-     !adjacentRegions(from).includes(battle.id)||!battleArrivalAllowed(battle.id,s.tick+marchHours(army),battle.eta))return false;
-  if(activeBattles(s.conquest).some(b=>b.aid?.some(a=>!a.key&&a.army===army.id)))return false;
-  if(side!==battle.key&&side!==battle.def)return false;
-  (battle.aid??=[]).push({key:0,army:army.id,side,from,eta:s.tick+marchHours(army)});
+  const plan=supportPlan(battle,army,side);
+  if(!plan)return false;
+  if(plan.from!==forcePosition(army)&&!orderMarch(plan.from,army))return false;
+  (battle.aid??=[]).push({key:0,army:army.id,side,from:plan.from,eta:plan.eta});
   return true;
+}
+function playerSupportCommitted(a,army){
+  if(!army||!forceSize(army))return false;
+  if(army.goal==null)return forcePosition(army)===a.from;
+  if(army.goal!==a.from)return false;
+  const path=marchPath(a.from,army);
+  return !!path&&path.every(id=>s.conquest.land[id]===0);
 }
 function battleAid(battle){
   const attack=battle.key??0;
@@ -763,7 +787,7 @@ function conquestTick(){
   for(const battle of battles)if(battle.aid){
     battle.aid=battle.aid.filter(a=>land[a.from]===a.key&&(a.key?
       s.factions[a.key-1].fieldAt===a.from:
-      forces.some(f=>f.id===a.army&&f.goal==null&&forcePosition(f)===a.from)));
+      forces.some(f=>f.id===a.army&&playerSupportCommitted(a,f))));
   }
   moveReserves(war,battles);
   // Resolve one adjacent frontier advance per realm every six game hours.
