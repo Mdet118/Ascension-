@@ -1766,7 +1766,9 @@ const unitStats=Object.freeze({
   Archer:Object.freeze({hp:70,damage:14,armor:12,range:4}),
   Cavalry:Object.freeze({hp:130,damage:24,armor:45,range:1}),
   Mage:Object.freeze({hp:80,damage:26,armor:8,range:3}),
-  Raider:Object.freeze({hp:80,damage:16,armor:15,range:1})
+  Raider:Object.freeze({hp:80,damage:16,armor:15,range:1}),
+  // Siege engine: only enemy armies bring these. It barely hurts soldiers but smashes gates.
+  Ram:Object.freeze({hp:220,damage:6,armor:20,range:1,siege:60})
 });
 const raidUnitHP=Object.fromEntries(classes.map(k=>[k,unitStats[k].hp]));
 function damageAfterArmor(raw,armor){return Math.max(0,raw)*(1-Math.max(0,Math.min(80,armor))/100)}

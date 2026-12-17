@@ -6,7 +6,7 @@
 // won and how many soldiers each side lost. It touches no game state.
 
 const width=30;
-const roleOf={Guard:'line',Raider:'line',Archer:'ranged',Mage:'ranged',Cavalry:'flank'};
+const roleOf={Guard:'line',Raider:'line',Archer:'ranged',Mage:'ranged',Cavalry:'flank',Ram:'siege'};
 
 // Turn soldiers you actually have into groups with jobs.
 function groupsFromUnits(units,limit){

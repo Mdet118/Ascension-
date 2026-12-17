@@ -13,7 +13,10 @@
 // 30 fight last about a minute instead of a few seconds.
 const battleRate=0.1;
 // Tiles moved per step. A group moves at the pace of its slowest class.
-const battleSpeed={Guard:.25,Archer:.25,Cavalry:.5,Mage:.25,Raider:.25};
+const battleSpeed={Guard:.25,Archer:.25,Cavalry:.5,Mage:.25,Raider:.25,Ram:.12};
+// Soldiers standing on a wall or tower: melee cannot reach them, archers shoot a tile further,
+// and the stone is cover.
+const wallArmor=25;
 // A group that falls below this share of its starting size breaks and runs.
 const routShare=.25;
 const meleeFirst=['Guard','Cavalry','Raider','Archer','Mage'];
@@ -32,6 +35,7 @@ function newGroup(def,side,stats){
   const g={id:def.id,side,name:def.name||String(def.id),units,pool,at:def.at,path:[],prog:0,
     order:def.order||(side==='foe'?{kind:'advance'}:{kind:'hold'}),routed:false,start:0,run:0};
   if(def.role)g.role=def.role;
+  if(def.pending){g.pending=true;if(def.auto)g.auto=true;if(def.releaseAt!=null)g.releaseAt=def.releaseAt}
   g.start=groupCount(g);
   return g;
 }
@@ -50,19 +54,38 @@ function createBattle({allies,foes,stats,width,hall}){
 
 const col=(b,i)=>i%b.width,row=(b,i)=>Math.floor(i/b.width);
 const distance=(b,a,c)=>Math.abs(col(b,a)-col(b,c))+Math.abs(row(b,a)-row(b,c));
-const alive=g=>!g.routed&&groupCount(g)>0;
-function reach(g,stats){let r=0;for(const k of Object.keys(g.units))if(g.units[k]>0)r=Math.max(r,stats[k].range);return r}
+let cur=null; // the rules context of the step in progress
+const alive=g=>!g.routed&&!g.pending&&groupCount(g)>0;
+const onWall=g=>g.side==='ally'&&!!cur?.rampart?.(g.at);
+function reach(g,stats){let r=0;for(const k of Object.keys(g.units))if(g.units[k]>0)r=Math.max(r,stats[k]?.range||0);return r>1&&onWall(g)?r+1:r}
 function pace(g){let v=Infinity;for(const k of Object.keys(g.units))if(g.units[k]>0)v=Math.min(v,battleSpeed[k]??.25);return v===Infinity?0:v}
 
 function nearestEnemy(b,g){
   let best=null,d=Infinity;
-  for(const o of b.groups)if(o.side!==g.side&&alive(o)){
+  const melee=reach(g,cur?.stats||{})<2;
+  for(const o of b.groups)if(o.side!==g.side&&alive(o)&&!(melee&&onWall(o))){
     const x=distance(b,g.at,o.at);
     if(x<d||x===d&&best&&o.id<best.id){best=o;d=x}
   }
   return best&&{group:best,distance:d};
 }
 
+// Reserves wait off the field. They arrive on a timer, when the line is hurting, or when told to.
+function releaseGroup(b,id){
+  const g=b.groups.find(x=>x.id===id&&x.pending);if(!g)return false;
+  g.pending=false;g.path=[];g.prog=0;return true;
+}
+function releaseReserves(b,events){
+  for(const g of b.groups){
+    if(!g.pending)continue;
+    const mates=b.groups.filter(x=>x.side===g.side&&!x.pending&&x.id!==g.id);
+    const hurt=mates.some(x=>x.routed||groupCount(x)<x.start*.6);
+    const lineDown=g.side==='foe'&&!mates.some(x=>x.role==='line'&&alive(x));
+    if((g.releaseAt!=null&&b.step>=g.releaseAt)||(g.auto&&(hurt||lineDown))){
+      releaseGroup(b,g.id);events.push({t:'arrive',group:g.id});
+    }
+  }
+}
 // The group a foe is trying to hurt. Riders hunt the ranged groups; everyone else takes the nearest.
 function targetOf(b,g,stats){
   const near=nearestEnemy(b,g);
@@ -98,7 +121,7 @@ function advance(b,g,goal,ctx,events){
     if(!ctx.passable(next,g.side)){
       // A foe stopped by a wall or gate attacks it with its whole group instead of walking.
       if(g.side==='foe'&&ctx.breach){
-        let dmg=0;for(const k of Object.keys(g.units))dmg+=g.units[k]*ctx.stats[k].damage*battleRate;
+        let dmg=0;for(const k of Object.keys(g.units))dmg+=g.units[k]*(ctx.stats[k].siege??ctx.stats[k].damage)*battleRate;
         const wrecked=ctx.breach(next,dmg);
         events.push({t:'breach',group:g.id,tile:next,destroyed:!!wrecked});
         if(!wrecked)return;
@@ -112,7 +135,9 @@ function advance(b,g,goal,ctx,events){
 function stepBattle(b,ctx){
   const stats=ctx.stats,events=[];
   if(b.result)return events;
+  cur=ctx;
   b.step++;
+  releaseReserves(b,events);
   const order=[...b.groups].sort((x,y)=>x.id-y.id);
   // 1. Choose targets and move.
   for(const g of order){
@@ -128,7 +153,10 @@ function stepBattle(b,ctx){
         const hurt=lines.some(x=>groupCount(x)<x.start*.6);
         if(!(b.step>=30||hurt||!lines.length))continue;
       }
-      if(g.role==='ranged'&&lines.length){
+      if(g.role==='siege'){
+        // Rams do not hunt soldiers: they go for the hall and smash whatever bars the way.
+        if(g.at!==b.hall)advance(b,g,b.hall,ctx,events);
+      }else if(g.role==='ranged'&&lines.length){
         // Archers and mages trail the line and shoot from behind it.
         if(!inReach){
           const lead=lines.sort((x,y)=>distance(b,g.at,x.at)-distance(b,g.at,y.at))[0];
@@ -155,7 +183,7 @@ function stepBattle(b,ctx){
     const mods=ctx.mods?.[g.side]||{};
     let struck=false;
     for(const k of Object.keys(g.units)){
-      if(!g.units[k]||near.distance>stats[k].range)continue;
+      if(!g.units[k]||near.distance>stats[k].range+(stats[k].range>1&&onWall(g)?1:0))continue;
       // A cavalry charge: riders who have galloped into contact hit hard once.
       const charge=k==='Cavalry'&&(g.run||0)>=2?1.6:1;
       hits.push({from:g.id,to:near.group.id,raw:g.units[k]*stats[k].damage*battleRate*(1+(mods.damage||0))*charge,kind:k});
@@ -168,16 +196,26 @@ function stepBattle(b,ctx){
       if((g.run||0)>=2&&g.units.Cavalry)g.run=0;
     }
   }
+  // Towers shoot the nearest raiders in range.
+  (b.towers||[]).forEach((tw,i)=>{
+    let best=null,d=Infinity;
+    for(const o of b.groups)if(o.side==='foe'&&alive(o)){const x=distance(b,tw.at,o.at);if(x<=tw.range&&(x<d||x===d&&best&&o.id<best.id)){best=o;d=x}}
+    if(!best)return;
+    hits.push({from:-(i+1),to:best.id,raw:tw.damage*battleRate*(1+(ctx.mods?.ally?.damage||0)),kind:'Tower'});
+    if(!attackers.has(best.id))attackers.set(best.id,new Set());
+    attackers.get(best.id).add(-(i+1));
+    events.push({t:'shot',from:tw.at,to:best.id});
+  });
   // Attacked from two or more groups at once, a group is flanked and takes a fifth more.
   for(const h of hits)if(attackers.get(h.to).size>=2)h.raw*=1.2;
   const taken=new Map();
   for(const h of hits){
-    const t=b.groups.find(x=>x.id===h.to),tmods=ctx.mods?.[t.side]||{};
+    const t=b.groups.find(x=>x.id===h.to),tmods=ctx.mods?.[t.side]||{},cover=onWall(t)?wallArmor:0;
     const total=Object.values(t.pool).reduce((n,v)=>n+v,0);
     if(total<=0)continue;
     let dealt=0;
     for(const k of Object.keys(t.pool)){
-      const share=t.pool[k]/total,armor=Math.min(80,stats[k].armor+(tmods.armor||0));
+      const share=t.pool[k]/total,armor=Math.min(80,stats[k].armor+(tmods.armor||0)+cover);
       const dmg=h.raw*share*(1-armor/100);
       taken.set(t.id+':'+k,(taken.get(t.id+':'+k)||0)+dmg);dealt+=dmg;
     }
@@ -197,7 +235,7 @@ function stepBattle(b,ctx){
       g.routed=true;events.push({t:'rout',group:g.id});
     }
   }
-  const standing=side=>b.groups.some(g=>g.side===side&&alive(g));
+  const standing=side=>b.groups.some(g=>g.side===side&&(alive(g)||g.pending&&groupCount(g)>0));
   if(!standing('foe'))b.result='victory';
   else if(!standing('ally')){
     const hallTaken=b.groups.some(g=>g.side==='foe'&&alive(g)&&distance(b,g.at,b.hall)<=1);
@@ -217,17 +255,19 @@ function survivors(b){
 function validateBattle(b,check,stats){
   const ok=x=>check(!!x);
   ok(b&&b.v===1&&Number.isSafeInteger(b.step)&&b.step>=0&&Number.isInteger(b.width)&&b.width>0&&Array.isArray(b.groups));
+  ok(b.towers===undefined||Array.isArray(b.towers)&&b.towers.every(t=>t&&Number.isInteger(t.at)&&t.at>=0&&Number.isFinite(t.range)&&Number.isFinite(t.damage)));
   ok(b.result===null||['victory','defeat','breach'].includes(b.result));
   const ids=new Set();
   for(const g of b.groups){
     ok(g&&Number.isSafeInteger(g.id)&&!ids.has(g.id)&&['ally','foe'].includes(g.side));ids.add(g.id);
     ok(Number.isInteger(g.at)&&g.at>=0&&Array.isArray(g.path)&&g.path.every(Number.isInteger));
     ok(g.units&&g.pool&&Object.keys(g.units).every(k=>stats[k]&&Number.isSafeInteger(g.units[k])&&g.units[k]>=0&&Number.isFinite(g.pool[k])&&g.pool[k]>=0&&g.units[k]===countOf(g.pool,stats,k)));
+    ok(g.pending===undefined||typeof g.pending==='boolean');
     ok(Number.isSafeInteger(g.start)&&g.start>0&&typeof g.routed==='boolean'&&g.order&&typeof g.order.kind==='string');
   }
 }
 
-const api={targetOf,battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
+const api={releaseGroup,wallArmor,targetOf,battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
 if(typeof module!=='undefined')module.exports=api;
 if(typeof globalThis!=='undefined')globalThis.GroupBattle=api;
 })();

@@ -68,3 +68,7 @@ svg.groupfight .float.ally{fill:#ffe9b0}
 #battleHud .bh-side .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #battleHud .bh-all button{min-height:40px}#battleHud button:disabled{opacity:.5}
 #battleHud .bh-all{flex-wrap:nowrap;gap:4px}#battleHud .bh-all button{padding:0 8px;font-size:13px}
+svg.groupfight .zone.wall{fill:rgba(225,190,110,.22);stroke:rgba(255,224,135,.8)}
+svg.groupfight .shot{stroke:#ffe087;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:8 5;animation:bh-shot .7s ease-out forwards;pointer-events:none}
+@keyframes bh-shot{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){svg.groupfight .shot{animation:none;opacity:.6}}

@@ -2,7 +2,7 @@
 // The battle HUD: a top bar with both sides' strength, a deployment banner, a tray of group
 // cards with orders, and a results card. It floats over the full-screen city while a fight runs.
 
-const hudKinds={Guard:'🛡',Archer:'🏹',Cavalry:'🐎',Mage:'✦',Raider:'⚔'};
+const hudKinds={Guard:'🛡',Archer:'🏹',Cavalry:'🐎',Mage:'✦',Raider:'⚔',Ram:'🐏'};
 let hudCards={};   // group id -> its card button, so taps are not lost when the numbers update
 let hudShown=null; // the fight the HUD was last built for
 
@@ -52,7 +52,7 @@ function battleHudBuild(){
   const rally=hudEl('button','',all,'Rally');rally.id='bhRally';rally.onclick=()=>fightRally();
   const orders=hudEl('div','bh-orders',bottom);orders.hidden=true;
   hudEl('b','',orders);
-  for(const [label,key] of [['Hold','hold'],['Advance','advance'],['Fall back','back']]){
+  for(const [label,key] of [['Hold','hold'],['Advance','advance'],['Fall back','back'],['Send in','release']]){
     const b=hudEl('button','',orders,label);b.dataset.order=key;b.onclick=()=>fightCommand(key);
   }
   hudEl('div','bh-tray',bottom).setAttribute('role','group');
@@ -71,7 +71,7 @@ function battleHud(){
   for(const side of ['ally','foe']){
     const el=h.querySelector('.bh-side.'+side),s=hudSide(f,side);
     el.querySelector('.n').textContent=s.count;
-    if(side==='foe'&&f.foeArmy){el.querySelector('.lab').textContent=f.foeArmy.faction;el.title=f.foeArmy.faction+' · Commander '+f.foeArmy.commander.name+' (level '+f.foeArmy.commander.level+')'}
+    if(side==='foe'&&f.foeArmy){const wait=f.groups.filter(g=>g.side==='foe'&&g.pending).reduce((n,g)=>n+GroupBattle.groupCount(g),0);el.querySelector('.lab').textContent=f.foeArmy.faction+(wait?' · +'+wait+' coming':'');el.title=f.foeArmy.faction+' · Commander '+f.foeArmy.commander.name+' (level '+f.foeArmy.commander.level+')'}
     el.querySelector('u').style.width=Math.round(s.share*100)+'%';
     el.setAttribute('aria-label',(side==='ally'?'Defenders':'Raiders')+': '+s.count+' soldiers, '+Math.round(s.share*100)+' percent health');
   }
@@ -95,12 +95,13 @@ function battleHud(){
       for(const k of ['nm','ct','kinds','bar','od'])hudEl(k==='bar'?'i':'span',k,c);hudEl('u','',c.querySelector('.bar'));
     }
     const n=GroupBattle.groupCount(g),out=!n||g.routed;
+    const spot=(f.walls||[]).includes(g.at)&&!g.pending;
     c.classList.toggle('sel',fightPick===g.id);c.classList.toggle('out',out);c.setAttribute('aria-pressed',String(fightPick===g.id));
     c.querySelector('.nm').textContent=g.name.replace(/^.* · /,'')||g.name;
     c.querySelector('.ct').textContent=n;
     c.querySelector('.kinds').textContent=Object.keys(g.units).filter(k=>g.units[k]>0).map(k=>hudKinds[k]+g.units[k]).join(' ');
     c.querySelector('u').style.width=Math.round(hudHP(g,f)*100)+'%';
-    c.querySelector('.od').textContent=out?(g.routed?'Routed':'Fallen'):({hold:'Holding',move:'Moving',attack:'Attacking'})[g.order.kind]||'';
+    c.querySelector('.od').textContent=g.pending?'Reserve':out?(g.routed?'Routed':'Fallen'):spot?'On wall':({hold:'Holding',move:'Moving',attack:'Attacking'})[g.order.kind]||'';
     c.setAttribute('aria-label',g.name+': '+n+' soldiers, '+Math.round(hudHP(g,f)*100)+' percent health');
   }
   for(const id of Object.keys(hudCards))if(!seen.has(Number(id))){hudCards[id].remove();delete hudCards[id]}
@@ -111,7 +112,8 @@ function battleHud(){
   // Orders for the picked group
   const orders=h.querySelector('.bh-orders:not(.bh-all)'),g=f.groups.find(x=>x.id===fightPick&&x.side==='ally');
   orders.hidden=!g||!!b.done;
-  if(g)orders.querySelector('b').textContent=g.name.replace(/^.* · /,'')||g.name;
+  if(g){orders.querySelector('b').textContent=g.name.replace(/^.* · /,'')||g.name;
+    for(const x of orders.querySelectorAll('button'))x.hidden=g.pending?x.dataset.order!=='release':x.dataset.order==='release'}
   h.querySelector('.bh-bottom').hidden=false;
   battleResult(h,b,f);
 }

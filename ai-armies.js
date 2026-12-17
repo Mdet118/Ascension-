@@ -6,13 +6,13 @@
 // numbers in and gives a plan back, so the same raid always produces the same army.
 
 const mix={
-  Aggressive:{inf:.4,Cavalry:.4,Archer:.2},
+  Aggressive:{inf:.38,Cavalry:.38,Archer:.18,Ram:.06},
   Defensive:{inf:.5,Archer:.4,Mage:.1},
-  Expansionist:{inf:.5,Archer:.25,Cavalry:.25},
-  Economic:{inf:.35,Archer:.4,Mage:.25}
+  Expansionist:{inf:.47,Archer:.23,Cavalry:.24,Ram:.06},
+  Economic:{inf:.33,Archer:.38,Mage:.25,Ram:.04}
 };
 // Which classes a kingdom can field depends on how far the game has gone.
-function available(day){return {Archer:day>=2,Cavalry:day>=4,Mage:day>=30,Guard:day>=6}}
+function available(day){return {Archer:day>=2,Cavalry:day>=4,Mage:day>=30,Guard:day>=6,Ram:day>=12}}
 const firstNames=['Aldric','Brenna','Cassian','Dara','Edmund','Fenna','Gareth','Hild','Ivor','Joran','Kestra','Leif','Mara','Osric','Petra','Roland','Sybil','Torin','Una','Wulf'];
 const groupMax=30;
 
@@ -25,7 +25,7 @@ function planArmy({count,style='Aggressive',day=0,seed=0,faction='Raiders',stats
   const share={};
   for(const [k,v] of Object.entries(mix[style]||mix.Aggressive)){
     const cls=k==='inf'?infantry:k;
-    if(k==='inf'||ok[cls])share[cls]=(share[cls]||0)+v;
+    if((k==='inf'||ok[cls])&&stats[cls])share[cls]=(share[cls]||0)+v;
   }
   const norm=Object.values(share).reduce((a,b)=>a+b,0);
   const budget=Math.max(1,count)*power('Raider',stats);
@@ -53,6 +53,7 @@ function planArmy({count,style='Aggressive',day=0,seed=0,faction='Raiders',stats
   if(lines.length>=3)lines[lines.length-1].role='reserve',lines[lines.length-1].name=lines[lines.length-1].name.replace('Vanguard','Reserve');
   split('ranged','Bowmen',['Archer','Mage']);
   split('flank','Riders',['Cavalry']);
+  split('siege','Rams',['Ram']);
   // Roles stay valid when a class is missing: no line means everyone just advances.
   const level=Math.min(10,1+Math.floor(day/10)+(style==='Aggressive'?1:0));
   const commander={name:firstNames[(seed*7+3)%firstNames.length],level};
