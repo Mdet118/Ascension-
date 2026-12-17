@@ -1979,8 +1979,8 @@ function battleRender(){
     return '<g transform="translate('+(x(i)+dx)+' '+(y(i)+dy)+')"><g class="'+role+'" data-unit="'+type+'" data-soldier="'+type+'-'+index+'">'+
     '<ellipse cy="'+size*.36+'" rx="'+size*.48+'" ry="'+size*.13+'" fill="#19222299"/>'+
     ascensionPreviewUnitBody(type,role,size,hp,b)+
-    '<g class="unit-health"><rect x="-10" y="'+(-size/2-6)+'" width="20" height="4" rx="1" fill="#171b20" stroke="#eee6cf" stroke-width=".7"/>'+
-    '<rect x="-9" y="'+(-size/2-5)+'" width="'+(18*hp)+'" height="2" rx=".5" fill="'+color+'"/></g></g></g>';
+    '<g class="unit-health" transform="scale('+Math.min(1,size/24)+')"><rect x="-10" y="-17" width="20" height="4" rx="1" fill="#171b20" stroke="#eee6cf" stroke-width=".7"/>'+
+    '<rect x="-9" y="-16" width="'+(18*hp)+'" height="2" rx=".5" fill="'+color+'"/></g></g></g>';
   };
   function shot(i,color,kind){
     if(i===b.at)return '';
