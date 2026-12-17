@@ -157,7 +157,7 @@
 <script src="./graphics-preview-unit-manifest.js"></script>
 <script src="./graphics-preview-adapter.js?v=6"></script>
 <script src="./city-art.js?v=relocation1"></script>
-<script src="./city-render.js"></script><script src="./training.js?v=facilities1"></script><script src="./march.js?v=facilities1"></script><script src="./districts.js?v=relocation1"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
+<script src="./city-render.js"></script><script src="./training.js?v=facilities2"></script><script src="./march.js?v=facilities2"></script><script src="./building-interiors.js?v=1"></script><script src="./districts.js?v=relocation1"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
 'use strict';
 const defs={"Forge":{icon:'⚒',cost:{wood:25,stone:20}},"Library":{icon:'📖',cost:{wood:25,stone:20}},"Temple":{icon:'✦',cost:{wood:25,stone:20}},"Mage Tower":{icon:'🔮',cost:{wood:25,stone:20}},"Training Yard":{icon:'⚔',cost:{wood:25,stone:20}},"Armory":{icon:'🛡',cost:{wood:25,stone:20}},"Archery Range":{icon:'🏹',cost:{wood:30,stone:15}},"Stable":{icon:'♞',cost:{wood:25,stone:20}},"Inn":{icon:'🍺',cost:{wood:25,stone:20}},"Bakery":{icon:'⚒',cost:{wood:25,stone:20}},"Mill":{icon:'📖',cost:{wood:25,stone:20}},"Herbalist":{icon:'✦',cost:{wood:25,stone:20}},"Alchemy Lab":{icon:'🔮',cost:{wood:25,stone:20}},"Guild Hall":{icon:'⚔',cost:{wood:25,stone:20}},"Trade Post":{icon:'🛡',cost:{wood:25,stone:20}},"Lodge":{icon:'♞',cost:{wood:25,stone:20}},"Garden":{icon:'🍺',cost:{wood:25,stone:20}},"Fort":{icon:'⚒',cost:{wood:25,stone:20}},"Academy":{icon:'📖',cost:{wood:25,stone:20}},Orchard:{icon:'🍎',cost:{wood:20,stone:5}},Fishery:{icon:'🐟',cost:{wood:20,stone:5}},Hunter:{icon:'🏹',cost:{wood:15,stone:5}},Sawmill:{icon:'🪚',cost:{wood:25,stone:10}},Stoneworks:{icon:'⚒️',cost:{wood:25,stone:15}},Mine:{icon:'⛏️',cost:{wood:30,stone:15}},Workshop:{icon:'🔧',cost:{wood:25,stone:10}},Warehouse:{icon:'📦',cost:{wood:30,stone:15}},Granary:{icon:'🌾',cost:{wood:20,stone:10}},School:{icon:'📚',cost:{wood:30,stone:15}},Clinic:{icon:'✚',cost:{wood:25,stone:15}},Watchtower:{icon:'🗼',cost:{wood:15,stone:25}},Well:{icon:'💧',cost:{wood:10,stone:15}},Wall:{icon:'🧱',cost:{stone:5}},Gate:{icon:'🚪',cost:{stone:8,wood:6}},House:{icon:'🏠',cost:{wood:20,stone:5}},Farm:{icon:'🌾',cost:{wood:15}},Lumbermill:{icon:'🪵',cost:{wood:10,stone:10}},Quarry:{icon:'⛏️',cost:{wood:20}},Market:{icon:'🏪',cost:{wood:25,stone:15}},Road:{icon:'🛤️',cost:{stone:2}},Barracks:{icon:'🏰',cost:{wood:30,stone:30}},"Scout Post":{icon:"⚑",cost:{wood:25,stone:15}}};
 const icons={grass:'',forest:'🌲',rock:'🪨',water:'🌊'};
@@ -1574,10 +1574,10 @@ function showBuilding(i,quick=false){
  d.dataset.queued=String(!!t.remaining);
  d.dataset.quick=String(quick);
  const heading=document.createElement('h2');heading.textContent=districtLabel(name)+' · Tier '+tier(t);d.append(heading);
+ if(!quick)renderBuildingInterior(d,name);
  const description=document.createElement('p');description.id='buildingState';description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
  if(!quick){
  addDisclosure(d,'Building details');
- const artBox=document.createElement('div');artBox.style.cssText='width:100px;margin:auto';artBox.innerHTML=art(t,i);d.append(artBox);
  if(districtVisuals.has(i)){const p=document.createElement('p');const v=districtVisuals.get(i);p.textContent='District development · '+(t.districtPlot===2?'4 land tiles · ':'')+(v.total??v.count)+' visible '+(name==='Farm'?'field sections':'structures')+' · '+(t.districtWork?'Expansion: '+t.districtWork+' work ticks left':tier(t)>=3?'Fully developed':'Expands automatically when needed')+(name==='Farm'?' · '+tier(t)+' farmer jobs':name==='Barracks'?' · '+(4*tier(t))+' military slots':'');d.append(p)}
  if(role){const p=document.createElement('p');p.id='professionDetail';p.textContent=professionDetail(role);d.append(p)}
  if(name==='Wall'||name==='Gate'){const p=document.createElement('p');p.textContent=name==='Wall'?'Immune to ordinary troops. Siege weapons required.':'Gate integrity: '+Math.ceil(gateHP(t))+' / '+gateMaxHP(t)+' HP · 25% armor';d.append(p)}
@@ -1590,7 +1590,7 @@ function showBuilding(i,quick=false){
  const cost=buildingUpgradeCost(t);if(cost)add('Upgrade · '+(TEST_UNLIMITED?'Free':price(cost)),()=>upgradeFromOverview(i,world,name));
  if(!quick&&!t.remaining){
  if(name==='Academy')add('Research',()=>{d.close();showResearch()});
- if(facilityType(i))renderRecruitment(d,i);
+ if(facilityType(i))renderTroopOptions(d,i);
  if(name==='Watchtower')add('Military management',()=>{d.close();openPanel('military')});
  if(name==='Scout Post')add('Dispatch scouts on World map',()=>{d.close();setWorldView(true)});
  if(name==='Trade Post')add('Trade with factions',()=>{d.close();openPanel('realm');$('worldpanel').open=true;worldRender()});
@@ -2618,14 +2618,14 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 </dialog>
 <script src="./towns.js"></script>
 <dialog id="cityResearch" aria-labelledby="researchTitle" style="max-width:min(94vw,500px);max-height:85vh;overflow:auto;background:#26382d;color:#f0ead7;border:1px solid #788b6d;border-radius:12px"><strong id="researchTitle">Academy research</strong><button id="researchClose">Close</button><p id="researchStatus" role="status"></p><div id="researchChoices"></div></dialog>
-<script src="./hud.js?v=resource1"></script>
+<script src="./hud.js?v=armyname1"></script>
 <script src="./interface.js?v=relocation1"></script>
 <script src="./title.js"></script>
 <script src="./atlas-art.js"></script>
 <script src="./conquest.js?v=relocation1"></script><script src="./provinces.js"></script>
 <script src="./political.js"></script>
-<script src="./field-orders.js"></script>
-<script src="./world-view.js?v=5"></script>
+<script src="./field-orders.js?v=armyname1"></script>
+<script src="./world-view.js?v=6"></script>
 <script>
 tools();controls();setup();setupArchives();draw();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
