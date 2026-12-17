@@ -47,8 +47,8 @@ function stepBattleTest(b){
  if(b.done)return;
  b.tick++;
  const living=b.units.filter(u=>u.hp>0),teams=[living.filter(u=>u.side===0),living.filter(u=>u.side===1)],damage=new Map(),moves=[];
+ for(const u of b.units)u.attack=-1;
  for(const u of living){
-  u.attack=-1;
   if(u.cooldown>0)u.cooldown--;
   const allies=teams[u.side],enemies=teams[1-u.side],target=battleTestTarget(u,enemies,allies);
   if(!target)continue;
