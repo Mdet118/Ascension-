@@ -72,3 +72,41 @@ svg.groupfight .zone.wall{fill:rgba(225,190,110,.22);stroke:rgba(255,224,135,.8)
 svg.groupfight .shot{stroke:#ffe087;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:8 5;animation:bh-shot .7s ease-out forwards;pointer-events:none}
 @keyframes bh-shot{from{opacity:1}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){svg.groupfight .shot{animation:none;opacity:.6}}
+
+/* Kingdom Maker-style chrome: heraldic badges, one strength bar, chunky labelled buttons along the bottom, a countdown. */
+#battleHud{--gold:#e8c46a;--gold-d:#8a6a22;--blue1:#2f6fc0;--blue2:#14396f}
+#battleHud .bh-side .ico{display:grid;place-items:center;width:42px;height:46px;font-size:22px;border:2px solid var(--gold);border-radius:6px 6px 18px 18px;background:linear-gradient(#2a3140,#10151f);box-shadow:inset 0 0 0 1px #000,0 2px 6px rgba(0,0,0,.6)}
+#battleHud .bh-side.foe .ico{background:linear-gradient(#5b1d1d,#220909)}
+#battleHud .bh-side .n{font-size:22px;text-shadow:0 1px 0 #000}
+#battleHud .bh-strength{display:flex;position:relative;height:12px;margin:4px 10px 0;max-width:740px;margin-left:auto;margin-right:auto;border:2px solid var(--gold);border-radius:7px;overflow:hidden;background:#000;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+#battleHud .bh-strength i{display:block;height:100%;transition:width .8s linear}
+#battleHud .bh-strength .a{background:linear-gradient(#a8f08f,#3f9a2e)}
+#battleHud .bh-strength .f{background:linear-gradient(#ff8a78,#a82a1c)}
+#battleHud .bh-strength em{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:var(--gold);box-shadow:0 0 6px var(--gold)}
+#battleHud .bh-row{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:nowrap;justify-content:center;align-items:stretch;gap:0;padding:0 0 env(safe-area-inset-bottom,0);max-width:none;background:linear-gradient(#245fae,#0e2d5c);border-top:3px solid var(--gold);box-shadow:0 -4px 14px rgba(0,0,0,.55)}
+#battleHud .bh-row .bh-speed{display:flex;flex:1 1 auto;max-width:520px;background:none;border:0;border-radius:0;padding:0;gap:0}
+#battleHud .chunk{flex:1 1 0;display:grid;justify-items:center;align-content:center;gap:1px;min-height:62px;min-width:56px;padding:4px 2px;border:0;border-left:1px solid rgba(255,255,255,.14);border-radius:0;background:none;color:#fff}
+#battleHud .chunk:first-child{border-left:0}
+#battleHud .chunk .ic{font-size:24px;line-height:1;color:var(--gold);text-shadow:0 2px 0 #000,0 0 8px rgba(232,196,106,.5)}
+#battleHud .chunk small{font:700 10px system-ui;letter-spacing:.06em;text-transform:uppercase}
+#battleHud .chunk:active,#battleHud .chunk[aria-pressed=true]{background:linear-gradient(#f3d27d,#b8892f);color:#241705}
+#battleHud .chunk[aria-pressed=true] .ic,#battleHud .chunk:active .ic{color:#241705;text-shadow:none}
+#battleHud .bh-row>.chunk{flex:0 0 72px}
+#battleHud .bh-row>.bh-exit{background:linear-gradient(#a8342a,#5c120c)}
+#battleHud .bh-bottom{bottom:calc(68px + env(safe-area-inset-bottom,0));padding-bottom:6px}
+#battleHud .bh-banner{flex-wrap:wrap;border-color:var(--gold);justify-content:center;text-align:center}
+#battleHud .bh-count{flex:1 0 100%;display:grid;justify-items:center;gap:2px}
+#battleHud .bh-count small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#e0c987}
+#battleHud .bh-count b{font:700 40px/1 Georgia,serif;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 2px 0 #000}
+#battleHud .bh-count i{display:block;width:100%;height:8px;border-radius:5px;background:#0e1511;border:1px solid var(--gold);overflow:hidden}
+#battleHud .bh-count u{display:block;height:100%;width:0;background:linear-gradient(#f3d27d,#b8892f);text-decoration:none;transition:width 1s linear}
+#battleHud .bh-count.soon b{color:#ff9d8a;animation:bh-pulse .5s ease-in-out infinite alternate}
+@keyframes bh-pulse{from{transform:scale(1)}to{transform:scale(1.18)}}
+@media(prefers-reduced-motion:reduce){#battleHud .bh-count.soon b{animation:none}#battleHud .bh-count u,#battleHud .bh-strength i{transition:none}}
+#battleHud .bh-result>div{border:3px solid var(--gold);background:linear-gradient(#1f3a55,#101e2e)}
+#battleHud .bh-result h2{font-size:34px;text-shadow:0 2px 0 #000;border-bottom:2px solid var(--gold-d);padding-bottom:6px}
+#battleHud .bh-loss{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
+#battleHud .bh-loss .col{background:rgba(0,0,0,.3);border:1px solid var(--gold-d);border-radius:10px;padding:6px 8px;text-align:left}
+#battleHud .bh-loss h3{margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+#battleHud .bh-loss p{display:flex;justify-content:space-between;margin:1px 0;font-weight:500}
+#battleHud .bh-result button{background:linear-gradient(#3b86e0,#1a4a93);color:#fff;border:2px solid var(--gold);min-height:52px;font-size:16px;letter-spacing:.06em;text-transform:uppercase}
