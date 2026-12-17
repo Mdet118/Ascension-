@@ -119,7 +119,7 @@ def check(browser,width,height,touch,normal):
     tap('#viewSwitch')
     assert ev(pose)==previous
     assert ev('JSON.stringify(s)')==state
-    ev("setSpeed(3);step()")
+    ev("TEST_UNLIMITED=true;setSpeed(3);step()")
     assert ev("()=>{const n=timers.size,t=s.tick;for(let i=0;i<25;i++){setWorldView(false);setWorldView(true)}return speed===3&&timers.size===n&&t===s.tick}")
     ev("setSpeed(0);writeSave('ascension-v01');readSave('ascension-v01')")
     assert ev("!strategic.open && frontier().towns[0].road && frontier().known.includes(211)")
