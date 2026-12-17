@@ -49,11 +49,12 @@ with sync_playwright() as w:
             before = ev('JSON.stringify(s)')
             click('#attackAlert button:not(.secondary)')
             assert ev("$('attackAlert').hidden")
+            # In a city fight the button opens the full-screen battle view; only that view flag changes.
+            assert ev("document.body.classList.contains('battle-mode')") and ev("realm().battle.hud===true")
+            ev("delete realm().battle.hud")
             assert ev('JSON.stringify(s)') == before
-            assert ev("""()=>{
-              const r=$('viewport').getBoundingClientRect(),t=$('map').children[realm().battle.at].getBoundingClientRect();
-              return Math.abs(r.x+r.width/2-t.x-t.width/2)<3 && Math.abs(r.y+r.height/2-t.y-t.height/2)<3
-            }""")
+            ev("battleLeave()")
+            assert not ev("document.body.classList.contains('battle-mode')")
             # The same warning is not shown again while the raid stays in the same phase.
             ev('stats()')
             assert ev("$('attackAlert').hidden")

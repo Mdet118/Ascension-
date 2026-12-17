@@ -30,7 +30,8 @@ function newGroup(def,side,stats){
     units[k]=n;pool[k]=n*stats[k].hp;
   }
   const g={id:def.id,side,name:def.name||String(def.id),units,pool,at:def.at,path:[],prog:0,
-    order:def.order||(side==='foe'?{kind:'advance'}:{kind:'hold'}),routed:false,start:0};
+    order:def.order||(side==='foe'?{kind:'advance'}:{kind:'hold'}),routed:false,start:0,run:0};
+  if(def.role)g.role=def.role;
   g.start=groupCount(g);
   return g;
 }
@@ -62,6 +63,16 @@ function nearestEnemy(b,g){
   return best&&{group:best,distance:d};
 }
 
+// The group a foe is trying to hurt. Riders hunt the ranged groups; everyone else takes the nearest.
+function targetOf(b,g,stats){
+  const near=nearestEnemy(b,g);
+  if(g.role!=='flank'||!near)return near;
+  let best=null,d=Infinity;
+  for(const o of b.groups)if(o.side!==g.side&&alive(o)&&((o.units.Archer||0)+(o.units.Mage||0))>0){
+    const x=distance(b,g.at,o.at);if(x<d||x===d&&best&&o.id<best.id){best=o;d=x}
+  }
+  return best?{group:best,distance:d}:near;
+}
 function setOrder(b,id,order){
   const g=b.groups.find(x=>x.id===id);
   if(!g||g.side!=='ally'||!alive(g))return false;
@@ -106,13 +117,24 @@ function stepBattle(b,ctx){
   // 1. Choose targets and move.
   for(const g of order){
     if(!alive(g))continue;
-    const near=nearestEnemy(b,g);
+    const near=targetOf(b,g,stats);
     if(g.routed)continue;
-    const r=reach(g,stats);
+    const r=reach(g,stats),was=g.at;
     const inReach=near&&near.distance<=r;
     if(g.side==='foe'){
-      // Raiders press toward the nearest defenders and stop once they can strike.
-      if(near&&!inReach)advance(b,g,near.group.at,ctx,events);
+      const lines=b.groups.filter(x=>x.side==='foe'&&x.role==='line'&&alive(x));
+      if(g.role==='reserve'){
+        // The reserve waits, then joins once the fight has gone on a while or a line is hurting.
+        const hurt=lines.some(x=>groupCount(x)<x.start*.6);
+        if(!(b.step>=30||hurt||!lines.length))continue;
+      }
+      if(g.role==='ranged'&&lines.length){
+        // Archers and mages trail the line and shoot from behind it.
+        if(!inReach){
+          const lead=lines.sort((x,y)=>distance(b,g.at,x.at)-distance(b,g.at,y.at))[0];
+          if(distance(b,g.at,lead.at)>2)advance(b,g,lead.at,ctx,events);
+        }
+      }else if(near&&!inReach)advance(b,g,near.group.at,ctx,events);
       else if(!near)advance(b,g,b.hall,ctx,events);
     }else{
       const o=g.order;
@@ -122,19 +144,32 @@ function stepBattle(b,ctx){
         if(t&&alive(t)&&distance(b,g.at,t.at)>r)advance(b,g,t.at,ctx,events);
       }
     }
+    if(g.at!==was)g.run=(g.run||0)+1;
   }
   // 2. Everyone strikes at once, so the order of groups cannot decide a fight.
-  const hits=[];
+  const hits=[],attackers=new Map();
   for(const g of order){
     if(!alive(g))continue;
-    const near=nearestEnemy(b,g);
+    const near=targetOf(b,g,stats);
     if(!near)continue;
     const mods=ctx.mods?.[g.side]||{};
+    let struck=false;
     for(const k of Object.keys(g.units)){
       if(!g.units[k]||near.distance>stats[k].range)continue;
-      hits.push({from:g.id,to:near.group.id,raw:g.units[k]*stats[k].damage*battleRate*(1+(mods.damage||0)),kind:k});
+      // A cavalry charge: riders who have galloped into contact hit hard once.
+      const charge=k==='Cavalry'&&(g.run||0)>=2?1.6:1;
+      hits.push({from:g.id,to:near.group.id,raw:g.units[k]*stats[k].damage*battleRate*(1+(mods.damage||0))*charge,kind:k});
+      if(charge>1)events.push({t:'charge',group:g.id});
+      struck=true;
+    }
+    if(struck){
+      if(!attackers.has(near.group.id))attackers.set(near.group.id,new Set());
+      attackers.get(near.group.id).add(g.id);
+      if((g.run||0)>=2&&g.units.Cavalry)g.run=0;
     }
   }
+  // Attacked from two or more groups at once, a group is flanked and takes a fifth more.
+  for(const h of hits)if(attackers.get(h.to).size>=2)h.raw*=1.2;
   const taken=new Map();
   for(const h of hits){
     const t=b.groups.find(x=>x.id===h.to),tmods=ctx.mods?.[t.side]||{};
@@ -192,7 +227,7 @@ function validateBattle(b,check,stats){
   }
 }
 
-const api={battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
+const api={targetOf,battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
 if(typeof module!=='undefined')module.exports=api;
 if(typeof globalThis!=='undefined')globalThis.GroupBattle=api;
 })();

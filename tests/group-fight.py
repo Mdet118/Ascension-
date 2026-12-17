@@ -38,7 +38,7 @@ with sync_playwright() as w:
         before = ev(SNAP)
         assert ev("realm().battle.fight.groups.filter(g=>g.side==='ally').length")==2
         assert ev("realm().battle.fight.groups.filter(g=>g.side==='foe').reduce((n,g)=>n+GroupBattle.groupCount(g),0)")==ev("realm().battle.fight.groups.filter(g=>g.side==='ally').reduce((n,g)=>n+GroupBattle.groupCount(g),0)")
-        assert ev("!!document.querySelector('#groupFight') && !document.querySelector('#groupFight').hidden")
+        assert ev("document.body.classList.contains('battle-mode') && getComputedStyle(document.querySelector('#battleHud')).display==='block' && !document.querySelector('#mainnav').offsetParent")
         # Nobody is warned about a drill: no alert, nobody runs home.
         assert not ev("attackAlertState(s,attackGeometry())"), 'a drill must not raise the attack alert'
 
@@ -79,13 +79,54 @@ with sync_playwright() as w:
             assert json.loads(before)[key]==json.loads(after)[key], ('a drill changed '+key, before, after)
         assert not errors, errors
 
+        # The battle HUD: deploy by tapping a card, then a green tile; start early; results card; continue.
+        ev(SETUP);ev("startDrill('even')")
+        assert ev("!!document.querySelector('#battleHud .bh-tray .card')"), 'a card per defender group'
+        ev("document.querySelector('#battleHud .bh-tray .card').click()")
+        assert ev("fightPick!=null && !document.querySelector('#battleHud .bh-orders:not(.bh-all)').hidden"), 'picking a card shows the orders'
+        zone = ev("realm().battle.fight.zone")
+        assert len(zone)>5
+        far = ev("realm().battle.fight.zone[realm().battle.fight.zone.length-1]")
+        assert ev("fightTap(%d)" % far) and ev("realm().battle.fight.groups.find(g=>g.id===fightPick).at")==far, 'deploying places the group at once'
+        outside = ev("s.tiles.findIndex((t,i)=>!realm().battle.fight.zone.includes(i)&&raidPassable(i,true))")
+        before_at = ev("realm().battle.fight.groups.find(g=>g.id===fightPick).at")
+        ev("fightTap(%d)" % outside)
+        assert ev("realm().battle.fight.groups.find(g=>g.id===fightPick).at")==before_at, 'cannot deploy outside the zone'
+        assert ev("document.querySelector('#bhStart').offsetParent!==null")
+        ev("document.querySelector('#bhStart').click()")
+        assert ev("realm().battle.fight.muster")==0, 'Start battle ends the forming-up wait'
+        ev("document.querySelector('[data-order=advance]').click()")
+        assert ev("realm().battle.fight.groups.find(g=>g.id===fightPick).order.kind")=='attack'
+        assert ev("realm().battle.fight.foeArmy.faction.length>0 && realm().battle.fight.foeArmy.commander.level>=1"), 'raiders come from a named kingdom with a commander'
+        assert ev("document.querySelector('#battleHud .bh-side.foe .lab').textContent")==ev("realm().battle.fight.foeArmy.faction")
+        ev("document.querySelector('[data-all=hold]').click()")
+        ev("document.querySelector('[data-all=advance]').click()")
+        assert ev("fightGroups('ally').every(g=>g.order.kind==='attack')"), 'All advance orders every group'
+        ev("document.querySelector('#bhRally').click()")
+        assert ev("realm().battle.fight.rally.bonus>0 && document.querySelector('#bhRally').disabled"), 'rally boosts and then cools down'
+        assert ev("fightMods(null,realm().battle.fight).ally.damage")>=.2
+        for _ in range(61): ev("clockStep()")
+        assert ev("rallyReady(realm().battle.fight)"), 'rally comes back after its cooldown'
+        ev("realm().battle.fight.groups.filter(g=>g.side==='foe').forEach(g=>{g.units.Raider=0;g.pool.Raider=0})")
+        ev("clockStep();clockStep()")
+        assert ev("realm().battle.done")=='Fallen'
+        assert ev("!document.querySelector('#battleHud .bh-result').hidden && document.querySelector('#battleHud .bh-result').innerText.includes('Victory') && document.querySelector('#battleHud .bh-result').innerText.includes('DRILL')")
+        ev("document.querySelector('#bhContinue').click()")
+        assert not ev("realm().battle") and not ev("document.body.classList.contains('battle-mode')")
+        assert not errors, errors
+
         # A real raid: soldiers can be lost and the losses reach the army, the groups and the totals.
         ev(SETUP)
         ev("s.tick=47;step()")
         assert ev("!!realm().battle?.fight && !realm().battle.drill"), 'a raid on the hour must start a group fight'
         ev("realm().battle.fight.groups.filter(g=>g.side==='foe').forEach(g=>{g.units.Raider=60;g.pool.Raider=60*unitStats.Raider.hp;g.start=60})")
+        assert not ev("document.body.classList.contains('battle-mode')"), 'a real raid does not take over the screen until you choose to defend'
+        ev("battleEnter()");assert ev("document.body.classList.contains('battle-mode')")
+        ev("document.querySelector('#bhBack').click()");assert not ev("document.body.classList.contains('battle-mode')")
+        ev("()=>{window.__w=-1;window.__o=finishGroupFight;finishGroupFight=function(q,b,r){window.__o(q,b,r);window.__w=b.wounded}}")
         ev(RUN, 2000)
         assert not ev("realm().battle")
+        assert ev("window.__w")>=0, 'wounded are counted when a raid ends'
         ev("fieldArmies();")
         assert ev("fieldArmies()[0].units.Guard+fieldArmies()[0].units.Archer+fieldArmies()[0].units.Cavalry+fieldArmies()[0].units.Mage")<=ev("realm().army"), 'army never exceeds the total'
         assert ev("Object.values(troops()).reduce((a,b)=>a+b,0)")==ev("realm().army"), 'totals agree after losses'

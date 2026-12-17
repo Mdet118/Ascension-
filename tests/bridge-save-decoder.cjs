@@ -7,7 +7,7 @@ const adapters=`
 let s,speed=1;
 const document={addEventListener(){}},classes=['Guard','Archer','Cavalry','Mage'],worldSizes=[14,20,30,48],realm=()=>s.realm,frontier=()=>s.frontier,troops=()=>s.realm.units,note=()=>{},say=()=>{},fogEnabled=false,mapSight=()=>new Set(s.frontier.known),worldWidth=()=>s.generation.size,capitalIndex=()=>24*48+24,defs={};
 `;
-const game=['city-art.js','districts.js','factions.js','march.js','conquest.js','training.js','civilization.js','world-data.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
+const game=['city-art.js','districts.js','factions.js','march.js','conquest.js','training.js','civilization.js','world-data.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n')+'\n'+require('./war-modules.cjs')();
 const test=`
 let checks=0;
 const eq=(a,b)=>{assert.equal(a,b);checks++};

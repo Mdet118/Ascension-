@@ -12,6 +12,15 @@ function conquestScore(land,count){
   return {total,totals,winner};
 }
 
+// Armies meeting on the campaign map fight as real mixed armies (clash.js), not as two numbers.
+const warDay=()=>Math.floor(s.tick/24);
+function partyUnits(party){const u={};for(const a of party||[])for(const k of classes)if(a.units?.[k])u[k]=(u[k]||0)+a.units[k];return u}
+function rivalSpec(ai,count){return {extra:Math.max(1,count),style:rulerStyle(ai),day:warDay(),seed:ai.id,faction:ai.name}}
+function armyClash(attackers,defenders,site){return Clash.resolveClash({attackers,defenders,stats:unitStats,wallArmor:Math.min(30,site*2)})}
+function clashLine(c,aName){
+  const fmt=u=>Object.keys(u).filter(k=>u[k]>0).map(k=>u[k]+' '+k).join(', ')||'no one';
+  return aName+' ('+fmt(c.attackerUnits)+') vs ('+fmt(c.defenderUnits)+') · lost '+c.attackerLost+' and '+c.defenderLost;
+}
 const guardedDeposit=id=>!fortifiedSite(s,id)&&!!s.generation.deposits?.[id];
 const siegeHours=18,fieldHours=12;
 // Provisional tuning: six game hours, per city, not a global pause.
@@ -680,15 +689,18 @@ function conquestTick(){
       commitReserve(enemy,id);
       const aid=battleAid(war.assaults.find(a=>a.id===id));
       const offense=strength(id)+aid.attack+(fortifiedSite(s,id)?0:formationBonus(party,true));
-      const won=offense>=militia+aid.defense;
+      const site=fortifiedSite(s,id)?9:guardedDeposit(id)?5:0;
+      const extraAttack=Math.max(0,offense-party.reduce((n,a)=>n+forceSize(a),0));
+      const clash=armyClash({units:partyUnits(party),extra:extraAttack},rivalSpec(enemy,Math.max(1,militia+aid.defense-site)),site);
+      const won=clash.attackerWon;
       // A close assault after a breach wears down the paid watch.
       if(enemy.city&&homeGuard(enemy,id)&&offense>=militia+aid.defense-4){
         enemy.city.guards=won?0:enemy.city.guards-1;
       }
       enemy.power=Math.max(0,enemy.power-Math.min(strength(id),won?6:2));
-      note('Raids',(won?'Captured ':'Repelled at ')+id+' against '+enemy.name+' · '+offense+' vs '+(militia+aid.defense));
+      note('Raids',(won?'Captured ':'Repelled at ')+id+' against '+enemy.name+' · '+offense+' vs '+(militia+aid.defense)+' · '+clashLine(clash,'You'));
       const spent=war.assaults.find(a=>a.id===id).lost||0;
-      fieldLosses(party,Math.max(0,Math.min(Math.floor((strength(id)+spent)/(won?5:2)),Math.ceil(militia/3))-spent));
+      fieldLosses(party,Math.max(0,Math.min(clash.attackerLost,party.reduce((n,a)=>n+forceSize(a),0))-spent));
       if(!won){retreat(id);continue}
       party.forEach(a=>commanderVictory(a));
     }
@@ -764,19 +776,24 @@ function conquestTick(){
       const attack=aid.attack+rivalAttack(key);
       const garrison=def===0&&id===capital?capitalGarrison():null;
       const defense=(garrison?garrison.watch+garrison.count:0)+aid.defense+(rival?1+commitReserve(rival,id)+Math.ceil(homeGuard(rival,id)/3)+Math.min(11,Math.floor(score.totals[def]/80))+(rival.fieldAt===id?Math.floor(rival.power/8):0):2+guard(id)+strength(id)+(fortifiedSite(s,id)?0:formationBonus(groups.get(id),false)))+(fortifiedSite(s,id)?(def===0&&id===capital?2:5):guardedDeposit(id)?2:0);
-      ai.power=Math.max(0,ai.power-(attack>defense?(defense>=4?1:0):5));
+      const site=fortifiedSite(s,id)?(def===0&&id===capital?2:5):guardedDeposit(id)?2:0;
+      const defenders=[...(groups.get(id)||[])];
+      if(garrison?.count)defenders.push({units:garrison.units});
+      const realDefenders=rival?{}:partyUnits(defenders);
+      const clash=armyClash(rivalSpec(ai,attack),rival?rivalSpec(rival,Math.max(1,defense-site)):
+        {units:realDefenders,extra:Math.max(0,defense-site-Object.values(realDefenders).reduce((n,v)=>n+v,0)),style:'Defensive',day:warDay(),seed:id,faction:'Defenders'},site);
+      const attackerWon=clash.attackerWon;
+      ai.power=Math.max(0,ai.power-(attackerWon?(defense>=4?1:0):5));
       if(rival&&rival.fieldAt===id)rival.power=Math.max(0,rival.power-5);
       if(!rival){
         // Use a temporary allocation for the reserves. fieldLosses updates the
         // actual roster and serving citizens once, as it does for field armies.
-        const defenders=[...(groups.get(id)||[])];
-        if(garrison?.count)defenders.push({units:garrison.units});
         const engaged=strength(id)+(garrison?.count||0)+(move.lost||0);
-        const casualties=Math.floor(engaged/(attack>defense?2:6));
+        const casualties=Math.min(engaged,clash.defenderLost);
         fieldLosses(defenders,Math.max(0,casualties-(move.lost||0)));
       }
-      if(!rival)note('Raids',ai.name+(attack>defense?' took ':' was stopped at ')+id+' · '+attack+' vs '+defense);
-      if(attack<=defense){ai.regroup=true;delete ai.objective;continue}
+      if(!rival)note('Raids',ai.name+(attackerWon?' took ':' was stopped at ')+id+' · '+attack+' vs '+defense+' · '+clashLine(clash,ai.name));
+      if(!attackerWon){ai.regroup=true;delete ai.objective;continue}
       if(!rival)retreat(id);
     }
     ai.fieldAt=id;

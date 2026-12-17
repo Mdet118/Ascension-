@@ -7,6 +7,7 @@
 // never cost anything: no soldiers lost, no food, no XP, no wrecked gates.
 
 let fightRate=1;              // 0 pauses a fight, .5 slows it, 2 speeds it up. Only fights use it.
+let fightFloats=[];           // damage numbers waiting to be drawn
 let fightPick=null;           // the ally group you are about to give orders to
 const fightMuster=20;         // seconds the raiders spend forming up while you place your groups
 const fightLimit=1200;        // a fight that drags on this long is called off
@@ -47,13 +48,23 @@ function fightSpots(from,count,friendly){
   if(!spots.length)spots.push(from);
   return spots;
 }
-function fightFoes(count,entry){
-  const groupsNeeded=Math.min(6,Math.max(1,Math.ceil(count/raiderGroupSize))),spots=fightSpots(entry,12,false);
-  const out=[];let left=count;
-  for(let i=0;i<groupsNeeded;i++){
-    const n=Math.ceil(left/(groupsNeeded-i));left-=n;
-    out.push({id:200+i,name:'Raiders '+(i+1),units:{Raider:n},at:spots[i%spots.length]??entry});
-  }
+// Who is attacking: a rival kingdom raids with its own kind of army, or bandits if there are none.
+function raidSponsor(raidNo){
+  const w=typeof world==='function'?world():[];
+  if(!w?.length)return {faction:'Bandit',style:'Aggressive',seed:raidNo};
+  const f=w[raidNo%w.length];
+  return {faction:f.name,style:rulerStyle(f),seed:f.id+raidNo,id:f.id};
+}
+function fightFoes(count,entry,opts={}){
+  const raidNo=opts.raidNo??Math.floor(s.tick/48),sp=raidSponsor(raidNo);
+  const plan=AiArmies.planArmy({count,style:sp.style,day:Math.floor(s.tick/24),seed:sp.seed,faction:sp.faction,stats:unitStats,headcount:!!opts.headcount});
+  const spots=fightSpots(entry,14,false);
+  const pick={reserve:0,ranged:1,flank:2},out=[];
+  plan.groups.forEach((g,i)=>{
+    const at=g.role==='line'?spots[(4+i)%spots.length]:spots[((pick[g.role]??0)+i)%spots.length];
+    out.push({id:200+i,name:g.name,role:g.role,units:g.units,at:at??entry});
+  });
+  fightFoes.last={faction:plan.faction,style:plan.style,commander:plan.commander,mods:plan.mods,total:plan.total};
   return out;
 }
 function nextRaidCount(){
@@ -64,27 +75,29 @@ function nextRaidCount(){
 function startGroupFight(b,drill,count){
   const {out:allies,link}=fightAllies();
   const entry=Number.isInteger(b.at)&&b.at>=0?b.at:battlefieldEntry(s.tiles,cityWidth,Math.floor(s.tick/48));
-  const foes=fightFoes(count??Math.max(1,Math.ceil(b.hp/unitStats.Raider.hp)),entry);
+  const foes=fightFoes(count??Math.max(1,Math.ceil(b.hp/unitStats.Raider.hp)),entry,{headcount:!!b.headcount});
+  const foeArmy=fightFoes.last;
   b.fight=GroupBattle.createBattle({allies,foes,stats:unitStats,width:cityWidth,hall:hallSite()});
-  b.fight.link=link;b.fight.muster=fightMuster;b.fight.linger=0;
+  b.fight.link=link;b.fight.muster=fightMuster;b.fight.linger=0;b.fight.zone=fightSpots(hallSite(),40,true);b.fight.foeArmy=foeArmy;
   b.fight.startUnits={};for(const g of b.fight.groups)b.fight.startUnits[g.id]={...g.units};
   if(drill)b.drill=true;
   b.statVersion=1;
   const foeHP=b.fight.groups.filter(g=>g.side==='foe').reduce((n,g)=>n+Object.values(g.pool).reduce((x,y)=>x+y,0),0);
-  b.hp=b.maxHp=foeHP;b.musterUntil=fightMuster;b.round=0;b.at=foes[0]?.at??entry;b.home=allies[0]?.at??hallSite();
+  b.fight.foeHP0=foeHP;b.maxHp=b.maxHp||b.hp;b.musterUntil=fightMuster;b.round=0;b.at=foes[0]?.at??entry;b.home=allies[0]?.at??hallSite();
   fightRate=1;fightPick=null;fightWait=0;
   return b;
 }
 
 // Bonuses from the Forge and research.
-function fightMods(){
-  return {ally:{damage:.05*levels('Forge')+(techBoost('Weaponry')-1),armor:levels('Forge')*2+(techBoost('Reinforced Armor')-1)*100},foe:{}};
+function fightMods(foe,f){
+  const rally=f?.rally&&f.step<f.rally.until?f.rally.bonus:0,foeRally=f?.foeRally&&f.step<f.foeRally.until?f.foeRally.bonus:0;
+  return {ally:{damage:rally+.05*levels('Forge')+(techBoost('Weaponry')-1),armor:levels('Forge')*2+(techBoost('Reinforced Armor')-1)*100},foe:{damage:foeRally+(foe?.mods?.damage||0),armor:foe?.mods?.armor||0}};
 }
 function fightContext(b){
   const f=b.fight;
   f.opened??=[];f.gates??={};
   return {
-    stats:unitStats,mods:fightMods(),
+    stats:unitStats,mods:fightMods(f.foeArmy,f),
     route:(from,to,friendly)=>route(from,to,friendly,true),
     passable:(i,side)=>side==='ally'?raidPassable(i,true):(raidPassable(i,false)||f.opened.includes(i)),
     breach:(i,dmg)=>{
@@ -106,12 +119,17 @@ function groupFightTick(q,b){
   const f=b.fight;
   // A fight loaded from a damaged save is dropped rather than trusted.
   {let bad=false;try{GroupBattle.validateBattle(f,x=>{if(!x)bad=true},unitStats)}catch{bad=true}if(bad){q.battle=null;return}}
-  if(b.done){if(++f.linger>=8)q.battle=null;return}
+  if(b.done){if(++f.linger>=90)q.battle=null;return}
   b.round++;
   if(f.muster>0){
     f.muster--;
     q.last='Enemy forming up · '+f.muster+'s to place your groups.';
     b.hit=0;b.incoming=0;return;
+  }
+  // The raiders' commander rallies once, when his army first starts to lose.
+  if(f.foeArmy&&!f.foeRally&&f.step>=20){
+    const foes=f.groups.filter(g=>g.side==='foe'),now=foes.reduce((n,g)=>n+GroupBattle.groupCount(g),0),was=foes.reduce((n,g)=>n+g.start,0);
+    if(now<was*.8)f.foeRally={until:f.step+15,bonus:.15+.02*f.foeArmy.commander.level};
   }
   const ctx=fightContext(b),events=GroupBattle.stepBattle(f,ctx);
   let hit=0,incoming=0;
@@ -120,8 +138,12 @@ function groupFightTick(q,b){
     if(from?.side==='ally')hit+=e.dmg;else incoming+=e.dmg;
   }
   b.hit=hit;b.incoming=incoming;
+  {const per={};for(const e of events)if(e.t==='hit'&&e.dmg>=1)per[e.to]=(per[e.to]||0)+e.dmg;
+   for(const id of Object.keys(per)){const g=f.groups.find(x=>x.id===Number(id));if(g)fightFloats.push({at:g.at,side:g.side,n:Math.round(per[id])})}
+   if(fightFloats.length>40)fightFloats.splice(0,fightFloats.length-40)}
   const foeGroups=f.groups.filter(g=>g.side==='foe'&&GroupBattle.alive(g)),allyGroups=f.groups.filter(g=>g.side==='ally'&&GroupBattle.alive(g));
-  b.hp=f.groups.filter(g=>g.side==='foe').reduce((n,g)=>n+Object.values(g.pool).reduce((x,y)=>x+y,0),0);
+  // `hp` stays on the scale of the raid's strength (a plain raider levy) however the army is built.
+  b.hp=b.maxHp*f.groups.filter(g=>g.side==='foe').reduce((n,g)=>n+Object.values(g.pool).reduce((x,y)=>x+y,0),0)/Math.max(1,f.foeHP0||1);
   const lead=gs=>[...gs].sort((x,y)=>GroupBattle.groupCount(y)-GroupBattle.groupCount(x))[0];
   if(lead(foeGroups))b.at=lead(foeGroups).at;
   if(lead(allyGroups))b.home=lead(allyGroups).at;
@@ -134,23 +156,26 @@ function finishGroupFight(q,b,result){
   const tag=drill?'Drill · ':'';
   if(!drill){
     // Write what each ally group lost back to the army, the totals and the groups.
-    const left=GroupBattle.survivors(f),lost={};
+    const left=GroupBattle.survivors(f),lost={};let woundedSaved=0;const kept={};
+    // Not everyone who falls dies: the Clinic gets some of them back on their feet.
+    const heal=Math.min(.8,.3+.1*levels('Clinic'));
     for(const id of Object.keys(left)){
       const was=f.startUnits[id],link=f.link[id];if(!was)continue;
       const army=link?.army?fieldArmies().find(a=>a.id===link.army):null;
       for(const k of classes){
-        const gone=Math.max(0,(was[k]||0)-(left[id][k]||0));
-        if(!gone)continue;
+        const fell=Math.max(0,(was[k]||0)-(left[id][k]||0)),saved=Math.floor(fell*heal),gone=fell-saved;
+        woundedSaved+=saved;(kept[id]??={})[k]=(was[k]||0)-gone;
+        if(!fell)continue;
         lost[k]=(lost[k]||0)+gone;
         troops()[k]=Math.max(0,troops()[k]-gone);
         if(army)army.units[k]=Math.max(0,army.units[k]-gone);
       }
       if(army?.groups&&link.gi>=0&&army.groups[link.gi]){
-        for(const k of classes)army.groups[link.gi].units[k]=Math.min(army.groups[link.gi].units[k],left[id][k]||0);
+        for(const k of classes)army.groups[link.gi].units[k]=Math.min(army.groups[link.gi].units[k],kept[id]?.[k]??0);
       }
     }
     const total=classes.reduce((n,k)=>n+(lost[k]||0),0);
-    q.army=Math.max(0,q.army-total);b.losses=total;
+    q.army=Math.max(0,q.army-total);b.losses=total;b.wounded=woundedSaved;
     if(typeof reconcileForces==='function')reconcileForces();
   }
   if(result==='victory'){
@@ -163,6 +188,7 @@ function finishGroupFight(q,b,result){
     if(!drill&&!TEST_UNLIMITED){loss=Math.min(s.r.food,Math.ceil(b.hp/20));s.r.food-=loss}
     q.last=tag+(drill?'The raiders broke through. Nothing was lost.':'Defenses breached. Lost '+loss+' food.');
   }
+  fightRate=1;fightPick=null;
   if(!drill)q.ward=0;
   note('Raids',tag+q.last+' · '+Math.ceil(b.round)+' seconds'+(drill?'':' · '+(b.losses||0)+' soldiers lost'));
 }
@@ -177,7 +203,7 @@ function startDrill(size='real'){
   const count=size==='real'?nextRaidCount():size==='even'?mine:mine*2;
   const entry=battlefieldEntry(s.tiles,cityWidth,Math.floor(s.tick/48));
   if(entry<0)return say('The city has no open approach for a drill.');
-  const b={hp:count*unitStats.Raider.hp,maxHp:count*unitStats.Raider.hp,at:entry,home:hallSite(),round:0,wounds:{},losses:0,musterUntil:fightMuster,statVersion:1};
+  const b={headcount:size!=='real',hp:count*unitStats.Raider.hp,maxHp:count*unitStats.Raider.hp,at:entry,home:hallSite(),round:0,wounds:{},losses:0,musterUntil:fightMuster,statVersion:1};
   q.battle=b;
   startGroupFight(b,true,Math.max(1,count));
   fightCenter();
@@ -208,11 +234,12 @@ function fightCenter(){
   const col=((a%cityWidth)+(r%cityWidth))/2,row=(Math.floor(a/cityWidth)+Math.floor(r/cityWidth))/2;
   setWorldView(false);
   const v=$('viewport'),m=$('map');
-  // Zoom out far enough to see both sides, but not so far that the soldiers vanish.
+  // Keep the fight clear of the HUD: the top bar and banner above, the group cards below.
+  const top=Math.min(150,v.clientHeight*.22),bottom=Math.min(170,v.clientHeight*.24),usable=Math.max(120,v.clientHeight-top-bottom);
   const size=m.offsetWidth/cityWidth,dx=Math.abs((a%cityWidth)-(r%cityWidth))+3,dy=Math.abs(Math.floor(a/cityWidth)-Math.floor(r/cityWidth))+3;
-  camera.z=Math.max(.45,Math.min(1.6,v.clientWidth/(dx*size),v.clientHeight/(dy*size)));
+  camera.z=Math.max(.45,Math.min(1.6,v.clientWidth/(dx*size),usable/(dy*size)));
   camera.x=v.clientWidth/2-(col+.5)*m.offsetWidth*camera.z/cityWidth;
-  camera.y=v.clientHeight/2-(row+.5)*m.offsetHeight*camera.z/cityRows();
+  camera.y=top+usable/2-(row+.5)*m.offsetHeight*camera.z/cityRows();
   cameraApply();
 }
 
@@ -229,50 +256,47 @@ function fightTap(i){
   const b=realm().battle;if(!b?.fight||b.done||typeof placing!=='undefined'&&placing)return false;
   const near=fightGroups('ally').find(g=>distanceTiles(g.at,i)<=0)||fightGroups('ally').find(g=>distanceTiles(g.at,i)<=1);
   if(near){pickGroup(near.id);return true}
+  if(fightPick!=null&&b.fight.muster>0){
+    // While the raiders form up you place groups straight onto the green deployment tiles.
+    const g=b.fight.groups.find(x=>x.id===fightPick);
+    if(g&&b.fight.zone?.includes(i)){g.at=i;g.path=[];g.prog=0;g.order={kind:'hold'};say('Group placed.');groupFightRender();return true}
+    say('Place groups on the green tiles.');return true;
+  }
   if(fightPick!=null&&raidPassable(i,true)){
     if(fightOrder({kind:'move',to:i})){say('Group ordered to move.');return true}
   }
   return false;
 }
-function distanceTiles(a,b){return Math.abs(tileColumn(a)-tileColumn(b))+Math.abs(tileRow(a)-tileRow(b))}
-
-// The panel under the map: groups, orders and the fight's own speed controls.
-function groupFightPanel(){
-  const b=realm().battle,host=$('raidView');
-  let p=document.getElementById('groupFight');
-  if(!b?.fight){if(p)p.hidden=true;return}
-  if(!p){p=document.createElement('div');p.id='groupFight';p.setAttribute('role','group');p.setAttribute('aria-label','Battle groups');
-    p.style.cssText='background:#1c2c25;border:1px solid #b49a65;border-radius:10px;padding:8px;margin:5px 0';host.after(p)}
-  p.hidden=false;p.replaceChildren();
-  const f=b.fight,line=document.createElement('div');line.style.cssText='display:flex;flex-wrap:wrap;gap:4px;align-items:center';
-  const title=document.createElement('strong');title.textContent=(b.drill?'Drill · ':'Raid · ')+(f.muster>0?'raiders forming up ('+f.muster+'s)':'fighting')+(f.result?' · '+({victory:'won',defeat:'lost',breach:'hall breached'})[f.result]:'');
-  line.append(title);
-  for(const [label,rate] of [['Pause',0],['½×',.5],['1×',1],['2×',2]]){
-    const x=button(line,label,()=>{fightRate=rate;groupFightPanel()});x.setAttribute('aria-pressed',String(fightRate===rate));x.classList.toggle('active',fightRate===rate);x.style.padding='6px 9px';x.style.margin='1px';
-  }
-  if(b.drill&&!b.done){const e=button(line,'End drill',()=>{realm().battle=null;realm().last='Drill ended.';groupFightPanel();battleRender();stats()});e.style.padding='6px 9px'}
-  p.append(line);
-  if(!b.done){
-    const list=document.createElement('div');list.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-top:4px';
-    for(const g of fightGroups('ally')){
-      const share=Math.round(100*Object.values(g.pool).reduce((n,v)=>n+v,0)/Math.max(1,Object.keys(f.startUnits[g.id]||{}).reduce((n,k)=>n+(f.startUnits[g.id][k]||0)*unitStats[k].hp,0)));
-      const x=button(list,g.name+' · '+GroupBattle.groupCount(g)+' · '+share+'%',()=>pickGroup(g.id));
-      x.classList.toggle('active',fightPick===g.id);x.setAttribute('aria-pressed',String(fightPick===g.id));x.style.padding='6px 9px';x.style.margin='1px';
-    }
-    p.append(list);
-    const help=document.createElement('div');help.style.cssText='font-size:12px;margin-top:4px;color:#c1d5bb';
-    if(fightPick!=null){
-      help.textContent='Tap a tile to send the group there. ';
-      const hold=button(help,'Hold',()=>fightOrder({kind:'hold'}));hold.style.padding='4px 8px';
-      const hunt=button(help,'Attack nearest',()=>{
-        const g=f.groups.find(x=>x.id===fightPick);if(!g)return;
-        const foe=fightGroups('foe').sort((x,y)=>distanceTiles(g.at,x.at)-distanceTiles(g.at,y.at))[0];
-        if(foe)fightOrder({kind:'attack',target:foe.id});
-      });hunt.style.padding='4px 8px';
-    }else help.textContent='Tap a group (or one on the map) to give it orders.';
-    p.append(help);
+function fightCommand(key){
+  const b=realm().battle,f=b?.fight,g=f?.groups.find(x=>x.id===fightPick);if(!g)return;
+  if(key==='hold')fightOrder({kind:'hold'});
+  else if(key==='advance'){
+    const foe=fightGroups('foe').sort((x,y)=>distanceTiles(g.at,x.at)-distanceTiles(g.at,y.at))[0];
+    if(foe)fightOrder({kind:'attack',target:foe.id});
+  }else if(key==='back'){
+    const to=(f.zone||[]).slice().sort((x,y)=>distanceTiles(x,hallSite())-distanceTiles(y,hallSite()))[0]??hallSite();
+    if(f.muster>0){g.at=to;g.path=[];g.prog=0;g.order={kind:'hold'};groupFightRender()}else fightOrder({kind:'move',to});
   }
 }
+// Army-wide orders (Kingdom Maker's torch): every group at once.
+function fightCommandAll(key){
+  const f=realm().battle?.fight;if(!f)return;
+  const keep=fightPick;
+  for(const g of fightGroups('ally')){fightPick=g.id;fightCommand(key)}
+  fightPick=keep;groupFightPanel();groupFightRender();
+}
+// The commander's rally: a short damage boost for every group, then a cooldown.
+function rallyReady(f){return f.muster<=0&&!f.result&&(f.rallyAt==null||f.step>=f.rallyAt)}
+function fightRally(){
+  const b=realm().battle,f=b?.fight;if(!f||!rallyReady(f))return false;
+  const lvl=Math.max(1,...fieldArmies().filter(a=>forcePosition(a)===capitalIndex()).map(a=>a.level||1));
+  f.rally={until:f.step+15,bonus:.2+.02*lvl};f.rallyAt=f.step+60;
+  say('Rally! Your soldiers fight harder for 15 seconds.');groupFightPanel();return true;
+}
+function distanceTiles(a,b){return Math.abs(tileColumn(a)-tileColumn(b))+Math.abs(tileRow(a)-tileRow(b))}
+
+// The panel is now the battle HUD (battle-hud.js).
+function groupFightPanel(){battleHud()}
 
 // Drawing: each group is a small cluster of soldiers with a count and a health bar.
 function groupFightRender(){
@@ -292,6 +316,19 @@ function groupFightRender(){
     el.append(svg);
   }
   const x=i=>tileColumn(i)*50+25,y=i=>tileRow(i)*50+25;
+  svg.querySelector('g.zones')?.remove();
+  {const z=document.createElementNS('http://www.w3.org/2000/svg','g');z.setAttribute('class','zones');
+   let h='';
+   if(f.muster>0&&!b.done){
+     for(const i of f.zone||[])h+='<rect class="zone" x="'+(x(i)-24)+'" y="'+(y(i)-24)+'" width="48" height="48" rx="6"/>';
+     for(const g of f.groups)if(g.side==='foe')h+='<circle class="entry" cx="'+x(g.at)+'" cy="'+y(g.at)+'" r="28"/>';
+   }
+   z.innerHTML=h;svg.prepend(z)}
+  for(const fl of fightFloats.splice(0)){
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.setAttribute('class','float '+fl.side);
+    t.setAttribute('x',x(fl.at)+(Math.random()*20-10));t.setAttribute('y',y(fl.at)-20);t.setAttribute('text-anchor','middle');t.textContent='-'+fl.n;
+    svg.append(t);setTimeout(()=>t.remove(),1200);
+  }
   const seen=new Set();
   for(const g of f.groups){
     const id='gf'+g.id;seen.add(id);
