@@ -1,5 +1,29 @@
 'use strict';
 const trainingHours={Guard:4,Archer:6,Cavalry:10,Mage:10};
+const trainingBuilding={Guard:'Barracks',Archer:'Archery Range',Cavalry:'Stable',Mage:'Mage Tower'};
+function facilityType(site,world=s){return Object.keys(trainingBuilding).find(type=>world.tiles?.[site]?.building===trainingBuilding[type]&&!world.tiles[site].remaining)}
+function trainingCapacity(){return Object.values(trainingBuilding).reduce((n,b)=>n+levels(b)*4,0)}
+function facilityQueue(site){return (s.training||[]).filter(j=>j.site===site)}
+function facilityLimit(site){
+ const type=facilityType(site);if(!type)return 0;
+ const queued=s.training||[],reserved=new Set(queued.map(j=>j.person));
+ const volunteers=s.people.filter(p=>!p.service&&!reserved.has(p.id)&&p.health>=60&&p.mood>=50&&p.age>=18).length;
+ const cost=recruitCost(type);
+ const funds=TEST_RECRUIT?Infinity:Math.min(...Object.entries(cost).map(([k,n])=>Math.floor(s.r[k]/n)));
+ return Math.max(0,Math.min(volunteers,civilians()-queued.length-1,trainingCapacity()-realm().army-queued.length,funds));
+}
+function recruitAt(site,n){
+ const type=facilityType(site);
+ if(!type||!Number.isSafeInteger(n)||n<1||n>facilityLimit(site))return false;
+ const reserved=new Set((s.training||[]).map(j=>j.person));
+ const volunteers=s.people.filter(p=>!p.service&&!reserved.has(p.id)&&p.health>=60&&p.mood>=50&&p.age>=18);
+ if(!TEST_RECRUIT&&!spend(recruitCost(type,n)))return false;
+ s.training??=[];
+ for(const p of volunteers.slice(0,n))s.training.push({person:p.id,type,left:trainingHours[type],army:null,site,...(TEST_RECRUIT?{free:true}:{})});
+ return true;
+}
+function relocateTraining(from,to){for(const job of s.training||[])if(job.site===from)job.site=to}
+function cancelFacilityTraining(site){for(const job of facilityQueue(site))cancelTraining(job)}
 function validateTraining(v,check){
  if(v.training===undefined)return;
  check(Array.isArray(v.people));
@@ -9,29 +33,38 @@ function validateTraining(v,check){
    check(job&&typeof job.type==='string'&&Object.hasOwn(trainingHours,job.type)&&available.delete(job.person));
    check(Number.isInteger(job.left)&&job.left>0&&job.left<=trainingHours[job.type]);
    check(job.army==null||[1,2,3].includes(job.army));
+   if(job.site!==undefined){check(Number.isSafeInteger(job.site)&&job.site>=0&&job.army==null&&facilityType(job.site,v)===job.type);check(job.free===undefined||job.free===true)}
+   else check(job.free===undefined);
  }
 }
 function cancelTraining(job){
  const index=s.training?.indexOf(job)??-1;
  if(index<0)return;
  s.training.splice(index,1);
- for(const [k,n] of Object.entries(recruitCost(job.type)))s.r[k]+=n;
+ if(!job.free)for(const [k,n] of Object.entries(recruitCost(job.type)))s.r[k]+=n;
 }
 function trainingDelay(job){
- if(realm().army>=levels('Barracks')*4)return 'Need barracks space';
+ if(job.site!==undefined){
+  if(facilityType(job.site)!==job.type)return 'Need training facility';
+  if(realm().army>=trainingCapacity())return 'Need military capacity';
+ }else if(realm().army>=levels('Barracks')*4)return 'Need barracks space';
  if(job.type==='Cavalry'&&!count('Stable'))return 'Need a stable';
  if(civilians()<=1)return 'Need another civilian';
  return '';
 }
 function trainingTick(){
- const job=s.training?.[0];
- if(!job)return;
+ const first=new Map();
+ for(const job of s.training||[])if(!first.has(job.site))first.set(job.site,job);
+ for(const job of first.values())trainOne(job);
+}
+function trainOne(job){
+ if(job.site!==undefined&&facilityType(job.site)!==job.type){cancelTraining(job);return}
  const p=s.people.find(p=>p.id===job.person);
  if(!p||p.service){cancelTraining(job);return}
  if(trainingDelay(job)||--job.left>0)return;
  const army=job.army&&fieldArmies().find(a=>a.id===job.army);
  const assign=army&&canManageArmy(army)&&forceSize(army)<commanderCapacity(army);
- s.training.shift();
+ s.training.splice(s.training.indexOf(job),1);
  p.service=job.type;
  const units=troops();
  units[job.type]++;realm().army++;
@@ -41,7 +74,7 @@ function trainingTick(){
 }
 function renderTraining(){
  for(const box of document.querySelectorAll('.trainingQueue')){
-   const queue=s.training||[];
+   const queue=box.dataset.site===undefined?s.training||[]:facilityQueue(Number(box.dataset.site));
    box.hidden=!queue.length;
    // Keep cancel buttons mounted across countdown ticks.
    if(box.jobs?.length===queue.length&&queue.every((j,i)=>box.jobs[i]===j)){
@@ -72,5 +105,39 @@ function renderTraining(){
      button(row,'Cancel & refund',()=>{cancelTraining(job);stats()});
      box.append(row);
    });
+ }
+}
+
+function renderRecruitment(root,site){
+ const type=facilityType(site);if(!type)return;
+ const world=s,section=document.createElement('section');
+ section.style.cssText='border-top:1px solid #76846b;padding:12px 0';
+ const heading=document.createElement('strong');heading.textContent='Train '+type+'s for town garrison';section.append(heading);
+ const range=document.createElement('input'),number=document.createElement('input'),info=document.createElement('p');
+ range.type='range';range.min='1';range.step='1';range.setAttribute('aria-label','Troop quantity');range.style.width='100%';
+ number.type='number';number.min='1';number.step='1';number.inputMode='numeric';number.setAttribute('aria-label','Enter troop quantity');number.style.width='90px';
+ const submit=button(section,'Queue troops',()=>{if(s!==world||!recruitAt(site,Number(number.value)))return say('Check available citizens, resources and military capacity.');stats();showBuilding(site)});
+ const sync=value=>{const max=facilityLimit(site),n=Math.min(max||1,Math.max(1,Math.floor(Number(value)||1)));
+  range.max=number.max=String(max||1);range.value=number.value=String(n);range.disabled=number.disabled=submit.disabled=!max;
+  info.textContent=max?(TEST_RECRUIT?'Free':price(recruitCost(type,n)))+' · '+(n*trainingHours[type])+' game hours for this order · '+max+' available':'No available recruits or military capacity';
+ };
+ range.oninput=()=>sync(range.value);number.onchange=()=>sync(number.value);number.oninput=()=>{if(number.value!=='')sync(number.value)};
+ section.append(range,number,info,submit);
+ const queue=document.createElement('div');queue.className='trainingQueue';queue.dataset.site=String(site);section.append(queue);
+ root.append(section);sync(1);renderTraining();
+}
+function renderFacilityProgress(){
+ const map=$('map');if(!map)return;
+ const queues=new Map();
+ for(const j of s.training||[])if(j.site!==undefined){if(!queues.has(j.site))queues.set(j.site,[]);queues.get(j.site).push(j)}
+ for(const el of map.querySelectorAll('.troop-progress'))if(!queues.has(Number(el.dataset.site)))el.remove();
+ for(const [site,jobs] of queues){
+  const tile=map.children[site];if(!tile)continue;
+  let el=tile.querySelector('.troop-progress');
+  if(!el){el=document.createElement('div');el.className='troop-progress';el.dataset.site=String(site);el.style.cssText='position:absolute;top:0;left:3%;width:94%;z-index:8;pointer-events:none;background:#172b24;color:#fff;font-size:10px;text-align:center;border-radius:4px';el.append(document.createElement('span'),document.createElement('progress'));el.lastChild.style.cssText='display:block;width:100%;height:6px';tile.append(el)}
+  const hours=jobs.reduce((n,j)=>n+j.left,0),total=jobs.reduce((n,j)=>n+trainingHours[j.type],0);
+  const label=jobs.length+' · '+(trainingDelay(jobs[0])||hours+'h');
+  if(el.firstChild.textContent!==label)el.firstChild.textContent=label;
+  el.lastChild.max=total;el.lastChild.value=total-hours;
  }
 }
