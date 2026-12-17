@@ -116,23 +116,52 @@ function battleTestManualGoal(u,cmd){
 }
 // Stable per-soldier variation, independent of array traversal and rendering.
 function battleTestRhythm(u,tick){return 5+((Math.imul(u.id+1,17)+tick*13)>>>0)%4}
+const battleTestTurnDelay=5;
+function battleTestEncircled(u,enemies){
+ const angles=[];
+ for(const v of enemies){
+  if(v.hp<=0||v.routing||battleTestRanged(v))continue;
+  const dx=v.x-u.x,dy=v.y-u.y,d=Math.hypot(dx,dy);
+  if(d>1e-6&&d<=64)angles.push(Math.atan2(dy,dx));
+ }
+ if(angles.length<3)return false;
+ angles.sort((a,b)=>a-b);
+ let gap=angles[0]+2*Math.PI-angles.at(-1);
+ for(let i=1;i<angles.length;i++)gap=Math.max(gap,angles[i]-angles[i-1]);
+ return gap<Math.PI-1e-6;
+}
+function battleTestTurn(u,units,tick){
+ if(u.turnAt==null||tick<u.turnAt)return;
+ const enemy=units[u.turnTarget];
+ if(enemy?.hp>0&&battleTestDist(u,enemy)<=Math.max(48,enemy.range||0)+12){
+  const dx=enemy.x-u.x,dy=enemy.y-u.y;
+  if(Math.hypot(dx,dy)>1e-6){u.guardAngle=Math.atan2(dy,dx);u.defenseAngle=u.guardAngle;if(Math.abs(dx)>1e-6)u.facing=dx>0?1:-1;u.guardUntil=tick+5}
+ }
+ delete u.turnAt;delete u.turnTarget;
+}
+function battleTestAim(u,target,tick){
+ if(u.turnAt!=null||tick<(u.guardUntil??0))return;
+ const dx=target.x-u.x,dy=target.y-u.y;
+ if(Math.hypot(dx,dy)>1e-6){u.guardAngle=Math.atan2(dy,dx);if(Math.abs(dx)>1e-6)u.facing=dx>0?1:-1}
+}
 function battleTestFlank(u,target){
  const dx=u.x-target.x,dy=u.y-target.y,d=Math.hypot(dx,dy);
  if(d<1e-6)return 1;
- const front=target.defenseFacing??target.facing??(target.side?-1:1);
- return dx*front/d<-.55?1.25:1;
+ const angle=target.defenseAngle??target.guardAngle??((target.defenseFacing??target.facing??(target.side?-1:1))<0?Math.PI:0);
+ return (dx*Math.cos(angle)+dy*Math.sin(angle))/d<-.55?1.25:1;
 }
 function battleTestSpirit(u,allies,commander,initial=100,hadCommander=true){
  const casualty=1-allies.length/Math.max(1,initial);
  const nearby=commander&&battleTestDist(u,commander)<=100;
- return Math.max(0,Math.min(100,Math.round(100-65*casualty-(hadCommander&&!commander?24:0)-20*(1-u.hp/u.maxHP)+(nearby?8:0))));
+ return Math.max(0,Math.min(100,Math.round(100-65*casualty-(hadCommander&&!commander?24:0)-(u.surrounded?15:0)-20*(1-u.hp/u.maxHP)+(nearby?8:0))));
 }
 function battleTestStrike(u,target,commander,tick,damage){
  u.attack=target.id;
  const flank=battleTestFlank(u,target);u.flanking=flank>1;
+ if(u.flanking&&target.turnAt==null&&tick>=(target.guardUntil??0)){target.turnAt=tick+battleTestTurnDelay;target.turnTarget=u.id}
  const shield=target.type==='Guard'&&u.type!=='Mage'&&flank===1;
  const block=shield&&((Math.imul(u.id+target.id+1,17)+tick*13)>>>0)%5===0;
- const hit=block?0:u.damage*battleTestMorale(u,commander)*(1-target.armor/100)*flank*(u.spirit!=null&&u.spirit<40?.8:1);
+ const hit=block?0:u.damage*battleTestMorale(u,commander)*(1-target.armor/100)*flank*(u.spirit!=null&&u.spirit<40?.8:1)*(u.surrounded?.85:1);
  u.attackBlocked=block;
  target.impact=block?'block':target.impact==='block'?'block':'hit';
  if(hit>0)damage.set(target.id,(damage.get(target.id)||0)+hit);
@@ -149,9 +178,9 @@ function stepBattleTest(b){
  if(b.done)return;
  b.tick++;
  const living=b.units.filter(u=>u.hp>0),teams=[living.filter(u=>u.side===0),living.filter(u=>u.side===1)],damage=new Map(),moves=[];
- for(const u of b.units){u.attack=-1;u.attackBlocked=false;u.flanking=false;u.defenseFacing=u.facing??(u.side?-1:1);u.impact='';u.moving=false;if(u.orderUntil<=b.tick)u.order='';if(u.shoutUntil<=b.tick)u.shout=''}
+ for(const u of b.units){u.attack=-1;u.attackBlocked=false;u.flanking=false;battleTestTurn(u,b.units,b.tick);u.defenseFacing=u.facing??(u.side?-1:1);u.defenseAngle=u.guardAngle??(u.defenseFacing<0?Math.PI:0);u.impact='';u.moving=false;if(u.orderUntil<=b.tick)u.order='';if(u.shoutUntil<=b.tick)u.shout=''}
  battleTestOrders(b,teams);
- for(const [side,team] of teams.entries()){const commander=team.find(u=>u.commander),original=b.units.filter(u=>u.side===side);for(const u of team){u.spirit=battleTestSpirit(u,team,commander,original.length,original.some(a=>a.commander));if(u.spirit<20&&!u.commander)u.routing=true;else if(u.spirit>=40)u.routing=false}}
+ for(const [side,team] of teams.entries()){const commander=team.find(u=>u.commander),original=b.units.filter(u=>u.side===side);for(const u of team){u.surrounded=battleTestEncircled(u,teams[1-side]);u.spirit=battleTestSpirit(u,team,commander,original.length,original.some(a=>a.commander));if(u.spirit<20&&!u.commander)u.routing=true;else if(u.spirit>=40)u.routing=false}}
  const march=new Map(),broken=b.brokenSquads??={};
  for(const group of battleTestSquads(living).values()){
   const side=group[0].side,plan=battleTestSquadPlan(group,teams[1-side],teams[side],b.tick,broken);
@@ -167,7 +196,7 @@ function stepBattleTest(b){
   const danger=battleTestDist(u,nearest),commander=allies.find(a=>a.commander),manual=u.side===0&&b.manual?.[u.squad];
   if(u.routing){moves.push(battleTestMove(u,u.side?760:40,u.y,allies));continue}
   if(manual){
-   if(dist<=u.range&&u.cooldown===0){u.facing=target.x>=u.x?1:-1;battleTestStrike(u,target,commander,b.tick,damage)}
+   if(dist<=u.range&&u.cooldown===0){battleTestAim(u,target,b.tick);battleTestStrike(u,target,commander,b.tick,damage)}
    if(manual.mode==='move'){const goal=battleTestManualGoal(u,manual);if(battleTestDist(u,goal)>5)moves.push(battleTestMove(u,goal.x,goal.y,allies))}
    continue;
   }
@@ -186,7 +215,7 @@ function stepBattleTest(b){
    moves.push(battleTestMove(u,u.side?320:480,edge,allies));continue;
   }
   if(dist<=u.range&&u.cooldown===0){
-   u.facing=target.x>=u.x?1:-1;battleTestStrike(u,target,commander,b.tick,damage);
+   battleTestAim(u,target,b.tick);battleTestStrike(u,target,commander,b.tick,damage);
   }
   if(ranged&&danger<u.range*(u.order==='Mages, hold range!'?.65:.45)&&danger>1e-6){
    // Fire when ready, then use the reload window to stay out of melee.
@@ -197,7 +226,7 @@ function stepBattleTest(b){
   }
  }
  // Apply damage simultaneously so array order cannot decide who fires first.
- for(const [u,x,y] of moves){u.moving=Math.hypot(x-u.x,y-u.y)>.5;if(u.attack<0&&Math.abs(x-u.x)>.5)u.facing=x>u.x?1:-1;u.x=x;u.y=y}
+ for(const [u,x,y] of moves){u.moving=Math.hypot(x-u.x,y-u.y)>.5;if(u.attack<0&&u.moving&&u.turnAt==null&&b.tick>=(u.guardUntil??0)){u.guardAngle=Math.atan2(y-u.y,x-u.x);if(Math.abs(x-u.x)>.5)u.facing=x>u.x?1:-1;}u.x=x;u.y=y}
  for(const [id,n] of damage)b.units[id].hp=Math.max(0,b.units[id].hp-n);
  if(damage.size)b.lastDamage=b.tick;
  const [a,c]=battleTestCounts(b);
@@ -291,7 +320,7 @@ function openBattleTest(){
   // Each recipient retains the order; stagger visible bubbles to keep 200 actors readable.
   for(const u of b.units){
    if(u.hp<=0)continue;
-   const label=u.routing?'Routing!':u.commander?u.shout:u.order;
+   const label=u.routing?'Routing!':u.surrounded?'Surrounded!':u.commander?u.shout:u.order;
    if(!label||(!u.commander&&(u.id+Math.floor(b.tick/4))%4!==0))continue;
    const w=Math.max(35,label.length*5.3+10),x=Math.max(w/2+2,Math.min(798-w/2,u.x)),y=Math.max(16,u.y-(u.commander?48:30));
    const g=document.createElementNS(ns,'g'),rect=document.createElementNS(ns,'rect'),tail=document.createElementNS(ns,'path'),text=document.createElementNS(ns,'text');
@@ -302,7 +331,8 @@ function openBattleTest(){
   }
   const [a,c]=battleTestCounts(b),leaders=[0,1].map(side=>b.units.find(u=>u.commander&&u.side===side)?.hp>0?'standing':'fallen');
   const spirits=[0,1].map(side=>{const team=b.units.filter(u=>u.side===side&&u.hp>0);return team.length?Math.round(team.reduce((sum,u)=>sum+(u.spirit??100),0)/team.length):0});
-  status.textContent='Blue '+a+' / 100 · Red '+c+' / 100 · Morale '+spirits.join('% / ')+'% · Commanders: '+leaders.join(' / ')+' · '+(b.done?b.result:'Round '+b.tick);
+  const encircled=[0,1].map(side=>b.units.filter(u=>u.side===side&&u.hp>0&&u.surrounded).length);
+  status.textContent='Blue '+a+' / 100 · Red '+c+' / 100 · Morale '+spirits.join('% / ')+'% · Surrounded '+encircled.join(' / ')+' · Commanders: '+leaders.join(' / ')+' · '+(b.done?b.result:'Round '+b.tick);
  }
  function updateCountdown(now){
   const seconds=battlePreparationSeconds(prepUntil,now);
