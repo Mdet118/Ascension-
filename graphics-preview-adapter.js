@@ -1,7 +1,10 @@
 'use strict';
 // Shared by the main game and preview. No state, economy or pathfinding changes.
 const ascensionStagedArtEnabled = new URLSearchParams(location.search).get('stagedArt') !== '0';
-const ascensionStagedFortEnabled = ascensionStagedArtEnabled && new URLSearchParams(location.search).get('stagedFortifications') !== '0';
+// Keep the classic city rendering until the new sprite registration is corrected.
+// Preview remains available; the campaign map keeps its own existing graphics.
+const ascensionCityStagedEnabled = ascensionStagedArtEnabled && (new URLSearchParams(location.search).get('cityArt') === '1' || (location.pathname.endsWith('/graphics-preview.html') && new URLSearchParams(location.search).get('cityArt') !== '0'));
+const ascensionStagedFortEnabled = ascensionCityStagedEnabled && new URLSearchParams(location.search).get('stagedFortifications') !== '0';
 const ascensionStagedModels = Object.freeze({Forge:['armory',58],'Scout Post':['watchtower',37],Hall:['town_hall',78],Farm:['farm',59],Warehouse:['warehouse',59],Clinic:['hospital',56],Barracks:['barracks',60],Stable:['stable',59],Workshop:['siege_workshop',58],Armory:['armory',58],Market:['marketplace',59],'Trade Post':['marketplace',59],Lumbermill:['lumber_camp',58],Quarry:['stone_quarry',58],Mine:['iron_mine',59],Mill:['mill',49],'Training Yard':['archery_range',58],Watchtower:['watchtower',33],Gate:['wall_gate_closed',61]});
 // Width refers to visible alpha bounds, not padded canvas. All variants use intact registration.
 const ascensionStagedBounds = {"town_hall":[16,30,305,300],"keep":[31,14,289,300],"barracks":[28,109,293,300],"archery_range":[32,125,289,300],"stable":[26,90,294,300],"siege_workshop":[21,84,299,300],"armory":[28,54,293,300],"marketplace":[30,89,290,300],"warehouse":[30,92,291,300],"lumber_camp":[24,85,296,300],"stone_quarry":[16,73,305,300],"iron_mine":[26,75,294,300],"farm":[27,72,293,300],"mill":[55,41,266,300],"hospital":[23,91,298,300],"watchtower":[76,26,244,300],"wall_gate_closed":[27,102,293,300]};
@@ -11,7 +14,7 @@ function ascensionStagedImage(id,state,cx,base,width,legacy,extra=''){
  return '<g class="staged-art" pointer-events="none"><g class="staged-fallback">'+legacy+'</g><image class="staged-image" opacity="0" x="'+x.toFixed(3)+'" y="'+y.toFixed(3)+'" width="'+(320*k).toFixed(3)+'" height="'+(320*k).toFixed(3)+'" href="'+payload+'"/>'+extra+'</g>';
 }
 function ascensionStagedBuilding(t,legacy,i=0){
- if(!ascensionStagedArtEnabled||!t||t.remaining)return legacy;
+ if(!ascensionCityStagedEnabled||!t||t.remaining)return legacy;
  const b=t.building;if(b==='House')return ascensionHouseImage(tier(t),i,100,32,57,57,legacy);const m=ascensionStagedModels[b];if(!m)return legacy;
  // Fortifications also need their connected wall geometry.
  if(b==='Gate'||b==='Watchtower')return legacy;
@@ -21,7 +24,7 @@ function ascensionStagedBuilding(t,legacy,i=0){
  return ascensionStagedImage(ascensionUpgradeId(m[0],level),100,32,b==='Farm'?59:57,m[1],legacy,flag+marks);
 }
 function ascensionStagedDistrictHut(type,x,y,legacy,quality=1){
- if(!ascensionStagedArtEnabled||!['Farm','Barracks'].includes(type))return legacy;
+ if(!ascensionCityStagedEnabled||!['Farm','Barracks'].includes(type))return legacy;
  return ascensionStagedImage(ascensionUpgradeId(type==='Farm'?'farm':'barracks',quality),100,x,y+11,type==='Farm'?24:22,legacy);
 }
 function ascensionStagedFort(t,legacy,i){
@@ -73,7 +76,7 @@ function ascensionHouseState(health=100){
  return 100;
 }
 function ascensionHouseImage(level,seed,health,cx,base,width,legacy){
- if(!ascensionStagedArtEnabled)return legacy;
+ if(!ascensionCityStagedEnabled)return legacy;
  const t=Math.max(1,Math.min(3,Math.trunc(level)||1));
  const v=['a','b','c'][(Math.imul((Number(seed)||0)+1,2654435761)>>>0)%3];
  return ascensionStagedImage('house_t'+t+'_'+v,ascensionHouseState(health),cx,base,width,legacy);
@@ -92,7 +95,7 @@ function ascensionPreviewURL(key){
 const ascensionUnitNodes=new Set();let ascensionUnitRAF=0,ascensionUnitLast=0;
 function ascensionPreviewUnitBody(type,role,size,hp,b){
  const legacy='<use class="combat-body" href="#unit-'+type+'" x="'+(-size/2)+'" y="'+(-size/2)+'" width="'+size+'" height="'+size+'"/>';
- if(!ascensionStagedArtEnabled)return legacy;
+ if(!ascensionCityStagedEnabled)return legacy;
  const m=globalThis.ascensionPreviewUnitManifest,u=m?.units[type],url=u&&ascensionPreviewURL('units/'+u.image);if(!url)return legacy;
  const action=hp<=0?'death':b.done?'idle':role==='foe'?(b.incoming?'attack':b.from!==b.at?'walk':'idle'):(b.hit?'attack':b.allyFrom!==b.home?'walk':'defend');
  const seq=u.sequences[role==='foe'?'SW':'SE'][action];const n=seq.first,cell=m.cell[0],cols=u.columns,rows=Math.ceil(Object.values(u.sequences).flatMap(v=>Object.values(v)).reduce((n,v)=>Math.max(n,v.first+v.count),0)/cols);
@@ -205,7 +208,7 @@ if(ascensionStagedFortEnabled){
 const ascensionGroveSources=new Map();
 let ascensionGrassImage=null;
 function ascensionPreviewEnvironment(t,legacy,i){
- if(!ascensionStagedArtEnabled||t.building||t.terrain!=='forest')return legacy;
+ if(!ascensionCityStagedEnabled||t.building||t.terrain!=='forest')return legacy;
  const n=(Math.imul(i+11,2654435761)>>>12)%5,m=(n+2)%5;
  const grove=(j,x,y,size,fallback)=>'<g class="staged-art" pointer-events="none"><g class="staged-fallback">'+fallback+'</g><image class="staged-image forest-sprite" opacity="0" x="'+x+'" y="'+y+'" width="'+size+'" height="'+size+'" href="./village/grove'+j+'.webp"/></g>';
  return grove(n,-16,-28,86,legacy)+grove(m,16,-13,59,'');
@@ -233,7 +236,7 @@ function ascensionWorldRefresh(){if(typeof requestWorldPaint==='function')reques
 if(ascensionStagedArtEnabled){
  for(let n=0;n<5;n++){const im=new Image();im.onload=()=>{ascensionGroveSources.set(n,im);ascensionWorldRefresh();};im.src='./village/grove'+n+'.webp';}
  const im=new Image();im.onload=()=>{ascensionGrassImage=im;ascensionWorldRefresh();};im.src='./graphics-preview-grass.webp?v=3';
- document.documentElement.classList.add('staged-terrain');
+ if(ascensionCityStagedEnabled)document.documentElement.classList.add('staged-terrain');
 }
 
 // Lazily decode only the sheets used on the detailed campaign map.
