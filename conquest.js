@@ -319,13 +319,22 @@ function supportPlan(battle,army,side){
 function offerSupport(battle,army,side){
   const plan=supportPlan(battle,army,side);
   if(!plan)return false;
-  if(plan.from!==forcePosition(army)&&!orderMarch(plan.from,army))return false;
-  (battle.aid??=[]).push({key:0,army:army.id,side,from:plan.from,eta:plan.eta});
+  const staging=plan.from!==forcePosition(army);
+  if(staging&&!orderMarch(plan.from,army))return false;
+  (battle.aid??=[]).push({key:0,army:army.id,side,from:plan.from,eta:plan.eta,...(staging?{staging:true}:{})});
   return true;
 }
-function playerSupportCommitted(a,army){
-  if(!army||!forceSize(army))return false;
-  if(army.goal==null)return forcePosition(army)===a.from;
+function playerSupportCommitted(a,army,battle){
+  if(!army||!forceSize(army)||activeBattles(s.conquest).some(b=>b.id===forcePosition(army)))return false;
+  if(army.goal==null){
+    if(forcePosition(army)!==a.from)return false;
+    if(a.staging){
+      const eta=Math.max(a.eta,s.tick+marchHours(army));
+      if(!battle||!battleArrivalAllowed(battle.id,eta,battle.end??battle.eta))return false;
+      a.eta=eta;delete a.staging;
+    }
+    return true;
+  }
   if(army.goal!==a.from)return false;
   const path=marchPath(a.from,army);
   return !!path&&path.every(id=>s.conquest.land[id]===0);
@@ -334,7 +343,7 @@ function battleAid(battle){
   const attack=battle.key??0;
   const bonus={attack:0,defense:0};
   for(const a of battle.aid||[]){
-    if(a.eta>s.tick||!battleArrivalAllowed(battle.id,a.eta,battle.end??battle.eta)||s.conquest.land[a.from]!==a.key)continue;
+    if(a.staging||a.eta>s.tick||!battleArrivalAllowed(battle.id,a.eta,battle.end??battle.eta)||s.conquest.land[a.from]!==a.key)continue;
     const slot=a.side===attack?'attack':'defense';
     if(a.key){
       const ally=s.factions[a.key-1];
@@ -429,7 +438,8 @@ function validateConquest(v,check){
       check(Number.isSafeInteger(a.eta)&&a.eta>=0&&a.eta<=(b.eta??b.end));
       check(worldPassable(a.from,g)&&Math.abs(a.from%g.size-b.id%g.size)+
         Math.abs(Math.floor(a.from/g.size)-Math.floor(b.id/g.size))===1);
-      if(!a.key)check([1,2,3].includes(a.army));
+      if(!a.key){check([1,2,3].includes(a.army));if(a.staging!==undefined)check(a.staging===true)}
+      else check(a.staging===undefined);
       const token=a.key||'army'+a.army;
       check(!pledged.has(token));pledged.add(token);
     }
@@ -787,7 +797,7 @@ function conquestTick(){
   for(const battle of battles)if(battle.aid){
     battle.aid=battle.aid.filter(a=>land[a.from]===a.key&&(a.key?
       s.factions[a.key-1].fieldAt===a.from:
-      forces.some(f=>f.id===a.army&&playerSupportCommitted(a,f))));
+      forces.some(f=>f.id===a.army&&playerSupportCommitted(a,f,battle))));
   }
   moveReserves(war,battles);
   // Resolve one adjacent frontier advance per realm every six game hours.
