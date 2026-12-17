@@ -1641,6 +1641,7 @@ function showBuilding(i,quick=false){
 }
 function place(i,confirmed=false,position=null){
   if(camera.pan)return;
+  if(typeof fightTap==='function'&&fightTap(i))return;
   if(relocation){moveSite(i,movableBuilding(relocation.name)?position||{x:0,y:0,angle:0}:null);return}
   if(s.tiles[i]?.districtOwner!=null&&(!placing||selected==='Demolish'||selected==='Upgrade'))i=s.tiles[i].districtOwner;
   if(battlefieldEdge(i,s.tiles.length,cityWidth)&&!s.tiles[i]?.building)return say('Outer battlefield · reserved for army assembly and movement, no construction.');
@@ -1682,6 +1683,14 @@ t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))r
 // ticks while a fight is on. (A new raid still forms on the hour, in realmTick.)
 let fightWait=0;
 function fightRounds(n){
+  const fighting=realm().battle?.fight;
+  if(fighting&&(CLOCK.battleWork||realm().battle.drill)){
+    // Group fights step once per second at the fight's own rate (pause, half, normal, double).
+    if(n>1){fightWait=0;battleTick();return}
+    fightWait+=n*fightRate;
+    for(let r=0;fightWait>=1&&realm().battle&&r<8;r++){fightWait-=1;battleTick()}
+    return;
+  }
   if(!CLOCK.battleWork||!realm().battle){fightWait=0;return}
   // A bulk step (tests, catch-up) plays one round, as a whole hour always did.
   if(n>1){fightWait=0;battleTick();return}
@@ -1894,9 +1903,11 @@ function battleTick(){
     const hp=5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2);
     q.battle={hp,maxHp:hp,at:entry,home:hallSite(),round:0,wounds:{},losses:0,musterUntil:2};
     normalizeRaidHP(q.battle);
+    if(CLOCK.battleWork&&typeof startGroupFight==='function')startGroupFight(q.battle,false);
     q.raids++;q.last='Enemy assembling outside the city!';note('Raids','Raid '+q.raids+' assembling in the outer battlefield.');return;
   }
   const b=q.battle;if(!b)return;
+  if(b.fight){groupFightTick(q,b);return}
   if(b.done){q.battle=null;return}
   b.round++;b.at??=0;b.home??=hallSite();
   normalizeRaidHP(b);b.maxHp=Math.max(1,b.maxHp||b.hp,b.hp);b.wounds??={};b.losses??=0;
@@ -2021,6 +2032,8 @@ function battleRender(){
   orders.options[3].disabled=q.army<2;
   if(orders.value!==order)orders.value=order;
   orders.hidden=!b||b.at<0||!!b.done||!q.army;
+  if(typeof groupFightPanel==='function'&&!b?.fight)groupFightPanel();
+  if(b?.fight&&b.at>=0&&groupFightRender()){orders.hidden=true;return}
   if(!b||b.at<0){
     releaseBattleAnimations(el);
     if(el.firstChild)el.replaceChildren();
@@ -2723,9 +2736,11 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script src="./field-orders.js?v=armyname1"></script>
 <script src="./world-view.js?v=6"></script>
 <script src="./attack-alert.js?v=1"></script>
+<script src="./group-battle.js?v=1"></script>
+<script src="./group-fight.js?v=1"></script>
 <script src="./battle-test.js?v=1"></script>
 <script>
-tools();controls();setup();setupArchives();draw();$('simulateBattle').onclick=openBattleTest;syncBattleTestButton();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
+tools();controls();setup();setupArchives();draw();$('simulateBattle').onclick=drillDialog;syncBattleTestButton();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();
 say('Paused. Tap to build, drag to pan, pinch to zoom. Press 1× to start.');
 // Real time drives the clock. Each frame adds the time that passed (times the speed) and runs
 // every work tick that has completed. Scouts also move once at the middle of each hour.

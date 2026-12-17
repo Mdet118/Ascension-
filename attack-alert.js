@@ -18,7 +18,8 @@ function attackAlertState(world,geo){
   if(!world||!geo)return null;
   const visible=geo.visible||(()=>true),found=[];
   const q=world.realm,b=q?.battle;
-  if(b&&!b.done){
+  // A drill is only practice: no flashing border, no warning, nobody runs home.
+  if(b&&!b.done&&!b.drill){
     const at=Number.isInteger(b.at)&&b.at>=0?b.at:null;
     const direction=at!==null&&geo.hall>=0?attackCompassPoint(geo.column(at)-geo.column(geo.hall),geo.row(at)-geo.row(geo.hall)):'';
     const forming=b.round<=(b.musterUntil||0);

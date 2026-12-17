@@ -58,7 +58,7 @@ with sync_playwright() as w:
             ev('stats()')
             assert ev("$('attackAlert').hidden")
             # Dismiss works too.
-            ev("realm().battle.round=5;stats()")
+            ev("realm().battle.round=25;stats()")
             assert not ev("$('attackAlert').hidden") and 'Raiders attacking' in ev("$('attackAlert').innerText")
             click('#attackAlert button.secondary')
             assert ev("$('attackAlert').hidden")
