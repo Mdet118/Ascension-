@@ -1885,15 +1885,16 @@ function setArmyOrder(order){
 // Original 40-unit silhouettes shared by the roster and the map.
 function setupRaid(){
   $('raidOrder').onchange=e=>setArmyOrder(e.target.value);
-  const helm='<path fill="#a0bec9" d="M11 17V12Q11 3 20 3T29 12V17Z"/><path fill="#284352" d="M11 12H29V17H11Z"/><path stroke="#ffdc8b" d="M20 4V17"/>';
-  const cloak='<path fill="#288b8f" d="M5 35L12 17H28L34 35Z"/><path stroke="#523e33" stroke-width="5" d="M15 30V37M25 30V37"/>';
-  const face='<path fill="#edbd86" d="M13 11H27V17Q20 24 13 17Z"/>';
+  // Big heads, readable silhouettes and clear class-specific equipment.
+  const face='<circle cx="20" cy="12" r="6.2" fill="#efbc87"/><path d="M18 12h.2m4 0h.2" stroke="#382e29" stroke-width="1.5" stroke-linecap="round"/>';
+  const boots='<path d="M15 29v7h-5m15-7v7h5" fill="none" stroke="#49382c" stroke-width="4" stroke-linecap="round"/>';
+  const helm='<path d="M12 12V8q0-8 8-8t8 8v4Z" fill="#a6c1cc"/><path d="M20 2v8" stroke="#e8d5a6"/>';
   const designs={
-    Guard:cloak+helm+'<path fill="#184866" stroke="#ffe096" d="M9 20L20 17L31 20V27Q31 33 20 38Q9 33 9 27Z"/><path fill="#ffdb77" stroke="none" d="M20 20L25 26L20 33L15 26Z"/>',
-    Archer:cloak+face+'<path fill="#6da953" d="M7 21Q8 5 19 2L30 16Q20 10 14 14L15 22Z"/><path d="M24 5Q44 20 24 35L24 5M9 22L34 19" fill="none" stroke="#ffd28a" stroke-width="3"/>',
-    Cavalry:helm+'<path fill="#ecdbb5" d="M4 30L9 21H24L29 10L35 7L34 14L39 23L34 26L30 23L27 31L31 37H26L21 31H14L10 37H5L8 30Z"/><path fill="#257886" d="M12 18H23V28L15 31Z"/><path fill="none" stroke="#754429" d="M29 13L26 23L34 20"/>',
-    Mage:'<path fill="#835aa8" d="M5 36L14 16H25L32 36Z"/>'+face+'<path fill="#534385" d="M5 14L17 2H25L23 6L31 14Z"/><path stroke="#fbd580" d="M31 37L34 12"/><path fill="#aeffff" stroke="#7241bf" d="M34 2L39 9L34 16L29 9Z"/>',
-    Raider:'<path fill="#ac3843" d="M3 34L10 17L30 17L37 34L27 30L20 38L12 31Z"/><path fill="#522239" stroke="#ff987b" d="M9 21L3 6L14 11L20 2L26 11L37 6L31 21L20 30Z"/><path stroke="#ffdd76" stroke-width="3" d="M11 16L18 19M29 16L22 19"/>'
+    Guard:boots+'<path d="M11 20q9-7 18 0l2 13H9Z" fill="#467a9b"/>'+face+helm+'<path d="M29 21l7-17m-4 12 7 3" stroke="#d6dce0" stroke-width="3" stroke-linecap="round"/><path d="M4 20l9-4 9 4v10l-9 7-9-7Z" fill="#285a8a" stroke="#e8c56b"/><path d="M13 20v11m-4-6h8" stroke="#e8c56b"/>',
+    Archer:boots+'<path d="M11 20l9-4 9 4 3 13H8Z" fill="#648b48"/>'+face+'<path d="M12 15Q8 3 20 1L29 11l-9-5-7 10Z" fill="#466e3b"/><path d="M32 5q14 15 0 30Z" fill="none" stroke="#e0b477" stroke-width="2"/><path d="M11 23l24-4m-4-3 4 3-3 4" fill="none" stroke="#e8d8ac" stroke-width="1.6"/>',
+    Cavalry:'<path d="M5 26q5-8 16-5l7-8 1-5 5 5 4 11-6 3-4-5-4 9 5 6h-5l-6-6h-6l-3 6H5l3-8Z" fill="#bb9067"/><path d="M12 21h12v9H12Z" fill="#497c9e"/><path d="M13 26l2-12h9l2 13" fill="#54829c"/><circle cx="20" cy="10" r="5.4" fill="#efbc87"/><path d="M13 9V5q7-8 14 0v4Z" fill="#a6c1cc"/><path d="M24 19L37 2" stroke="#e9d5b0" stroke-width="2.5"/><circle cx="33" cy="17" r="1.2" fill="#31291f"/>',
+    Mage:boots+'<path d="M12 19l8-4 8 4 7 17H5Z" fill="#7852a7"/>'+face+'<path d="M8 11L20 0l7 11 5 2H7Z" fill="#534080"/><path d="M19 22l4 5-4 5-4-5Z" fill="#dfc0ff"/><path d="M32 37V10" stroke="#d7ad70" stroke-width="3"/><path d="M32 1l6 7-6 7-6-7Z" fill="#9ee7fa" stroke="#6a4caa"/>',
+    Raider:boots+'<path d="M9 21l11-5 11 5 3 12H6Z" fill="#b64c4c"/>'+face+'<path d="M12 12V6L8 1l8 3 4-3 4 3 8-3-4 5v6Z" fill="#6a3541"/><path d="M31 34L35 10M28 8l11 4-2 8-9-3Z" fill="#b8b3a9" stroke="#4d3630"/>'
   };
   const symbols=Object.entries(designs).map(([name,body])=>
     '<symbol id="unit-'+name+'" viewBox="0 0 40 40"><g stroke="#1d2630" stroke-width="2" stroke-linejoin="round">'+body+'</g></symbol>').join('');
@@ -1910,16 +1911,27 @@ function setupRaid(){
   });
   quietMotion.addEventListener('change',()=>{$('battleoverlay').frame=null;battleRender()});
 }
-// Symbolic formation: at least one representative per active class, capped at nine.
-function raidFormation(units){
-  const positions={Guard:0,Archer:1,Cavalry:2,Mage:2};
-  const rows=[[],[],[]];
-  for(const type of classes){
-    const n=Math.min(3,Math.ceil(Math.sqrt(Math.max(0,units[type]||0))));
-    if(n)rows[positions[type]].push(type);
+// One actor per soldier up to a mobile-friendly visual cap. The simulation
+// still counts every soldier; large forces show their full numerical totals.
+const raidActorLimit=100;
+function raidFormation(units,limit=raidActorLimit){
+ const types=['Guard','Cavalry','Archer','Mage'].filter(k=>units[k]>0);
+ const counts=Object.fromEntries(types.map(k=>[k,0]));
+ let left=Math.min(limit,types.reduce((n,k)=>n+Math.floor(units[k]),0));
+ while(left>0)for(const k of types){if(left>0&&counts[k]<units[k]){counts[k]++;left--}}
+ const out=[],columns=Math.max(3,Math.ceil(Math.sqrt(Math.max(1,Math.min(limit,types.reduce((n,k)=>n+counts[k],0))))));
+ const spacing=columns>6?9:12;
+ let row=0;
+ for(const k of types){
+  const n=counts[k];
+  for(let j=0;j<n;j++){
+   const col=j%columns,len=Math.min(columns,n-Math.floor(j/columns)*columns);
+   out.push({type:k,index:j,dx:(col-(len-1)/2)*spacing,dy:(row+Math.floor(j/columns))*spacing});
   }
-  for(const row of rows){const active=row.slice();for(let j=0;j<2&&row.length<3;j++)for(const type of active)if(row.length<3&&row.filter(k=>k===type).length<Math.ceil(Math.sqrt(units[type])))row.push(type)}
-  return rows.flatMap((row,y)=>row.map((type,x)=>({type,dx:(x-(row.length-1)/2)*13,dy:y*13-13})));
+  row+=Math.ceil(n/columns);
+ }
+ for(const actor of out)actor.dy-=(row-1)*spacing/2;
+ return out;
 }
 function releaseBattleAnimations(layer){
   // While paused, animations with zero playback rate never finish. Cancel
@@ -1961,10 +1973,10 @@ function battleRender(){
   }
   const x=i=>tileColumn(i)*50+25,y=i=>tileRow(i)*50+25;
   const same=b.at===b.home&&active.length;
-  const unit=(type,role,i,dx,dy,size,hp=1)=>{
+  const unit=(type,role,i,dx,dy,size,hp=1,index=0)=>{
     hp=Math.max(0,Math.min(1,hp));
     const color=role==='foe'?'#f46b58':hp<.3?'#f5a34b':'#83e472';
-    return '<g transform="translate('+(x(i)+dx)+' '+(y(i)+dy)+')"><g class="'+role+'" data-unit="'+type+'">'+
+    return '<g transform="translate('+(x(i)+dx)+' '+(y(i)+dy)+')"><g class="'+role+'" data-unit="'+type+'" data-soldier="'+type+'-'+index+'">'+
     '<ellipse cy="'+size*.36+'" rx="'+size*.48+'" ry="'+size*.13+'" fill="#19222299"/>'+
     ascensionPreviewUnitBody(type,role,size,hp,b)+
     '<g class="unit-health"><rect x="-10" y="'+(-size/2-6)+'" width="20" height="4" rx="1" fill="#171b20" stroke="#eee6cf" stroke-width=".7"/>'+
@@ -1982,16 +1994,17 @@ function battleRender(){
     }
     return '<path class="missile '+kind+'" d="'+start+command+end+'" stroke="'+color+'" fill="none" stroke-linecap="round" stroke-dasharray="6 10" stroke-width="3"/>';
   }
-  const formation=raidFormation(u),seen={};
-  const squad=formation.map(({type,dx,dy})=>{
-    const first=!seen[type];seen[type]=true;
-    return unit(type,type==='Cavalry'?'ally cavalry':'ally',b.home,dx-(same?9:0),dy,formation.length===1?30:19,first?1-(b.wounds?.[type]||0)/raidUnitHP[type]:1);
-  }).join('');
-  const maximum=Math.max(1,b.maxHp||b.hp),count=Math.max(1,Math.min(9,Math.ceil(maximum/(b.statVersion===1?unitStats.Raider.hp:4))));
+  const formation=raidFormation(u),totalAllies=classes.reduce((n,k)=>n+u[k],0);
+  const actorSize=formation.length>36?12:formation.length>12?15:formation.length===1?30:19;
+  const squad=formation.map(({type,index,dx,dy})=>unit(type,type==='Cavalry'?'ally cavalry':'ally',b.home,dx-(same?18:0),dy,actorSize,index===0?1-(b.wounds?.[type]||0)/raidUnitHP[type]:1,index)).join('');
+  if(totalAllies>raidActorLimit)$('raidReport').textContent+=' · '+totalAllies+' defenders ('+raidActorLimit+' shown)';
+  const foeHP=b.statVersion===1?unitStats.Raider.hp:4,alive=Math.ceil(b.hp/foeHP),count=Math.min(raidActorLimit,Math.max(1,alive));
+  const cols=Math.max(3,Math.ceil(Math.sqrt(count))),spacing=count>36?9:12,rows=Math.ceil(count/cols);
   const foes=Array.from({length:count},(_,j)=>{
-    const hp=Math.min(1,Math.max(0,b.hp*count/maximum-j));
-    return hp>0||b.done==='Fallen'&&j===0?unit('Raider','foe',b.at,(same?9:0)+(j%3)*11-11,Math.floor(j/3)*12-12,20,hp):'';
+    const hp=Math.min(1,Math.max(0,b.hp/foeHP-j)),width=Math.min(cols,count-Math.floor(j/cols)*cols);
+    return hp>0||b.done==='Fallen'&&j===0?unit('Raider','foe',b.at,(same?18:0)+(j%cols-(width-1)/2)*spacing,(Math.floor(j/cols)-(rows-1)/2)*spacing,count>36?12:count>12?15:20,hp,j):'';
   }).join('');
+  if(alive>raidActorLimit)$('raidReport').textContent+=' · '+alive+' raiders ('+raidActorLimit+' shown)';
 
   const label=b.done==='Retreat'?'↩':b.done==='Fallen'?'✦':b.hit?'−'+Math.ceil(b.hit):'';
   el.innerHTML='<svg viewBox="0 0 600 '+cityRows()*50+'" width="100%" height="100%">'+
