@@ -216,7 +216,7 @@ function deriveLocalRoads(tiles,width,hall){
  }
  return roads;
 }
-function refreshLocalRoads(){localRoads=deriveLocalRoads(s.tiles,cityWidth,cityHall)}
+function refreshLocalRoads(){localRoads=deriveLocalRoads(s.tiles,cityWidth,hallSite())}
 function localRoadWidth(n){return n>=6?20:n>=3?13:7}
 function localRoadArt(i){
  const links=localRoads.get(i);if(!links)return '';
