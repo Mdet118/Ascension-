@@ -233,7 +233,9 @@ function openBattleTest(){
    if(u.commander)for(const el of [back,bar]){el.setAttribute('y','-22');el.setAttribute('x','-11.25')}
    back.setAttribute('width',18*scale);back.setAttribute('fill','#243027');bar.setAttribute('fill',u.side?'#ef7b65':'#80c9fa');
    if(u.squad){g.setAttribute('data-squad',u.squad);g.setAttribute('data-side',u.side);if(u.side===0){g.style.cursor='pointer';const hit=document.createElementNS(ns,'circle');hit.setAttribute('r','13');hit.setAttribute('fill','transparent');g.append(hit)}}
-   const pose=document.createElementNS(ns,'g');pose.style.cssText='transition:transform 85ms ease-out;pointer-events:none';pose.append(body);g.append(ring,pose,back,bar);svg.append(g);actors.push({g,bar,ring,body,pose});
+   const pose=document.createElementNS(ns,'g');pose.style.cssText='transition:transform 85ms ease-out;pointer-events:none';pose.append(body);
+   const gesture=document.createElementNS(ns,'path');gesture.setAttribute('fill','none');gesture.setAttribute('stroke-linecap','round');gesture.setAttribute('stroke-linejoin','round');gesture.setAttribute('stroke-width','1.6');gesture.style.pointerEvents='none';pose.append(gesture);
+   g.append(ring,pose,back,bar);svg.append(g);actors.push({g,bar,ring,body,pose,gesture});
   }
   svg.append(bubbles);running=true;last=0;prepUntil=performance.now()+battlePreparationMs;shownSeconds=-1;pause.textContent='Pause';updateCountdown(performance.now());render();
  }
@@ -258,10 +260,13 @@ function openBattleTest(){
    const impact=document.createElementNS(ns,'circle');for(const [k,val] of Object.entries({cx:v.x,cy:v.y-4,r:v.impact==='block'?7:4,fill:'none',stroke:v.impact==='block'?'#8ee8ff':'#ffcf8c','stroke-width':2}))impact.setAttribute(k,val);effects.append(impact);
   }
   for(const u of b.units){
-   const {g,bar,ring,body,pose}=actors[u.id];g.style.display=u.hp>0?'':'none';
+   const {g,bar,ring,body,pose,gesture}=actors[u.id];g.style.display=u.hp>0?'':'none';
    if(u.hp<=0)continue;
    g.setAttribute('transform','translate('+u.x.toFixed(1)+' '+u.y.toFixed(1)+')');
    const p=battleTestPose(u,b);g.setAttribute('data-action',p.action);body.setAttribute('transform','scale('+p.facing+' 1)');pose.setAttribute('transform','translate('+(p.action==='attack'?p.facing*3:0)+' '+p.bob.toFixed(2)+') rotate('+p.lean+')');
+   gesture.setAttribute('transform','scale('+p.facing+' 1)');
+   gesture.setAttribute('d',p.action==='draw'?'M7 -11L'+(2-u.cooldown)+' -3L7 5 M'+(2-u.cooldown)+' -3H11':p.action==='block'?'M5 -8L10 -5V2L5 6L1 2V-5Z':'');
+   gesture.setAttribute('stroke',p.action==='block'?'#a8e8ff':'#ffe7ae');
    bar.setAttribute('width',18*(u.commander?battleTestCommanderScale:1)*u.hp/u.maxHP);ring.setAttribute('stroke',u.squad===selected?'#fff59a':u.attack>=0?'#fff1b0':'none');ring.setAttribute('stroke-width',u.squad===selected?'3':'1');
   }
   // Each recipient retains the order; stagger visible bubbles to keep 200 actors readable.
