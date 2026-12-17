@@ -9,7 +9,9 @@ function createBattleTest(stats){
    const row=Math.floor(j/10),col=j%10;
    const x=type==='Guard'?260-row*23:type==='Archer'?166-row*23:type==='Mage'?108-row*23:230-row*24;
    const y=type==='Cavalry'?(j<10?24+j*10:376+(j-10)*10):134+col*26;
-   units.push({id:units.length,side,type,x:side?800-x:x,y,hp:p.hp,maxHP:p.hp,damage:p.damage,armor:p.armor,range:p.range*24,pace:type==='Cavalry'?8:4,cooldown:j%5,attack:-1});
+   const commander=type==='Guard'&&j===15,px=commander?182:x,py=commander?250:y;
+   const hp=commander?Math.round(p.hp*1.5):p.hp;
+   units.push({id:units.length,side,type,commander,x:side?800-px:px,y:py,hp,maxHP:hp,damage:commander?p.damage*1.25:p.damage,armor:p.armor,range:p.range*24,pace:type==='Cavalry'?8:4,cooldown:j%5,attack:-1,order:'',orderUntil:0,shout:'',shoutUntil:0});
   }
  }
  return {units,tick:0,done:false,result:''};
@@ -43,11 +45,35 @@ function battleTestMove(u,x,y,allies){
  const length=Math.hypot(dx,dy),scale=length>u.pace?u.pace/length:1;
  return [u,Math.max(12,Math.min(788,u.x+dx*scale)),Math.max(12,Math.min(488,u.y+dy*scale))];
 }
+const battleTestCommanderScale=1.25;
+function battleTestOrder(commander,recipients,order,tick){
+ if(!commander||commander.hp<=0||!recipients.length)return;
+ commander.shout=order;commander.shoutUntil=tick+22;
+ for(const u of recipients){u.order=order;u.orderUntil=tick+22}
+}
+function battleTestOrders(b,teams){
+ for(const team of teams){
+  const commander=team.find(u=>u.commander);
+  if(!commander)continue;
+  const troops=team.filter(u=>!u.commander);
+  const wounded=troops.filter(u=>u.hp/u.maxHP<.25&&u.order!=='Retreat!');
+  if(b.tick%32===1&&wounded.length){battleTestOrder(commander,wounded,'Retreat!',b.tick);continue}
+  const orders=[['Cavalry','Cavalry, flank!'],['Guard','Infantry, advance!'],['Archer','Archers, fire!'],['Mage','Mages, hold range!']];
+  if(b.tick%24!==1)continue;
+  const [type,order]=orders[Math.floor(b.tick/24)%orders.length];
+  battleTestOrder(commander,troops.filter(u=>u.type===type&&u.order!=='Retreat!'),order,b.tick);
+ }
+}
+function battleTestMorale(u,commander){
+ if(!commander||commander.hp<=0||u===commander)return 1;
+ return battleTestDist(u,commander)<=100?1.1:1;
+}
 function stepBattleTest(b){
  if(b.done)return;
  b.tick++;
  const living=b.units.filter(u=>u.hp>0),teams=[living.filter(u=>u.side===0),living.filter(u=>u.side===1)],damage=new Map(),moves=[];
- for(const u of b.units)u.attack=-1;
+ for(const u of b.units){u.attack=-1;if(u.orderUntil<=b.tick)u.order='';if(u.shoutUntil<=b.tick)u.shout=''}
+ battleTestOrders(b,teams);
  for(const u of living){
   if(u.cooldown>0)u.cooldown--;
   const allies=teams[u.side],enemies=teams[1-u.side],target=battleTestTarget(u,enemies,allies);
@@ -55,7 +81,15 @@ function stepBattleTest(b){
   const dist=battleTestDist(u,target),ranged=battleTestRanged(u);
   let nearest=target;
   for(const v of enemies)if(battleTestDist(u,v)<battleTestDist(u,nearest)-1e-7)nearest=v;
-  const danger=battleTestDist(u,nearest);
+  const danger=battleTestDist(u,nearest),commander=allies.find(a=>a.commander);
+  if(u.order==='Retreat!'){
+   moves.push(battleTestMove(u,u.side?760:40,u.y,allies));continue;
+  }
+  if(u.commander&&danger>u.range){
+   const front=allies.filter(a=>a.type==='Guard'&&!a.commander);
+   if(front.length){const x=front.reduce((n,a)=>n+a.x,0)/front.length+(u.side?48:-48),y=front.reduce((n,a)=>n+a.y,0)/front.length;
+    moves.push(battleTestMove(u,x,y,allies));continue}
+  }
   // Cavalry take the outer lanes before turning into the enemy back line.
   if(u.type==='Cavalry'&&b.tick<=20&&danger>u.range){
    const edge=u.y<250?45:455;
@@ -63,7 +97,7 @@ function stepBattleTest(b){
   }
   if(dist<=u.range&&u.cooldown===0){
    u.attack=target.id;
-   damage.set(target.id,(damage.get(target.id)||0)+u.damage*(1-target.armor/100));
+   damage.set(target.id,(damage.get(target.id)||0)+u.damage*battleTestMorale(u,commander)*(1-target.armor/100));
    u.cooldown=6;
   }
   if(ranged&&danger<u.range*.45&&danger>1e-6){
@@ -92,26 +126,30 @@ function openBattleTest(){
  if(d.open)return;
  d.replaceChildren();
  const heading=document.createElement('h2');heading.textContent='Simulate battle · 100 vs 100';heading.style.margin='4px 0';
- const info=document.createElement('p');info.textContent='Each side: 40 infantry · 25 archers · 20 cavalry · 15 mages. Test only — no campaign casualties.';info.style.fontSize='13px';
+ const info=document.createElement('p');info.textContent='Each side: 1 commander · 39 infantry · 25 archers · 20 cavalry · 15 mages. Test only — no campaign casualties.';info.style.fontSize='13px';
  const status=document.createElement('p');status.setAttribute('role','status');
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 500');svg.style.cssText='display:block;width:100%;background:#758d58;border:1px solid #b8b18c;border-radius:8px';
  const controls=document.createElement('div');d.append(heading,info,status,svg,controls);
- let b,actors=[],effects,running=true,raf=0,last=0;
+ let b,actors=[],effects,bubbles,running=true,raf=0,last=0;
  function reset(){
   b=createBattleTest(unitStats);actors=[];svg.replaceChildren();
   effects=document.createElementNS(ns,'g');effects.setAttribute('pointer-events','none');svg.append(effects);
+  bubbles=document.createElementNS(ns,'g');bubbles.setAttribute('pointer-events','none');
   for(const u of b.units){
    const g=document.createElementNS(ns,'g'),ring=document.createElementNS(ns,'ellipse'),body=document.createElementNS(ns,'use'),bar=document.createElementNS(ns,'rect'),back=document.createElementNS(ns,'rect');
    ring.setAttribute('cy','9');ring.setAttribute('rx','9');ring.setAttribute('ry','3');ring.setAttribute('fill',u.side?'#9a3332':'#2c6099');
-   body.setAttribute('href','#unit-'+u.type);body.setAttribute('x','-11');body.setAttribute('y','-14');body.setAttribute('width','22');body.setAttribute('height','22');if(u.side)body.setAttribute('transform','scale(-1 1)');
+   const scale=u.commander?battleTestCommanderScale:1;
+   body.setAttribute('href','#unit-'+u.type);body.setAttribute('x',-11*scale);body.setAttribute('y',-14*scale);body.setAttribute('width',22*scale);body.setAttribute('height',22*scale);if(u.side)body.setAttribute('transform','scale(-1 1)');
+   if(u.commander){g.setAttribute('data-commander','true');const flag=document.createElementNS(ns,'path');flag.setAttribute('d','M12 9V-31h15l-4 6 4 6H12');flag.setAttribute('fill',u.side?'#bd4848':'#477ac0');flag.setAttribute('stroke','#ffdc84');flag.setAttribute('stroke-width','1.5');g.append(flag);}
    for(const el of [back,bar]){el.setAttribute('x','-9');el.setAttribute('y','-18');el.setAttribute('height','3')}
-   back.setAttribute('width','18');back.setAttribute('fill','#243027');bar.setAttribute('fill',u.side?'#ef7b65':'#80c9fa');
+   if(u.commander)for(const el of [back,bar]){el.setAttribute('y','-22');el.setAttribute('x','-11.25')}
+   back.setAttribute('width',18*scale);back.setAttribute('fill','#243027');bar.setAttribute('fill',u.side?'#ef7b65':'#80c9fa');
    g.append(ring,body,back,bar);svg.append(g);actors.push({g,bar,ring});
   }
-  running=true;last=0;pause.textContent='Pause';render();
+  svg.append(bubbles);running=true;last=0;pause.textContent='Pause';render();
  }
  function render(){
-  effects.replaceChildren();
+  effects.replaceChildren();bubbles.replaceChildren();
   for(const u of b.units){
    if(u.attack<0)continue;
    const v=b.units[u.attack],line=document.createElementNS(ns,'line');
@@ -122,9 +160,22 @@ function openBattleTest(){
    const {g,bar,ring}=actors[u.id];g.style.display=u.hp>0?'':'none';
    if(u.hp<=0)continue;
    g.setAttribute('transform','translate('+u.x.toFixed(1)+' '+u.y.toFixed(1)+')');
-   bar.setAttribute('width',18*u.hp/u.maxHP);ring.setAttribute('stroke',u.attack>=0?'#fff1b0':'none');
+   bar.setAttribute('width',18*(u.commander?battleTestCommanderScale:1)*u.hp/u.maxHP);ring.setAttribute('stroke',u.attack>=0?'#fff1b0':'none');
   }
-  const [a,c]=battleTestCounts(b);status.textContent='Blue '+a+' / 100 · Red '+c+' / 100 · '+(b.done?b.result:'Round '+b.tick);
+  // Each recipient retains the order; stagger visible bubbles to keep 200 actors readable.
+  for(const u of b.units){
+   if(u.hp<=0)continue;
+   const label=u.commander?u.shout:u.order;
+   if(!label||(!u.commander&&(u.id+Math.floor(b.tick/4))%8!==0))continue;
+   const w=Math.max(35,label.length*5.3+10),x=Math.max(w/2+2,Math.min(798-w/2,u.x)),y=Math.max(16,u.y-(u.commander?48:30));
+   const g=document.createElementNS(ns,'g'),rect=document.createElementNS(ns,'rect'),tail=document.createElementNS(ns,'path'),text=document.createElementNS(ns,'text');
+   for(const [k,v] of Object.entries({x:x-w/2,y:y-12,width:w,height:15,rx:5,fill:u.commander?'#ffe4a0':'#fff4dc',stroke:u.side?'#a73e3e':'#285c98','stroke-width':1}))rect.setAttribute(k,v);
+   tail.setAttribute('d','M'+(x-4)+' '+(y+3)+'l4 5 4 -5');tail.setAttribute('fill',u.commander?'#ffe4a0':'#fff4dc');
+   text.setAttribute('x',x);text.setAttribute('y',y-1);text.setAttribute('text-anchor','middle');text.setAttribute('font-size','10');text.setAttribute('font-weight',u.commander?'bold':'normal');text.setAttribute('fill','#202924');text.textContent=label;
+   g.append(tail,rect,text);bubbles.append(g);
+  }
+  const [a,c]=battleTestCounts(b),leaders=[0,1].map(side=>b.units.find(u=>u.commander&&u.side===side)?.hp>0?'standing':'fallen');
+  status.textContent='Blue '+a+' / 100 · Red '+c+' / 100 · Commanders: '+leaders.join(' / ')+' · '+(b.done?b.result:'Round '+b.tick);
  }
  function loop(now){
   if(!d.open||!TEST_UNLIMITED)return;
