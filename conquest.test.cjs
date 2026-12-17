@@ -296,6 +296,7 @@ const walls=['Wall','Gate','Watchtower'],tier=t=>t.level||1;
 for(const kind of ['Wall','Gate','Reinforced','Open']){
   setup();
   s.tiles=Array.from({length:144},()=>({terrain:'grass'}));
+  s.tiles[cityHall].building='Hall';
   for(let i=60;i<72;i++)s.tiles[i].building='Wall';
   if(kind!=='Wall')s.tiles[66]={terrain:'grass',building:'Gate',level:kind==='Reinforced'?2:1};
   if(kind==='Open')s.tiles[65].building=null;
