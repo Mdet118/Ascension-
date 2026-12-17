@@ -3,6 +3,7 @@
 // Append whole rows to preserve all existing flat tile references. The original
 // 12-column stride is a storage contract, independent of frontier world size.
 const cityWidth=12,initialRows=12,cityHall=78,districtRows=2,maxRows=44;
+function hallSite(state=s){return state.tiles.findIndex(t=>t.building==='Hall')}
 const districtPrice={wood:40,stone:20};
 const cityRows=(state=s)=>state.capitalGrid?.height??initialRows;
 const tileColumn=i=>i%cityWidth;
@@ -35,12 +36,13 @@ function neighbors(i){
 function validateCapital(state,check){
   const grid=state.capitalGrid;
   if(grid!==undefined){
-    check(grid?.version===1&&grid.id==='capital'&&grid.width===cityWidth&&grid.hall===cityHall);
+    check(grid?.version===1&&grid.id==='capital'&&grid.width===cityWidth&&grid.hall===hallSite(state));
     check(Number.isInteger(grid.height)&&grid.height>initialRows&&grid.height<=maxRows&&
       (grid.height-initialRows)%districtRows===0);
   }
   check(Array.isArray(state.tiles)&&state.tiles.length===cityWidth*cityRows(state));
-  check(state.tiles[cityHall]?.building==='Hall');
+  const hall=hallSite(state);
+  check(hall>=0&&!battlefieldEdge(hall,state.tiles.length,cityWidth)&&state.tiles.filter(t=>t.building==='Hall').length===1);
 }
 
 function districtTiles(state){
@@ -66,7 +68,7 @@ function dryCapital(state){
   while(cityRows(state)<target){
     const rows=cityRows(state);
     state.tiles.push(...districtTiles(state));
-    state.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:cityHall};
+    state.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:hallSite(state)};
   }
   state.capitalGrid.dry=true;
   for(let i=0;i<state.tiles.length;i++)if(battlefieldEdge(i,state.tiles.length,cityWidth)&&!state.tiles[i].building)state.tiles[i].terrain='grass';
@@ -102,7 +104,7 @@ function expandCapital(){
     const original=JSON.stringify(s);
     next=decodeSave(original);
     next.tiles.push(...districtTiles(next));
-    next.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:cityHall,dry:true};
+    next.capitalGrid={version:1,id:'capital',width:cityWidth,height:rows+districtRows,hall:hallSite(next),dry:true};
     if(!TEST_UNLIMITED)for(const [key,n] of Object.entries(districtPrice))next.r[key]-=n;
     decodeSave(JSON.stringify(next));
     if(rows===initialRows)keepOriginal(original);
