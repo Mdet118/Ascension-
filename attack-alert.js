@@ -89,6 +89,7 @@ function attackAlertUI(){
 function showAttack(){
   const target=attackCurrent?.target;if(!target)return;
   if(target.view==='city'){
+    if(typeof battleEnter==='function'&&realm().battle?.fight){battleEnter();document.getElementById('attackAlert').hidden=true;return}
     setWorldView(false);
     const v=$('viewport'),m=$('map');
     camera.z=Math.max(2,camera.z);

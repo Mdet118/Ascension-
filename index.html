@@ -1983,6 +1983,7 @@ function setupRaid(){
   bindTap($('raidView'),()=>{
     const b=realm().battle;
     if(!b||b.at<0)return;
+    if(b.fight&&typeof battleEnter==='function'){battleEnter();return}
     setWorldView(false);
     const v=$('viewport'),m=$('map');
     camera.z=Math.max(2,camera.z);
@@ -2702,6 +2703,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <link rel="stylesheet" href="./interface.css?v=living8">
 <link rel="stylesheet" href="./hud.css">
 <link rel="stylesheet" href="./attack-alert.css?v=1">
+<link rel="stylesheet" href="./battle-hud.css?v=1">
 <link rel="stylesheet" href="./village.css"><link rel="stylesheet" href="./graphics-preview-terrain.css?v=3">
 <dialog id="armyMenu" aria-labelledby="armyTitle">
 <strong id="armyTitle">Army orders</strong><div id="armyHint"></div>
@@ -2731,6 +2733,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script src="./world-view.js?v=6"></script>
 <script src="./attack-alert.js?v=1"></script>
 <script src="./group-battle.js?v=1"></script>
+<script src="./battle-hud.js?v=1"></script>
 <script src="./group-fight.js?v=1"></script>
 <script src="./battle-test.js?v=1"></script>
 <script>

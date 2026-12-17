@@ -38,7 +38,7 @@ with sync_playwright() as w:
         before = ev(SNAP)
         assert ev("realm().battle.fight.groups.filter(g=>g.side==='ally').length")==2
         assert ev("realm().battle.fight.groups.filter(g=>g.side==='foe').reduce((n,g)=>n+GroupBattle.groupCount(g),0)")==ev("realm().battle.fight.groups.filter(g=>g.side==='ally').reduce((n,g)=>n+GroupBattle.groupCount(g),0)")
-        assert ev("!!document.querySelector('#groupFight') && !document.querySelector('#groupFight').hidden")
+        assert ev("document.body.classList.contains('battle-mode') && getComputedStyle(document.querySelector('#battleHud')).display==='block' && !document.querySelector('#mainnav').offsetParent")
         # Nobody is warned about a drill: no alert, nobody runs home.
         assert not ev("attackAlertState(s,attackGeometry())"), 'a drill must not raise the attack alert'
 
@@ -79,11 +79,40 @@ with sync_playwright() as w:
             assert json.loads(before)[key]==json.loads(after)[key], ('a drill changed '+key, before, after)
         assert not errors, errors
 
+        # The battle HUD: deploy by tapping a card, then a green tile; start early; results card; continue.
+        ev(SETUP);ev("startDrill('even')")
+        assert ev("!!document.querySelector('#battleHud .bh-tray .card')"), 'a card per defender group'
+        ev("document.querySelector('#battleHud .bh-tray .card').click()")
+        assert ev("fightPick!=null && !document.querySelector('#battleHud .bh-orders').hidden"), 'picking a card shows the orders'
+        zone = ev("realm().battle.fight.zone")
+        assert len(zone)>5
+        far = ev("realm().battle.fight.zone[realm().battle.fight.zone.length-1]")
+        assert ev("fightTap(%d)" % far) and ev("realm().battle.fight.groups.find(g=>g.id===fightPick).at")==far, 'deploying places the group at once'
+        outside = ev("s.tiles.findIndex((t,i)=>!realm().battle.fight.zone.includes(i)&&raidPassable(i,true))")
+        before_at = ev("realm().battle.fight.groups.find(g=>g.id===fightPick).at")
+        ev("fightTap(%d)" % outside)
+        assert ev("realm().battle.fight.groups.find(g=>g.id===fightPick).at")==before_at, 'cannot deploy outside the zone'
+        assert ev("document.querySelector('#bhStart').offsetParent!==null")
+        ev("document.querySelector('#bhStart').click()")
+        assert ev("realm().battle.fight.muster")==0, 'Start battle ends the forming-up wait'
+        ev("document.querySelector('[data-order=advance]').click()")
+        assert ev("realm().battle.fight.groups.find(g=>g.id===fightPick).order.kind")=='attack'
+        ev("realm().battle.fight.groups.filter(g=>g.side==='foe').forEach(g=>{g.units.Raider=0;g.pool.Raider=0})")
+        ev("clockStep();clockStep()")
+        assert ev("realm().battle.done")=='Fallen'
+        assert ev("!document.querySelector('#battleHud .bh-result').hidden && document.querySelector('#battleHud .bh-result').innerText.includes('Victory') && document.querySelector('#battleHud .bh-result').innerText.includes('DRILL')")
+        ev("document.querySelector('#bhContinue').click()")
+        assert not ev("realm().battle") and not ev("document.body.classList.contains('battle-mode')")
+        assert not errors, errors
+
         # A real raid: soldiers can be lost and the losses reach the army, the groups and the totals.
         ev(SETUP)
         ev("s.tick=47;step()")
         assert ev("!!realm().battle?.fight && !realm().battle.drill"), 'a raid on the hour must start a group fight'
         ev("realm().battle.fight.groups.filter(g=>g.side==='foe').forEach(g=>{g.units.Raider=60;g.pool.Raider=60*unitStats.Raider.hp;g.start=60})")
+        assert not ev("document.body.classList.contains('battle-mode')"), 'a real raid does not take over the screen until you choose to defend'
+        ev("battleEnter()");assert ev("document.body.classList.contains('battle-mode')")
+        ev("document.querySelector('#bhBack').click()");assert not ev("document.body.classList.contains('battle-mode')")
         ev(RUN, 2000)
         assert not ev("realm().battle")
         ev("fieldArmies();")
