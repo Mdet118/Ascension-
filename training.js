@@ -1,5 +1,14 @@
 'use strict';
-const trainingHours={Guard:4,Archer:6,Cavalry:10,Mage:10};
+// "12s", "5m 30s", "2h 10m", "3d 4h": a length of time given in work ticks.
+function spanText(ticks){
+  const sec=Math.max(0,Math.ceil(ticks*(typeof CLOCK==='undefined'?1000:CLOCK.workMs)/1000-1e-9));
+  if(sec<60)return sec+'s';
+  if(sec<3600)return Math.floor(sec/60)+'m'+(sec%60?' '+sec%60+'s':'');
+  if(sec<86400)return Math.floor(sec/3600)+'h'+(Math.floor(sec%3600/60)?' '+Math.floor(sec%3600/60)+'m':'');
+  return Math.floor(sec/86400)+'d'+(Math.floor(sec%86400/3600)?' '+Math.floor(sec%86400/3600)+'h':'');
+}
+// Work ticks (real seconds) to train one soldier: five soldiers a minute for every class.
+const trainingHours={Guard:12,Archer:12,Cavalry:12,Mage:12};
 const trainingBuilding={Guard:'Barracks',Archer:'Archery Range',Cavalry:'Stable',Mage:'Mage Tower'};
 function facilityType(site,world=s){return Object.keys(trainingBuilding).find(type=>world.tiles?.[site]?.building===trainingBuilding[type]&&!world.tiles[site].remaining)}
 function trainingCapacity(){return Object.values(trainingBuilding).reduce((n,b)=>n+levels(b)*4,0)}
@@ -89,7 +98,7 @@ function renderTraining(){
    if(box.jobs?.length===queue.length&&queue.every((j,i)=>box.jobs[i]===j)){
      if(queue.length){
        const job=queue[0];
-       box.querySelector('span').textContent=(trainingDelay(job)||'Training')+' · '+job.type+' · '+job.left+'h';
+       box.querySelector('span').textContent=(trainingDelay(job)||'Training')+' · '+job.type+' · '+spanText(job.left);
        box.querySelector('progress').value=trainingHours[job.type]-job.left;
      }
      continue;
@@ -104,7 +113,7 @@ function renderTraining(){
      const row=document.createElement('div'),duration=trainingHours[job.type];
      const state=i?'Queued':trainingDelay(job)||'Training';
      const label=document.createElement('span');
-     label.textContent=state+' · '+job.type+' · '+job.left+'h';
+     label.textContent=state+' · '+job.type+' · '+spanText(job.left);
      row.append(label,' · '+(job.army?(typeof armyDisplayName==='function'?armyDisplayName(fieldArmies().find(a=>a.id===job.army)||{id:job.army}):armyNames[job.army-1]):'Reserves')+' ');
      if(!i){
        const bar=document.createElement('progress');
@@ -128,7 +137,7 @@ function renderRecruitment(root,site){
  const submit=button(section,'Queue troops',()=>{if(s!==world||!recruitAt(site,Number(number.value)))return say('Check available citizens, resources and military capacity.');stats();showBuilding(site)});
  const sync=value=>{const max=facilityLimit(site),n=Math.min(max||1,Math.max(1,Math.floor(Number(value)||1)));
   range.max=number.max=String(max||1);range.value=number.value=String(n);range.disabled=number.disabled=submit.disabled=!max;
-  info.textContent=max?(TEST_RECRUIT?'Free':price(recruitCost(type,n)))+' · '+(n*trainingHours[type])+' game hours for this order · '+max+' available':'No available recruits or military capacity';
+  info.textContent=max?(TEST_RECRUIT?'Free':price(recruitCost(type,n)))+' · '+spanText(n*trainingHours[type])+' for this order · '+max+' available':'No available recruits or military capacity';
  };
  range.oninput=()=>sync(range.value);number.onchange=()=>sync(number.value);number.oninput=()=>{if(number.value!=='')sync(number.value)};
  section.append(range,number,info,submit);

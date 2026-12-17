@@ -13,6 +13,7 @@ const defs={Barracks:{},Stable:{}};const price=()=>'';
 `;
 const game=['city-art.js','districts.js','factions.js','march.js','conquest.js','training.js','civilization.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
 const test=`
+Object.assign(trainingHours,{Guard:4,Archer:6,Cavalry:10,Mage:10}); // these checks are about queues, so they keep the old short timings
 let checks=0;
 const eq=(a,b)=>{assert.equal(a,b);checks++};
 const reload=()=>{s=decodeSave(JSON.stringify(s))};

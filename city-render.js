@@ -73,7 +73,10 @@ function updateConstructionTiles(active){
       tile.setAttribute('aria-label',t.building);
     }
     // The scaffold changes at two milestones and on completion.
-    if(t.remaining>1&&t.remaining!==Math.ceil(constructionDuration(t.building)*2/3))continue;
+    // (Work finishes in fractions, so go by the stage reached rather than an exact count.)
+    const stage=t.remaining<=CLOCK.workPerHour?2:t.remaining<=Math.ceil(constructionDuration(t.building)*2/3)?1:0;
+    if(t.remaining>1&&tile.dataset.stage===String(stage))continue;
+    tile.dataset.stage=stage;
     if(s.capitalGrid&&!inBounds(paintedBounds,tileColumn(i),tileRow(i)))continue;
     tile.querySelector(':scope > svg')?.remove();
     tile.insertAdjacentHTML('afterbegin',art(t,i));
