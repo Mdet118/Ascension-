@@ -14,7 +14,7 @@ function createBattleTest(stats){
    units.push({id:units.length,side,type,commander,x:side?800-px:px,y:py,hp,maxHP:hp,damage:commander?p.damage*1.25:p.damage,armor:p.armor,range:p.range*24,pace:type==='Cavalry'?8:4,cooldown:j%5,attack:-1,order:'',orderUntil:0,shout:'',shoutUntil:0});
   }
  }
- return {units,tick:0,done:false,result:''};
+ return {units,tick:0,done:false,result:'',lastDamage:0};
 }
 function battleTestCounts(b){
  return [0,1].map(side=>b.units.filter(u=>u.side===side&&u.hp>0).length);
@@ -91,28 +91,29 @@ function stepBattleTest(b){
     moves.push(battleTestMove(u,x,y,allies));continue}
   }
   // Cavalry take the outer lanes before turning into the enemy back line.
-  if(u.type==='Cavalry'&&b.tick<=20&&danger>u.range){
+  if(u.type==='Cavalry'&&(b.tick<=20||u.order==='Cavalry, flank!')&&danger>u.range&&Math.abs(u.x-(u.side?320:480))>12){
    const edge=u.y<250?45:455;
    moves.push(battleTestMove(u,u.side?320:480,edge,allies));continue;
   }
   if(dist<=u.range&&u.cooldown===0){
    u.attack=target.id;
    damage.set(target.id,(damage.get(target.id)||0)+u.damage*battleTestMorale(u,commander)*(1-target.armor/100));
-   u.cooldown=6;
+   u.cooldown=u.order==='Archers, fire!'?5:6;
   }
-  if(ranged&&danger<u.range*.45&&danger>1e-6){
+  if(ranged&&danger<u.range*(u.order==='Mages, hold range!'?.65:.45)&&danger>1e-6){
    // Fire when ready, then use the reload window to stay out of melee.
    moves.push(battleTestMove(u,u.x+(u.x-nearest.x)/danger*u.pace,u.y+(u.y-nearest.y)/danger*u.pace,allies));
   }else if(dist>u.range){
-   const d=Math.min(u.pace,dist-u.range*.85);
+   const d=Math.min(u.pace,dist-u.range*(u.order==='Infantry, advance!'?.6:.85));
    moves.push(battleTestMove(u,u.x+(target.x-u.x)*d/dist,u.y+(target.y-u.y)*d/dist,allies));
   }
  }
  // Apply damage simultaneously so array order cannot decide who fires first.
  for(const [u,x,y] of moves){u.x=x;u.y=y}
  for(const [id,n] of damage)b.units[id].hp=Math.max(0,b.units[id].hp-n);
+ if(damage.size)b.lastDamage=b.tick;
  const [a,c]=battleTestCounts(b);
- if(!a||!c||b.tick>=1800){b.done=true;b.result=a===c?'Draw':!a?'Red wins':!c?'Blue wins':'Time limit · '+(a>c?'Blue leads':'Red leads')}
+ if(!a||!c||b.tick>=1800||(b.lastDamage!=null&&b.tick-b.lastDamage>=120)){b.done=true;b.result=!a&&!c?'Draw':!a?'Red wins':!c?'Blue wins':(b.tick>=1800?'Time limit':'Stalemate')+' · '+(a===c?'Draw':a>c?'Blue leads':'Red leads')}
 }
 function syncBattleTestButton(){
  const b=document.getElementById('simulateBattle');
@@ -166,7 +167,7 @@ function openBattleTest(){
   for(const u of b.units){
    if(u.hp<=0)continue;
    const label=u.commander?u.shout:u.order;
-   if(!label||(!u.commander&&(u.id+Math.floor(b.tick/4))%8!==0))continue;
+   if(!label||(!u.commander&&(u.id+Math.floor(b.tick/4))%4!==0))continue;
    const w=Math.max(35,label.length*5.3+10),x=Math.max(w/2+2,Math.min(798-w/2,u.x)),y=Math.max(16,u.y-(u.commander?48:30));
    const g=document.createElementNS(ns,'g'),rect=document.createElementNS(ns,'rect'),tail=document.createElementNS(ns,'path'),text=document.createElementNS(ns,'text');
    for(const [k,v] of Object.entries({x:x-w/2,y:y-12,width:w,height:15,rx:5,fill:u.commander?'#ffe4a0':'#fff4dc',stroke:u.side?'#a73e3e':'#285c98','stroke-width':1}))rect.setAttribute(k,v);
