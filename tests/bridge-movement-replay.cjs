@@ -12,7 +12,7 @@ const movement = section('function marchPath(', 'function marchETA(') +
   section('function interceptMarch(', 'function canReplaceCamp(');
 const bind = new Function('s', 'fieldArmies', 'forceSize', 'forcePosition',
   'capitalIndex', 'fogEnabled', 'mapSight', 'adjacentRegions', 'worldPassable',
-  'say', 'armyNames', 'conquestName', movement + ';return advanceArmy;');
+  'say', 'armyNames', 'armyDisplayName', 'conquestName', movement + ';return advanceArmy;');
 function fixture() {
   return {tick: 4, frontier: {}, realm: {army: true},
     factions: [{power: 10}],
@@ -23,7 +23,7 @@ function step(state, passable = true) {
   const messages = [];
   bind(state, () => state.armies, () => 10, a => a.armyAt, () => 0,
     false, () => new Set([0, 1]), id => id === 0 ? [1] : [0],
-    () => passable, message => messages.push(message), ['A'], () => 'R')();
+    () => passable, message => messages.push(message), ['A'], () => 'A', () => 'R')();
   return messages;
 }
 const before = fixture();
