@@ -14,6 +14,11 @@ function conquestScore(land,count){
 
 const guardedDeposit=id=>!fortifiedSite(s,id)&&!!s.generation.deposits?.[id];
 const siegeHours=18,fieldHours=12;
+// Provisional tuning: six game hours, per city, not a global pause.
+const siegeCooldownHours=6;
+function siegeCooling(war,id,tick){return (war.siegeCooldowns?.[id]??0)>tick}
+function closeCitySiege(war,id,tick){if(fortifiedSite(s,id))(war.siegeCooldowns??={})[id]=tick+siegeCooldownHours}
+function pruneSiegeCooldowns(war,tick){for(const id of Object.keys(war.siegeCooldowns||{}))if(!siegeCooling(war,id,tick))delete war.siegeCooldowns[id]}
 function battleHours(v,id){return fortifiedSite(v,id)?siegeHours:fieldHours}
 // City siege support must arrive before resolution; field battles and raids retain inclusive deadlines.
 function battleArrivalAllowed(id,arrival,deadline){return fortifiedSite(s,id)?arrival<deadline:arrival<=deadline}
@@ -326,6 +331,13 @@ function validateConquest(v,check){
   if(war==null)return;
   const g=v.generation;
   check(g&&Array.isArray(war.land)&&war.land.length===g.size**2);
+  if(war.siegeCooldowns!==undefined){
+    check(war.siegeCooldowns&&typeof war.siegeCooldowns==='object'&&!Array.isArray(war.siegeCooldowns));
+    for(const [id,until] of Object.entries(war.siegeCooldowns)){
+      check(String(Number(id))===id&&Number.isSafeInteger(Number(id))&&worldPassable(Number(id),g)&&fortifiedSite(v,Number(id)));
+      check(Number.isSafeInteger(until)&&until>v.tick&&until<=v.tick+siegeCooldownHours);
+    }
+  }
   const keys=new Set([0,-1,...Object.values(g.homes).map(i=>i+1)]);
   war.land.forEach((key,id)=>check(worldPassable(id,g)?keys.has(key):key===-2));
   for(const [i,a] of v.factions.entries()){
@@ -487,6 +499,10 @@ function formationBonus(party,attacking){
 function conquestTick(){
   const war=s.conquest||startConquest();
   if(!war||war.winner>=0)return;
+  pruneSiegeCooldowns(war,s.tick);
+  const previousSieges=activeBattles(war).filter(b=>fortifiedSite(s,b.id));
+  // Mark due sieges before resolving; existing battles may finish but new ones cannot start.
+  for(const b of previousSieges)if((b.end??b.eta)<=s.tick)closeCitySiege(war,b.id,s.tick);
   const {land}=war,capital=capitalIndex(),forces=fieldArmies().filter(a=>forceSize(a)>0);
   for(const m of war.marches||[])s.factions[m.key-1].fieldAt??=m.from;
   const groups=new Map();
@@ -604,6 +620,7 @@ function conquestTick(){
         const hours=battleHours(s,id);
         const active=war.assaults?.find(a=>a.id===id&&a.def===land[id]);
         if(!active){
+          if(siegeCooling(war,id,s.tick))continue;
           party.forEach(clearMarch);
           assaults.push({id,def:land[id],end:s.tick+hours});
           note('Raids',(fortifiedSite(s,id)?'Siege at ':'Battle at ')+id+' · Hold position for '+hours+' hours');
@@ -685,6 +702,7 @@ function conquestTick(){
     if(def===-1&&guardedDeposit(id))ai.power-=2;
     if(def>=0){
       if(move.def===undefined){
+        if(siegeCooling(war,id,s.tick)){ai.regroup=true;delete ai.objective;continue}
         // Merge compatible columns even when both arrive this hour.
         if(def===0&&ai.relation<60&&ai.fieldAt===from){
           const matches=b=>b.def===0&&b.id===id&&b.key!==key&&battleArrivalAllowed(b.id,s.tick+6,b.eta)&&
@@ -735,6 +753,8 @@ function conquestTick(){
   war.assaults=assaults.filter(a=>land[a.id]===a.def);
   war.marches=pending.filter(m=>(m.def===undefined||land[m.id]===m.def)&&land[m.from]===m.key);
   const battles=activeBattles(war);
+  // A withdrawn or otherwise ended siege also starts its city's cooldown.
+  for(const b of previousSieges)if(!battles.some(a=>a.id===b.id)&&!siegeCooling(war,b.id,s.tick))closeCitySiege(war,b.id,s.tick);
   for(const battle of battles)if(battle.aid){
     battle.aid=battle.aid.filter(a=>land[a.from]===a.key&&(a.key?
       s.factions[a.key-1].fieldAt===a.from:
@@ -799,7 +819,7 @@ function conquestTick(){
       if((s.tick/6+key)%4===2)
         id??=resourceStep(war,key,from);
       id??=rivalStep(war,key,from,score.totals);
-      if(id==null)continue;
+      if(id==null||land[id]!==key&&siegeCooling(war,id,s.tick))continue;
       const duration=land[id]<0||land[id]===key?6:12,eta=s.tick+duration;
       ai.wealth--;
       war.marches.push({key,from,id,eta,duration});
