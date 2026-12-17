@@ -63,6 +63,7 @@ function battleHudBuild(){
 function battleHud(){
   const b=realm().battle,f=b?.fight;
   let h=document.getElementById('battleHud');
+  if(!f)climbCache=null;
   if(!battleHudOn(b)){document.body.classList.remove('battle-mode');if(h)h.querySelector('.bh-result').hidden=true;hudShown=null;if(!f)fightPick=null;return}
   if(!h)h=battleHudBuild();
   if(hudShown!==f){hudShown=f;hudCards={};h.querySelector('.bh-tray').replaceChildren();if(!document.body.classList.contains('battle-mode')){document.body.classList.add('battle-mode');requestAnimationFrame(()=>{fightCenter()})}}

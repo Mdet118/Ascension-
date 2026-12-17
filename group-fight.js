@@ -44,10 +44,9 @@ function rampartCapacity(i){
   const t=s.tiles[i];if(!t||t.remaining)return 0;
   return t.building==='Wall'?15*tier(t):t.building==='Watchtower'?25*tier(t):0;
 }
-function fightRamparts(near=hallSite(),radius=9){
-  const out=[];
-  s.tiles.forEach((t,i)=>{if(rampartCapacity(i)>0&&distanceTiles(i,near)<=radius)out.push(i)});
-  return out;
+function fightRamparts(){
+  // Only walls and towers a ramp opens up can be manned.
+  return [...climbable()].filter(i=>rampartCapacity(i)>0);
 }
 function fightTowers(){
   const out=[];
@@ -100,7 +99,7 @@ function startGroupFight(b,drill,count){
   const foes=fightFoes(count??Math.max(1,Math.ceil(b.hp/unitStats.Raider.hp)),entry,{headcount:!!b.headcount});
   const foeArmy=fightFoes.last;
   b.fight=GroupBattle.createBattle({allies,foes,stats:unitStats,width:cityWidth,hall:hallSite()});
-  b.fight.link=link;b.fight.muster=fightMuster;b.fight.linger=0;b.fight.zone=fightSpots(hallSite(),40,true);b.fight.walls=fightRamparts();b.fight.towers=fightTowers();b.fight.foeArmy=foeArmy;
+  b.fight.link=link;b.fight.muster=fightMuster;b.fight.linger=0;b.fight.zone=fightSpots(hallSite(),40,true);b.fight.walls=fightRamparts();climbCache=new Set(b.fight.walls);b.fight.towers=fightTowers();b.fight.foeArmy=foeArmy;
   b.fight.startUnits={};for(const g of b.fight.groups)b.fight.startUnits[g.id]={...g.units};
   if(drill)b.drill=true;
   b.statVersion=1;
@@ -143,6 +142,7 @@ function groupFightTick(q,b){
   // A fight loaded from a damaged save is dropped rather than trusted.
   {let bad=false;try{GroupBattle.validateBattle(f,x=>{if(!x)bad=true},unitStats)}catch{bad=true}if(bad){q.battle=null;return}}
   if(b.done){if(++f.linger>=90)q.battle=null;return}
+  climbCache=new Set(f.walls||[]);
   b.round++;
   if(f.muster>0){
     f.muster--;
@@ -289,7 +289,7 @@ function fightTap(i){
       g.at=i;g.path=[];g.prog=0;g.order={kind:'hold'};say('Group is manning the '+(s.tiles[i].building==='Wall'?'wall':'tower')+'.');groupFightRender();return true;
     }
     if(g&&b.fight.zone?.includes(i)){g.at=i;g.path=[];g.prog=0;g.order={kind:'hold'};say('Group placed.');groupFightRender();return true}
-    say('Place groups on the green tiles, or on a wall or tower.');return true;
+    say(s.tiles[i]&&['Wall','Watchtower'].includes(s.tiles[i].building)?'Build a ramp beside that wall so soldiers can climb it.':'Place groups on the green tiles, or on a wall or tower with a ramp.');return true;
   }
   if(fightPick!=null&&raidPassable(i,true)){
     if(fightOrder({kind:'move',to:i})){say('Group ordered to move.');return true}

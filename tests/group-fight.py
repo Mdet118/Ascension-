@@ -119,8 +119,17 @@ with sync_playwright() as w:
         ev(SETUP)
         ev("""()=>{s.tick=24*15;const h=hallSite(),c=tileColumn(h),r=tileRow(h),idx=(x,y)=>y*cityWidth+x;
           for(let dx=-3;dx<=3;dx++){const t=s.tiles[idx(c+dx,r+3)];t.terrain='grass';t.building=dx===0?'Watchtower':'Wall';delete t.remaining}
-          draw();startDrill('even')}""")
-        assert ev("realm().battle.fight.walls.length>=6 && realm().battle.fight.towers.length===1")
+          draw()}""")
+        # Without a ramp nobody can climb: the walls are not manned.
+        ev("startDrill('even')")
+        assert ev("realm().battle.fight.walls.length")==0, 'no ramp, no climbing'
+        ev("pickGroup(110)")
+        assert not ev("fightTap(%d)" % ev("(()=>{const h=hallSite();return tileRow(h)*0+ (tileRow(h)+3)*cityWidth+tileColumn(h)-3})()")) or ev("realm().battle.fight.groups.find(g=>g.id===110).at")!=ev("(()=>{const h=hallSite();return (tileRow(h)+3)*cityWidth+tileColumn(h)-3})()")
+        ev("realm().battle=null;battleRender()")
+        # A ramp has to touch a wall; building it opens the stretch of wall beside it.
+        assert ev("(()=>{const h=hallSite(),i=(tileRow(h)+3)*cityWidth+tileColumn(h)-4;return [rampNearWall(i),rampNearWall(hallSite()+1)]})()")==[True,False]
+        ev("""()=>{const h=hallSite(),i=(tileRow(h)+3)*cityWidth+tileColumn(h)-4;s.tiles[i].terrain='grass';s.tiles[i].building='Ramp';delete s.tiles[i].remaining;draw();startDrill('even')}""")
+        assert ev("realm().battle.fight.walls.length>=6 && realm().battle.fight.towers.length===1"), 'a ramp opens the wall beside it'
         assert ev("realm().battle.fight.groups.find(g=>g.id===190)?.pending===true"), 'the garrison waits as the reserve'
         wall = ev("realm().battle.fight.walls[0]")
         ev("pickGroup(110)")
@@ -147,6 +156,28 @@ with sync_playwright() as w:
             assert ev("[...document.querySelectorAll('#battleHud .bh-orders:not(.bh-all) button')].filter(b=>!b.hidden).map(b=>b.textContent).join()")=='Send in'
             ev("document.querySelector('[data-order=release]').click()")
             assert ev("realm().battle.fight.groups.find(g=>g.id===190).pending")==False
+        ev("realm().battle=null;battleRender()")
+        assert not errors, errors
+
+        # Soldiers can climb a ramp during the fight, and you can build ramps from the menu.
+        ev(SETUP)
+        ev("""()=>{TEST_UNLIMITED=true;const h=hallSite(),c=tileColumn(h),r=tileRow(h),idx=(x,y)=>y*cityWidth+x;
+          for(let dx=-3;dx<=3;dx++){const t=s.tiles[idx(c+dx,r+3)];t.terrain='grass';t.building='Wall';delete t.remaining}
+          draw()}""")
+        far = ev("(()=>{const h=hallSite();return (tileRow(h)+4)*cityWidth+tileColumn(h)+9})()")
+        near_wall = ev("(()=>{const h=hallSite();return (tileRow(h)+3)*cityWidth+tileColumn(h)-4})()")
+        ev("selected='Ramp';placing=true")
+        ev("place(%d,true)" % far)
+        assert ev("s.tiles[%d].building" % far)!='Ramp', 'a ramp must touch a wall'
+        ev("place(%d,true)" % near_wall)
+        assert ev("s.tiles[%d].building" % near_wall)=='Ramp', 'a ramp can be built beside a wall'
+        ev("placing=false;selected=null;startDrill('even')")
+        target = ev("(()=>{const h=hallSite();return (tileRow(h)+3)*cityWidth+tileColumn(h)-2})()")
+        ev("realm().battle.fight.muster=0;realm().battle.fight.groups.filter(g=>g.side==='foe').forEach(g=>{g.pending=true;g.releaseAt=9999})")
+        ev("pickGroup(110)")
+        assert ev("fightTap(%d)" % target) and ev("realm().battle.fight.groups.find(g=>g.id===110).order.kind")=='move'
+        for _ in range(120): ev("clockStep()")
+        assert ev("realm().battle.fight.groups.find(g=>g.id===110).at")==target, 'the group walked up the ramp onto the wall'
         ev("realm().battle=null;battleRender()")
         assert not errors, errors
 
