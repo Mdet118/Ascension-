@@ -439,7 +439,7 @@ function enlist(type,n,target,force=null){
     }
     for(const p of volunteers.slice(0,n))p.service=type;
   }
-  units[type]+=n;q.army+=n;if(force)force.units[type]+=n;q.last=n+' '+type+' recruited'+(force?' to '+armyNames[force.id-1]:' to capital reserves')+'.';stats();return true;
+  units[type]+=n;q.army+=n;if(force)force.units[type]+=n;q.last=n+' '+type+' recruited'+(force?' to '+(typeof armyDisplayName==='function'?armyDisplayName(force):armyNames[force.id-1]):' to capital reserves')+'.';stats();return true;
 }
 function disband(){
   const reserves=reserveUnits(),type=classes.find(k=>reserves[k]>0);
