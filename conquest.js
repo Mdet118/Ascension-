@@ -15,6 +15,8 @@ function conquestScore(land,count){
 const guardedDeposit=id=>!fortifiedSite(s,id)&&!!s.generation.deposits?.[id];
 const siegeHours=18,fieldHours=12;
 function battleHours(v,id){return fortifiedSite(v,id)?siegeHours:fieldHours}
+// City siege support must arrive before resolution; field battles and raids retain inclusive deadlines.
+function battleArrivalAllowed(id,arrival,deadline){return fortifiedSite(s,id)?arrival<deadline:arrival<=deadline}
 function fortifiedSite(v,id){
   const n=v.generation.size;
   return id===(n+1)*n/2||v.generation.homes[id]!=null||
@@ -135,7 +137,7 @@ function reliefStep(war,key,from,battles){
   const last=Math.max(...targets.map(t=>t.deadline));
   for(const pos of queue){
     const {first,eta}=routes.get(pos);
-    if(pos===targets[0].id&&eta<=targets[0].deadline)return first;
+    if(pos===targets[0].id&&battleArrivalAllowed(pos,eta,targets[0].deadline))return first;
     if(eta+6>last)continue;
     for(const next of adjacentRegions(pos)){
       if(war.land[next]!==key||routes.has(next))continue;
@@ -145,7 +147,7 @@ function reliefStep(war,key,from,battles){
   }
   for(const t of targets){
     const path=routes.get(t.id);
-    if(path&&path.eta<=t.deadline)return path.first;
+    if(path&&battleArrivalAllowed(t.id,path.eta,t.deadline))return path.first;
   }
   return null;
 }
@@ -291,7 +293,7 @@ function offerSupport(battle,army,side){
   if(!battle||!army||battle.def<=0||!battle.key||!activeBattles(s.conquest).includes(battle))return false;
   const from=forcePosition(army);
   if(!fieldArmies().includes(army)||army.goal!=null||marchBusy(army)||s.conquest.land[from]!==0||
-     !adjacentRegions(from).includes(battle.id)||battle.eta-s.tick<marchHours(army))return false;
+     !adjacentRegions(from).includes(battle.id)||!battleArrivalAllowed(battle.id,s.tick+marchHours(army),battle.eta))return false;
   if(activeBattles(s.conquest).some(b=>b.aid?.some(a=>!a.key&&a.army===army.id)))return false;
   if(side!==battle.key&&side!==battle.def)return false;
   (battle.aid??=[]).push({key:0,army:army.id,side,from,eta:s.tick+marchHours(army)});
@@ -301,7 +303,7 @@ function battleAid(battle){
   const attack=battle.key??0;
   const bonus={attack:0,defense:0};
   for(const a of battle.aid||[]){
-    if(a.eta>s.tick||s.conquest.land[a.from]!==a.key)continue;
+    if(a.eta>s.tick||!battleArrivalAllowed(battle.id,a.eta,battle.end??battle.eta)||s.conquest.land[a.from]!==a.key)continue;
     const slot=a.side===attack?'attack':'defense';
     if(a.key){
       const ally=s.factions[a.key-1];
@@ -685,7 +687,7 @@ function conquestTick(){
       if(move.def===undefined){
         // Merge compatible columns even when both arrive this hour.
         if(def===0&&ai.relation<60&&ai.fieldAt===from){
-          const matches=b=>b.def===0&&b.id===id&&b.key!==key&&b.eta>=s.tick+6&&
+          const matches=b=>b.def===0&&b.id===id&&b.key!==key&&battleArrivalAllowed(b.id,s.tick+6,b.eta)&&
             land[b.from]===b.key&&s.factions[b.key-1].alignment===ai.alignment;
           const lead=pending.find(matches)||war.marches.find((b,i)=>i>index&&matches(b)&&
             s.factions[b.key-1].power>=2&&!assaults.some(a=>a.id===b.from&&a.def===b.key));
@@ -764,7 +766,7 @@ function conquestTick(){
       if(!relief&&ai.withdrawUntil>s.tick)continue;
       if(!relief&&ai.wealth>=3){
         const fight=battles.filter(b=>canBackBattle(ai,key,b)&&
-          (b.end??b.eta)-s.tick>=6&&adjacentRegions(from).includes(b.id)).sort((a,b)=>
+          battleArrivalAllowed(b.id,s.tick+6,b.end??b.eta)&&adjacentRegions(from).includes(b.id)).sort((a,b)=>
             Number(fortifiedSite(s,b.id))-Number(fortifiedSite(s,a.id))||
             (a.aid?.length||0)-(b.aid?.length||0)||(a.end??a.eta)-(b.end??b.eta))[0];
         if(fight){
@@ -787,7 +789,7 @@ function conquestTick(){
       if(id==null&&!relief&&ai.wealth>=4){
         // Stage one friendly hop away when there is time to join next turn.
         for(const b of battles){
-          if((b.end??b.eta)-s.tick<12||!canBackBattle(ai,key,b))continue;
+          if(!battleArrivalAllowed(b.id,s.tick+12,b.end??b.eta)||!canBackBattle(ai,key,b))continue;
           const step=adjacentRegions(from).find(i=>land[i]===key&&adjacentRegions(i).includes(b.id));
           if(step!=null){id=step;break}
         }
