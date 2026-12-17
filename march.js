@@ -39,7 +39,7 @@ function makeCommander(id,size=0,at=capitalIndex()){
 }
 function ensureCommanders(){
  const f=frontier();
- if(Array.isArray(f.armies))return f.armies;
+ if(Array.isArray(f.armies)){if(typeof reconcileGroups==='function')for(const a of f.armies)reconcileGroups(a);return f.armies}
  const roster={...troops()},total=s.realm.army,oldSecond=f.second;
  f.armies=[];
  // Old field formations retain their positions, their allocated soldiers and
@@ -61,6 +61,7 @@ function ensureCommanders(){
   if(f.band?.round){const id=f.band.force===2?2:1;if(f.armies.some(a=>a.id===id))f.band.force=id;else{f.band.round=0;delete f.band.force}}
  }
  delete f.second;delete f.armyAt;delete f.goal;delete f.travel;
+ if(typeof reconcileGroups==='function')for(const a of f.armies)reconcileGroups(a);
  return f.armies
 }
 function fieldArmies(){return ensureCommanders()}
@@ -139,6 +140,10 @@ function showArmyManagement(){
   const nameField=document.createElement('input');nameField.type='text';nameField.maxLength=32;nameField.value=armyDisplayName(a);nameField.setAttribute('aria-label','Army name');nameField.style.cssText='width:95%;min-height:36px';row.append(nameField);
   add(row,'Save army name',()=>{if(renameArmy(a,nameField.value)){stats();showArmyManagement()}else say('Enter a name of 1–32 characters.')});
   const p=document.createElement('p');p.textContent=a.victories+' victories · '+(forcePosition(a)===capitalIndex()?'Capital':'Region '+forcePosition(a))+(a.goal!=null?' · Marching':'')+' · '+Object.entries(a.units).map(([k,n])=>k+' '+n).join(' · ');row.append(p);
+  if(typeof groupSummary==='function'&&forceSize(a)){
+   const head=document.createElement('div');head.textContent='Groups '+groupSummary(a).length+'/'+groupSlots(a.level)+' · up to '+groupLimit(a.level)+' soldiers each';row.append(head);
+   for(const text of groupSummary(a)){const line=document.createElement('div');line.textContent=text;row.append(line)}
+  }
   add(row,'Select on World map',()=>{strategic.armyId=a.id;dialog.close();setWorldView(true);updateWorldView(true)},!forceSize(a));
   if(!canManageArmy(a)){row.append('Return to the Town Hall to change this roster.');continue}
   for(const type of classes){
@@ -545,6 +550,7 @@ function validateMarch(v,check,region){
     for(const a of f.armies){
       check(a&&[1,2,3].includes(a.id)&&!ids.has(a.id)&&Number.isInteger(a.level)&&a.level>=1&&a.level<=10&&Number.isSafeInteger(a.victories)&&a.victories>=0&&a.units&&classes.every(k=>Number.isSafeInteger(a.units[k])&&a.units[k]>=0)&&Object.keys(a.units).length===4);
       if(a.name!==undefined)check(validArmyName(a.name));
+      if(a.groups!==undefined&&typeof validateArmyGroups==='function')validateArmyGroups(a,check);
       if(a.departureHP!==undefined)check(Number.isSafeInteger(a.departureHP)&&a.departureHP>0&&a.departureHP<=13000);
       ids.add(a.id);check(forceSize(a)<=commanderCapacity(a));for(const k of classes)sum[k]+=a.units[k];
     }
