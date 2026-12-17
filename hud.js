@@ -254,7 +254,7 @@ function syncDetails(){
       if(folded)d.querySelector('.disclosure')?.click();
       return;
     }
-    $('buildingState').textContent=buildingPurpose(t.building)+' · '+t.remaining+' work ticks remaining.';
+    $('buildingState').textContent=buildingPurpose(t.building)+' · '+spanText(t.remaining)+' remaining.';
   }
   if($('professionDetail')){
     const text=professionDetail(production.find(r=>r[0]===t.building));

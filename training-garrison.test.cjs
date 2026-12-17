@@ -11,6 +11,7 @@ const spend=cost=>{if(Object.entries(cost).some(([k,n])=>s.r[k]<n))return false;
 const price=()=> '';
 function setup(){TEST_RECRUIT=false;hasStable=true;army={id:1,units:{Guard:0,Archer:0,Cavalry:0,Mage:0}};s={r:{food:100,gold:100},realm:{army:0,units:{Guard:0,Archer:0,Cavalry:0,Mage:0}},people:Array.from({length:5},(_,id)=>({id,health:100,mood:100,age:30}))}}
 `+fs.readFileSync('training.js','utf8')+recruit+`
+Object.assign(trainingHours,{Guard:4,Archer:6,Cavalry:10,Mage:10}); // these checks are about queues, so they keep the old short timings
 setup();assert.equal(enlist('Guard',1),true);assert.equal(s.r.food,90);assert.equal(s.r.gold,95);assert.equal(realm().army,0);
 for(let i=0;i<3;i++)trainingTick();assert.equal(realm().army,0);
 s=JSON.parse(JSON.stringify(s));validateTraining(s,assert);trainingTick();assert.equal(realm().army,1);assert.equal(troops().Guard,1);trainingTick();assert.equal(realm().army,1);

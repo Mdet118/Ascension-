@@ -45,7 +45,7 @@ function renderTroopOptions(root,site){
  const choose=button(holder,'Train '+type+'s',()=>{content.replaceChildren();renderRecruitment(content,site)});
  const statsButton=button(holder,'View '+type+' stats',()=>{
   content.replaceChildren();const u=unitStats[type],p=document.createElement('p');
-  p.textContent=type+' · '+u.hp+' HP · '+u.damage+' damage · '+u.armor+'% armor · '+u.range+' range · '+trainingHours[type]+' game hours to train';content.append(p);
+  p.textContent=type+' · '+u.hp+' HP · '+u.damage+' damage · '+u.armor+'% armor · '+u.range+' range · '+spanText(trainingHours[type])+' to train';content.append(p);
  });
  for(const b of [choose,statsButton])b.style.cssText='width:100%;min-height:44px;margin:4px 0';
  holder.append(content);root.append(holder);

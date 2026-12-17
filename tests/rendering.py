@@ -14,6 +14,8 @@ with sync_playwright() as w:
         serve(p,lambda:Path('index.html').read_text())
         p.goto('http://localhost/Ascension-/')
         ev=p.evaluate
+        # This test counts single construction steps, so it runs one work tick per hour.
+        ev("CLOCK.workPerHour=1;CLOCK.workMs=1000;CLOCK.battleWork=0")
         ev("""$('titleNew').click();$('startGuide').checked=true;$('kingdoms').value='100';
             $('seed').value='Ridge';$('worldForm').requestSubmit();endGuide();closePanel();
             for(let i=0;i<4;i++)expandCapital();
@@ -34,7 +36,7 @@ with sync_playwright() as w:
         assert ev("artCount()>0 && artCount()<120 && target.querySelector('svg')!==null")
         assert ev("!$('map').children[234].querySelector('svg')")
         ev("step()")
-        assert ev("""target===document.activeElement && target.title.includes('2 ticks') &&
+        assert ev("""target===document.activeElement && target.title.includes('2s left') &&
             target.querySelector('.construction').textContent.includes('2') &&
             originalMini===$('minimap').firstChild && !$('map').children[234].querySelector('svg')"""),errors
         ev("step();step()")

@@ -48,7 +48,17 @@ function disarmTool(){
   $('finishBuild').hidden=true;
   $('map').querySelector('.inspected')?.classList.remove('inspected');
 }
+// The game runs in real time. Faster clocks exist only in free testing mode.
+function speedsAllowed(){return typeof TEST_UNLIMITED!=='undefined'&&TEST_UNLIMITED}
+function syncSpeedButtons(){
+  const allowed=speedsAllowed();
+  for(const b of document.querySelectorAll('#controls button,#clockControls button,#townClock button')){
+    const rate=Number(b.dataset.speed??b.dataset.rate??(/^(\d)×$/.exec(b.textContent)||[])[1]);
+    if(rate>1)b.hidden=!allowed;
+  }
+}
 function setSpeed(value){
+  if(value>1&&!speedsAllowed())value=1;
   speed=value;
   updateGuide();crewSpeed();syncHud();
   $('map').classList.toggle('still',!speed);
@@ -71,6 +81,7 @@ function syncHud(){
     node.setAttribute('aria-label',node.title+' '+text);
     node.lastChild.nodeValue=(i===6?'Day ':'')+(Number(value)>=10000?Intl.NumberFormat('en',{notation:'compact'}).format(value):text);
   }
+  syncSpeedButtons();
   for(const b of hud.querySelectorAll('[data-speed]')){
     const on=Number(b.dataset.speed)===speed;
     b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));

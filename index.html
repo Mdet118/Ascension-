@@ -225,10 +225,16 @@ function fresh(seed='',size=fixedWorldSize,kingdoms=kingdomTotals[0]){
     }
   }
   tiles[39].terrain='forest';tiles[45].terrain='rock';
-  return dryCapital({factions:newRoster(kingdoms),generation:{version:1,seed,size,cells,deposits,kingdoms,homes:fixed?.homes||seedHomes(cells,size,kingdoms-1,rand),...(fixed?{mapId:fixed.mapId,landmarks:fixed.landmarks}:{})},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles});
+  return dryCapital({pace:CLOCK.workPerHour,factions:newRoster(kingdoms),generation:{version:1,seed,size,cells,deposits,kingdoms,homes:fixed?.homes||seedHomes(cells,size,kingdoms-1,rand),...(fixed?{mapId:fixed.mapId,landmarks:fixed.landmarks}:{})},r:{wood:80,stone:45,food:90,gold:10},pop:4,tick:0,tiles});
 }
 function worldWidth(){return s.generation?.size??20}
 function capitalIndex(){return (worldWidth()+1)*worldWidth()/2}
+// Real time: a work tick is one real second. A game hour is workPerHour work ticks, so the
+// whole 90-day tech tree (2,160 game hours) takes exactly 14 real days, the length of the
+// endgame. Set workMs 2000, workPerHour 1 and battleWork 0 to get the old fast clock back.
+// battleWork is how many work ticks pass between rounds of a raid fight (0: one round per
+// game hour, as before).
+const CLOCK={workMs:1000,workPerHour:560,battleWork:6};
 let s=fresh(),selected='House',speed=0;
 // Temporary development-only resource bypass. Remove before release.
 let TEST_UNLIMITED=true;
@@ -254,7 +260,21 @@ function migrateCity(v){
  if(Object.hasOwn(retiredCity,v.policy))v.policy=retiredCity[v.policy];
  if(v.policy&&!production.some(r=>r[0]===v.policy))v.policy='';
  if(v.realm){delete v.realm.stance;v.realm.style='Magic'}
+ paceCity(v);
  return v
+}
+// Saves from the fast clock count jobs in game hours. Convert what is in progress so it takes
+// the same share of its (now longer) time, and mark the save so it is converted only once.
+function paceCity(v){
+ const was=v.pace||1,now=CLOCK.workPerHour;v.pace=now;
+ if(was===now)return;
+ const k=now/was;
+ for(const t of v.tiles)if(t.remaining>0)t.remaining=Math.round(t.remaining*k);
+ if(v.research?.active)v.research.active.remaining=Math.round(v.research.active.remaining*k);
+ for(const j of v.training||[])if(Number.isInteger(j.left)&&j.left>0&&Object.hasOwn(trainingHours,j.type)){
+  const old={Guard:4,Archer:6,Cavalry:10,Mage:10}[j.type]||1;
+  j.left=Math.max(1,Math.min(trainingHours[j.type],Math.ceil(j.left/old*trainingHours[j.type])));
+ }
 }
 function housing(){return 16+s.tiles.reduce((n,t)=>n+(!t.remaining?beds(t):0),0)}
 function capacity(k){return 250+levels('Warehouse')*250}
@@ -263,7 +283,7 @@ const technologies={Agriculture:[100,1,'Food'],Forestry:[100,1,'Wood'],Masonry:[
 const researchProduction={Farm:'Agriculture',Lumbermill:'Forestry',Quarry:'Masonry',Mine:'Mining','Trade Post':'Commerce'};
 function techLevel(n,v=s){return v.research?.levels?.[n]||0}
 function techBoost(n){return 1+.1*techLevel(n)}
-function techQuote(n,v=s){if(!Object.hasOwn(technologies,n)||techLevel(n,v)>=3)return null;const [gold,days]=technologies[n],level=techLevel(n,v)+1;return {level,gold:gold*level,ticks:days*24*level}}
+function techQuote(n,v=s){if(!Object.hasOwn(technologies,n)||techLevel(n,v)>=3)return null;const [gold,days]=technologies[n],level=techLevel(n,v)+1;return {level,gold:gold*level,ticks:days*24*level*CLOCK.workPerHour}}
 function validateResearch(v,check){
  if(v.research===undefined)return;
  const r=v.research,obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -280,13 +300,13 @@ function researchTick(n=1){
  const a=s.research?.active;if(!a||!count('Academy'))return;
  if((a.remaining-=n)<=0){s.research.levels[a.name]=a.level;delete s.research.active;note('Building','Research complete: '+a.name+' tier '+a.level+'.');if(typeof document!=='undefined'&&$('cityResearch')?.open)showResearch()}
 }
-function researchStatus(){const a=s.research?.active;return a?a.name+' tier '+a.level+' · '+a.remaining+' hours left'+(!count('Academy')?' · paused':''):count('Academy')?'Choose one project. Bonuses are permanent.':'Complete an Academy to start research.'}
+function researchStatus(){const a=s.research?.active;return a?a.name+' tier '+a.level+' · '+spanText(a.remaining)+' left'+(!count('Academy')?' · paused':''):count('Academy')?'Choose one project. Bonuses are permanent.':'Complete an Academy to start research.'}
 function showResearch(){
  const d=$('cityResearch'),body=$('researchChoices');body.replaceChildren();$('researchStatus').textContent=researchStatus();
  for(const [name,def] of Object.entries(technologies)){
   const row=document.createElement('div'),label=document.createElement('div'),q=techQuote(name);
   row.style.cssText='padding:8px 0;border-bottom:1px solid #53634d';label.textContent=name+' · Tier '+techLevel(name)+'/3 · '+def[2]+' +'+techLevel(name)*10+'%';row.append(label);
-  if(q){const b=button(row,'Research '+q.level+' · '+(TEST_UNLIMITED?'Free':q.gold+' gold')+' · '+q.ticks/24+' days',()=>{if(startResearch(name)){showResearch();stats()}else $('researchStatus').textContent='Cannot start: check Academy, active project and gold.'});b.disabled=!!s.research?.active||!count('Academy')}
+  if(q){const b=button(row,'Research '+q.level+' · '+(TEST_UNLIMITED?'Free':q.gold+' gold')+' · '+spanText(q.ticks),()=>{if(startResearch(name)){showResearch();stats()}else $('researchStatus').textContent='Cannot start: check Academy, active project and gold.'});b.disabled=!!s.research?.active||!count('Academy')}
   body.append(row)
  }
  if(!d.open)d.showModal()
@@ -421,7 +441,7 @@ function recruitCost(type,n=1){
   const [food,gold]=recruitRates[type];
   return {food:food*n,gold:gold*n};
 }
-function recruitPrice(type){return TEST_RECRUIT?'Free':price(recruitCost(type))+' · '+trainingHours[type]+'h'}
+function recruitPrice(type){return TEST_RECRUIT?'Free':price(recruitCost(type))+' · '+spanText(trainingHours[type])}
 function enlist(type,n,target,force=null){
   fieldArmies();people();
   const q=realm(),units=troops();
@@ -437,7 +457,7 @@ function enlist(type,n,target,force=null){
     if(!TEST_RECRUIT){
       s.training??=[];
       for(const p of volunteers.slice(0,n))s.training.push({person:p.id,type,left:trainingHours[type],army:force?.id??null});
-      q.last=type+' queued · '+trainingHours[type]+'h each';stats();return true;
+      q.last=type+' queued · '+spanText(trainingHours[type])+' each';stats();return true;
     }
     for(const p of volunteers.slice(0,n))p.service=type;
   }
@@ -637,11 +657,11 @@ function constructionSites(){
 }
 function constructionDuration(b){
   if(['Road','Wall','Gate'].includes(b))return 0;
-  return Math.max(2,Math.ceil(Object.values(defs[b].cost).reduce((sum,n)=>sum+n,0)/10));
+  return Math.max(2,Math.ceil(Object.values(defs[b].cost).reduce((sum,n)=>sum+n,0)/10))*CLOCK.workPerHour;
 }
 function scaffold(t){
   const total=constructionDuration(t.building);
-  const late=t.remaining===1,mid=t.remaining<=Math.ceil(total*2/3);
+  const late=t.remaining<=CLOCK.workPerHour,mid=t.remaining<=Math.ceil(total*2/3);
   return '<path fill="#82623d" stroke="#47382a" stroke-width="2" d="M6 46L18 36H55L60 50L48 57H9Z"/>'+
     '<path fill="#c7bf9e" stroke="#746853" stroke-width="2" d="M12 40H54V49H12Z"/>'+
     (mid?'<path fill="#d5ae78" stroke="#694325" stroke-width="2" d="M14 23H50V44H14Z"/><path fill="#544436" d="M26 31H36V44H26Z"/>':'')+
@@ -762,10 +782,10 @@ function renderCrew(){
   sites.forEach((i,k)=>{
     const tile=map.children[i],p=builders[k],t=s.tiles[i];
     tile.classList.toggle('queued',!p);
-    const label=t.building+' · '+(p?p.name:'Waiting for a builder')+' · '+t.remaining+' ticks left';
+    const label=t.building+' · '+(p?p.name:'Waiting for a builder')+' · '+spanText(t.remaining)+' left';
     if(tile.title===label)return;
     tile.title=label;tile.setAttribute('aria-label',label);
-    tile.querySelector('.construction').textContent=(p?'⚒ ':'⌛ ')+t.remaining;
+    tile.querySelector('.construction').textContent=(p?'⚒ ':'⌛ ')+spanText(t.remaining);
   });
   // Countdown text changes without restarting the workers' travel animations.
   const layout=s.tiles.map(t=>[t.building||t.terrain,t.districtOwner??'',t.level??1,t.remaining?1:0].join(':')).join('|');
@@ -1311,7 +1331,7 @@ function showSite(){
   const allowed=district?districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!battlefieldEdge(i,s.tiles.length,cityWidth)&&(replace||placementAllowed(s.tiles,i,pendingPlacement));
   if(district)for(const j of districtPlotCells(i,cityWidth,s.tiles.length)){const el=$('map').children[j];el.classList.add('district-preview');el.classList.toggle('district-invalid',!allowed)}
   const need=shortage(cost);
-  const duration=replace&&selected==='Watchtower'?4:constructionDuration(selected);
+  const duration=replace&&selected==='Watchtower'?4*CLOCK.workPerHour:constructionDuration(selected);
   let ghost=tile.querySelector('.ghost');
   if(!ghost){
     ghost=document.createElement('div');
@@ -1329,7 +1349,7 @@ function showSite(){
   const result=!allowed?(t.building?'Occupied by '+t.building:t.terrain==='water'?'Blocked by water':'Blocked by nearby structures, terrain or map edge'):need?'Short '+need:
     camera.pan?'Turn off Pan only to build':terrain;
   $('siteText').textContent=districtLabel(selected)+(district?' · 2 × 2 land plot':'')+' · '+(district&&!allowed?'Requires four clear interior tiles':result)+' · '+(TEST_UNLIMITED?'Free in test mode':price(cost))+
-    ' · '+(duration?duration+' work ticks':'Instant');
+    ' · '+(duration?spanText(duration):'Instant');
   const help=document.createElement('small');help.id='sitePurpose';help.textContent=buildingPurpose(selected);$('siteText').append(help);
 }
 function inventory(){
@@ -1383,7 +1403,7 @@ bindTap($('placeSite'),()=>{
 </script>
 <script id="settlement-interface">
 'use strict';
-function stats(){if(typeof updateAttackAlert==='function')updateAttackAlert();refreshWorldSight();people();renderTraining();renderFacilityProgress();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
+function stats(){if(typeof syncSpeedButtons==='function')syncSpeedButtons();if(typeof updateAttackAlert==='function')updateAttackAlert();refreshWorldSight();people();renderTraining();renderFacilityProgress();refreshDistrictVisuals();journalUpdate();renderCrew();realmStats();extras(); $('map').classList.toggle('night',s.tick%24<6||s.tick%24>=19);$('map').classList.toggle('still',!speed);renderRoster();let e=economy();civilizationRender(e);refreshCatalog(e.net);$('economy').textContent='Workers: '+e.used+' assigned, '+e.workers+' gathering · Food per tick: '+(e.net.food+e.consumption).toFixed(1)+' produced, '+e.consumption.toFixed(1)+' consumed · Net per tick: '+Object.entries(e.net).map(([k,v])=>k+' '+(v>=0?'+':'')+v.toFixed(1)).join(' | '); $('stats').textContent=(TEST_UNLIMITED?'TEST MODE · Unlimited resources | ':'')+'🪵 '+resourceLabel(s.r.wood)+'  🪨 '+resourceLabel(s.r.stone)+'  🌾 '+resourceLabel(s.r.food)+'  🪙 '+resourceLabel(s.r.gold)+'  🔮 '+resourceLabel(realm().mana)+'  👥 '+s.pop+'/'+(housing())+'  · Day '+(1+Math.floor(s.tick/24))+' · '+String(s.tick%24).padStart(2,'0')+':00 · Storage '+capacity('wood');}
 function renderRoster(){
   const roster=$('roster');
   const write=(el,value)=>{if(el.textContent!==String(value))el.textContent=String(value)};
@@ -1588,7 +1608,7 @@ function showBuilding(i,quick=false){
  d.dataset.quick=String(quick);
  const heading=document.createElement('h2');heading.textContent=districtLabel(name)+' · Tier '+tier(t);d.append(heading);
  if(!quick)renderBuildingInterior(d,name);
- const description=document.createElement('p');description.id='buildingState';description.textContent=buildingPurpose(name)+(t.remaining?' · '+t.remaining+' work ticks remaining.':' · Operational');d.append(description);
+ const description=document.createElement('p');description.id='buildingState';description.textContent=buildingPurpose(name)+(t.remaining?' · '+spanText(t.remaining)+' remaining.':' · Operational');d.append(description);
  if(!quick){
  addDisclosure(d,'Building details');
  if(districtVisuals.has(i)){const p=document.createElement('p');const v=districtVisuals.get(i);p.textContent='District development · '+(t.districtPlot===2?'4 land tiles · ':'')+(v.total??v.count)+' visible '+(name==='Farm'?'field sections':'structures')+' · '+(t.districtWork?'Expansion: '+t.districtWork+' work ticks left':tier(t)>=3?'Fully developed':'Expands automatically when needed')+(name==='Farm'?' · '+tier(t)+' farmer jobs':name==='Barracks'?' · '+(4*tier(t))+' military slots':'');d.append(p)}
@@ -1625,7 +1645,7 @@ function place(i,confirmed=false,position=null){
       $('map').children[i].classList.add('inspected');
       return showBuilding(i);
     }
-    say(t.building?t.building+' · Tier '+tier(t)+' · '+(t.remaining?t.remaining+' work ticks left. ':'')+buildingPurpose(t.building):t.terrain+' · Tile '+(tileColumn(i)+1)+', '+(tileRow(i)+1));
+    say(t.building?t.building+' · Tier '+tier(t)+' · '+(t.remaining?spanText(t.remaining)+' left. ':'')+buildingPurpose(t.building):t.terrain+' · Tile '+(tileColumn(i)+1)+', '+(tileRow(i)+1));
     $('map').querySelector('.inspected')?.classList.remove('inspected');
     $('map').children[i].classList.add('inspected');
     return;
@@ -1643,7 +1663,7 @@ if(selected==='Upgrade'){
  const l=tier(t),cost=buildingUpgradeCost(t);if(cost&&confirm('Upgrade '+t.building+'? '+(TEST_UNLIMITED?'Free':price(cost)))&&spend(cost)){t.level=l+1;note('Building',t.building+' upgraded to tier '+t.level+'.');draw();say('Upgraded to tier '+t.level+'.')}return;
 }
 if(t.building==='Wall'&&['Watchtower','Gate'].includes(selected)){
- if(spend(d.cost)){t.building=selected;delete t.wallPoint;t.remaining=selected==='Gate'?0:4;if(!t.remaining)note('Building','Gate completed.');draw()}return;
+ if(spend(d.cost)){t.building=selected;delete t.wallPoint;t.remaining=selected==='Gate'?0:4*CLOCK.workPerHour;if(!t.remaining)note('Building','Gate completed.');draw()}return;
 }
 if(selected==='Demolish'){if(!t.building||t.building==='Hall')return say('Select a removable building.');if(['House','Inn'].includes(t.building)&&!t.remaining&&s.pop>housing()-beds(t))return say('Cannot remove occupied housing.');if(!confirm('Demolish '+t.building+' for half its materials? Any queued troops will be refunded.'))return;cancelFacilityTraining(i);Object.entries(defs[t.building].cost).forEach(([k,v])=>s.r[k]+=Math.floor(v/2));note('Building',t.building+(t.remaining?' construction canceled.':' demolished.'));delete t.level;delete t.placement;delete t.wallPoint;delete t.gateDamage;delete t.districtWork;releaseDistrictPlot(s.tiles,i,cityWidth);t.building=null;delete t.remaining;draw();return say('Building removed.');}if(Object.hasOwn(districtNames,selected)?!districtPlotAllowed(s.tiles,i,cityWidth,placementAllowed):!placementAllowed(s.tiles,i,position))return say('Placement blocked by terrain, another structure, reserved district or the map edge.');
 if(!spend(d.cost))return;
@@ -1652,7 +1672,16 @@ t.terrain='grass';t.building=selected;if(Object.hasOwn(districtNames,selected))r
 // on every work tick, and the wider world (raids, sieges, settlers, days) moves once per game
 // hour. CLOCK.workPerHour work ticks make an hour. At 1 an hour is a single work tick, which
 // is exactly how the game ran before, so each phase keeps its original order.
-const CLOCK={workMs:2000,workPerHour:1};
+// Raid fights run their rounds on their own, quicker clock: one round every battleWork work
+// ticks while a fight is on. (A new raid still forms on the hour, in realmTick.)
+let fightWait=0;
+function fightRounds(n){
+  if(!CLOCK.battleWork||!realm().battle){fightWait=0;return}
+  // A bulk step (tests, catch-up) plays one round, as a whole hour always did.
+  if(n>1){fightWait=0;battleTick();return}
+  fightWait+=n;
+  for(let r=0;fightWait>=CLOCK.battleWork&&realm().battle&&r<60;r++){fightWait-=CLOCK.battleWork;battleTick()}
+}
 // n work ticks at once (never past the end of the hour). The real-time clock passes 1; step()
 // passes the rest of the hour so tests and catch-up do not need thousands of separate calls.
 function clockStep(n=1){
@@ -1661,6 +1690,7 @@ function clockStep(n=1){
   const hourEnds=(s.work||0)+n>=CLOCK.workPerHour;
   if(hourEnds){delete s.work;s.tick++}else s.work=(s.work||0)+n;
   advanceJobs(n);
+  fightRounds(n);
   if(hourEnds){realmTick();livingTick()}
   accrueEconomy(n);
   advanceConstruction(n);
@@ -1710,7 +1740,7 @@ function action(a){let q=realm();if(['Expedition','Trade convoy'].includes(a)){f
   if(s.kingdom)s.kingdom.difficulty=q.hard?'Hard':level==='Hard'?'Easy':'Normal';
 }stats()}
 function manaRate(){return levels('Temple')*.25}
-function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}battleTick();advanceArmy();conquestTick();resourceHour();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();refreshWorldSight();}
+function realmTick(){let q=realm();q.mana=Math.min(30+levels('Mage Tower')*20,q.mana+manaRate());if(s.tick%24===0){s.r.food+=q.outposts*3;s.r.gold+=q.outposts*2;if(q.relations>=60)s.r.gold+=5;}if(!CLOCK.battleWork||!q.battle)battleTick();advanceArmy();conquestTick();resourceHour();refreshWorldSight();advanceScouts();refreshWorldSight();roamBandits();refreshWorldSight();}
 
 </script>
 <script id="battle">
@@ -2129,7 +2159,7 @@ function decodeSave(raw){
   }
   const region=i=>natural(i)&&i<(g?.size??20)**2;
   function check(ok){if(!ok)throw Error('Invalid settlement')}
-  check(record(v)&&natural(v.tick)&&(v.work===undefined||natural(v.work))&&natural(v.pop)&&v.pop<=10000&&stock(v.r));
+  check(record(v)&&natural(v.tick)&&(v.work===undefined||natural(v.work))&&(v.pace===undefined||natural(v.pace))&&natural(v.pop)&&v.pop<=10000&&stock(v.r));
   if(v.kingdom!==undefined){
     const k=v.kingdom;
     check(record(k)&&typeof k.name==='string'&&k.name.trim().length>0&&k.name.length<=32);
@@ -2575,7 +2605,7 @@ function describeTool(name){
   $('guideCost').textContent=cost?
     (TEST_UNLIMITED?'Free in test mode. Normal cost · ':'Cost · ')+
     Object.entries(cost).map(([k,v])=>v+' '+k).join(', ')+
-    (lines.includes(name)?' per section':'')+' · '+(duration?duration+' work ticks':'Instant'):'';
+    (lines.includes(name)?' per section':'')+' · '+(duration?spanText(duration):'Instant'):'';
 }
 for(const name of [...activeBuildings.slice().sort(),'Upgrade','Demolish']){
   $('guideSelect').add(new Option(name,name));
@@ -2611,7 +2641,7 @@ function updateGuide(){
   $('guideProgress').value=stage;
   $('guideBadge').textContent=stage===3?'Complete':'Step '+(stage+1)+' of 3';
   let tip=queued?(speed?'Builders are working. ':'Open Settings and choose 1× or 3×. ')+
-    queued.remaining+' work ticks remaining. A waiting site needs an available builder.':tips[next];
+    spanText(queued.remaining)+' remaining. A waiting site needs an available builder.':tips[next];
   if(!queued&&preview)tip+=' Confirm the preview with Confirm build.';
   if(activePlan)tip=$('accept').disabled?'Adjust the highlighted route, or cancel and try again.':
     'Connect at least two neighboring road tiles, then tap Confirm.';
@@ -2701,6 +2731,7 @@ function clockFrame(now=performance.now()){
   if(clockWorld!==s){clockWorld=s;clockAcc=0;scoutedAt=-1}
   if(s.conquest?.winner>=0){if(speed){speed=0;say(conquestStatus())}return}
   if(!speed)return;
+  if(speed>1&&!speedsAllowed())speed=1;
   clockAcc+=dt*speed;
   const hourMs=CLOCK.workMs*CLOCK.workPerHour;
   if(scoutedAt!==s.tick&&((s.work||0)*CLOCK.workMs+clockAcc)*2>=hourMs){

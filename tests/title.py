@@ -73,7 +73,7 @@ def launch(browser,width,height,touch,difficulty):
                       &&r.height>=40&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
                   return scrollX===0&&scrollY===0&&root.scrollHeight<=innerHeight
                     &&root.scrollWidth<=innerWidth&&Array.from(document.querySelectorAll(
-                      '#mainnav button,#clockControls button')).every(visible)
+                      '#mainnav button,#clockControls button:not([hidden])')).every(visible)
                 }"""),(width,height,orientation,name)
             tap('[data-panel=settings]')
     else:
