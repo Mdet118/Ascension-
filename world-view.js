@@ -840,7 +840,7 @@ function syncForceDock(){
     row.style.display='';
     const hp=armyHP(a),max=deployed(a)?Math.max(hp,a.departureHP||0):hp;
     const status=!hp?'Empty':a.goal!=null?(a.pursuit?'Chase ':a.patrolFrom!=null?'Patrol ':'→ '+a.goal+' · ')+journeyLabel(marchETA(a.goal,a)):deployed(a)?'At '+forcePosition(a):active===a?'Ready':'Activate';
-    row.firstChild.textContent=armyNames[a.id-1]+' · '+forceSize(a);
+    row.firstChild.textContent=armyDisplayName(a)+' · '+forceSize(a);
     const at=forcePosition(a);
     const battle=s.conquest?.assaults?.find(b=>b.id===at)||
       s.conquest?.marches?.find(m=>m.def===0&&m.id===at);
