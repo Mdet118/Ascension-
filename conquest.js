@@ -14,7 +14,16 @@ function conquestScore(land,count){
 
 const guardedDeposit=id=>!fortifiedSite(s,id)&&!!s.generation.deposits?.[id];
 const siegeHours=18,fieldHours=12;
+// Provisional tuning: six game hours, per city, not a global pause.
+const siegeCooldownHours=6;
+function siegeCooling(war,id,tick){return (war.siegeCooldowns?.[id]??0)>tick}
+function closeCitySiege(war,id,tick){if(fortifiedSite(s,id))(war.siegeCooldowns??={})[id]=tick+siegeCooldownHours}
+function pruneSiegeCooldowns(war,tick){for(const id of Object.keys(war.siegeCooldowns||{}))if(!siegeCooling(war,id,tick))delete war.siegeCooldowns[id]}
 function battleHours(v,id){return fortifiedSite(v,id)?siegeHours:fieldHours}
+// City siege support must arrive before resolution; field battles and raids retain inclusive deadlines.
+function battleArrivalAllowed(id,arrival,deadline){return fortifiedSite(s,id)?arrival<deadline:arrival<=deadline}
+// A column reaching a city at its deadline waits outside until resolution.
+function siegeArrivalDeferred(war,id,arrival){return !!war&&!!fortifiedSite(s,id)&&activeBattles(war).some(b=>b.id===id&&(b.end??b.eta)<=arrival)}
 function fortifiedSite(v,id){
   const n=v.generation.size;
   return id===(n+1)*n/2||v.generation.homes[id]!=null||
@@ -135,7 +144,7 @@ function reliefStep(war,key,from,battles){
   const last=Math.max(...targets.map(t=>t.deadline));
   for(const pos of queue){
     const {first,eta}=routes.get(pos);
-    if(pos===targets[0].id&&eta<=targets[0].deadline)return first;
+    if(pos===targets[0].id&&battleArrivalAllowed(pos,eta,targets[0].deadline))return first;
     if(eta+6>last)continue;
     for(const next of adjacentRegions(pos)){
       if(war.land[next]!==key||routes.has(next))continue;
@@ -145,7 +154,7 @@ function reliefStep(war,key,from,battles){
   }
   for(const t of targets){
     const path=routes.get(t.id);
-    if(path&&path.eta<=t.deadline)return path.first;
+    if(path&&battleArrivalAllowed(t.id,path.eta,t.deadline))return path.first;
   }
   return null;
 }
@@ -287,21 +296,54 @@ function fieldLosses(party,loss){
 function activeBattles(war){
   return [...(war.assaults||[]),...(war.marches||[]).filter(m=>m.def!==undefined)];
 }
+// Third-party support may stage on reachable friendly land, then join either side.
+function supportPlan(battle,army,side){
+  const war=s.conquest;
+  if(!war||!battle||!army||battle.def<=0||!battle.key||
+     !activeBattles(war).includes(battle)||s.tick>=(battle.end??battle.eta))return null;
+  if(side!==battle.key&&side!==battle.def)return null;
+  const at=forcePosition(army);
+  if(!fieldArmies().includes(army)||army.goal!=null||marchBusy(army)||war.land[at]!==0||
+     activeBattles(war).some(b=>b.id===at||b.aid?.some(a=>!a.key&&a.army===army.id)))return null;
+  let best=null;
+  for(const from of adjacentRegions(battle.id)){
+    if(war.land[from]!==0)continue;
+    const path=from===at?[]:marchPath(from,army);
+    if(!path||path.some(id=>war.land[id]!==0||activeBattles(war).some(b=>b.id===id)))continue;
+    const eta=s.tick+(path.length+1)*marchHours(army);
+    if(!battleArrivalAllowed(battle.id,eta,battle.end??battle.eta))continue;
+    if(!best||eta<best.eta)best={from,eta};
+  }
+  return best;
+}
 function offerSupport(battle,army,side){
-  if(!battle||!army||battle.def<=0||!battle.key||!activeBattles(s.conquest).includes(battle))return false;
-  const from=forcePosition(army);
-  if(!fieldArmies().includes(army)||army.goal!=null||marchBusy(army)||s.conquest.land[from]!==0||
-     !adjacentRegions(from).includes(battle.id)||battle.eta-s.tick<marchHours(army))return false;
-  if(activeBattles(s.conquest).some(b=>b.aid?.some(a=>!a.key&&a.army===army.id)))return false;
-  if(side!==battle.key&&side!==battle.def)return false;
-  (battle.aid??=[]).push({key:0,army:army.id,side,from,eta:s.tick+marchHours(army)});
+  const plan=supportPlan(battle,army,side);
+  if(!plan)return false;
+  const staging=plan.from!==forcePosition(army);
+  if(staging&&!orderMarch(plan.from,army))return false;
+  (battle.aid??=[]).push({key:0,army:army.id,side,from:plan.from,eta:plan.eta,...(staging?{staging:true}:{})});
   return true;
+}
+function playerSupportCommitted(a,army,battle){
+  if(!army||!forceSize(army)||activeBattles(s.conquest).some(b=>b.id===forcePosition(army)))return false;
+  if(army.goal==null){
+    if(forcePosition(army)!==a.from)return false;
+    if(a.staging){
+      const eta=Math.max(a.eta,s.tick+marchHours(army));
+      if(!battle||!battleArrivalAllowed(battle.id,eta,battle.end??battle.eta))return false;
+      a.eta=eta;delete a.staging;
+    }
+    return true;
+  }
+  if(army.goal!==a.from)return false;
+  const path=marchPath(a.from,army);
+  return !!path&&path.every(id=>s.conquest.land[id]===0);
 }
 function battleAid(battle){
   const attack=battle.key??0;
   const bonus={attack:0,defense:0};
   for(const a of battle.aid||[]){
-    if(a.eta>s.tick||s.conquest.land[a.from]!==a.key)continue;
+    if(a.staging||a.eta>s.tick||!battleArrivalAllowed(battle.id,a.eta,battle.end??battle.eta)||s.conquest.land[a.from]!==a.key)continue;
     const slot=a.side===attack?'attack':'defense';
     if(a.key){
       const ally=s.factions[a.key-1];
@@ -324,6 +366,13 @@ function validateConquest(v,check){
   if(war==null)return;
   const g=v.generation;
   check(g&&Array.isArray(war.land)&&war.land.length===g.size**2);
+  if(war.siegeCooldowns!==undefined){
+    check(war.siegeCooldowns&&typeof war.siegeCooldowns==='object'&&!Array.isArray(war.siegeCooldowns));
+    for(const [id,until] of Object.entries(war.siegeCooldowns)){
+      check(String(Number(id))===id&&Number.isSafeInteger(Number(id))&&worldPassable(Number(id),g)&&fortifiedSite(v,Number(id)));
+      check(Number.isSafeInteger(until)&&until>v.tick&&until<=v.tick+siegeCooldownHours);
+    }
+  }
   const keys=new Set([0,-1,...Object.values(g.homes).map(i=>i+1)]);
   war.land.forEach((key,id)=>check(worldPassable(id,g)?keys.has(key):key===-2));
   for(const [i,a] of v.factions.entries()){
@@ -389,7 +438,8 @@ function validateConquest(v,check){
       check(Number.isSafeInteger(a.eta)&&a.eta>=0&&a.eta<=(b.eta??b.end));
       check(worldPassable(a.from,g)&&Math.abs(a.from%g.size-b.id%g.size)+
         Math.abs(Math.floor(a.from/g.size)-Math.floor(b.id/g.size))===1);
-      if(!a.key)check([1,2,3].includes(a.army));
+      if(!a.key){check([1,2,3].includes(a.army));if(a.staging!==undefined)check(a.staging===true)}
+      else check(a.staging===undefined);
       const token=a.key||'army'+a.army;
       check(!pledged.has(token));pledged.add(token);
     }
@@ -485,6 +535,10 @@ function formationBonus(party,attacking){
 function conquestTick(){
   const war=s.conquest||startConquest();
   if(!war||war.winner>=0)return;
+  pruneSiegeCooldowns(war,s.tick);
+  const previousSieges=activeBattles(war).filter(b=>fortifiedSite(s,b.id));
+  // Mark due sieges before resolving; existing battles may finish but new ones cannot start.
+  for(const b of previousSieges)if((b.end??b.eta)<=s.tick)closeCitySiege(war,b.id,s.tick);
   const {land}=war,capital=capitalIndex(),forces=fieldArmies().filter(a=>forceSize(a)>0);
   for(const m of war.marches||[])s.factions[m.key-1].fieldAt??=m.from;
   const groups=new Map();
@@ -558,16 +612,18 @@ function conquestTick(){
     }
     if(score.totals[key]*5>=4*score.total)war.winner=key;
   }
-  // Friendly relief completing on the deadline counts regardless of queue order.
+  // Field and raid relief remain inclusive; city relief must precede the deadline.
   for(const a of s.factions)for(const r of [a.reserve,a.third]){
     if(r?.to!=null&&r.raid==null&&r.eta<=s.tick){
+      if(land[r.to]===a.id+1&&siegeArrivalDeferred(war,r.to,r.eta)){r.eta=s.tick+1;continue}
       if(land[r.to]===a.id+1)r.at=r.to;
       delete r.to;delete r.eta;
     }
   }
-  const arriving=new Set();
+  const arriving=new Set(),lateRelief=new Set();
   for(const m of war.marches||[]){
     if(m.eta<=s.tick&&m.def===undefined&&land[m.from]===m.key&&land[m.id]===m.key){
+      if(siegeArrivalDeferred(war,m.id,m.eta)){lateRelief.add(m);continue}
       s.factions[m.key-1].fieldAt=m.id;
       arriving.add(m);
     }
@@ -602,6 +658,7 @@ function conquestTick(){
         const hours=battleHours(s,id);
         const active=war.assaults?.find(a=>a.id===id&&a.def===land[id]);
         if(!active){
+          if(siegeCooling(war,id,s.tick))continue;
           party.forEach(clearMarch);
           assaults.push({id,def:land[id],end:s.tick+hours});
           note('Raids',(fortifiedSite(s,id)?'Siege at ':'Battle at ')+id+' · Hold position for '+hours+' hours');
@@ -638,7 +695,7 @@ function conquestTick(){
     capture(id,0);
     if(war.winner>=0)break;
   }
-  // Player moves resolve first so relief arriving this hour counts.
+  // Ordinary field arrivals still resolve before rival battles.
   const pending=[];
   const rivalAttack=key=>3+Math.floor(s.factions[key-1].power/8)+Math.min(12,Math.floor(score.totals[key]/75));
   for(const [index,move] of (war.marches||[]).entries()){
@@ -646,6 +703,7 @@ function conquestTick(){
     const {key,from,id,eta}=move,ai=s.factions[key-1];
     if(war.winner>=0)break;
     if(land[from]!==key||ai.power<2)continue;
+    if(lateRelief.has(move)){if(land[id]===key)pending.push({...move,eta:s.tick+1});continue}
     if(assaults.some(a=>a.id===from&&a.def===key)&&move.def===undefined)continue;
     if(move.def!==undefined&&move.def!==land[id])continue;
     // Understrength forces cannot damage the capital gates on a failed rush.
@@ -683,9 +741,10 @@ function conquestTick(){
     if(def===-1&&guardedDeposit(id))ai.power-=2;
     if(def>=0){
       if(move.def===undefined){
+        if(siegeCooling(war,id,s.tick)){ai.regroup=true;delete ai.objective;continue}
         // Merge compatible columns even when both arrive this hour.
         if(def===0&&ai.relation<60&&ai.fieldAt===from){
-          const matches=b=>b.def===0&&b.id===id&&b.key!==key&&b.eta>=s.tick+6&&
+          const matches=b=>b.def===0&&b.id===id&&b.key!==key&&battleArrivalAllowed(b.id,s.tick+6,b.eta)&&
             land[b.from]===b.key&&s.factions[b.key-1].alignment===ai.alignment;
           const lead=pending.find(matches)||war.marches.find((b,i)=>i>index&&matches(b)&&
             s.factions[b.key-1].power>=2&&!assaults.some(a=>a.id===b.from&&a.def===b.key));
@@ -733,10 +792,12 @@ function conquestTick(){
   war.assaults=assaults.filter(a=>land[a.id]===a.def);
   war.marches=pending.filter(m=>(m.def===undefined||land[m.id]===m.def)&&land[m.from]===m.key);
   const battles=activeBattles(war);
+  // A withdrawn or otherwise ended siege also starts its city's cooldown.
+  for(const b of previousSieges)if(!battles.some(a=>a.id===b.id)&&!siegeCooling(war,b.id,s.tick))closeCitySiege(war,b.id,s.tick);
   for(const battle of battles)if(battle.aid){
     battle.aid=battle.aid.filter(a=>land[a.from]===a.key&&(a.key?
       s.factions[a.key-1].fieldAt===a.from:
-      forces.some(f=>f.id===a.army&&f.goal==null&&forcePosition(f)===a.from)));
+      forces.some(f=>f.id===a.army&&playerSupportCommitted(a,f,battle))));
   }
   moveReserves(war,battles);
   // Resolve one adjacent frontier advance per realm every six game hours.
@@ -764,7 +825,7 @@ function conquestTick(){
       if(!relief&&ai.withdrawUntil>s.tick)continue;
       if(!relief&&ai.wealth>=3){
         const fight=battles.filter(b=>canBackBattle(ai,key,b)&&
-          (b.end??b.eta)-s.tick>=6&&adjacentRegions(from).includes(b.id)).sort((a,b)=>
+          battleArrivalAllowed(b.id,s.tick+6,b.end??b.eta)&&adjacentRegions(from).includes(b.id)).sort((a,b)=>
             Number(fortifiedSite(s,b.id))-Number(fortifiedSite(s,a.id))||
             (a.aid?.length||0)-(b.aid?.length||0)||(a.end??a.eta)-(b.end??b.eta))[0];
         if(fight){
@@ -787,7 +848,7 @@ function conquestTick(){
       if(id==null&&!relief&&ai.wealth>=4){
         // Stage one friendly hop away when there is time to join next turn.
         for(const b of battles){
-          if((b.end??b.eta)-s.tick<12||!canBackBattle(ai,key,b))continue;
+          if(!battleArrivalAllowed(b.id,s.tick+12,b.end??b.eta)||!canBackBattle(ai,key,b))continue;
           const step=adjacentRegions(from).find(i=>land[i]===key&&adjacentRegions(i).includes(b.id));
           if(step!=null){id=step;break}
         }
@@ -797,7 +858,7 @@ function conquestTick(){
       if((s.tick/6+key)%4===2)
         id??=resourceStep(war,key,from);
       id??=rivalStep(war,key,from,score.totals);
-      if(id==null)continue;
+      if(id==null||land[id]!==key&&siegeCooling(war,id,s.tick))continue;
       const duration=land[id]<0||land[id]===key?6:12,eta=s.tick+duration;
       ai.wealth--;
       war.marches.push({key,from,id,eta,duration});
