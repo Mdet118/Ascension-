@@ -9,7 +9,7 @@ const TYPES={
 };
 const BEATS={cavalry:'archers',archers:'infantry',infantry:'cavalry'}; // what each type counters
 const COUNTER=1.3,SETUP=12,SHAKEN=.4,ROUT=.2;
-function squad(id,side,type,count,x,y){return {id,side,type,count,start:count,x,y,path:null,seg:0,attack:null,slow:0,charged:false,routed:false,dead:false}}
+function squad(id,side,type,count,x,y){return {id,side,type,count,start:count,x,y,path:null,seg:0,attack:null,slow:0,charged:0,lastCharge:null,routed:false,dead:false}}
 // Walls and buildings are real: b.blocks (rects) become a 1-cell grid. Squads route around them (A*), melee needs a clear line, arrows fly over.
 function buildGrid(b,blocks){const W=Math.ceil(b.size.w),H=Math.ceil(b.size.h),g=new Uint8Array(W*H);
   for(const r of blocks||[])for(let y=Math.floor(r.y);y<Math.ceil(r.y+r.h);y++)for(let x=Math.floor(r.x);x<Math.ceil(r.x+r.w);x++)if(x>=0&&y>=0&&x<W&&y<H&&r.open!==true)g[y*W+x]=1;
@@ -34,7 +34,7 @@ function create(player,foe,size={w:40,h:24},blocks){
   lay(player,'you',size.w*.15);lay(foe,'foe',size.w*.85);
   return b;
 }
-const moraleOf=q=>q.count/q.start;
+const moraleOf=q=>Math.max(q.moraleFloor||0,q.count/q.start); // a commander can hold morale up (Aurelian: never below half)
 const shaken=q=>moraleOf(q)<SHAKEN;
 // Walking away from a fight that has begun slows the squad for a few seconds (the DISENGAGE debuff).
 const DISENGAGE_SLOW=4,DISENGAGE_SPEED=.55;
@@ -76,7 +76,7 @@ function step(b,dt){
   for(const q of live){if(!q.target||(q.path&&q.seg<q.path.length&&TYPES[q.type].range<2))continue;
     const o=live.find(z=>z.id===q.target),def=TYPES[q.type];
     let m=BEATS[q.type]===o.type?COUNTER:BEATS[o.type]===q.type?1/COUNTER:1;
-    if(q.type==='cavalry'&&!q.charged){m*=def.charge*(q.chargeMul||1);q.charged=true}
+    if(q.type==='cavalry'&&q.charged<(q.charges||1)&&q.lastCharge!==o.id){m*=def.charge*(q.chargeMul||1);q.charged++;q.lastCharge=o.id} // a charge hits a fresh target; Khaldun's cavalry gets a second one
     if(shaken(q))m*=.75;
     if(b.hfn)m*=1+Math.max(-.2,Math.min(.2,(b.hfn(q.x,q.y)-b.hfn(o.x,o.y))*.5)); // high ground: up to 20% better above, worse below
     dmg.set(o.id,(dmg.get(o.id)||0)+q.count*def.dps*m*(q.mult||1)*dt/(TYPES[o.type].hp*(o.armor||1)));if(o.side==='foe'&&!o.attack){o.hitBy=q.id}}

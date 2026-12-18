@@ -39,9 +39,8 @@ try:
         pg.evaluate("()=>slice.Economy.tick(slice.K,200)");pg.wait_for_timeout(400)
         check('a full army (at its commander limit) leaves new soldiers waiting at the castle',pg.evaluate("()=>slice.K.reserve.archers")==5)
         pg.evaluate("()=>{const a=slice.S.armies.find(z=>z.owner==='you');a.troops={infantry:60,archers:50,cavalry:40};a.count=150}")
-        a0=pg.evaluate("()=>slice.S.armies.find(z=>z.owner==='you').count")
-        pg.evaluate("()=>slice.Economy.tick(slice.K,200)");pg.wait_for_timeout(500)
-        check('trained archers join the army waiting at the castle',pg.evaluate("()=>slice.S.armies.find(z=>z.owner==='you').count")==a0+5 and pg.evaluate("()=>slice.S.armies.find(z=>z.owner==='you').troops.archers")>=5)
+        pg.wait_for_timeout(500)  # the waiting archers join on the next frames once there is room (measuring between calls raced with this)
+        check('trained archers join the army waiting at the castle once it has room',pg.evaluate("()=>slice.S.armies.find(z=>z.owner==='you').count")==155 and pg.evaluate("()=>slice.S.armies.find(z=>z.owner==='you').troops.archers")==55 and pg.evaluate("()=>slice.K.reserve.archers")==0)
         check('the army in battle uses its real troop mix',pg.evaluate("()=>{const a=slice.S.armies.find(z=>z.owner==='you');return JSON.stringify(slice.lineupOf(a).map(x=>x.count))===JSON.stringify(['infantry','archers','cavalry'].map(t=>a.troops[t]))}"))
       if label=='desktop':
         check('your first army starts with a commander',pg.evaluate("()=>!!slice.commanderOf(slice.S.armies.find(z=>z.owner==='you'))"))

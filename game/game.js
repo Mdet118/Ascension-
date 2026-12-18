@@ -363,7 +363,7 @@ function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.sty
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'none':''});
   const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,o.foe.place?layoutOf(o.foe.place):undefined);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(!battle.site)setupField(battle,o.me,o.foe);else{const fs=battle.squads.filter(q=>q.side==='foe'),hall=(battle.blocks||[]).find(r=>r.t==='keep');fs.forEach((q,i)=>{const tx=hall?hall.x-3.2:28,ty=(hall?hall.y+hall.h/2:12)+(i-(fs.length-1)/2)*3.4,o=Squads.openNear(battle,tx,ty);q.x=o.x;q.y=o.y})}
-  {const cm=commanderOf(o.me);if(o.me.owner==='you'&&cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;if(q.type==='cavalry')q.chargeMul=m.charge}battle.cmd=cm}}
+  {const cm=commanderOf(o.me);if(o.me.owner==='you'&&cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;if(q.type==='cavalry'){q.chargeMul=m.charge;q.charges=m.charges}if(m.moraleFloor)q.moraleFloor=m.moraleFloor}battle.cmd=cm}}
   if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
 // the battle/city field (40 x 24) is drawn with one scale for both axes and centred, so nothing stretches on a tall phone
 function fieldBox(W,H,k,fw=40,fh=24){const availH=H-170*k,u=Math.min(W/fw,availH/fh);return{sx:u,sy:u,ox:(W-fw*u)/2,oy:96*k+(availH-fh*u)/2,u}}
@@ -538,10 +538,10 @@ const hudEl=$('clock');hudEl.style.cssText='display:flex;gap:10px;flex-wrap:wrap
 function hud(){const r=Economy.rates(K),cap=Economy.storage(K),ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'};
   hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span title="Soldiers in your army and at the Barracks">⚔ '+fmtN(Economy.soldierCount(K))+'</span><span>Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
 // the tile panel: tap a tile in a city to build, upgrade, or open the Town Hall and Academy
-let sel=null;const panel=document.createElement('div');panel.id='tilepanel';panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(32,24,14,.96);border:2px solid #c9a24a;font-size:14px;display:none;z-index:8';document.body.append(panel);
+let sel=null;const panel=document.createElement('div');panel.id='tilepanel';panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:#20180e;border:2px solid #c9a24a;font-size:14px;display:none;z-index:8';document.body.append(panel);
 const costStr=c=>Object.entries(c).map(([k,v])=>fmtN(v)+' '+k).join(', ');
 const btn=(label,why,fn)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText='margin:3px;padding:8px 12px;border-radius:8px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:14px';if(why){b.disabled=true;b.style.opacity='.5';b.title=why;const s2=document.createElement('div');s2.style.cssText='font-size:11px;color:#ffb3a0;margin:0 3px 4px';s2.textContent=why;const w2=document.createElement('span');w2.style.cssText='display:inline-block;vertical-align:top;max-width:46%';w2.append(b,s2);return w2}b.onclick=fn;return b};
-function showTile(ti){if(!inside)return;const city=cityOf(inside.pl);if(!city)return;sel=ti;const t=city.tiles[ti],r=Math.floor(ti/city.w),c=ti%city.w;panel.innerHTML='';panel.style.display='block';
+function showTile(ti){if(!inside)return;rosterOpen=false;const city=cityOf(inside.pl);if(!city)return;sel=ti;const t=city.tiles[ti],r=Math.floor(ti/city.w),c=ti%city.w;panel.innerHTML='';panel.style.display='block';
   const h=(txt)=>{const d=document.createElement('div');d.style.cssText='margin:2px 0 6px';d.innerHTML=txt;panel.append(d)};
   const close=document.createElement('button');close.textContent='✕';close.style.cssText='float:right;padding:4px 10px;border-radius:8px;border:1px solid #c9a24a;background:#3a2a18;color:#fff';close.onclick=()=>{sel=null;panel.style.display='none'};panel.append(close);
   const cmd=(o)=>Object.assign({city:city.id,tile:ti},o),run=o=>{const v=kcmds.dispatch(cmd(o));if(!v.ok)info(v.reason);inside.layout=layoutOf(inside.pl,true);showTile(ti);hud()};
@@ -567,15 +567,36 @@ function showTile(ti){if(!inside)return;const city=cityOf(inside.pl);if(!city)re
   }else if(t.terrain==='grass'&&!(r<2||r>10||c<2||c>10)){h('<b>Empty ground</b> · choose a building');
     for(const nm in Economy.BUILDINGS){if(nm==='Hall'||nm==='Wall'||nm==='Gate'||nm==='Watchtower')continue;const v=kcmds.can(cmd({type:'build',name:nm}));panel.append(btn(nm+' · '+costStr(Economy.costOf(nm,1)),v.ok?null:v.reason,()=>run({type:'build',name:nm})))}}
   else h('<b>'+(t.terrain==='rock'?'Rock':t.terrain==='forest'?'Forest':'Open ground outside the walls')+'</b> · nothing can be built here.')}
+// ---- commanders roster: the crown button in the top bar opens it from anywhere (map, city or after a battle)
+const RCOL={Common:'#d8d8cc',Uncommon:'#7fd67a',Rare:'#6ab0ff',Epic:'#c996ff',Legendary:'#ffb040'};let rosterOpen=false;
+const pctOf=v=>(v>=0?'+':'')+Math.round(v*100)+'%';
+function rosterCard(cm){const d=document.createElement('div'),m=Commanders.mods(cm),need=Commanders.xpFor(cm.level+1),mine=S.armies.find(z=>z.owner==='you'),leads=mine&&cm.army===mine.id;
+  d.style.cssText='border:1px solid '+RCOL[cm.rarity]+';border-radius:10px;padding:6px 8px;margin:4px 0;background:rgba(0,0,0,.25)';
+  const sk=cm.skills.map(x=>{const minor=x[0]==='~',n2=minor?x.slice(1):x,info2=Commanders.SKILLS[n2];return n2+(minor?' (minor)':'')+' · '+info2.text.toLowerCase()+(info2.active?'':' <i>(coming)</i>')}).join('<br>');
+  const uq=cm.unique?'<br><b>'+cm.unique+'</b>'+(Commanders.UNIQUE_ACTIVE[cm.name]?'':' <i>(coming with sieges)</i>'):'';
+  d.innerHTML='<b style="color:'+RCOL[cm.rarity]+'">'+cm.name+'</b> <small>'+cm.rarity+' · level '+cm.level+(cm.level<Commanders.MAX_LEVEL?' · '+Math.round(cm.xp)+'/'+need+' xp':' · top level')+(leads?' · <b>leads your army</b>':'')+'</small>'+
+    '<br><small>'+sk+uq+'<br>Leads up to '+m.size+' soldiers'+([['damage',m.dmg],['armor',m.armor],['morale',m.morale],['march',m.speed],['upkeep',m.upkeep]].filter(x=>Math.round((x[1]-1)*100)!==0).map(x=>' · '+x[0]+' '+pctOf(x[1]-1)).join('')||' · level bonuses start at level 2')+'</small>';
+  if(cm.level<Commanders.MAX_LEVEL){const bar=document.createElement('div');bar.style.cssText='height:4px;background:#2a2113;border-radius:2px;margin:4px 0';bar.innerHTML='<div style="height:4px;border-radius:2px;background:#c9a24a;width:'+Math.min(100,Math.round(cm.xp/need*100))+'%"></div>';d.append(bar)}
+  if(mine&&!leads)d.append(btn('Lead your army',null,()=>{const r=kcmds.dispatch({type:'assign',commander:cm.id,army:mine.id});info(r.ok?cm.name+' now leads your army (up to '+m.size+' soldiers).':r.reason);rosterPanel();hud()}));
+  return d}
+function rosterPanel(){const st=panel.scrollTop;rosterOpen=true;sel=null;panel.innerHTML='';panel.style.display='block';
+  const close=document.createElement('button');close.textContent='✕';close.style.cssText='float:right;padding:4px 10px;border-radius:8px;border:1px solid #c9a24a;background:#3a2a18;color:#fff';close.onclick=()=>{rosterOpen=false;panel.style.display='none'};panel.append(close);
+  const h=t=>{const d=document.createElement('div');d.style.cssText='margin:2px 0 6px';d.innerHTML=t;panel.append(d)};
+  h('<b>Your commanders</b> ('+(K.commanders||[]).length+') · every army needs one; a higher level leads a bigger, tougher army. Experience comes from battles.');
+  for(const cm of K.commanders||[])panel.append(rosterCard(cm));
+  h(Commanders.tavernTier(K)?'<small>New candidates at your Tavern in '+fmtTime(Commanders.nextSetIn(K))+'. Tap the Tavern in your castle to hire.</small>':'<small>Build a Tavern in your castle to hire more commanders.</small>');
+  panel.scrollTop=st}
+{const cb=document.createElement('button');cb.id='cbtn';cb.textContent='👑';cb.title='Commanders';cb.setAttribute('aria-label','Commanders');cb.style.cssText='margin-left:auto;flex:none;min-width:44px;min-height:40px;padding:4px 10px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:20px';
+  cb.onclick=()=>{if(rosterOpen){rosterOpen=false;panel.style.display='none'}else rosterPanel()};$('top').append(cb)}
 // screen position (CSS px) of a tile's centre in the open city view: used by tests and the tutorial
 function tileScreen(i){const city=cityOf(inside.pl),VS=viewSize(inside.pl),k=devicePixelRatio,f=fieldBox(cv.width,cv.height,k,VS.w,VS.h),up=upright(),r=Math.floor(i/city.w),c=i%city.w,
   x=up?(c+.5)*VS.w/city.w:(city.rows-1-r+.5)*VS.w/city.rows,y=up?(r+.5)*VS.h/city.rows:(c+.5)*VS.h/city.w;return[(f.ox+x*f.sx)/k,(f.oy+y*f.sy)/k]}
 addEventListener('resize',()=>{if(inside)inside.layout=layoutOf(inside.pl,true)});
 function tileTap(e){if(!inside||battle||e.target!==cv)return;const city=cityOf(inside.pl);if(!city)return;const VS=viewSize(inside.pl),f=fieldPos(e.clientX,e.clientY,VS.w,VS.h);
   if(f.x<0||f.y<0||f.x>VS.w||f.y>VS.h)return;const ti=City.tileAt(city,f.x,f.y,40,24,{upright:upright()});if(ti>=0)showTile(ti)}
-setInterval(()=>{hud();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
+setInterval(()=>{hud();if(rosterOpen&&panel.style.display==='block')rosterPanel();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,Commanders,commanderOf,showTile,rebake,enterPlace,leavePlace,get inside(){return inside}};
+window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
