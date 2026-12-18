@@ -182,6 +182,41 @@ const toWorld=(px,py)=>{const x=cam.x+px*devicePixelRatio/cam.s,Y=cam.y+py*devic
 const toScreen=(x,y)=>[(x-cam.x)*cam.s,(y*TILT-hAt(x,y)*HGT-cam.y)*cam.s];
 
 // ---- drawing
+// ---- fog of war (game/fog.js): sight from your armies and the places you hold, drawn as a soft mist over the 2.5D ground.
+// The mist is projected through the same height field as the ground picture (a heightfield painter, front to back), so it
+// hugs plateaus and cliffs instead of floating flat above them. Each cell eases between hidden / remembered / in sight.
+const FG=Fog.create(N),FA=new Float32Array(N*N).fill(.94),FAs=new Float32Array(N*N),FOG_A=[.94,.45,0],FS=4,FW=N*FS,FH=Math.ceil(GH/RES*FS);
+const fgC=document.createElement('canvas');fgC.width=FW;fgC.height=FH;const fgx=fgC.getContext('2d'),fgI=fgx.createImageData(FW,FH);
+const elevCell=(x,y)=>w.elev[Math.max(0,Math.min(N-1,Math.round(y)))*N+Math.max(0,Math.min(N-1,Math.round(x)))];
+let FRUN=null;   // for every on-screen sample of the ground: its column, rows it covers, the cells around it and a mist tone (built once)
+function fogRuns(){const col=[],r0=[],r1=[],ci=[],fx=[],fy=[],tone=[],ST=1/FS;
+  for(let px=0;px<FW;px++){const x=(px+.5)/FS;let top=FH;
+    for(let y=N-ST/2;y>0;y-=ST){const pr=Math.floor((y*TILT-hAt(x,y)*HGT+HMAX)*FS);if(pr<0)break;if(pr>=top)continue;
+      const gx=Math.max(0,Math.min(N-1.001,x-.5)),gy=Math.max(0,Math.min(N-1.001,y-.5)),cx=Math.floor(gx),cy=Math.floor(gy);
+      col.push(px);r0.push(pr);r1.push(Math.min(FH,top));ci.push(cy*N+cx);fx.push(gx-cx);fy.push(gy-cy);tone.push(vnoise(x*.55+3,y*.55+9)*.7+vnoise(x*1.7,y*1.7)*.3);top=pr;if(top<=0)break}}
+  FRUN={n:col.length,col:Uint16Array.from(col),r0:Int16Array.from(r0),r1:Int16Array.from(r1),ci:Int32Array.from(ci),fx:Float32Array.from(fx),fy:Float32Array.from(fy),tone:Float32Array.from(tone)}}
+function fogBuild(){if(!FRUN)fogRuns();
+  // round the corners of the mist: two passes of a small blur over the per-cell opacity
+  const tmp=fogBuild.t||(fogBuild.t=new Float32Array(N*N));FAs.set(FA);
+  for(let pass=0;pass<2;pass++){const src=pass?tmp:FAs,dst=pass?FAs:tmp;for(let y=0;y<N;y++)for(let x=0;x<N;x++){let t=0,c=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=Math.max(0,Math.min(N-1,x+dx)),Y=Math.max(0,Math.min(N-1,y+dy)),wt=(dx&&dy)?.5:(dx||dy)?.75:1;t+=src[Y*N+X]*wt;c+=wt}dst[y*N+x]=t/c}}
+  const d=fgI.data,R=FRUN;d.fill(0);
+  for(let i=0;i<R.n;i++){const c=R.ci[i],fx=R.fx[i],fy=R.fy[i],a=(FAs[c]*(1-fx)+FAs[c+1]*fx)*(1-fy)+(FAs[c+N]*(1-fx)+FAs[c+N+1]*fx)*fy;if(a<.01)continue;
+    const t=R.tone[i],r=20+t*30,g=29+t*34,b=42+t*38,al=Math.round(a*255),px=R.col[i];
+    for(let row=R.r0[i];row<R.r1[i];row++){const o=(row*FW+px)*4;d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=al}}
+  fgx.putImageData(fgI,0,0)}
+function fogSources(){const out=[];
+  for(const p of S.places)if(p.owner==='you')out.push({x:p.x,y:p.y,r:Fog.radiusOf(Fog.SIGHT[p.kind]||8,elevCell(p.x,p.y))});
+  for(const a of S.armies)if(a.owner==='you'){const cm=typeof commanderOf==='function'?commanderOf(a):null;out.push({x:a.x,y:a.y,r:Fog.radiusOf(Fog.SIGHT.army,elevCell(a.x,a.y),cm?Commanders.mods(cm).sight:1)})}
+  return out}
+let fogOn=true,fogClock=0,fogBuilt=0,fogDirty=true,fogSnap=true;
+// every frame on the map: refresh sight a few times a second, ease the mist toward it, redraw it when it moved
+function fogTick(rdt,force){fogClock+=rdt;
+  if(force||fogClock>.15){fogClock=0;Fog.update(FG,fogSources())}
+  const k=fogSnap?1:Math.min(1,rdt*5);let moving=false;
+  for(let i=0;i<N*N;i++){const t=FOG_A[FG.vis[i]?2:FG.seen[i]?1:0],d=t-FA[i];if(d!==0){if(Math.abs(d)<.004)FA[i]=t;else{FA[i]+=d*k;moving=true}}}
+  const now=performance.now();if(moving||fogSnap||fogDirty){if(fogSnap||now-fogBuilt>80){fogBuild();fogBuilt=now;fogDirty=moving}}
+  fogSnap=false}
+const seeFoe=a=>Fog.visible(FG,a.x,a.y),seePlace=p=>p.owner==='you'||Fog.explored(FG,p.x,p.y);
 function draw(){
   ctx.fillStyle='#1b1a14';ctx.fillRect(0,0,cv.width,cv.height);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -216,12 +251,14 @@ function draw(){
       ctx.fillStyle='#5e5a52';ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x+wd,y);ctx.lineTo(x+wd*.1,y);ctx.fill();
       ctx.fillStyle='#f3f6f8';ctx.beginPath();ctx.moveTo(x-wd*.28,y-h*.7);ctx.lineTo(x,y-h);ctx.lineTo(x+wd*.28,y-h*.7);ctx.lineTo(x+wd*.1,y-h*.62);ctx.lineTo(x-wd*.05,y-h*.74);ctx.fill()}
     else{ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x+u*.12,y+u*.05,u*.4*(d.s||1),u*.12,0,0,7);ctx.fill();ctx.fillStyle='#8c8478';ctx.beginPath();ctx.ellipse(x,y-u*.1,u*.36*(d.s||1),u*.24*(d.s||1),0,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.ellipse(x-u*.1,y-u*.18,u*.16*(d.s||1),u*.09*(d.s||1),0,0,7);ctx.fill()}}
-  for(const r of S.ruins||[]){const[x,y]=toScreen(r.x+.5,r.y+.5);ctx.fillStyle='rgba(60,45,35,.55)';for(const[dx,dy,s2]of[[-.5,0,.5],[.3,.2,.4],[.0,-.3,.35]]){ctx.beginPath();ctx.ellipse(x+dx*u,y+dy*u,u*s2,u*s2*.5,0,0,7);ctx.fill()}}
-  for(const p of S.places){const[x,y]=toScreen(p.x+.5,p.y+.5);drawPlace(p,x,y,u)}
+  for(const r of S.ruins||[]){if(!Fog.explored(FG,r.x,r.y))continue;const[x,y]=toScreen(r.x+.5,r.y+.5);ctx.fillStyle='rgba(60,45,35,.55)';for(const[dx,dy,s2]of[[-.5,0,.5],[.3,.2,.4],[.0,-.3,.35]]){ctx.beginPath();ctx.ellipse(x+dx*u,y+dy*u,u*s2,u*s2*.5,0,0,7);ctx.fill()}}
+  {const q=ctx.imageSmoothingQuality,k=cam.s/FS,sx=Math.max(0,Math.floor(cam.x*FS)),sy=Math.max(0,Math.floor((HMAX+cam.y)*FS)),sw=Math.min(FW-sx,Math.ceil(cv.width/k)+2),sh=Math.min(FH-sy,Math.ceil(cv.height/k)+2);
+   ctx.imageSmoothingQuality='low';if(fogOn&&sw>0&&sh>0)ctx.drawImage(fgC,sx,sy,sw,sh,sx*k-cam.x*cam.s,sy*k-(HMAX+cam.y)*cam.s,sw*k,sh*k);ctx.imageSmoothingQuality=q}   // the mist (only the part on screen)
+  for(const p of S.places){if(!seePlace(p))continue;const[x,y]=toScreen(p.x+.5,p.y+.5);drawPlace(p,x,y,u)}
   // planned path as a big translucent arrow
   for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
   if(S.sel&&S.sel.pts)arrowPts(S.sel.pts);
-  for(const a of S.armies){const[x,y]=toScreen(a.x+.5,a.y+.5);squad(a,x,y,u)}
+  for(const a of S.armies){if(a.owner==='foe'&&!seeFoe(a))continue;const[x,y]=toScreen(a.x+.5,a.y+.5);squad(a,x,y,u)}
 }
 function drawPlace(p,x,y,u){
   const shadow=(rx,ry)=>{ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x+u*.3,y+u*.55,rx,ry,0,0,7);ctx.fill()};
@@ -295,7 +332,7 @@ function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x
   if(hit){S.selected=hit.id;info('Army selected: '+hit.count+' soldiers'+(commanderOf(hit)?' led by '+commanderOf(hit).name+' (level '+commanderOf(hit).level+', '+commanderOf(hit).rarity+')':' with NO commander: hire one at a Tavern')+'. Tap the map to send it, tap an enemy army to attack it, or drag from it to draw a route.');return}
   const ph=S.places.find(pl=>pl.owner==='you'&&Math.hypot(wp.x-pl.x,wp.y-pl.y)<2.4);if(ph){enterPlace(ph);return}
   const a=army();if(!a){info('Tap your blue army first.');return}
-  const foeHit=S.armies.find(f=>f.owner==='foe'&&Math.hypot(wp.x-f.x,wp.y-f.y)<2.4);
+  const foeHit=S.armies.find(f=>f.owner==='foe'&&seeFoe(f)&&Math.hypot(wp.x-f.x,wp.y-f.y)<2.4);
   if(foeHit){engage(a,foeHit);return}
   order(a,{x:Math.round(wp.x),y:Math.round(wp.y)})}
 function nearFoe(a,d){return S.armies.some(f=>f.owner==='foe'&&Math.hypot(f.x-a.x,f.y-a.y)<d)}
@@ -342,6 +379,7 @@ function frame(now){clamp();syncFit();const dt=Math.max(0,Math.min(.1,(now-last)
   if(offer){offer.left-=dt/Math.max(S.speed,1);$('ctime').textContent=Math.max(0,Math.ceil(offer.left))+' s';if(offer.left<=0)endOffer(false)}
   if(battle&&battle.view){Squads.step(battle,Math.min(.1,(now-(frame.l||now))/1000)*(battle.slow?.3:1));if(battle.over)finishBattle()}
   frame.l=now;
+  if(!battle&&!inside&&typeof fogTick==='function')fogTick(Math.min(.1,Math.max(0,(now-(frame.f||now))/1000)));frame.f=now;
   if(battle&&battle.view)drawBattle(battle);else if(inside)drawInside();else draw();requestAnimationFrame(frame)}
 function startContact(me,foe){contact={left:10,me,foe,cool:0};$('cmsg').textContent='An enemy army ('+foe.count+') is in reach. What do you do?';$('contact').style.display='block'}
 function resolveContact(choice){const c=contact;$('contact').style.display='none';
@@ -895,14 +933,14 @@ function econTick(dt){const b=econSnap();Economy.tick(K,dt);for(const e of econE
 const SAVE_KEY='ascension-redesign-save',SAVE_V=1,AUTOSAVE_S=15;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function saveData(){const cities={};for(const id in S.cities)cities[id]=S.cities[id];
-  return{v:SAVE_V,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],coolUntil:S.coolUntil||0},K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
+  return{v:SAVE_V,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],coolUntil:S.coolUntil||0},fog:Fog.encode(FG),K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
 let lastSave=0;
 function saveGame(why){if(battle||offer||contact||window.__noSave)return false;/* __noSave: tests that edit the stored save by hand */try{const ok=store.set(SAVE_KEY,JSON.stringify(saveData()));if(ok)lastSave=Date.now();return ok}catch(e){return false}}
 function validSave(d){return d&&d.v===SAVE_V&&d.S&&Array.isArray(d.S.places)&&d.S.places.length===S.places.length&&d.S.places.every((p,i)=>p.kind===S.places[i].kind||(S.places[i].kind==='camp'))&&d.K&&d.K.res}
 function loadGame(){const raw=store.get(SAVE_KEY);if(!raw)return null;let d;try{d=JSON.parse(raw)}catch(e){d=null}
   if(!validSave(d)){store.set(SAVE_KEY+'-unreadable',raw);store.del(SAVE_KEY);return{bad:true}}
   // restore (in place: other code holds S, K and the city objects)
-  S.time=d.S.time||0;S.speed=d.S.speed||1;S.places=d.S.places;S.armies=d.S.armies;S.cities=d.S.cities||{};S.ruins=d.S.ruins||[];S.coolUntil=d.S.coolUntil||0;S.selected=null;
+  S.time=d.S.time||0;S.speed=d.S.speed||1;S.places=d.S.places;S.armies=d.S.armies;S.cities=d.S.cities||{};S.ruins=d.S.ruins||[];S.coolUntil=d.S.coolUntil||0;S.selected=null;if(!Fog.decode(FG,d.fog)){FG.seen.fill(0);FG.rev++}fogSnap=true;
   for(const k of Object.keys(K))delete K[k];Object.assign(K,d.K);K.cities=(d.K.cityIds||[]).map(id=>S.cities[id]).filter(Boolean);delete K.cityIds;S.kingdom=K;
   for(const kind in d.ids||{})ids.claim(kind+'-'+d.ids[kind]);
   return{d,away:Math.max(0,(Date.now()-d.savedAt)/1000)}}
@@ -933,6 +971,6 @@ addEventListener('pagehide',()=>{if(!newGame)saveGame('leave')});document.addEve
   else if(r){setTimeout(rebake,30);const sum=catchUpAway(r.away);if(sum)awayPanel(sum);hud()}}
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
