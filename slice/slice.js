@@ -364,14 +364,26 @@ const bpos=(b,px,py)=>({x:px/(cv.width/devicePixelRatio)*b.size.w,y:(py-96)/((cv
 function figCount(q){return q.dead?0:Math.max(1,Math.min(12,Math.ceil(q.count/(q.start/12))))}
 // the fight happens inside the place itself: its walls, gate and buildings fill the defenders' end of the field
 function siteItems(b,P,sx,sy,items){
-  for(const r of b.blocks||[]){const[px,py]=P(r.x,r.y+r.h),w=r.w*sx,h=r.h*sy,t=r.t;
-    const hgt=t==='wall'?sy*1.6:t==='tower'?sy*2.6:t==='keep'?sy*4:t==='house'?sy*1.2:t==='tent'?sy*1.4:sy*1.3;
+  const W=b.size.w,H=b.size.h,wx=W*.66,site=b.site||'village';
+  // ground: farm fields outside the gate, cobbled streets inside the walls
+  items.push({y:-1e9,draw:()=>{const[x0,y0]=P(wx,0),[x1,y1]=P(W,H);ctx.fillStyle=site==='camp'?'rgba(110,85,60,.55)':'rgba(176,160,128,.8)';ctx.fillRect(x0,y0,x1-x0,y1-y0);
+    ctx.fillStyle='rgba(205,190,155,.8)';const[a1,a2]=P(wx,H/2-1.2),[,a3]=P(W,H/2+1.2);ctx.fillRect(a1,a2,x1-a1,a3-a2);const[v1]=P(W*.8,0);ctx.fillRect(v1-sx*.6,y0,sx*1.2,y1-y0)}});
+  for(const r of b.blocks||[])if(r.t==='farm')items.push({y:-1e9+1,draw:()=>{const[px,py]=P(r.x,r.y),w=r.w*sx,h=r.h*sy;ctx.fillStyle='#c9b25a';ctx.fillRect(px,py,w,h);ctx.fillStyle='#8aa83e';for(let i=0;i<r.w*1.3;i+=2){ctx.fillRect(px+i*w/(r.w*1.3),py,w/(r.w*1.3),h)}ctx.strokeStyle='rgba(60,45,20,.5)';ctx.lineWidth=2;ctx.strokeRect(px,py,w,h)}});
+  for(const r of b.blocks||[]){if(r.t==='farm')continue;const[px,py]=P(r.x,r.y+r.h),w=r.w*sx,h=r.h*sy,t=r.t;
+    const hgt=t==='wall'?sy*1.6:t==='tower'?sy*2.6:t==='keep'?sy*3.2:t==='house'?sy*1.2:t==='tent'?sy*1.4:sy*1.3;
     items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(px+sx*.3,py-h*.15,w,h*.35);
-      const body=t==='wall'||t==='tower'||t==='keep'?'#9a9484':t==='stake'?'#5a4028':t==='tent'?'#6b4a34':'#d8c7a0';
+      const body=t==='wall'||t==='tower'?'#9a9484':t==='keep'?'#a8a190':t==='stake'?'#5a4028':t==='tent'?'#6b4a34':'#d8c7a0';
       if(t==='tent'){ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(px-sx*.2,py);ctx.lineTo(px+w/2,py-h-hgt);ctx.lineTo(px+w+sx*.2,py);ctx.fill();return}
       ctx.fillStyle=body;ctx.fillRect(px,py-h-hgt*.4,w,h+hgt*.4);ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(px,py-hgt*.4,w,hgt*.4);
-      if(t==='house'||t==='tower'||t==='keep'){ctx.fillStyle=t==='house'?'#a8452f':'#7d786b';ctx.beginPath();ctx.moveTo(px-sx*.25,py-h-hgt*.4);ctx.lineTo(px+w/2,py-h-hgt*.4-sy*1.5);ctx.lineTo(px+w+sx*.25,py-h-hgt*.4);ctx.fill()}
-      if(t==='wall'){ctx.fillStyle='#b4ae9c';for(let y=0;y<r.h;y+=1.2){const[qx,qy]=P(r.x,r.y+y);ctx.fillRect(qx,qy-sy*.5,w,sy*.4)}}}})}}
+      if(t==='house'||t==='tower'||t==='keep'){ctx.fillStyle=t==='house'?'#a8452f':t==='keep'?'#b13a2a':'#7d786b';ctx.beginPath();ctx.moveTo(px-sx*.25,py-h-hgt*.4);ctx.lineTo(px+w/2,py-h-hgt*.4-sy*1.5);ctx.lineTo(px+w+sx*.25,py-h-hgt*.4);ctx.fill()}
+      if(t==='keep'){ctx.fillStyle='#3a2a18';ctx.fillRect(px-sx*.05,py-sy*1.4,sx*.5,sy*1.4)}
+      if(t==='wall'){ctx.fillStyle='#b4ae9c';for(let y=0;y<r.h;y+=1.2){const[qx,qy]=P(r.x,r.y+y);ctx.fillRect(qx,qy-sy*.5,w,sy*.4)}}}})}
+  // townsfolk: they leave their houses and run to the keep while the soldiers fight
+  const keep=(b.blocks||[]).find(r=>r.t==='keep');
+  if(keep){if(!b.citizens){let n=0;b.citizens=[];const hs=b.blocks.filter(r=>r.t==='house');const per={village:14,town:26,city:44,hub:18,castle:0}[site]||0;
+      for(let i=0;i<per&&hs.length;i++){const h=hs[i%hs.length],j=(i*37%10)/10;b.citizens.push({x0:h.x+h.w*(.2+.6*j),y0:h.y+h.h+.3,tx:keep.x-.3-((i*13)%5)*.35,ty:keep.y+.6+((i*7)%7)*.45,sp:2.2+((i*11)%5)*.25,hue:i%3})}}
+    for(const c of b.citizens){const d=Math.hypot(c.tx-c.x0,c.ty-c.y0),u=b.t>0?Math.min(1,b.t*c.sp/d):0,cx=c.x0+(c.tx-c.x0)*u,cy=c.y0+(c.ty-c.y0)*u,[px,py]=P(cx,cy),run=u>0&&u<1;
+      items.push({y:py,draw:()=>{const bob=run?Math.sin(performance.now()/90+c.x0)*sy*.12:0;ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(px-sx*.2,py-sy*.05,sx*.5,sy*.12);ctx.fillStyle=['#7a5a3a','#5a7a4a','#8a4a4a'][c.hue];ctx.fillRect(px-sx*.12,py-sy*.8+bob,sx*.3,sy*.75);ctx.fillStyle='#e0b890';ctx.beginPath();ctx.arc(px+sx*.03,py-sy*.95+bob,sx*.17,0,7);ctx.fill()}})}}}
 // ---- inside a place you own: the same layout the fight uses, in peacetime (city management arrives with the economy stage)
 let inside=null;
 function enterPlace(pl){inside={pl,layout:Places.layout(pl)};let b=document.getElementById('leave');if(!b){b=document.createElement('button');b.id='leave';b.textContent='Leave';b.style.cssText='position:fixed;right:12px;top:100px;z-index:9;padding:10px 18px;font:bold 16px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(b);b.onclick=leavePlace}b.style.display='block'}
@@ -420,7 +432,7 @@ function drawBattle(b){
     ctx.fillStyle='#fff';ctx.font='bold '+sx*.8+'px system-ui';ctx.textAlign='center';ctx.fillText(Math.round(q.count),x,y-sy*1.75+sx*.28);
     ctx.font=sx*.62+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=3;const lab=Squads.TYPES[q.type].label+(q.routed?' (routed)':q.slow>0?' (slowed)':'');ctx.strokeText(lab,x,y+sy*1.9);ctx.fillText(lab,x,y+sy*1.9)}
   ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,56*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
-  ctx.fillText('You '+Squads.total(b,'you')+'   vs   Enemy '+Squads.total(b,'foe'),14*k,78*k);
+  ctx.fillText((b.site?(b.foe.place?b.foe.place.name+' · ':'')+'inside the walls  ·  ':'')+'You '+Squads.total(b,'you')+'   vs   '+(b.site?'Garrison ':'Enemy ')+Squads.total(b,'foe'),14*k,78*k);
   if(b.setup>0){ctx.textAlign='center';ctx.font='bold '+54*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.95)';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.strokeText(Math.ceil(b.setup),W/2,H/2);ctx.fillText(Math.ceil(b.setup),W/2,H/2);ctx.font=18*k+'px system-ui';ctx.fillText('Set up: drag your squads into place (your side only) before the timer ends',W/2,H/2+34*k)}}
 function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you';
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
