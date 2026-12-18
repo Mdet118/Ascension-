@@ -24,7 +24,7 @@ try:
     check('contact options appear',pg.evaluate("()=>document.getElementById('contact').style.display")=='block')
     pg.click('#contact button[data-c=attack]');pg.click('#contact button[data-c=enter]');pg.wait_for_timeout(400)
     check('the battle opens with the 12-second setup',pg.evaluate("()=>slice.battle.setup>10"))
-    q=pg.evaluate("()=>{const b=slice.battle,s=b.squads[0];return [s.x/b.size.w*innerWidth,100+s.y/b.size.h*(innerHeight-190)]}")
+    q=pg.evaluate("()=>{const b=slice.battle,s=b.squads[0];return [s.x/b.size.w*innerWidth,96+s.y/b.size.h*(innerHeight-170)]}")
     pg.mouse.move(q[0],q[1]);pg.mouse.down()
     for i in range(1,8):pg.mouse.move(q[0]+i*20,q[1]-i*5)
     pg.mouse.up();check('a squad can be given a finger-drawn path',pg.evaluate("()=>!!slice.battle.squads[0].path"))
@@ -32,6 +32,22 @@ try:
       if pg.evaluate("()=>!slice.battle"):break
       pg.wait_for_timeout(1000)
     check('the battle ends and returns to the map','Victory' in pg.inner_text('#info') or 'Defeat' in pg.inner_text('#info'))
+    # attack by tapping the enemy: own army then enemy army
+    pg.reload();pg.wait_for_timeout(500)
+    pg.evaluate("()=>{const [m,f]=slice.S.armies;f.x=m.x+7;f.y=m.y;f.path=null;slice.S.selected=m.id}")
+    pos=pg.evaluate("()=>{const f=slice.S.armies[1],c=slice.cam;return [(f.x-c.x)*c.s/devicePixelRatio,(f.y-c.y)*c.s/devicePixelRatio]}")
+    pg.mouse.click(pos[0],pos[1]);check('tapping an enemy army gives an attack order',pg.evaluate("()=>slice.S.armies[0].attack")=='army-2')
+    for _ in range(60):
+      if pg.evaluate("()=>!!slice.offer"):break
+      pg.wait_for_timeout(500)
+    check('the chase ends in a battle with no contact dialog',pg.evaluate("()=>!!slice.offer")and pg.evaluate("()=>document.getElementById('contact').querySelector('[data-c=attack]').style.display")=='none')
+    pg.click('#contact button[data-c=enter]');pg.wait_for_timeout(300)
+    def sq(i):return pg.evaluate("(i)=>{const b=slice.battle,s=b.squads[i];return [s.x/b.size.w*innerWidth,96+s.y/b.size.h*(innerHeight-170)]}",i)
+    a=sq(0);pg.mouse.click(a[0],a[1]);e=sq(3);pg.mouse.click(e[0],e[1])
+    check('tapping an enemy squad orders it to attack',pg.evaluate("()=>slice.battle.squads[0].attack")=='foe-1')
+    pg.evaluate("()=>{const b=slice.battle;b.setup=0}");pg.wait_for_timeout(300)
+    pg.evaluate("()=>{const b=slice.battle,q=b.squads[0],o=b.squads[3];q.x=o.x-1;q.y=o.y;b.t=1;slice.Squads.setPath(b,q.id,[{x:2,y:2}])}")
+    check('walking away from a fight slows the squad',pg.evaluate("()=>slice.battle.squads[0].slow>0"))
     check('no page errors',not errs)
     if errs:print(errs)
 finally: srv.terminate()

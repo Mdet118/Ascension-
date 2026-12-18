@@ -9,7 +9,7 @@ const TYPES={
 };
 const BEATS={cavalry:'archers',archers:'infantry',infantry:'cavalry'}; // what each type counters
 const COUNTER=1.3,SETUP=12,SHAKEN=.4,ROUT=.2;
-function squad(id,side,type,count,x,y){return {id,side,type,count,start:count,x,y,path:null,seg:0,charged:false,routed:false,dead:false}}
+function squad(id,side,type,count,x,y){return {id,side,type,count,start:count,x,y,path:null,seg:0,attack:null,slow:0,charged:false,routed:false,dead:false}}
 function create(player,foe,size={w:40,h:24}){
   const b={t:0,setup:SETUP,size,squads:[],over:null,log:[]};
   const lay=(list,side,x0,dx)=>list.forEach((q,i)=>b.squads.push(squad(side+'-'+(i+1),side,q.type,q.count,x0,size.h*(i+1)/(list.length+1))));
@@ -18,8 +18,15 @@ function create(player,foe,size={w:40,h:24}){
 }
 const moraleOf=q=>q.count/q.start;
 const shaken=q=>moraleOf(q)<SHAKEN;
+// Walking away from a fight that has begun slows the squad for a few seconds (the DISENGAGE debuff).
+const DISENGAGE_SLOW=4,DISENGAGE_SPEED=.55;
+function engaged(b,q){return b.t>0&&b.squads.some(o=>o.side!==q.side&&!o.dead&&!o.routed&&Math.hypot(o.x-q.x,o.y-q.y)<=TYPES[q.type].range+1.2)}
 function setPath(b,id,pts){const q=b.squads.find(s=>s.id===id);if(!q||q.dead||q.routed)return false;
-  q.path=pts&&pts.length?pts.map(p=>({x:p.x,y:p.y})):null;q.seg=0;return true}
+  if(pts&&pts.length&&engaged(b,q)&&q.slow<=0)q.slow=DISENGAGE_SLOW;
+  q.attack=null;q.path=pts&&pts.length?pts.map(p=>({x:p.x,y:p.y})):null;q.seg=0;return true}
+// Tap an enemy squad: chase it and fight it until it falls or breaks.
+function setTarget(b,id,targetId){const q=b.squads.find(s=>s.id===id),o=b.squads.find(s=>s.id===targetId);
+  if(!q||!o||q.dead||q.routed||o.dead||o.routed||o.side===q.side)return false;q.attack=targetId;q.path=null;q.seg=0;return true}
 // During the 12-second setup squads can be repositioned instantly-by-order but nothing fights.
 function step(b,dt){
   if(b.over)return b;
@@ -30,13 +37,15 @@ function step(b,dt){
     let tgt=null,td=1e9;for(const o of foes){const d=Math.hypot(o.x-q.x,o.y-q.y);if(d<td){td=d;tgt=o}}
     q.target=tgt&&td<=def.range+.5?tgt.id:null;
     let move=q.path&&q.seg<q.path.length;
-    if(!(q.path&&q.seg<q.path.length)&&tgt&&td>def.range&&(q.side==='foe'||td<9))q.chase={x:tgt.x,y:tgt.y}; else q.chase=null;
+    if(q.attack){const a=live.find(o=>o.id===q.attack);if(!a)q.attack=null;else{tgt=a;td=Math.hypot(a.x-q.x,a.y-q.y);q.target=td<=def.range+.5?a.id:null}}
+    if(!(q.path&&q.seg<q.path.length)&&tgt&&td>def.range&&(q.attack||q.side==='foe'||td<9))q.chase={x:tgt.x,y:tgt.y}; else q.chase=null;
     let dest=null;
     if(q.path&&q.seg<q.path.length)dest=q.path[q.seg];else if(q.chase)dest=q.chase;
     if(dest&&!(q.target&&!q.path)){ // squads fight when in range unless told to move
-      const dx=dest.x-q.x,dy=dest.y-q.y,d=Math.hypot(dx,dy),s=def.speed*dt*(shaken(q)?.7:1);
+      const dx=dest.x-q.x,dy=dest.y-q.y,d=Math.hypot(dx,dy),s=def.speed*dt*(shaken(q)?.7:1)*(q.slow>0?DISENGAGE_SPEED:1);
       if(d<=s){q.x=dest.x;q.y=dest.y;if(q.path&&q.seg<q.path.length)q.seg++}else{q.x+=dx/d*s;q.y+=dy/d*s}}
   }
+  for(const q of live)if(q.slow>0)q.slow=Math.max(0,q.slow-dt);
   // damage is worked out against the counts at the start of the step, so order does not matter
   const dmg=new Map();
   for(const q of live){if(!q.target||(q.path&&q.seg<q.path.length&&TYPES[q.type].range<2))continue;
@@ -51,6 +60,6 @@ function step(b,dt){
   return b;
 }
 const total=(b,side)=>Math.round(b.squads.filter(q=>q.side===side&&!q.dead).reduce((n,q)=>n+q.count,0));
-const Squads={TYPES,BEATS,COUNTER,SETUP,create,step,setPath,total,moraleOf};
+const Squads={TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,create,step,setPath,setTarget,engaged,total,moraleOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=Squads;else root.Squads=Squads;
 })(typeof globalThis!=='undefined'?globalThis:this);
