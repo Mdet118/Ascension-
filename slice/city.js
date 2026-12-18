@@ -17,15 +17,18 @@ function create(kind,seed=1){const rows=START.map(r=>r.split(''));const set=(r,c
   for(let r=0;r<ROWS;r++)for(let c=0;c<WIDTH;c++)if(rows[r][c]==='.'&&(r>10||r<2||c<2||c>10)){const h=hash(r*7+seed,c*13);if(h>.93)rows[r][c]='t';else if(h<.03)rows[r][c]='r'}
   return{kind,w:WIDTH,rows:ROWS,wood:kind==='village',tiles:fromRows(rows.map(r=>r.join('')))}}
 // The battle field is 40 x 24. The city is turned so its south gate faces the attackers coming from the west.
-function toLayout(city,W=40,H=24){const cx=W/city.rows,cy=H/city.w,blocks=[],at=(r,c)=>city.tiles[r*city.w+c],rect=(r,c)=>({x:(city.rows-1-r)*cx,y:c*cy,w:cx,h:cy});
+function toLayout(city,W=40,H=24,opts){const up=!!(opts&&opts.upright);if(up&&W===40&&H===24){W=city.w*2;H=city.rows*(40/city.rows)}
+  // landscape: the city is turned so its south gate faces attackers from the west; upright: drawn as in the main game, north at the top
+  const cx=up?W/city.w:W/city.rows,cy=up?H/city.rows:H/city.w,blocks=[],at=(r,c)=>city.tiles[r*city.w+c];
+  const rect=up?(r,c)=>({x:c*cx,y:r*cy,w:cx,h:cy}):(r,c)=>({x:(city.rows-1-r)*cx,y:c*cy,w:cx,h:cy});
   const add=(t,r,c,o)=>{const q=rect(r,c),tl=city.tiles[r*city.w+c];blocks.push(Object.assign({t,x:q.x,y:q.y,w:q.w,h:q.h,ti:r*city.w+c,lvl:(tl&&tl.level)||1},o||{}))};
-  // walls: join runs of wall tiles into long thin walls (they are thinner than a tile)
-  const done=new Set(),isWall=(r,c)=>r>=0&&c>=0&&r<city.rows&&c<city.w&&at(r,c).building==='Wall'&&!at(r,c).remaining;
+  // walls: join runs of wall tiles into one long, thin wall (thinner than a tile), whatever way the city is drawn
+  const done=new Set(),isWall=(r,c)=>r>=0&&c>=0&&r<city.rows&&c<city.w&&at(r,c).building==='Wall'&&!(at(r,c).remaining>0),wt=city.wood?'palisade':'wall',TH=1.1;
+  const wallFrom=(r0,c0,r1,c1)=>{const A=rect(r0,c0),B=rect(r1,c1),x0=Math.min(A.x,B.x),y0=Math.min(A.y,B.y),x1=Math.max(A.x+A.w,B.x+B.w),y1=Math.max(A.y+A.h,B.y+B.h),bw=x1-x0,bh=y1-y0;
+    if(bw>=bh)blocks.push({t:wt,x:x0,y:y0+(bh-Math.min(bh,TH))/2,w:bw,h:Math.min(bh,TH)});else blocks.push({t:wt,x:x0+(bw-Math.min(bw,TH))/2,y:y0,w:Math.min(bw,TH),h:bh})};
   for(let r=0;r<city.rows;r++)for(let c=0;c<city.w;c++){if(!isWall(r,c)||done.has(r*100+c))continue;
     let c2=c;while(isWall(r,c2+1)&&!done.has(r*100+c2+1))c2++;let r2=r;while(isWall(r2+1,c)&&!done.has((r2+1)*100+c))r2++;
-    if(c2>c){for(let k=c;k<=c2;k++)done.add(r*100+k);const q0=rect(r,c),th=Math.min(cx,1.1);blocks.push({t:city.wood?'palisade':'wall',x:q0.x+(cx-th)/2,y:q0.y,w:th,h:(c2-c+1)*cy})}      // runs along a row: a vertical wall on the field
-    else if(r2>r){for(let k=r;k<=r2;k++)done.add(k*100+c);const q0=rect(r2,c),th=Math.min(cy,1.1);blocks.push({t:city.wood?'palisade':'wall',x:q0.x,y:q0.y+(cy-th)/2,w:(r2-r+1)*cx,h:th})}  // runs along a column: a horizontal wall
-    else{done.add(r*100+c);const q0=rect(r,c);blocks.push({t:city.wood?'palisade':'wall',x:q0.x+(cx-1.1)/2,y:q0.y+(cy-1.1)/2,w:1.1,h:1.1})}}
+    if(c2>c){for(let k=c;k<=c2;k++)done.add(r*100+k);wallFrom(r,c,r,c2)}else if(r2>r){for(let k=r;k<=r2;k++)done.add(k*100+c);wallFrom(r,c,r2,c)}else{done.add(r*100+c);const q=rect(r,c);blocks.push({t:wt,x:q.x+(q.w-TH)/2,y:q.y+(q.h-TH)/2,w:TH,h:TH})}}
   for(let r=0;r<city.rows;r++)for(let c=0;c<city.w;c++){const t=at(r,c),b=t.building;if(t.remaining>0&&b&&b!=='Wall'){add('site',r,c,{open:true,name:b,left:t.remaining});continue}
     if(b==='Watchtower')add('tower',r,c);else if(b==='Gate')add('gate',r,c,{open:true});
     else if(b==='House')add('house',r,c,{x:rect(r,c).x+.1,y:rect(r,c).y+.2,w:cx-.2,h:cy-.4});
@@ -34,6 +37,11 @@ function toLayout(city,W=40,H=24){const cx=W/city.rows,cy=H/city.w,blocks=[],at=
     else if(b==='Well')add('well',r,c,{open:true});else if(b==='Garden')add('garden',r,c,{open:true});else if(b==='Farm')add('farm',r,c,{open:true});
     else if(b&&b!=='Wall')add('work',r,c,{name:b});else if(!b&&t.terrain==='rock')add('rock',r,c);else if(!b&&t.terrain==='forest')add('tree',r,c,{open:true})}
   return blocks}
-const City={WIDTH,ROWS,START,create,toLayout};
+// which tile is at a field position, for taps (the inverse of the layout above)
+function tileAt(city,x,y,W=40,H=24,opts){const up=!!(opts&&opts.upright);if(up&&W===40&&H===24){W=city.w*2;H=city.rows*(40/city.rows)}
+  let r,c;if(up){c=Math.floor(x/(W/city.w));r=Math.floor(y/(H/city.rows))}else{r=city.rows-1-Math.floor(x/(W/city.rows));c=Math.floor(y/(H/city.w))}
+  return r>=0&&c>=0&&r<city.rows&&c<city.w?r*city.w+c:-1}
+function fieldSize(city,opts){return opts&&opts.upright?{w:city.w*2,h:40}:{w:40,h:24}}
+const City={WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize};
 if(typeof module!=='undefined'&&module.exports)module.exports=City;else root.City=City;
 })(typeof globalThis!=='undefined'?globalThis:this);
