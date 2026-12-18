@@ -68,3 +68,7 @@ assert.equal(duel('archers','cavalry').over.winner,'foe');
 {const b=S.create([{type:'archers',count:100}],[{type:'infantry',count:100}]);b.setup=0;const a=b.squads[0],f=b.squads[1];a.x=10;a.y=f.y=12;f.x=18;f.path=[{x:18,y:12}];f.seg=0;
  S.setPath(b,a.id,[{x:2,y:12}]);run(b,2);assert(a.x<9.5,'retreat order is obeyed while an enemy is in range')}
 console.log('slice squad tests passed');
+// high ground: the same fight goes better for the army standing higher
+{const S=require('../slice/squads.js');const run=h=>{const b=S.create([{type:'infantry',count:50}],[{type:'infantry',count:50}]);if(h)b.hfn=(x,y)=>x<20?h:0;b.setup=0;for(const q of b.squads){q.x=q.side==='you'?19:21;q.y=12}
+  for(let i=0;i<200&&!b.over;i++)S.step(b,.1);return[S.total(b,'you'),S.total(b,'foe')]};
+ const flat=run(0),high=run(.4);if(!(high[0]>flat[0]&&high[1]<flat[1]))throw new Error('high ground gives no edge '+flat+' vs '+high);console.log('high ground test passed')}

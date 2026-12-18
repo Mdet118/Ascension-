@@ -78,6 +78,7 @@ function step(b,dt){
     let m=BEATS[q.type]===o.type?COUNTER:BEATS[o.type]===q.type?1/COUNTER:1;
     if(q.type==='cavalry'&&!q.charged){m*=def.charge;q.charged=true}
     if(shaken(q))m*=.75;
+    if(b.hfn)m*=1+Math.max(-.2,Math.min(.2,(b.hfn(q.x,q.y)-b.hfn(o.x,o.y))*.5)); // high ground: up to 20% better above, worse below
     dmg.set(o.id,(dmg.get(o.id)||0)+q.count*def.dps*m*dt/TYPES[o.type].hp);if(o.side==='foe'&&!o.attack){o.hitBy=q.id}}
   for(const[id,d]of dmg){const o=b.squads.find(s=>s.id===id);o.count=Math.max(0,o.count-d);
     // an enemy squad that is attacked drops its path and turns on whoever hit it
