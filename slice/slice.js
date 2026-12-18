@@ -413,12 +413,15 @@ function setupField(b,me,foe){
   b.hfn=(x,y)=>{const fx=Math.max(0,Math.min(39.99,x)),fy=Math.max(0,Math.min(23.99,y)),i=fx|0,j=fy|0,tx=fx-i,ty=fy-j,o=j*GWd+i;return(hg[o]*(1-tx)+hg[o+1]*tx)*(1-ty)+(hg[o+GWd]*(1-tx)+hg[o+GWd+1]*tx)*ty};
   const bn=b.biome==='coast'?'plains':b.biome,col=COL[bn]||COL.plains,R=20,cvs=document.createElement('canvas');cvs.width=40*R;cvs.height=24*R;const c=cvs.getContext('2d'),im=c.createImageData(40*R,24*R);
   const[wx0,wy0]=wp(0,0);
-  for(let py=0;py<24*R;py++)for(let px=0;px<40*R;px++){const x=px/R,y=py/R,h=b.hfn(x,y),sl=b.hfn(x+.12,y+.12)-b.hfn(x-.12,y-.12),[wx,wy]=wp(x,y),n=(vnoise(wx*3.1,wy*3.1)-.5)*.16+(vnoise(wx*9,wy*9)-.5)*.1,f=1+n-sl*5+h*.06,k=(py*40*R+px)*4;
+  for(let py=0;py<24*R;py++)for(let px=0;px<40*R;px++){const x=px/R,y=py/R,h=b.hfn(x,y),sl=b.hfn(x+.12,y+.12)-b.hfn(x-.12,y-.12),[wx,wy]=wp(x,y),n=(vnoise(wx*3.1,wy*3.1)-.5)*.16+(vnoise(wx*9,wy*9)-.5)*.1,f=1+n-sl*9+h*.09,k=(py*40*R+px)*4;
     let r=col[0],g=col[1],bl=col[2];if(bn==='plains'&&vnoise(wx*1.3+7,wy*1.3)>.6){r*=1.07;g*=1.05;bl*=.95}
     im.data[k]=Math.min(255,r*f);im.data[k+1]=Math.min(255,g*f);im.data[k+2]=Math.min(255,bl*f);im.data[k+3]=255}
-  c.putImageData(im,0,0);b.bg=cvs;
+  c.putImageData(im,0,0);
+  const orn={plains:['#e8e07a','#f2f2f2','#d98ab0'],forest:['#b7c76a','#8a5a3a'],hills:['#e8e07a','#c9a0d8'],desert:['#a88a4a','#e8cf8a'],snow:['#ffffff','#cfe6f2'],tundra:['#d8e0c8','#8a9a6a'],swamp:['#8aa04a','#5a7a5a'],badlands:['#8a4a30','#d89a6a'],mountain:['#a39a8a','#6a6258']}[bn]||['#e8e07a'];
+  for(let i=0;i<340;i++){const x=hash(i,21)*40,y=hash(i,23)*24;c.fillStyle=orn[i%orn.length];c.globalAlpha=.7;c.beginPath();c.ellipse(x*R,y*R,R*.07+R*.05*hash(i,27),R*.05,0,0,7);c.fill()}c.globalAlpha=1;
+  b.bg=cvs;
   // scenery that matches the biome; kept clear of the two deployment lines so squads start on open ground
-  const dens={forest:.1,plains:.012,hills:.035,mountain:.03,desert:.012,snow:.045,tundra:.025,swamp:.05,badlands:.02}[bn]??.015,kind={forest:'tree',plains:'tree',hills:'tree',mountain:'rock',desert:'cactus',snow:'pine',tundra:'pine',swamp:'reed',badlands:'rock'}[bn]||'tree';
+  const dens={forest:.16,plains:.03,hills:.06,mountain:.06,desert:.03,snow:.08,tundra:.05,swamp:.08,badlands:.045}[bn]??.03,kind={forest:'tree',plains:'tree',hills:'tree',mountain:'rock',desert:'cactus',snow:'pine',tundra:'pine',swamp:'reed',badlands:'rock'}[bn]||'tree';
   b.decor=[];for(let j=0;j<24;j+=1)for(let i=0;i<40;i+=1){const hsh=hash(i*7+Math.round(mx)*13,j*11+Math.round(my)*17);if(hsh>dens*2.2)continue;const x=i+.5+(hash(i,j+5)-.5)*.8,y=j+.5+(hash(i+9,j)-.5)*.8;
     if(Math.abs(x-6)<3.5||Math.abs(x-34)<3.5)continue;b.decor.push({x,y,t:hash(i+3,j+8)<.8?kind:'rock',s:.7+hash(i,j+1)*.6})}
   const avg=side=>{const q=b.squads.filter(z=>z.side===side);return q.reduce((n,z)=>n+b.hfn(z.x,z.y),0)/q.length};b.high=avg('you')-avg('foe')}
@@ -434,7 +437,7 @@ function drawBattle(b){
   if(b.bg)ctx.drawImage(b.bg,0,oy,W,H-170*k);
   // ground texture: grass tufts and a few stones, the same every frame
   if(!b.bg)for(let i=0;i<260;i++){const gx=((i*97)%b.size.w)*sx,gy=oy+((i*53)%b.size.h)*sy;ctx.fillStyle=i%7?'rgba(30,60,20,.13)':'rgba(120,110,100,.35)';ctx.beginPath();ctx.ellipse(gx,gy,sx*(i%7?.35:.2),sy*(i%7?.15:.1),0,0,7);ctx.fill()}
-  const P=(x,y)=>[x*sx,oy+y*sy-(b.hfn?b.hfn(x,y)*sy*LIFT:0)],size=Math.min(sx*3.0,sy*3.6);
+  const P=(x,y)=>[x*sx,oy+y*sy-(b.hfn?b.hfn(x,y)*sy*LIFT:0)],size=Math.min(sx*3.9,sy*4.7);
   b.corpses=b.corpses||[];b.fx=b.fx||[];b.vis=b.vis||{};
   const items=[];if(b.decor)for(const d of b.decor)decorItem(b,P,sx,sy,d,items);
   for(const q of b.squads){

@@ -3,9 +3,9 @@
 (function(root){
 'use strict';
 const TYPES={
-  infantry:{label:'Infantry',hp:12,dps:1.0,range:1.2,speed:2.2},
-  archers:{label:"Archers",hp:6,dps:1.5,range:12,speed:2.4},
-  cavalry:{label:'Cavalry',hp:14,dps:1.3,range:1.4,speed:5.0,charge:1.6},
+  infantry:{label:'Infantry',hp:12,dps:1.0,range:1.2,speed:1.55},
+  archers:{label:"Archers",hp:6,dps:1.5,range:12,speed:1.7},
+  cavalry:{label:'Cavalry',hp:14,dps:1.3,range:1.4,speed:3.5,charge:1.6},
 };
 const BEATS={cavalry:'archers',archers:'infantry',infantry:'cavalry'}; // what each type counters
 const COUNTER=1.3,SETUP=12,SHAKEN=.4,ROUT=.2;
