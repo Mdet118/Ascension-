@@ -28,10 +28,12 @@ function route(b,x0,y0,x1,y1){const W=b.gw,H=b.gh,[sx,sy]=nearestOpen(b,Math.flo
 function stepTo(b,q,x,y){if(!b.grid||clearLine(b,q.x,q.y,x,y)){q.route=null;return{x,y}}
   const k=Math.floor(x)+','+Math.floor(y);if(!q.route||q.routeKey!==k||b.t-q.routeAt>.8){q.route=route(b,q.x,q.y,x,y);q.routeKey=k;q.routeAt=b.t}
   while(q.route.length>1&&Math.hypot(q.route[0].x-q.x,q.route[0].y-q.y)<.5)q.route.shift();return q.route[0]||{x,y}}
-function create(player,foe,size={w:40,h:24},blocks){
-  const b={t:0,setup:SETUP,size,squads:[],over:null,log:[]};buildGrid(b,blocks);b.blocks=blocks||[];
-  const lay=(list,side,x0,dx)=>list.forEach((q,i)=>b.squads.push(squad(side+'-'+(i+1),side,q.type,q.count,x0,size.h*(i+1)/(list.length+1))));
-  lay(player,'you',size.w*.15);lay(foe,'foe',size.w*.85);
+// opts (all optional, for big open fields): youX/foeX deployment lines, gap = spacing between squads in a line (centred), deployMax = how far right your setup zone reaches
+function create(player,foe,size={w:40,h:24},blocks,opts){
+  opts=opts||{};const b={t:0,setup:SETUP,size,squads:[],over:null,log:[],deployMax:opts.deployMax??size.w*.4};buildGrid(b,blocks);b.blocks=blocks||[];
+  const yAt=(i,n)=>opts.gap?size.h/2+(i-(n-1)/2)*opts.gap:size.h*(i+1)/(n+1);
+  const lay=(list,side,x0)=>list.forEach((q,i)=>b.squads.push(squad(side+'-'+(i+1),side,q.type,q.count,x0,yAt(i,list.length))));
+  lay(player,'you',opts.youX??size.w*.15);lay(foe,'foe',opts.foeX??size.w*.85);
   return b;
 }
 const moraleOf=q=>Math.max(q.moraleFloor||0,q.count/q.start); // a commander can hold morale up (Aurelian: never below half)
@@ -45,7 +47,7 @@ function setPath(b,id,pts){const q=b.squads.find(s=>s.id===id);if(!q||q.dead||q.
   q.attack=null;q.path=pts&&pts.length?pts.map(p=>({x:p.x,y:p.y})):null;q.seg=0;return true}
 // During setup a squad can be put anywhere in its own deployment zone (your side: the left 40% of the field).
 function place(b,id,x,y){const q=b.squads.find(s=>s.id===id);if(!q||b.setup<=0||q.side!=='you'||q.dead)return false;
-  q.x=Math.max(1,Math.min(b.size.w*.4,x));q.y=Math.max(1,Math.min(b.size.h-1,y));q.path=null;q.seg=0;q.attack=null;return true}
+  q.x=Math.max(1,Math.min(b.deployMax??b.size.w*.4,x));q.y=Math.max(1,Math.min(b.size.h-1,y));q.path=null;q.seg=0;q.attack=null;return true}
 // Tap an enemy squad: chase it and fight it until it falls or breaks.
 function setTarget(b,id,targetId){const q=b.squads.find(s=>s.id===id),o=b.squads.find(s=>s.id===targetId);
   if(!q||!o||q.dead||q.routed||o.dead||o.routed||o.side===q.side)return false;q.attack=targetId;q.path=null;q.seg=0;return true}

@@ -77,3 +77,14 @@ console.log('slice squad tests passed');
   for(let i=0;i<300&&!b.over;i++)S.step(b,.1);return S.total(b,'you')-S.total(b,'foe')};if(!(run(true)>run(false)))throw new Error('commander bonus gives no edge');
  const b=S.create([{type:'archers',count:20}],[{type:'infantry',count:20}]);b.setup=0;b.squads[0].x=5;b.squads[1].x=5+13;b.squads[0].y=b.squads[1].y=12;b.squads[1].path=[{x:30,y:12}];
  b.squads[0].rangeMul=1.2;S.step(b,.1);if(b.squads[0].target!==b.squads[1].id)throw new Error('longer range reaches 13');console.log('commander squad tests passed')}
+// big open field: deployment lines and spacing come from opts, the setup zone follows deployMax, and the fight still closes and ends
+{const S=require('../slice/squads.js');const L=[{type:'infantry',count:60},{type:'archers',count:40},{type:'cavalry',count:30}];
+ const b=S.create(L,L.map(x=>Object.assign({},x)),{w:96,h:56},undefined,{youX:34,foeX:62,gap:6,deployMax:46});
+ const you=b.squads.filter(q=>q.side==='you'),foe=b.squads.filter(q=>q.side==='foe');
+ if(!you.every(q=>q.x===34)||!foe.every(q=>q.x===62))throw new Error('deployment lines');
+ if(Math.abs(you[1].y-28)>1e-9||Math.abs(you[2].y-you[1].y-6)>1e-9)throw new Error('squads centred 6 apart');
+ S.place(b,you[0].id,80,10);if(you[0].x!==46)throw new Error('setup zone stops at deployMax, got '+you[0].x);
+ S.place(b,you[0].id,5,50);if(you[0].x!==5||you[0].y!==50)throw new Error('the whole left side is yours to set up on');
+ const d=S.create(L,L,{w:40,h:24});if(d.squads[0].x!==6||Math.abs(d.squads[0].y-6)>1e-9||d.deployMax!==16)throw new Error('default layout unchanged');
+ const f=S.create(L,L.map(x=>Object.assign({},x)),{w:96,h:56},undefined,{youX:34,foeX:62,gap:6,deployMax:46});while(!f.over&&f.t<600)S.step(f,.1);if(!f.over)throw new Error('big field fight never ends');
+ console.log('big field squad tests passed (ended at '+Math.round(f.t)+' s)')}
