@@ -42,18 +42,25 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);const col=[0,1,2].map(i=>(c00[i]*(1-sx)+c10[i]*sx)*(1-sy)+(c01[i]*(1-sx)+c11[i]*sx)*sy);
   const e1=elevAt(u-.5,v-.5),e2=elevAt(u+.5,v+.5),sh=Math.max(-.4,Math.min(.4,(e1-e2)*5));
   const n=(vnoise(u0*6,v0*6)-.5)*.07+(vnoise(u0*2.2,v0*2.2)-.5)*.1+(vnoise(u0*18,v0*18)-.5)*.03;
-  const f=1+sh+n,k=(py*GW+px)*4;
+  const isSea=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]]==='ocean';
+  // sea: long soft wave streaks and a little depth variation instead of flat colour
+  const wave=isSea?(Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
+  const f=1+(isSea?0:sh)+n+wave,k=(py*GW+px)*4;
   im.data[k]=Math.min(255,col[0]*f);im.data[k+1]=Math.min(255,col[1]*f);im.data[k+2]=Math.min(255,col[2]*f);im.data[k+3]=255}
 gc.putImageData(im,0,0);
 // rivers: smooth blue ribbons with a darker bank; sea edge: a pale foam line
 gc.lineCap='round';gc.lineJoin='round';
 const rc=[];for(let i=0;i<N*N;i++)if(w.river[i])rc.push(i);
-for(const pass of[[RES*1.5,'rgba(40,70,100,.55)'],[RES*.95,'rgb(86,150,200)'],[RES*.35,'rgba(200,230,250,.6)']]){gc.strokeStyle=pass[1];gc.fillStyle=pass[1];gc.lineWidth=pass[0];
-  for(const i of rc){const x=(i%N+.5)*RES,y=((i/N|0)+.5)*RES;gc.beginPath();gc.arc(x,y,pass[0]/2,0,7);gc.fill();
-    for(const[dx,dy]of[[1,0],[0,1],[1,1],[-1,1]]){const nx=i%N+dx,ny=(i/N|0)+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&w.river[ny*N+nx]){gc.beginPath();gc.moveTo(x,y);gc.lineTo((nx+.5)*RES,(ny+.5)*RES);gc.stroke()}}}}
-gc.fillStyle='rgba(255,255,255,.35)';
+// river centres wander a little so the ribbon curves instead of running in straight 45-degree steps
+const rj=i=>[(i%N+.5+(hash(i%N,(i/N|0))-.5)*.5)*RES,((i/N|0)+.5+(hash((i/N|0)+91,i%N)-.5)*.5)*RES];
+for(const pass of[[RES*1.7,'rgba(40,70,100,.45)',3],[RES*1.15,'rgb(80,146,198)',2],[RES*.5,'rgba(170,215,240,.55)',2],[RES*.18,'rgba(235,248,255,.5)',1]]){gc.filter='blur('+pass[2]+'px)';gc.strokeStyle=pass[1];gc.fillStyle=pass[1];gc.lineWidth=pass[0];
+  for(const i of rc){const[x,y]=rj(i);gc.beginPath();gc.arc(x,y,pass[0]/2,0,7);gc.fill();
+    for(const[dx,dy]of[[1,0],[0,1],[1,1],[-1,1]]){const nx=i%N+dx,ny=(i/N|0)+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&w.river[ny*N+nx]){gc.beginPath();const[ex,ey]=rj(ny*N+nx);gc.moveTo(x,y);gc.lineTo(ex,ey);gc.stroke()}}}}
+gc.filter='none';
+gc.filter='blur(3px)';gc.fillStyle='rgba(255,255,255,.4)';
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(T.NAMES[w.biome[y*N+x]]!=='ocean')continue;
-  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&T.NAMES[w.biome[ny*N+nx]]==='coast'){gc.fillRect((x+(dx>0?1:0))*RES-(dx?1:0),(y+(dy>0?1:0))*RES-(dy?1:0),dx?2:RES,dy?2:RES)}}}
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&T.NAMES[w.biome[ny*N+nx]]==='coast'){gc.fillRect((x+(dx>0?1:0))*RES-(dx?1:0),(y+(dy>0?1:0))*RES-(dy?1:0),dx?4:RES,dy?4:RES)}}}
+gc.filter='none';
 // decorations: trees on forests, side-on peaks on mountains and hills
 const deco=[],R=T.rng(5);
 for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]],x=i%N,y=(i/N)|0;
