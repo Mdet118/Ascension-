@@ -1,0 +1,163 @@
+// Slice terrain: a hand-shaped, asymmetric world made from a seed.
+// Elevation first (ridge, hills, coast), then rivers that run downhill, then biomes from height,
+// wetness and latitude. Also movement: speed per terrain, and pathfinding that refuses unreachable orders.
+// Pure code, no screen. Cells are on a coarse hidden layer; units move freely between them.
+(function(root){
+'use strict';
+const BIOME={ocean:0,coast:1,plains:2,forest:3,desert:4,snow:5,hills:6,mountain:7,river:8};
+const NAMES=Object.keys(BIOME);
+// Speed multipliers from the design doc (placeholders, tuned in play). 0 = cannot enter.
+const SPEED={ocean:0,coast:.9,plains:1,forest:.7,desert:.7,snow:.6,hills:.7,mountain:.4,river:0};
+const FORD_SPEED=.5;
+
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function noise2(seed,n){ // smooth value noise on an n-by-n lattice
+  const r=rng(seed),g=[];for(let i=0;i<(n+1)*(n+1);i++)g.push(r());
+  return(x,y)=>{const gx=x*n,gy=y*n,ix=Math.min(n-1,Math.floor(gx)),iy=Math.min(n-1,Math.floor(gy));
+    const fx=gx-ix,fy=gy-iy,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),w=n+1;
+    const a=g[iy*w+ix],b=g[iy*w+ix+1],c=g[(iy+1)*w+ix],d=g[(iy+1)*w+ix+1];
+    return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy}}
+
+function generate(seed=7,N=96){
+  const n1=noise2(seed,4),n2=noise2(seed+1,9),n3=noise2(seed+2,17),wet=noise2(seed+3,5);
+  const R=rng(seed+9);
+  // a mountain ridge that wanders across the north-west, not straight and not centred
+  const ridge=[];let rx=.12+R()*.1,ry=.18+R()*.1;
+  for(let i=0;i<14;i++){ridge.push([rx,ry]);rx+=.045+R()*.035;ry+=(R()-.35)*.07}
+  const elev=new Float32Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const u=x/(N-1),v=y/(N-1);
+    let e=.5*n1(u,v)+.3*n2(u,v)+.2*n3(u,v);
+    // land mass: higher inland, sea to the east and a bay in the south
+    const coast=1-Math.pow(u,2.4)*.9-Math.max(0,(v-.78))*1.6*(.4+.6*n1(u+.3,v));
+    e=e*.55+coast*.55-.1;
+    let d=9;for(const[px,py]of ridge)d=Math.min(d,Math.hypot(u-px,v-py));
+    e+=Math.max(0,.17-d)*2.6;
+    elev[y*N+x]=e;
+  }
+  const sea=.30;
+  // rivers: start at high points, follow the steepest way down to the sea
+  const river=new Uint8Array(N*N),ford=new Uint8Array(N*N);
+  const starts=[];for(let i=0;i<400&&starts.length<4;i++){const x=Math.floor(R()*N),y=Math.floor(R()*N),e=elev[y*N+x];
+    if(e>.6&&e<1.1&&starts.every(([a,b])=>Math.hypot(a-x,b-y)>N*.2))starts.push([x,y])}
+  for(const[sx,sy]of starts){let x=sx,y=sy,steps=0;const seen=new Set(),cells=[];let reached=false;
+    while(steps++<N*3){const k=y*N+x;if(elev[k]<sea){reached=true;break}if(seen.has(k))break;seen.add(k);cells.push(k);
+      let bx=-1,by=-1,be=Infinity;
+      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const nx=x+dx,ny=y+dy;
+        if(nx<0||ny<0||nx>=N||ny>=N||seen.has(ny*N+nx))continue;const e=elev[ny*N+nx];if(e<be){be=e;bx=nx;by=ny}}
+      if(bx<0)break;x=bx;y=by}
+    if(reached)for(const k of cells)river[k]=1}
+  // fords every so often along each river
+  let run=0;for(let i=0;i<N*N;i++){if(river[i]){run++;if(run%11===5)ford[i]=1}}
+  const biome=new Uint8Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const k=y*N+x,e=elev[k],v=y/(N-1),w=wet(x/(N-1),y/(N-1));
+    let b;
+    if(e<sea)b=BIOME.ocean;
+    else if(e<sea+.035)b=BIOME.coast;
+    else if(e>.98)b=BIOME.mountain;
+    else if(e>.8)b=BIOME.hills;
+    else if(v<.2&&e>.45)b=BIOME.snow;                       // cold north
+    else if(v>.7&&w<.42)b=BIOME.desert;                     // dry south
+    else if(w>.52)b=BIOME.forest;
+    else b=BIOME.plains;
+    if(river[k]&&b!==BIOME.ocean)b=BIOME.river;
+    biome[k]=b;
+  }
+  return {N,seed,elev,biome,river,ford,sea,ridge,
+    biomeAt:(x,y)=>NAMES[biome[y*N+x]],
+    inside:(x,y)=>x>=0&&y>=0&&x<N&&y<N};
+}
+
+function cellSpeed(w,x,y,road){
+  if(!w.inside(x,y))return 0;
+  const k=y*w.N+x,name=NAMES[w.biome[k]];
+  if(name==='river')return w.ford[k]?FORD_SPEED:0;
+  let sp=SPEED[name];if(road&&road[k])sp=Math.max(sp,1.25);
+  return sp;
+}
+
+// Connected-region labels (walking only), so an order to an unreachable place is refused at once.
+function regions(w,road){
+  const N=w.N,lab=new Int32Array(N*N).fill(-1);let id=0;
+  for(let s=0;s<N*N;s++){
+    if(lab[s]>=0||cellSpeed(w,s%N,(s/N)|0,road)<=0)continue;
+    const q=[s];lab[s]=id;
+    while(q.length){const k=q.pop(),x=k%N,y=(k/N)|0;
+      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;
+        if(cellSpeed(w,nx,ny,road)>0&&lab[ny*N+nx]<0){lab[ny*N+nx]=id;q.push(ny*N+nx)}}}
+    id++}
+  return lab;
+}
+
+// Make sure two places can be walked between: carve a pass or ford if the land splits them.
+function connect(w,a,b){
+  const lab=regions(w);if(lab[a.y*w.N+a.x]>=0&&lab[a.y*w.N+a.x]===lab[b.y*w.N+b.x])return false;
+  let x=a.x,y=a.y;
+  while(x!==b.x||y!==b.y){
+    x+=Math.sign(b.x-x);y+=Math.sign(b.y-y);const k=y*w.N+x,name=NAMES[w.biome[k]];
+    if(name==='river')w.ford[k]=1;
+    else if(name==='ocean'||name==='mountain'){w.biome[k]=BIOME.hills;w.elev[k]=Math.min(w.elev[k],.8)}}
+  return true;
+}
+
+// Cost-based pathfinding over the coarse layer. Returns null when no route exists.
+function findPath(w,from,to,road){
+  const N=w.N;if(cellSpeed(w,to.x,to.y,road)<=0||cellSpeed(w,from.x,from.y,road)<=0)return null;
+  const lab=regions(w,road);if(lab[from.y*N+from.x]!==lab[to.y*N+to.x])return null;
+  const g=new Float32Array(N*N).fill(Infinity),prev=new Int32Array(N*N).fill(-1),open=[[0,from.y*N+from.x]];
+  g[from.y*N+from.x]=0;const goal=to.y*N+to.x,h=k=>Math.hypot(k%N-to.x,((k/N)|0)-to.y);
+  const done=new Uint8Array(N*N);
+  while(open.length){
+    let bi=0;for(let i=1;i<open.length;i++)if(open[i][0]<open[bi][0])bi=i;
+    const[,k]=open.splice(bi,1)[0];if(done[k])continue;done[k]=1;if(k===goal)break;
+    const x=k%N,y=(k/N)|0;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy,sp=cellSpeed(w,nx,ny,road);if(sp<=0)continue;
+      if(dx&&dy&&(cellSpeed(w,x+dx,y,road)<=0||cellSpeed(w,x,y+dy,road)<=0))continue; // no cutting corners
+      const nk=ny*N+nx,c=g[k]+Math.hypot(dx,dy)/sp;
+      if(c<g[nk]){g[nk]=c;prev[nk]=k;open.push([c+h(nk)/1.25,nk])}}}
+  if(!done[goal])return null;
+  const path=[];for(let k=goal;k>=0;k=prev[k])path.push({x:k%N,y:(k/N)|0});
+  return smooth(w,path.reverse(),road);
+}
+// Drop waypoints that a straight walk can already reach, so armies do not zig-zag along the grid.
+function smooth(w,p,road){
+  const out=[p[0]];let i=0;
+  while(i<p.length-1){let j=p.length-1;
+    while(j>i+1&&!straight(w,p[i],p[j],road))j--;
+    out.push(p[j]);i=j}
+  return out;
+}
+function straight(w,a,b,road){
+  const steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*8);
+  const sa=cellSpeed(w,a.x,a.y,road);
+  for(let s=1;s<steps;s++){const t=s/steps,x=Math.round(a.x+(b.x-a.x)*t),y=Math.round(a.y+(b.y-a.y)*t);
+    const sp=cellSpeed(w,x,y,road);if(sp<=0||sp<sa*.8)return false}
+  return true;
+}
+// Travel time in cells-per-second at speed 1; also gives the speed breakdown shown to the player.
+function travelTime(w,path,baseSpeed,road){
+  let t=0;const parts={};
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],len=Math.hypot(b.x-a.x,b.y-a.y),st=Math.ceil(len*4);
+    for(let s=0;s<st;s++){const f=(s+.5)/st,x=Math.round(a.x+(b.x-a.x)*f),y=Math.round(a.y+(b.y-a.y)*f),sp=cellSpeed(w,x,y,road)||.01;
+      const dt=len/st/(baseSpeed*sp);t+=dt;const nm=NAMES[w.biome[y*w.N+x]];parts[nm]=(parts[nm]||0)+dt}}
+  return {seconds:t,byTerrain:parts};
+}
+// Free movement along a path: position after the army has travelled for dt seconds.
+function advance(w,path,progress,dt,baseSpeed,road){
+  let i=progress.seg,f=progress.f;
+  // walk in small slices so the speed under the army is read as it moves, like travelTime does
+  while(dt>1e-9&&i<path.length-1){
+    const a=path[i],b=path[i+1],len=Math.hypot(b.x-a.x,b.y-a.y)||1e-9;
+    const x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f,sp=cellSpeed(w,Math.round(x),Math.round(y),road)||.01;
+    const slice=Math.min(dt,.05),step=baseSpeed*sp*slice/len;
+    if(f+step>=1){dt-=(1-f)*len/(baseSpeed*sp);i++;f=0}else{f+=step;dt-=slice}}
+  const done=i>=path.length-1,a=path[Math.min(i,path.length-1)],b=path[Math.min(i+1,path.length-1)];
+  return {seg:i,f,done,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};
+}
+
+const Terrain={BIOME,NAMES,SPEED,generate,cellSpeed,regions,connect,findPath,travelTime,advance,rng};
+if(typeof module!=='undefined'&&module.exports)module.exports=Terrain;else root.Terrain=Terrain;
+})(typeof globalThis!=='undefined'?globalThis:this);
