@@ -64,7 +64,19 @@ function generate(seed=7,N=96){
     if(river[k]&&b!==BIOME.ocean)b=BIOME.river;
     biome[k]=b;
   }
-  return {N,seed,elev,biome,river,ford,sea,ridge,
+  // Streams and ponds are scenery only (a separate random stream, so the world itself never changes): thin creeks start high
+  // in the mountains and run downhill until they meet a river or the sea, leaving ponds where they hollow out.
+  const SR=rng((seed^0x5bd1e995)>>>0),stream=new Uint8Array(N*N),fall=new Uint8Array(N*N),ponds=[],links=[];
+  {const hi=[];for(let i=0;i<N*N;i++)if(elev[i]>.92&&biome[i]===BIOME.mountain)hi.push(i);
+   const want=Math.min(hi.length,26);
+   for(let n=0;n<want;n++){let k=hi[Math.floor(SR()*hi.length)],x=k%N,y=(k/N)|0,len=0;const seen=new Set();
+     while(len++<70){const c=y*N+x;if(seen.has(c))break;seen.add(c);if(elev[c]<sea||river[c])break;stream[c]=1;
+       let bx=-1,by=-1,be=elev[c]+.002;
+       for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=N||ny>=N||seen.has(ny*N+nx))continue;const e=elev[ny*N+nx];if(e<be){be=e;bx=nx;by=ny}}
+       if(bx<0){if(len>12&&elev[c]>sea+.04)ponds.push({x:x+.5,y:y+.5,r:1.1+SR()*.9});break}
+       if(elev[c]-be>.045)fall[c]=1; // a steep drop: a small waterfall
+       links.push([c,by*N+bx]);x=bx;y=by}}}
+  return {N,seed,elev,biome,river,ford,sea,ridge,stream,fall,ponds,links,
     biomeAt:(x,y)=>NAMES[biome[y*N+x]],
     inside:(x,y)=>x>=0&&y>=0&&x<N&&y<N};
 }
