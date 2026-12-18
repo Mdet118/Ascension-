@@ -313,7 +313,7 @@ function info(t){$('info').textContent=t}
 
 // ---- time, movement, the foe, and contact options with a 10-second window
 let contact=null,last=performance.now();
-function frame(now){clamp();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
+function frame(now){clamp();syncFit();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   if(!battle)Places.tick(S.places,dt);
   if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count*(commanderOf(a)?Commanders.mods(commanderOf(a)).upkeep:1),0);Economy.tick(K,dt);
     const home=S.places[0],a=S.armies.find(z=>z.owner==='you'),n=Object.values(K.reserve).reduce((x,y)=>x+y,0);
@@ -362,13 +362,41 @@ function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.sty
   el.querySelector('div:nth-child(2)').textContent='';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'':'none'});
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'none':''});
-  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,o.foe.place?layoutOf(o.foe.place):undefined);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(!battle.site)setupField(battle,o.me,o.foe);else{const fs=battle.squads.filter(q=>q.side==='foe'),hall=(battle.blocks||[]).find(r=>r.t==='keep');fs.forEach((q,i)=>{const tx=hall?hall.x-3.2:28,ty=(hall?hall.y+hall.h/2:12)+(i-(fs.length-1)/2)*3.4,o=Squads.openNear(battle,tx,ty);q.x=o.x;q.y=o.y})}
+  const o=offer;offer=null;battle=o.foe.place?Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,layoutOf(o.foe.place)):Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),FIELD,undefined,FIELD_OPTS);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(!battle.site){setupField(battle,o.me,o.foe);fitBattle(battle,false);if(enter)info('Drag the ground to look around · pinch or wheel to zoom · ⤢ whole field')}else{const fs=battle.squads.filter(q=>q.side==='foe'),hall=(battle.blocks||[]).find(r=>r.t==='keep');fs.forEach((q,i)=>{const tx=hall?hall.x-3.2:28,ty=(hall?hall.y+hall.h/2:12)+(i-(fs.length-1)/2)*3.4,o=Squads.openNear(battle,tx,ty);q.x=o.x;q.y=o.y})}
   {const cm=commanderOf(o.me);if(o.me.owner==='you'&&cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;if(q.type==='cavalry'){q.chargeMul=m.charge;q.charges=m.charges}if(m.moraleFloor)q.moraleFloor=m.moraleFloor}battle.cmd=cm}}
   if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
+// ---- the big open battlefield: 96 x 56 units with its own camera (drag empty ground to look around, pinch or wheel to zoom, ⤢ to see it all)
+const WS=.175,FIELD={w:96,h:56},FIELD_OPTS={youX:34,foeX:62,gap:6,deployMax:46};
+const BZ_MIN=1,BZ_MAX=5;
+function battleBox(b){const W=cv.width,H=cv.height,k=devicePixelRatio,f=fieldBox(W,H,k,b.size.w,b.size.h);if(!b.cam)return f;
+  const u=f.u*b.cam.z,cy=f.oy+f.u*b.size.h/2;return{sx:u,sy:u,u,ox:W/2-b.cam.x*u,oy:cy-b.cam.y*u}}
+// keep the view on the field: zoom between the whole field and close-up, and never pan past the edges
+function clampBattle(b){const c=b.cam,W=cv.width,H=cv.height,k=devicePixelRatio,f=fieldBox(W,H,k,b.size.w,b.size.h);c.z=Math.max(BZ_MIN,Math.min(BZ_MAX,c.z));
+  const u=f.u*c.z,vw=W/u,vh=f.availH/u;c.x=vw>=b.size.w?b.size.w/2:Math.max(vw/2,Math.min(b.size.w-vw/2,c.x));c.y=vh>=b.size.h?b.size.h/2:Math.max(vh/2,Math.min(b.size.h-vh/2,c.y))}
+// start the view close enough to read the squads (about 44 x 28 units on screen, more if the armies need it), centred on the two armies; all=true shows the whole field
+function fitBattle(b,all){const live=b.squads.filter(q=>!q.dead&&!q.routed);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of live){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
+  if(!live.length){x0=0;x1=b.size.w;y0=0;y1=b.size.h}
+  const W=cv.width,k=devicePixelRatio,f=fieldBox(W,cv.height,k,b.size.w,b.size.h),fitZ=Math.min(W/((x1-x0+16)*f.u),f.availH/((y1-y0+20)*f.u));
+  b.cam={x:(x0+x1)/2,y:(y0+y1)/2,z:all?BZ_MIN:Math.min(BZ_MAX,Math.max(BZ_MIN,Math.min(b.size.w/44,b.size.h/28,fitZ),9*k/f.u))};
+  if(!all){const fillZ=Math.min(BZ_MAX,f.availH/(b.size.h*f.u));if(fillZ>b.cam.z&&W/(fillZ*f.u)>=x1-x0+6)b.cam.z=fillZ; // tall phone: fill the screen with ground when both armies still fit across
+    if(cv.height/k<500)b.cam.y-=3}                                                                     // short landscape phone: leave room for the setup line at the top
+  clampBattle(b)} // never smaller than 9 CSS px per unit, so squads stay readable on a short landscape phone
+function zoomBattle(b,z,px,py){const p0=bpos(b,px,py);b.cam.z=z;clampBattle(b);const p1=bpos(b,px,py);b.cam.x+=p0.x-p1.x;b.cam.y+=p0.y-p1.y;clampBattle(b)}
+// squads outside the view get an arrow at the screen edge in their colour, so nothing gets lost on a big field
+function edgeMarkers(b,P){const W=cv.width,H=cv.height,k=devicePixelRatio,top=(barY()+30)*k,ib=$('info').getBoundingClientRect(),bot=(ib.height?ib.top-6:H/k-80)*k,m=18*k;
+  for(const q of b.squads){if(q.dead||q.routed)continue;const[x,y]=P(q.x,q.y);if(x>=0&&x<=W&&y>=top&&y<=bot)continue;
+    const cx=W/2,cy=(top+bot)/2,dx=x-cx,dy=y-cy,t=Math.min((W/2-m)/Math.max(1e-6,Math.abs(dx)),((bot-top)/2-m)/Math.max(1e-6,Math.abs(dy))),ex=cx+dx*t,ey=cy+dy*t,a=Math.atan2(dy,dx);
+    ctx.save();ctx.translate(ex,ey);ctx.rotate(a);ctx.fillStyle=q.side==='you'?'#3a73d6':'#c63a34';ctx.strokeStyle='#fff';ctx.lineWidth=2*k;ctx.beginPath();ctx.moveTo(11*k,0);ctx.lineTo(-7*k,-8*k);ctx.lineTo(-7*k,8*k);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}}
+// ⤢ button: flip between the whole field and the close view
+const bfit=document.createElement('button');bfit.id='bfit';bfit.style.cssText='position:fixed;right:10px;top:calc(100px + env(safe-area-inset-top,0px));z-index:7;display:none;min-height:40px;padding:6px 12px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:14px';
+bfit.onclick=()=>{const b=battle;if(!b||!b.cam)return;fitBattle(b,b.cam.z>BZ_MIN+.01)};document.body.append(bfit);
+function syncFit(){const on=!!(battle&&battle.view&&battle.cam);bfit.style.display=on?'block':'none';if(on){const tp=(barY()+38)+'px';if(bfit.style.top!==tp)bfit.style.top=tp;const t=battle.cam.z>BZ_MIN+.01?'⤢ Whole field':'⤡ Close up';if(bfit.textContent!==t)bfit.textContent=t}}
 // the battle/city field (40 x 24) is drawn with one scale for both axes and centred, so nothing stretches on a tall phone
-function fieldBox(W,H,k,fw=40,fh=24){const availH=H-170*k,u=Math.min(W/fw,availH/fh);return{sx:u,sy:u,ox:(W-fw*u)/2,oy:96*k+(availH-fh*u)/2,u}}
+// the strip under the top bar (it wraps to more lines on a narrow phone, so measure it)
+const barY=()=>Math.max(56,Math.round($('top').getBoundingClientRect().bottom));
+function fieldBox(W,H,k,fw=40,fh=24){const top=(barY()+40)*k,availH=H-top-74*k,u=Math.min(W/fw,availH/fh);return{sx:u,sy:u,ox:(W-fw*u)/2,oy:top+(availH-fh*u)/2,u,top,availH}}
 function fieldPos(px,py,fw=40,fh=24){const k=devicePixelRatio,f=fieldBox(cv.width,cv.height,k,fw,fh);return{x:(px*k-f.ox)/f.sx,y:(py*k-f.oy)/f.sy}}
-const bpos=(b,px,py)=>fieldPos(px,py,b.size.w,b.size.h);
+const bpos=(b,px,py)=>{const k=devicePixelRatio,f=battleBox(b);return{x:(px*k-f.ox)/f.sx,y:(py*k-f.oy)/f.sy}};
 function figCount(q){return q.dead?0:Math.max(1,Math.min(12,Math.ceil(q.count/(q.start/12))))}
 // the fight happens inside the place itself: its walls, gate and buildings fill the defenders' end of the field
 function siteItems(b,P,sx,sy,items){
@@ -423,30 +451,31 @@ function drawInside(){inside.layout=layoutOf(inside.pl,true);const pl=inside.pl,
   const items=[];siteItems(fb,P,sx,sy,items,0);items.sort((a,z)=>a.y-z.y);for(const it of items)it.draw();
   if(typeof sel!=='undefined'&&sel!=null){const city=cityOf(pl),r=Math.floor(sel/city.w),c=sel%city.w,up=upright(),tw=up?VS.w/city.w:VS.w/city.rows,th=up?VS.h/city.rows:VS.h/city.w,[qx,qy]=P(up?c*tw:(city.rows-1-r)*tw,up?r*th:c*th);ctx.strokeStyle='#ffe28a';ctx.lineWidth=3;ctx.strokeRect(qx,qy,sx*tw,sy*th)}
   for(const b of inside.layout)if(b.lvl>1&&b.ti!=null&&b.t!=='wall'&&b.t!=='palisade'&&b.t!=='tree'&&b.t!=='rock'){const[qx,qy]=P(b.x,b.y);ctx.fillStyle='#ffe28a';ctx.strokeStyle='#3a2a18';ctx.lineWidth=3;ctx.font='bold '+Math.max(10,sx*.7)+'px system-ui';ctx.textAlign='left';ctx.strokeText('T'+b.lvl,qx+2,qy+sy*.7);ctx.fillText('T'+b.lvl,qx+2,qy+sy*.7)}
-  ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,56*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
-  ctx.fillText(pl.name+' · '+Places.KINDS[pl.kind].label+' · garrison '+Math.round(pl.garrison)+(pl.unrest>0?' · unrest':''),14*k,78*k)}
+  ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,barY()*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
+  ctx.fillText(pl.name+' · '+Places.KINDS[pl.kind].label+' · garrison '+Math.round(pl.garrison)+(pl.unrest>0?' · unrest':''),14*k,(barY()+22)*k)}
 // ---- open-field battle: the field is the terrain the armies stand on, with its real slope, trees and rocks. High ground fights better.
 const LIFT=3.2;
 function setupField(b,me,foe){
-  let dx=foe.x-me.x,dy=foe.y-me.y,d=Math.hypot(dx,dy);if(d<.3){dx=1;dy=0;d=1}dx/=d;dy/=d;const mx=(me.x+foe.x)/2,my=(me.y+foe.y)/2,GWd=41,GHd=25,hg=new Float32Array(GWd*GHd);
-  const wp=(x,y)=>[mx+dx*(x/40-.5)*7-dy*(y/24-.5)*4.2,my+dy*(x/40-.5)*7+dx*(y/24-.5)*4.2];
+  let dx=foe.x-me.x,dy=foe.y-me.y,d=Math.hypot(dx,dy);if(d<.3){dx=1;dy=0;d=1}dx/=d;dy/=d;const mx=(me.x+foe.x)/2,my=(me.y+foe.y)/2,FW=b.size.w,FH=b.size.h,GWd=FW+1,GHd=FH+1,hg=new Float32Array(GWd*GHd);
+  // one battle unit is WS world cells, so the big field (96 x 56) is a real 17 x 10 cell stretch of the map around the clash
+  const wp=(x,y)=>[mx+dx*(x-FW/2)*WS-dy*(y-FH/2)*WS,my+dy*(x-FW/2)*WS+dx*(y-FH/2)*WS];
   const base=hAt(mx,my);let lo=1e9;
-  for(let j=0;j<GHd;j++)for(let i=0;i<GWd;i++){const[x,y]=wp(i,j*24/24);hg[j*GWd+i]=(hAt(x,y)-base)*1.8;lo=Math.min(lo,hg[j*GWd+i])}
+  for(let j=0;j<GHd;j++)for(let i=0;i<GWd;i++){const[x,y]=wp(i,j);hg[j*GWd+i]=(hAt(x,y)-base)*1.8;lo=Math.min(lo,hg[j*GWd+i])}
   for(let k=0;k<hg.length;k++)hg[k]-=lo;
-  b.hfn=(x,y)=>{const fx=Math.max(0,Math.min(39.99,x)),fy=Math.max(0,Math.min(23.99,y)),i=fx|0,j=fy|0,tx=fx-i,ty=fy-j,o=j*GWd+i;return(hg[o]*(1-tx)+hg[o+1]*tx)*(1-ty)+(hg[o+GWd]*(1-tx)+hg[o+GWd+1]*tx)*ty};
-  const bn=b.biome==='coast'?'plains':b.biome,col=COL[bn]||COL.plains,R=20,cvs=document.createElement('canvas');cvs.width=40*R;cvs.height=24*R;const c=cvs.getContext('2d'),im=c.createImageData(40*R,24*R);
+  b.hfn=(x,y)=>{const fx=Math.max(0,Math.min(FW-.01,x)),fy=Math.max(0,Math.min(FH-.01,y)),i=fx|0,j=fy|0,tx=fx-i,ty=fy-j,o=j*GWd+i;return(hg[o]*(1-tx)+hg[o+1]*tx)*(1-ty)+(hg[o+GWd]*(1-tx)+hg[o+GWd+1]*tx)*ty};
+  const bn=b.biome==='coast'?'plains':b.biome,col=COL[bn]||COL.plains,R=FW>60?14:20,cvs=document.createElement('canvas');cvs.width=FW*R;cvs.height=FH*R;const c=cvs.getContext('2d'),im=c.createImageData(FW*R,FH*R);
   const[wx0,wy0]=wp(0,0);
-  for(let py=0;py<24*R;py++)for(let px=0;px<40*R;px++){const x=px/R,y=py/R,h=b.hfn(x,y),sl=b.hfn(x+.12,y+.12)-b.hfn(x-.12,y-.12),[wx,wy]=wp(x,y),n=(vnoise(wx*3.1,wy*3.1)-.5)*.16+(vnoise(wx*9,wy*9)-.5)*.1,f=1+n-sl*9+h*.09,k=(py*40*R+px)*4;
+  for(let py=0;py<FH*R;py++)for(let px=0;px<FW*R;px++){const x=px/R,y=py/R,h=b.hfn(x,y),sl=b.hfn(x+.12,y+.12)-b.hfn(x-.12,y-.12),[wx,wy]=wp(x,y),n=(vnoise(wx*3.1,wy*3.1)-.5)*.16+(vnoise(wx*9,wy*9)-.5)*.1,f=1+n-sl*9+h*.09,k=(py*FW*R+px)*4;
     let r=col[0],g=col[1],bl=col[2];if(bn==='plains'&&vnoise(wx*1.3+7,wy*1.3)>.6){r*=1.07;g*=1.05;bl*=.95}
     im.data[k]=Math.min(255,r*f);im.data[k+1]=Math.min(255,g*f);im.data[k+2]=Math.min(255,bl*f);im.data[k+3]=255}
   c.putImageData(im,0,0);
   const orn={plains:['#e8e07a','#f2f2f2','#d98ab0'],forest:['#b7c76a','#8a5a3a'],hills:['#e8e07a','#c9a0d8'],desert:['#a88a4a','#e8cf8a'],snow:['#ffffff','#cfe6f2'],tundra:['#d8e0c8','#8a9a6a'],swamp:['#8aa04a','#5a7a5a'],badlands:['#8a4a30','#d89a6a'],mountain:['#a39a8a','#6a6258']}[bn]||['#e8e07a'];
-  for(let i=0;i<340;i++){const x=hash(i,21)*40,y=hash(i,23)*24;c.fillStyle=orn[i%orn.length];c.globalAlpha=.7;c.beginPath();c.ellipse(x*R,y*R,R*.07+R*.05*hash(i,27),R*.05,0,0,7);c.fill()}c.globalAlpha=1;
+  for(let i=0,n=Math.round(340*FW*FH/960);i<n;i++){const x=hash(i,21)*FW,y=hash(i,23)*FH;c.fillStyle=orn[i%orn.length];c.globalAlpha=.7;c.beginPath();c.ellipse(x*R,y*R,R*.07+R*.05*hash(i,27),R*.05,0,0,7);c.fill()}c.globalAlpha=1;
   b.bg=cvs;
   // scenery that matches the biome; kept clear of the two deployment lines so squads start on open ground
   const dens={forest:.16,plains:.03,hills:.06,mountain:.06,desert:.03,snow:.08,tundra:.05,swamp:.08,badlands:.045}[bn]??.03,kind={forest:'tree',plains:'tree',hills:'tree',mountain:'rock',desert:'cactus',snow:'pine',tundra:'pine',swamp:'reed',badlands:'rock'}[bn]||'tree';
-  b.decor=[];for(let j=0;j<24;j+=1)for(let i=0;i<40;i+=1){const hsh=hash(i*7+Math.round(mx)*13,j*11+Math.round(my)*17);if(hsh>dens*2.2)continue;const x=i+.5+(hash(i,j+5)-.5)*.8,y=j+.5+(hash(i+9,j)-.5)*.8;
-    if(Math.abs(x-6)<3.5||Math.abs(x-34)<3.5)continue;b.decor.push({x,y,t:hash(i+3,j+8)<.8?kind:'rock',s:.7+hash(i,j+1)*.6})}
+  b.decor=[];const dX=[b.squads.find(q=>q.side==='you').x,b.squads.find(q=>q.side==='foe').x];for(let j=0;j<FH;j+=1)for(let i=0;i<FW;i+=1){const hsh=hash(i*7+Math.round(mx)*13,j*11+Math.round(my)*17);if(hsh>dens*2.2)continue;const x=i+.5+(hash(i,j+5)-.5)*.8,y=j+.5+(hash(i+9,j)-.5)*.8;
+    if(Math.abs(x-dX[0])<3.5||Math.abs(x-dX[1])<3.5)continue;b.decor.push({x,y,t:hash(i+3,j+8)<.8?kind:'rock',s:.7+hash(i,j+1)*.6})}
   const avg=side=>{const q=b.squads.filter(z=>z.side===side);return q.reduce((n,z)=>n+b.hfn(z.x,z.y),0)/q.length};b.high=avg('you')-avg('foe')}
 function decorItem(b,P,sx,sy,d,items){const[px,py]=P(d.x,d.y),s=d.s;items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(px+sx*.2,py,sx*.7*s,sy*.25*s,0,0,7);ctx.fill();
   if(d.t==='tree'){ctx.fillStyle='#4a3420';ctx.fillRect(px-sx*.1,py-sy*.8*s,sx*.2,sy*.8*s);for(const[ox,oy,r,c]of[[0,-1.9,.9,'#2f6a38'],[-.5,-1.4,.7,'#37773f'],[.5,-1.4,.7,'#2a5e33']]){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(px+ox*sx*s,py+oy*sy*s,r*sx*s,r*sy*s*1.1,0,0,7);ctx.fill()}}
@@ -455,9 +484,10 @@ function decorItem(b,P,sx,sy,d,items){const[px,py]=P(d.x,d.y),s=d.s;items.push({
   else if(d.t==='reed'){ctx.strokeStyle='#6a7a3a';ctx.lineWidth=2;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(px+i*sx*.15,py);ctx.lineTo(px+i*sx*.2,py-sy*(.9+((i+9)%3)*.3)*s);ctx.stroke()}}
   else{ctx.fillStyle='#8a847a';ctx.beginPath();ctx.ellipse(px,py-sy*.3*s,sx*.6*s,sy*.45*s,0,0,7);ctx.fill();ctx.fillStyle='#a9a398';ctx.beginPath();ctx.ellipse(px-sx*.15*s,py-sy*.45*s,sx*.3*s,sy*.2*s,0,0,7);ctx.fill()}}})}
 function drawBattle(b){
-  const W=cv.width,H=cv.height,k=devicePixelRatio,FBx=fieldBox(W,H,k,b.size.w,b.size.h),sx=FBx.sx,sy=FBx.sy,ox=FBx.ox,oy=FBx.oy,now=performance.now()/1000;
+  const W=cv.width,H=cv.height,k=devicePixelRatio,FBx=battleBox(b),sx=FBx.sx,sy=FBx.sy,ox=FBx.ox,oy=FBx.oy,now=performance.now()/1000;
   const c=COL[b.biome==='coast'?'plains':b.biome]||COL.plains;ctx.fillStyle=b.site?'#4b5c38':'rgb('+c.join(',')+')';ctx.fillRect(0,0,W,H);
   if(b.bg)ctx.drawImage(b.bg,ox,oy,b.size.w*sx,b.size.h*sy);
+  if(b.cam){const fx=ox,fy=oy,fw=b.size.w*sx,fh=b.size.h*sy;ctx.fillStyle='rgba(18,26,12,.45)';ctx.fillRect(0,0,W,fy);ctx.fillRect(0,fy+fh,W,H-fy-fh);ctx.fillRect(0,fy,fx,fh);ctx.fillRect(fx+fw,fy,W-fx-fw,fh);ctx.strokeStyle='rgba(255,236,190,.35)';ctx.lineWidth=2*k;ctx.strokeRect(fx,fy,fw,fh)} // beyond the battlefield edge: dimmed
   // ground texture: grass tufts and a few stones, the same every frame
   if(!b.bg)for(let i=0;i<260;i++){const gx=((i*97)%b.size.w)*sx,gy=oy+((i*53)%b.size.h)*sy;ctx.fillStyle=i%7?'rgba(30,60,20,.13)':'rgba(120,110,100,.35)';ctx.beginPath();ctx.ellipse(gx,gy,sx*(i%7?.35:.2),sy*(i%7?.15:.1),0,0,7);ctx.fill()}
   const P=(x,y)=>[ox+x*sx,oy+y*sy-(b.hfn?b.hfn(x,y)*sy*LIFT:0)],size=Math.min(sx*3.9,sy*4.7);
@@ -488,13 +518,21 @@ function drawBattle(b){
   for(const f of b.fx){const u=(now-f.t0)/.55,x=f.x0+(f.x1-f.x0)*u,y=f.y0+(f.y1-f.y0)*u,[px,py]=P(x,y),lift=Math.sin(u*Math.PI)*sy*3;
     ctx.strokeStyle='#3a2a18';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px-sx*.4,py-lift+sy*.2);ctx.lineTo(px+sx*.4,py-lift-sy*.2);ctx.stroke()}
   // badges and labels on top
+  const bz=Math.max(sx,13*k);
   for(const q of b.squads){if(q.dead||q.routed||!q.badge)continue;const{x,y,team}=q.badge,col=team==='you'?'#3a73d6':'#c63a34';
-    ctx.beginPath();ctx.arc(x,y-sy*1.75,sx*.85,0,7);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=b.sel===q.id?'#ffd978':'#fff';ctx.lineWidth=3;ctx.stroke();
-    ctx.fillStyle='#fff';ctx.font='bold '+sx*.8+'px system-ui';ctx.textAlign='center';ctx.fillText(Math.round(q.count),x,y-sy*1.75+sx*.28);
-    ctx.font=sx*.62+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=3;const lab=Squads.TYPES[q.type].label+(q.routed?' (routed)':q.slow>0?' (slowed)':'');ctx.strokeText(lab,x,y+sy*1.9);ctx.fillText(lab,x,y+sy*1.9)}
-  ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,56*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
-  ctx.fillText((b.site?(b.foe.place?b.foe.place.name+' · ':'')+'inside the walls  ·  ':'')+'You '+Squads.total(b,'you')+'   vs   '+(b.site?'Garrison ':'Enemy ')+Squads.total(b,'foe')+(b.hfn&&Math.abs(b.high)>.05?'   ·   High ground: '+(b.high>0?'you':'enemy')+' +'+Math.round(Math.min(20,Math.abs(b.high)*50))+'%':''),14*k,78*k);
-  if(b.setup>0){ctx.textAlign='center';ctx.font='bold '+54*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.95)';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.strokeText(Math.ceil(b.setup),W/2,H/2);ctx.fillText(Math.ceil(b.setup),W/2,H/2);ctx.font=18*k+'px system-ui';ctx.fillText('Set up: drag your squads into place (your side only) before the timer ends',W/2,H/2+34*k)}}
+    ctx.beginPath();ctx.arc(x,y-sy*1.75,bz*.85,0,7);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=b.sel===q.id?'#ffd978':'#fff';ctx.lineWidth=3;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold '+bz*.8+'px system-ui';ctx.textAlign='center';ctx.fillText(Math.round(q.count),x,y-sy*1.75+bz*.28);
+    if(sx<9*k)continue; // zoomed far out: the number badges stay, the type labels would overlap
+    ctx.font=bz*.62+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=3;const lab=Squads.TYPES[q.type].label+(q.routed?' (routed)':q.slow>0?' (slowed)':'');ctx.strokeText(lab,x,y+sy*1.9);ctx.fillText(lab,x,y+sy*1.9)}
+  if(b.cam)edgeMarkers(b,P);
+  ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,barY()*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+(W/k<520?13:16)*k+'px system-ui';ctx.textAlign='left';
+  ctx.fillText((b.site?(b.foe.place?b.foe.place.name+' · ':'')+'inside the walls  ·  ':'')+'You '+Squads.total(b,'you')+'   vs   '+(b.site?'Garrison ':'Enemy ')+Squads.total(b,'foe')+(b.hfn&&Math.abs(b.high)>.05?'   ·   High ground: '+(b.high>0?'you':'enemy')+' +'+Math.round(Math.min(20,Math.abs(b.high)*50))+'%':''),14*k,(barY()+22)*k);
+  // setup countdown sits under the banner (not over the armies), on a dark pill so it reads on any ground; the hint fits phone widths
+  if(b.setup>0){if(H/k<500){const msg=Math.ceil(b.setup)+' · Set up: drag your squads into place';ctx.font='bold '+14*k+'px system-ui';const tw=ctx.measureText(msg).width,x0=10*k,y0=(barY()+38)*k; // short screen: one compact line at the top left
+      ctx.fillStyle='rgba(20,15,8,.78)';ctx.beginPath();ctx.roundRect?ctx.roundRect(x0,y0,tw+24*k,30*k,10*k):ctx.rect(x0,y0,tw+24*k,30*k);ctx.fill();ctx.fillStyle='rgba(255,217,120,.97)';ctx.textAlign='left';ctx.fillText(msg,x0+12*k,y0+20*k)}
+    else{const y0=(barY()+40+(b.cam&&W/k<520?52:0))*k,msg=W/k<520?'Set up: drag your squads into place':'Set up: drag your squads into place (your side only) before the timer ends';ctx.textAlign='center';ctx.font=15*k+'px system-ui';const tw=ctx.measureText(msg).width;
+    ctx.fillStyle='rgba(20,15,8,.72)';ctx.beginPath();ctx.roundRect?ctx.roundRect(W/2-tw/2-16*k,y0,tw+32*k,66*k,12*k):ctx.rect(W/2-tw/2-16*k,y0,tw+32*k,66*k);ctx.fill();
+    ctx.font='bold '+32*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.97)';ctx.fillText(Math.ceil(b.setup),W/2,y0+34*k);ctx.font=15*k+'px system-ui';ctx.fillStyle='#f1e6c8';ctx.fillText(msg,W/2,y0+56*k)}}}
 function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you';
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
   const lost=won?b.foe:b.me,winner=won?b.me:b.foe,sideKey=won?'foe':'you';
@@ -515,15 +553,30 @@ function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you';
   info(won?'Victory! '+(left?'The enemy falls back to its camp with '+left+'.':'The enemy army is destroyed.'):'Defeat. '+(left?'Your survivors ('+left+') fall back to the castle.':'Your army was broken.'));
   battle=null;S.selected=null}
 let bdrag=null;
+// battle input: tap/drag your squad to select it and draw its path, tap an enemy to attack, tap ground to send the selected squad.
+// On the big field: drag empty ground to look around, pinch (or wheel) to zoom. A drag that moved is a look, not an order.
+const bptrs=new Map();let bpan=null,bpinch=null;
 function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const p=bpos(b,e.clientX,e.clientY);
-  if(type==='down'){const near=side=>b.squads.filter(s=>s.side===side&&!s.dead&&!s.routed).sort((a,c)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(c.x-p.x,c.y-p.y))[0];
+  if(type==='down'){try{cv.setPointerCapture(e.pointerId)}catch(_){}bptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(bptrs.size===2&&b.cam){const[a,c]=[...bptrs.values()];bpinch={d:Math.hypot(a.x-c.x,a.y-c.y),z:b.cam.z,mx:(a.x+c.x)/2,my:(a.y+c.y)/2};bdrag=null;bpan=null;return true}
+    const ucss=battleBox(b).u/devicePixelRatio,hit=Math.max(4,38/ucss);
+    const near=side=>b.squads.filter(s=>s.side===side&&!s.dead&&!s.routed).sort((a,c)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(c.x-p.x,c.y-p.y))[0];
     const mine=near('you'),foe=near('foe');
-    if(foe&&Math.hypot(foe.x-p.x,foe.y-p.y)<4&&b.sel){Squads.setTarget(b,b.sel,foe.id)}      // tap an enemy squad: attack it
-    else if(mine&&Math.hypot(mine.x-p.x,mine.y-p.y)<4){b.sel=mine.id;bdrag={q:mine,pts:[{x:mine.x,y:mine.y}]}}
-    else if(b.sel){if(b.setup>0)Squads.place(b,b.sel,p.x,p.y);else Squads.setPath(b,b.sel,[p])}}
-  else if(type==='move'&&bdrag){const l=bdrag.pts[bdrag.pts.length-1];if(b.setup>0)Squads.place(b,bdrag.q.id,p.x,p.y);else if(Math.hypot(p.x-l.x,p.y-l.y)>1){bdrag.pts.push(p);Squads.setPath(b,bdrag.q.id,bdrag.pts.slice(1))}}
-  else if(type==='up')bdrag=null;
+    if(foe&&Math.hypot(foe.x-p.x,foe.y-p.y)<hit&&b.sel){Squads.setTarget(b,b.sel,foe.id)}      // tap an enemy squad: attack it
+    else if(mine&&Math.hypot(mine.x-p.x,mine.y-p.y)<hit){b.sel=mine.id;bdrag={q:mine,pts:[{x:mine.x,y:mine.y}]}}
+    else bpan={x:e.clientX,y:e.clientY,moved:0,p}}                                              // empty ground: a look-around drag or, if it does not move, an order
+  else if(type==='move'){const pt=bptrs.get(e.pointerId);if(pt){pt.x=e.clientX;pt.y=e.clientY}
+    if(bpinch&&bptrs.size===2&&b.cam){const[a,c]=[...bptrs.values()],d=Math.hypot(a.x-c.x,a.y-c.y),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,u=battleBox(b).u/devicePixelRatio;
+      b.cam.x-=(mx-bpinch.mx)/u;b.cam.y-=(my-bpinch.my)/u;bpinch.mx=mx;bpinch.my=my;zoomBattle(b,bpinch.z*d/Math.max(1,bpinch.d),mx,my);return true}
+    if(bpan){const dx=e.clientX-bpan.x,dy=e.clientY-bpan.y;bpan.moved+=Math.abs(dx)+Math.abs(dy);bpan.x=e.clientX;bpan.y=e.clientY;
+      if(b.cam&&bpan.moved>8){const u=battleBox(b).u/devicePixelRatio;b.cam.x-=dx/u;b.cam.y-=dy/u;clampBattle(b)}}
+    else if(bdrag){const l=bdrag.pts[bdrag.pts.length-1];if(b.setup>0)Squads.place(b,bdrag.q.id,p.x,p.y);else if(Math.hypot(p.x-l.x,p.y-l.y)>1){bdrag.pts.push(p);Squads.setPath(b,bdrag.q.id,bdrag.pts.slice(1))}}}
+  else if(type==='up'){bptrs.delete(e.pointerId);if(bptrs.size<2)bpinch=null;
+    if(bpan&&bpan.moved<=8&&b.sel){const q=bpan.p;if(b.setup>0)Squads.place(b,b.sel,q.x,q.y);else Squads.setPath(b,b.sel,[q])}
+    bpan=null;bdrag=null}
   return true}
+cv.addEventListener('pointercancel',e=>{if(battle&&battle.view){bptrs.delete(e.pointerId);bpan=null;bpinch=null;bdrag=null}},true);
+cv.addEventListener('wheel',e=>{if(battle&&battle.view&&battle.cam){e.preventDefault();e.stopImmediatePropagation();zoomBattle(battle,battle.cam.z*(e.deltaY<0?1.15:.87),e.clientX,e.clientY)}},{capture:true,passive:false});
 for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(inside&&!battle){e.stopImmediatePropagation();if(t==='up')tileTap(e);return}if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);
 // ---- the kingdom: resources, builders, research and your cities (economy.js), shown in the top bar and the city view
 const K=Economy.newKingdom(),kcmds=Sim.createCommands(()=>K);Economy.install(kcmds);Commanders.install(kcmds);S.kingdom=K;K.seed=7;
@@ -597,6 +650,6 @@ function tileTap(e){if(!inside||battle||e.target!==cv)return;const city=cityOf(i
 setInterval(()=>{hud();if(rosterOpen&&panel.style.display==='block')rosterPanel();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,leavePlace,get inside(){return inside}};
+window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
