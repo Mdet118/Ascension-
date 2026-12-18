@@ -1,0 +1,38 @@
+# Ascension redesign: handoff for the next work session
+
+Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
+
+## Rules (from the owner, Matthew)
+- Work only on branch `redesign` through small PRs into it (one per sub-step, squash-merge). NEVER push or merge to `main`. The only PR to `main` is the final `redesign` -> `main` one, which waits for the owner's approval (the old-save wipe happens then).
+- Priorities: functionality, stability, fun, balance, performance, graphics. No spending money. Never fabricate test results; say proposed / implemented / tested / verified honestly.
+- Quality bar: be as detailed as possible, leave no gaps, make it smooth and professional. Test every change (node tests, browser tests, screenshots, phone-size viewport 844x390 and a portrait phone), look at the result, fix what looks off before shipping.
+- Research real 2.5D terrain/texture techniques each stage and note what was used. Art target: tilted 2.5D, raised plateaus with rock cliff walls, painted muted teal-green palette, glassy blue-teal water with sparkle and pale edges, turquoise rivers with foamy banks, mountains with brown rock and white snow caps.
+- Mobile controls must keep working. Stable IDs and an authoritative sim clock (sim-core.js). Write regression tests.
+- Don't commit secrets. Don't bypass checks. Avoid duplicate PRs. Other AI agents also touch the repo: fetch first.
+- GraphQL is blocked: use `gh api` REST for PRs (create with -f title/head/base, merge with PUT .../merge -f merge_method=squash).
+- Start each branch from fresh origin: `git fetch -q origin redesign && git checkout -q -B <name> FETCH_HEAD`.
+- Post a short progress comment on issue #1 (dev HQ) after each merged step. Commit trailers: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+
+## Where things are
+- Design doc (Claude Docs artifact): https://claude.ai/artifact/2f9V9cvupgeEYydVa8ez9W (doc id 0d6ca195-5363-48e9-bd3d-1d78c19e4ec9). Read it with the Claude Docs `read` tool; it holds every design decision.
+- Play-test artifact of the slice: https://claude.ai/artifact/13Fku161mfmArf9ebuU7KE (republish changed files from slice/ after each step; copy to a folder with index.html that lists scripts sim-core.js, terrain.js, art/manifest.js, sprites.js, squads.js, places.js, slice.js).
+- Slice code: `slice/` (terrain.js seeded world N=128 with biomes/rivers/lakes/streams; places.js places, garrisons, capture, territory, battle layouts; squads.js squad battles with walls/gate pathing and high ground; slice.js renderer, 2.5D projection, game loop). Tests: `tests/*.cjs` (node) and `python3 tests/slice.py` (browser, ~3 min; wrap with `timeout 290`).
+- Main game (current live game): `index.html` + many js files. Its city view is a tile city (s.tiles, city-render.js, city-art.js): walled square, gate, corner watch houses, road, house/farm plots, hall. Raid battles: `group-battle.js`, `battle-hud.js`.
+
+## Stage plan and status
+1. Sim core: DONE.
+2. World map slice (terrain, camera, armies, field battle): DONE, polish ongoing.
+3. Places and territory: DONE in slice (places, garrisons regrow, capture, soft territory colours, bandit camps destroyed not captured, place spacing, tap owned place to enter).
+4a. Field battles: bigger, slower, terrain-matched with high ground: DONE (see git log).
+5. Economy and city (NEXT, biggest): connect the slice to the real game's city. A place you own becomes a real city grid with real buildings; battles at a city read the real city (walls, buildings, garrison) instead of the generated layout in places.js `layout()`. Also iron, Town Hall, tiers, research tree, remove mages/mana, HUD cleanup, own the final HUD.
+4b. Sieges: gate/wall breaking, archers on walls, hall last stand, on the real city data (after 5). Cap squads per side for phone readability, simple enemy AI orders.
+6. Commanders and Tavern.
+7. Life on the map: caravans, bandits, ruins, monsters, fog of war, AI kingdoms.
+8. Polish: sound, notifications, catch-up summary, saves (wipe old saves once when the redesign ships), remaining terrain features (bridges, canyons, volcano, frozen lakes), phone feel and performance pass, fill design-doc placeholders (Performance/tech, Sources).
+Final: PR `redesign` -> `main` for the owner's approval.
+
+## Known gaps / todo
+- Phone play-test not done (only desktop and 844x390 screenshots).
+- Relief shading on field battles is faint; trees/rocks are scenery only (no cover).
+- Tavern costs and the 20% trade cut are guesses: say so.
+- Open offer to the owner: publish the slice on the live site at /slice/ via a PR to main (needs his yes).
