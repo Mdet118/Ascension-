@@ -4,10 +4,10 @@
 // Pure code, no screen. Cells are on a coarse hidden layer; units move freely between them.
 (function(root){
 'use strict';
-const BIOME={ocean:0,coast:1,plains:2,forest:3,desert:4,snow:5,hills:6,mountain:7,river:8};
+const BIOME={ocean:0,coast:1,plains:2,forest:3,desert:4,snow:5,hills:6,mountain:7,river:8,swamp:9,badlands:10,tundra:11};
 const NAMES=Object.keys(BIOME);
 // Speed multipliers from the design doc (placeholders, tuned in play). 0 = cannot enter.
-const SPEED={ocean:0,coast:.9,plains:1,forest:.7,desert:.7,snow:.6,hills:.7,mountain:.4,river:0};
+const SPEED={ocean:0,coast:.9,plains:1,forest:.7,desert:.7,snow:.6,hills:.7,mountain:.4,river:0,swamp:.5,badlands:.6,tundra:.8};
 const FORD_SPEED=.5;
 
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
@@ -36,6 +36,22 @@ function generate(seed=7,N=96){
     elev[y*N+x]=e;
   }
   const sea=.30;
+  // inland lakes: bowls carved into the land (kept away from the mountain ridge)
+  const LR=rng(seed+31),lakes=[];
+  for(let t=0;t<60&&lakes.length<Math.max(3,Math.round(N/24));t++){const u=.15+LR()*.6,v=.2+LR()*.65,x=Math.round(u*(N-1)),y=Math.round(v*(N-1)),r=N*(.025+LR()*.03);
+    let d=9;for(const[px,py]of ridge)d=Math.min(d,Math.hypot(u-px,v-py));
+    if(d<.2||elev[y*N+x]<sea+.1||elev[y*N+x]>.7||lakes.some(l=>Math.hypot(l.x-x,l.y-y)<N*.14))continue;
+    lakes.push({x,y,r});
+    const span=Math.ceil(r*2.7);
+    for(let j=Math.max(0,y-span);j<Math.min(N,y+span);j++)for(let i=Math.max(0,x-span);i<Math.min(N,x+span);i++){
+      const dd=Math.hypot(i-x,j-y);let e=elev[j*N+i];
+      const fq=dd/(r*2.6);if(fq<1){const f=1-fq,sm=f*f*(3-2*f);e=e*(1-sm)+(sea+.045)*sm}        // ease the land down to a low basin first, so the lake is not a pit
+      const q=dd/(r*1.4);if(q<1){const f=1-q,sm=f*f*(3-2*f);e=e*(1-sm)+(sea-.04)*sm}
+      elev[j*N+i]=e}}
+  // plateaus: in mesa country the land climbs in flat steps with short cliff walls between them
+  {const pl=noise2(seed+5,5),STEP=.12;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const k=y*N+x,e=elev[k],g=pl(x/(N-1),y/(N-1));
+    const th=y/(N-1)>.62?.4:.56;if(e<sea+.12||e>.92||g<th)continue;const wgt=Math.min(1,(g-th)/.06),t=e/STEP,fl=Math.floor(t),fr=t-fl,sm=Math.max(0,Math.min(1,(fr-.78)/.22)),q=(fl+sm*sm*(3-2*sm))*STEP;
+    elev[k]=e*(1-wgt)+q*wgt}}
   // rivers: start at high points, follow the steepest way down to the sea
   const river=new Uint8Array(N*N),ford=new Uint8Array(N*N);
   const starts=[];for(let i=0;i<400&&starts.length<4;i++){const x=Math.floor(R()*N),y=Math.floor(R()*N),e=elev[y*N+x];
@@ -61,6 +77,9 @@ function generate(seed=7,N=96){
     else if(v>.7&&w<.42)b=BIOME.desert;                     // dry south
     else if(w>.52)b=BIOME.forest;
     else b=BIOME.plains;
+    if(b===BIOME.desert&&e>.5)b=BIOME.badlands;                                     // red mesa country inland
+    else if((b===BIOME.plains||b===BIOME.forest)&&e<sea+.16&&w>.5&&v>.25)b=BIOME.swamp;  // wet lowlands
+    else if((b===BIOME.plains||b===BIOME.forest)&&v<.3&&e>.4)b=BIOME.tundra;           // cold, thin ground south of the snow
     if(river[k]&&b!==BIOME.ocean)b=BIOME.river;
     biome[k]=b;
   }
@@ -76,7 +95,10 @@ function generate(seed=7,N=96){
        if(bx<0){if(len>12&&elev[c]>sea+.04)ponds.push({x:x+.5,y:y+.5,r:1.1+SR()*.9});break}
        if(elev[c]-be>.045)fall[c]=1; // a steep drop: a small waterfall
        links.push([c,by*N+bx]);x=bx;y=by}}}
-  return {N,seed,elev,biome,river,ford,sea,ridge,stream,fall,ponds,links,
+  // oases: a pond and a few palms in the middle of the desert
+  {const ds=[];for(let i=0;i<N*N;i++)if(biome[i]===BIOME.desert)ds.push(i);
+   for(let n=0;n<3&&ds.length;n++){const k=ds[Math.floor(SR()*ds.length)],x=k%N,y=(k/N)|0;if(ponds.some(p=>p.kind==='oasis'&&Math.hypot(p.x-x,p.y-y)<N*.15))continue;ponds.push({x:x+.5,y:y+.5,r:1.5,kind:'oasis'})}}
+  return {N,seed,elev,biome,river,ford,sea,ridge,lakes,stream,fall,ponds,links,
     biomeAt:(x,y)=>NAMES[biome[y*N+x]],
     inside:(x,y)=>x>=0&&y>=0&&x<N&&y<N};
 }
