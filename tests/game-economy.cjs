@@ -37,3 +37,15 @@ function setup(){const k=E.newKingdom();const c=City.create('castle',7);c.id='pl
  const cap=E.storage(a);ok(a.res.food<=Math.max(cap,600)+1,'storage caps gains');
 }
 console.log('game economy tests passed ('+n+')');
+// Barracks: training costs iron, takes time, lands in the reserve and adds upkeep
+{const Sim=require('../sim-core.js'),E=require('../game/economy.js'),City=require('../slice/city.js');const k=E.newKingdom(),c=City.create('castle',7);c.id='p';k.cities.push(c);const cmds=Sim.createCommands(()=>k);E.install(cmds);
+ const free=c.tiles.findIndex(t=>!t.building&&t.terrain==='grass');for(const t of c.tiles)if(t.building==='Barracks')t.building=undefined;
+ if(cmds.can({type:'train',troop:'infantry',count:5}).reason!=='Build a Barracks first')throw new Error('needs barracks');
+ k.res.wood=k.res.stone=k.res.iron=k.res.gold=k.res.food=5000;cmds.dispatch({type:'build',city:'p',tile:free,name:'Barracks'});E.tick(k,600);
+ const iron0=k.res.iron;const v=cmds.dispatch({type:'train',troop:'infantry',count:5});if(!v.ok)throw new Error('train refused: '+v.reason);
+ if(!(k.res.iron<iron0))throw new Error('training spends iron');
+ if(cmds.can({type:'train',troop:'cavalry',count:30}).ok)throw new Error('queue cap');
+ const food0=E.rates(k).food;E.tick(k,5*20+1);if(k.reserve.infantry!==5)throw new Error('5 guards trained, got '+k.reserve.infantry);
+ if(!(E.rates(k).food<food0))throw new Error('trained soldiers cost upkeep');
+ k.fielded=100;if(!(E.soldierCount(k)===105))throw new Error('soldier count includes the field army');
+ console.log('barracks tests passed')}

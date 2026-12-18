@@ -29,9 +29,11 @@ const BUILDINGS={
 const TECHS={Agriculture:'Economy',Forestry:'Economy',Masonry:'Economy',Mining:'Economy',Weaponry:'Military',Armor:'Military',Drill:'Military',Medicine:'Military',
   Fortification:'Defense',Archery:'Defense',Siegecraft:'Defense',Watchcraft:'Defense',Commerce:'Governance',Civics:'Governance',Engineering:'Governance',Logistics:'Governance'};
 const TECH_TIME_H=[1,4,12,30,72],TECH_COST=[1,4,15,60,250],TECH_BASE={gold:40,iron:10};
-const MORALE_FLOOR=.5,BASE_STORE=3000,SOLDIER_UPKEEP={food:.6,gold:.3};
+// troops: iron is spent only to train (design doc). Seconds per soldier at Barracks tier 1 (GUESS); Drill research trains faster.
+const TROOPS={infantry:{label:'Guards',cost:{food:20,gold:10,iron:5},time:20},archers:{label:'Archers',cost:{food:20,gold:12,wood:10,iron:3},time:25},cavalry:{label:'Cavalry',cost:{food:40,gold:30,iron:12},time:45}};
+const MORALE_FLOOR=.5,BASE_STORE=3000,SOLDIER_UPKEEP={food:.25,gold:.12};
 
-function newKingdom(){return{t:0,res:{food:600,wood:600,stone:600,iron:80,gold:300},tax:.3,moraleMods:[],soldiers:0,tech:{},researching:[],cities:[],built:0}}
+function newKingdom(){return{t:0,res:{food:600,wood:600,stone:600,iron:80,gold:300},tax:.3,moraleMods:[],soldiers:0,fielded:0,reserve:{infantry:0,archers:0,cavalry:0},training:[],tech:{},researching:[],cities:[],built:0}}
 const bTier=b=>b.level||1;
 function allBuildings(k){const out=[];for(const c of k.cities)for(const t of c.tiles)if(t.building&&BUILDINGS[t.building])out.push(t);return out}
 const ready=b=>!(b.remaining>0);
@@ -55,22 +57,32 @@ function storage(k){let s=BASE_STORE;for(const b of allBuildings(k))if(ready(b)&
 function rates(k){const r={food:0,wood:0,stone:0,iron:0,gold:0},mm=moraleMult(k);
   for(const b of allBuildings(k)){if(!ready(b))continue;const mk=BUILDINGS[b.building].makes;if(!mk)continue;for(const x in mk)r[x]+=mk[x]*TIER_OUT[bTier(b)-1]*(1+.1*techLevel(k,TECH_FOR[x]))*mm}
   r.gold+=k.tax*Math.min(popOf(k),housing(k)+10)*6;                                // tax: gold per person per hour (GUESS)
-  for(const x in SOLDIER_UPKEEP)r[x]-=k.soldiers*SOLDIER_UPKEEP[x]*(1-.0*0);
+  const men=soldierCount(k);for(const x in SOLDIER_UPKEEP)r[x]-=men*SOLDIER_UPKEEP[x];
   return r}
+const soldierCount=k=>(k.soldiers||0)+(k.fielded||0)+Object.values(k.reserve||{}).reduce((a,b)=>a+b,0);
 const popOf=k=>Math.min(housing(k)+10,k.pop??housing(k)+10);
 function tick(k,dt){ // dt in real seconds; the caller passes whole sim ticks
   k.t+=dt;const rt=rates(k),cap=storage(k);
   for(const r of RES){const old=k.res[r],v=old+rt[r]*dt/HOUR;k.res[r]=Math.max(0,r==='gold'||v<=old?v:old>=cap?old:Math.min(cap,v))} // storage caps gains (never destroys what you hold); gold is uncapped
   for(const b of allBuildings(k))if(b.remaining>0){b.remaining=Math.max(0,b.remaining-dt*(1+.05*techLevel(k,'Engineering')));if(!(b.remaining>0)){b.remaining=0;if(b.pending){b.level=b.pending;b.pending=0}k.built++}}
   for(const q of k.researching){q.remaining=Math.max(0,q.remaining-dt);if(q.remaining<=0){k.tech[q.tech]=q.level}}
-  k.researching=k.researching.filter(q=>q.remaining>0);k.moraleMods=k.moraleMods.filter(x=>x.until>k.t);
-  if(k.soldiers>0&&(k.res.food<=0||k.res.gold<=0))k.unpaid=(k.unpaid||0)+dt;else k.unpaid=0;
-  if(k.unpaid>3*24*HOUR){k.soldiers=Math.floor(k.soldiers*.95);k.unpaid=0}      // after a few days unpaid troops start to desert
+  k.researching=k.researching.filter(q=>q.remaining>0);
+  {let left=dt*trainSpeed(k);k.training=k.training||[];while(left>0&&k.training.length){const q=k.training[0],need=q.per-q.prog;if(left>=need){left-=need;q.prog=0;q.count--;k.reserve[q.type]=(k.reserve[q.type]||0)+1;if(q.count<=0)k.training.shift()}else{q.prog+=left;left=0}}}k.moraleMods=k.moraleMods.filter(x=>x.until>k.t);
+  if(soldierCount(k)>0&&(k.res.food<=0||k.res.gold<=0))k.unpaid=(k.unpaid||0)+dt;else k.unpaid=0;
+  if(k.unpaid>3*24*HOUR){for(const t in k.reserve)k.reserve[t]=Math.floor(k.reserve[t]*.95);k.deserted=(k.deserted||0)+1;k.unpaid=0}      // after a few days unpaid troops start to desert
   return k}
 // catch-up after time away: capped, whole-hour steps so nothing explodes
 function catchUp(k,seconds,step=60){seconds=Math.min(seconds,14*24*HOUR);while(seconds>0){const d=Math.min(step,seconds);tick(k,d);seconds-=d}return k}
 function slots(k){let n=0;for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].research)n=Math.max(n,bTier(b)>=5?3:bTier(b)>=3?2:1);return n}
+function barracksTier(k){let m=0;for(const b of allBuildings(k))if(b.building==='Barracks'&&ready(b))m=Math.max(m,bTier(b));return m}
+const trainSpeed=k=>{const t=barracksTier(k);return t?(1+.25*(t-1))*(1+.08*techLevel(k,'Drill')):0};
+const queueCap=k=>barracksTier(k)*20;                                             // soldiers waiting in the queue (GUESS)
+const queued=k=>(k.training||[]).reduce((a,q)=>a+q.count,0);
+const trainCost=(type,n)=>{const o={};for(const r in TROOPS[type].cost)o[r]=TROOPS[type].cost[r]*n;return o};
 function install(cmds){
+  cmds.register('train',{check(k,c){if(!TROOPS[c.troop])return'Unknown troop type';const n=Math.floor(c.count);if(!(n>=1))return'Train at least one soldier';if(!barracksTier(k))return'Build a Barracks first';
+    if(queued(k)+n>queueCap(k))return'The Barracks queue holds '+queueCap(k)+' soldiers at this tier';return canPay(k,trainCost(c.troop,n))},
+    apply(k,c){const n=Math.floor(c.count);pay(k,trainCost(c.troop,n));const last=k.training[k.training.length-1];if(last&&last.type===c.troop)last.count+=n;else k.training.push({type:c.troop,count:n,per:TROOPS[c.troop].time,prog:0});return n}});
   const tileOf=(k,c)=>{const city=k.cities.find(x=>x.id===c.city);return city&&city.tiles[c.tile]};
   cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building)return'The tile is taken';if(t.terrain==='rock'||t.terrain==='water')return'Cannot build there';
     if(c.name!=='Hall'&&!allBuildings(k).some(b=>b.building==='Hall'))return'Build the Town Keep first';
@@ -85,6 +97,6 @@ function install(cmds){
     apply(k,c){const lv=techLevel(k,c.tech)+1,cost={};for(const r in TECH_BASE)cost[r]=TECH_BASE[r]*TECH_COST[lv-1];pay(k,cost);k.researching.push({tech:c.tech,level:lv,remaining:TECH_TIME_H[lv-1]*HOUR});return lv}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;return k.tax}});
 }
-const Economy={RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);
