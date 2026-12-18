@@ -17,7 +17,20 @@ try:
     for vw,vh,label in [(900,600,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
       tag=label.replace(' ','_');pg=br.new_page(viewport={'width':vw,'height':vh},device_scale_factor=2);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
       pg.goto('http://localhost:8800/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(600)
-      pg.evaluate("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_timeout(500)
+      # arriving: the view glides down from the sky through clouds onto the town; a tap skips it
+      pg.evaluate("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_timeout(150)
+      st=pg.evaluate("()=>{const it=slice.intro;return it?{z:slice.insideCam.z,tz:it.target.z,rot:it.rot}:null}")
+      check(label+': entering a town starts the fly-in from high above (%s)'%st,st is not None and st['z']<st['tz']*.75 and abs(st['rot'])>0)
+      bright=pg.evaluate("()=>{const cv=document.querySelector('canvas'),g=cv.getContext('2d'),d=g.getImageData(cv.width/2-20,cv.height/2-20,40,40).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];return s/(d.length/4)/3}")
+      check(label+': it starts in the clouds (centre brightness %.0f)'%bright,bright>170)
+      pg.wait_for_timeout(int(pg.evaluate("()=>slice.INTRO")*1000)+300)
+      check(label+': the fly-in lands exactly on the town view',pg.evaluate("()=>{const a=slice.insideCam,b=slice.fitTown();return !slice.intro&&Math.abs(a.z-b.z)<1e-6&&Math.abs(a.cx-b.cx)<1e-6&&Math.abs(a.cy-b.cy)<1e-6}"))
+      pg.evaluate("()=>{slice.leavePlace();slice.enterPlace(slice.S.places[0])}");pg.wait_for_timeout(150);pg.mouse.click(vw/2,vh*.6);pg.wait_for_timeout(100)
+      check(label+': a tap during the fly-in skips it (and selects nothing)',pg.evaluate("()=>!slice.intro")and not pg.is_visible('#tilepanel'))
+      if label=='desktop':
+        pg.emulate_media(reduced_motion='reduce');pg.evaluate("()=>{slice.leavePlace();slice.enterPlace(slice.S.places[0])}");pg.wait_for_timeout(100)
+        check('with reduced motion asked for, there is no fly-in',pg.evaluate("()=>!slice.intro"));pg.emulate_media(reduced_motion='no-preference')
+      pg.evaluate("()=>{slice.leavePlace();(slice.enterPlace(slice.S.places[0]),slice.skipIntro())}");pg.wait_for_timeout(500)
       # no grid: buildings sit off their cells by varied amounts and are not all one size; roads wind; open ground gets yards/fields/props
       st=pg.evaluate("""()=>{const s=slice,pl=s.S.places[0],c=s.cityOf(pl),pv=s.peaceView(pl),up=s.upright();let off=0,n=0,sizes=new Set();
         for(const[i,v]of pv.vis){if(c.tiles[i].building!=='House')continue;const q=s.City.tileCenter(c,i,{upright:up}),d=Math.hypot(v.x+v.w/2-q.x,v.y+v.h/2-q.y);n++;if(d>.08)off++;sizes.add(v.w.toFixed(2))}
