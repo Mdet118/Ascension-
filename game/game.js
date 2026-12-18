@@ -315,7 +315,9 @@ function info(t){$('info').textContent=t}
 let contact=null,last=performance.now();
 function frame(now){clamp();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   if(!battle)Places.tick(S.places,dt);
-  if(typeof K!=='undefined')Economy.tick(K,dt);
+  if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0);Economy.tick(K,dt);
+    const home=S.places[0],a=S.armies.find(z=>z.owner==='you'),n=Object.values(K.reserve).reduce((x,y)=>x+y,0);
+    if(a&&n>0&&home.owner==='you'&&!battle&&Math.hypot(a.x-home.x,a.y-home.y)<6.5){a.troops=troopsOf(a);for(const t in K.reserve){a.troops[t]=(a.troops[t]||0)+K.reserve[t];K.reserve[t]=0}a.count=Object.values(a.troops).reduce((x,y)=>x+y,0);info(n+' new soldiers from the Barracks join your army ('+a.count+' now).')}}
   // an army that stops beside a place it does not own has to beat the garrison
   {const me0=S.armies.find(a=>a.owner==='you');
    if(me0&&!contact&&!offer&&!battle&&S.time>(S.coolUntil||0)&&S.time>2&&(!me0.path||(me0.prog&&me0.prog.done))){
@@ -353,7 +355,9 @@ $('contact').addEventListener('click',e=>{const b=e.target.closest('button');if(
 // ---- the squad battle: enter it and drive the squads, or let it simulate itself
 let battle=null,offer=null;
 const LINEUP={you:[['infantry',.42],['archers',.33],['cavalry',.25]],foe:[['infantry',.44],['archers',.31],['cavalry',.25]]};
-function lineup(a,side){return LINEUP[side].map(([type,f])=>({type,count:Math.round(a.count*f)}))}
+function lineup(a,side){if(a.troops){const l=['infantry','archers','cavalry'].filter(t=>a.troops[t]>=1).map(t=>({type:t,count:Math.round(a.troops[t])}));if(l.length)return l}
+  return LINEUP[side].map(([type,f])=>({type,count:Math.round(a.count*f)}))}
+const troopsOf=a=>a.troops||Object.fromEntries(LINEUP.you.map(([t,f])=>[t,Math.round(a.count*f)]));
 function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.style.display='block';$('cmsg').textContent='Battle begins! Enter it to command your squads, or it will simulate itself.';
   el.querySelector('div:nth-child(2)').textContent='';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'':'none'});
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
@@ -494,6 +498,7 @@ function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you';
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
   const lost=won?b.foe:b.me,winner=won?b.me:b.foe,sideKey=won?'foe':'you';
   winner.count=Math.max(1,Squads.total(b,won?'you':'foe'));winner.rush=false;
+  {const o={infantry:0,archers:0,cavalry:0};for(const q of b.squads)if(q.side==='you'&&!q.dead)o[q.type]+=Math.round(q.count);if(b.me&&b.me.owner==='you')b.me.troops=o} // your army keeps the soldiers that survived, by type
   const left=Math.round(b.squads.filter(q=>q.side===sideKey&&!q.dead).reduce((n,q)=>n+q.count,0)),home=lost.home||(lost.owner==='you'?castle:null);
   const pl=b.foe.place;
   if(pl){ // a garrison fight: win and the place is yours, lose and the garrison keeps what it has left
@@ -526,7 +531,7 @@ const fmtN=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e4?(
 function fmtTime(sec){sec=Math.ceil(sec);if(sec<60)return sec+'s';if(sec<3600)return Math.ceil(sec/60)+'m';const h=sec/3600;return h<48?(Math.round(h*10)/10)+'h':Math.round(h/24*10)/10+'d'}
 const hudEl=$('clock');hudEl.style.cssText='display:flex;gap:10px;flex-wrap:wrap;font-size:13px';
 function hud(){const r=Economy.rates(K),cap=Economy.storage(K),ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'};
-  hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span>Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
+  hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span title="Soldiers in your army and at the Barracks">⚔ '+fmtN(Economy.soldierCount(K))+'</span><span>Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
 // the tile panel: tap a tile in a city to build, upgrade, or open the Town Hall and Academy
 let sel=null;const panel=document.createElement('div');panel.id='tilepanel';panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(32,24,14,.96);border:2px solid #c9a24a;font-size:14px;display:none;z-index:8';document.body.append(panel);
 const costStr=c=>Object.entries(c).map(([k,v])=>fmtN(v)+' '+k).join(', ');
@@ -540,9 +545,11 @@ function showTile(ti){if(!inside)return;const city=cityOf(inside.pl);if(!city)re
       if(t.remaining>0)h('<i>Under construction.</i>');
       else if(lvl<5&&def){const v=kcmds.can(cmd({type:'upgrade'})),cost=Economy.costOf(t.building,lvl+1);panel.append(btn('Upgrade to tier '+(lvl+1)+' · '+costStr(cost)+' · '+fmtTime(Economy.TIER_TIME_H[lvl]*3600),v.ok?null:v.reason,()=>run({type:'upgrade'})))}
       else if(lvl>=5)h('Top tier.')}
-    if(t.building==='Hall'){const rt=Economy.rates(K);h('<b>Town Hall</b> · morale '+Math.round(Economy.morale(K)*100)+'% · housing '+Economy.housing(K)+' · soldiers '+K.soldiers+' · gold '+(rt.gold>=0?'+':'')+fmtN(rt.gold)+'/h');
+    if(t.building==='Hall'){const rt=Economy.rates(K);h('<b>Town Hall</b> · morale '+Math.round(Economy.morale(K)*100)+'% · housing '+Economy.housing(K)+' · soldiers '+Economy.soldierCount(K)+' · gold '+(rt.gold>=0?'+':'')+fmtN(rt.gold)+'/h');
       const row=document.createElement('div');row.innerHTML='Tax <input id="taxr" type="range" min="0" max="100" value="'+Math.round(K.tax*100)+'" style="width:55%;vertical-align:middle"> <span id="taxv">'+Math.round(K.tax*100)+'%</span> <small>(higher tax: more gold, lower morale)</small>';panel.append(row);
       row.querySelector('input').oninput=e=>{row.querySelector('#taxv').textContent=e.target.value+'%'};row.querySelector('input').onchange=e=>{kcmds.dispatch({type:'setTax',value:e.target.value/100});hud()}}
+    if(t.building==='Barracks'&&!(t.remaining>0)){const rs=K.reserve,q=K.training;h('<b>Barracks</b> · trains '+(Economy.trainSpeed(K)).toFixed(2)+'× speed · queue '+Economy.queued(K)+'/'+Economy.queueCap(K)+(q.length?' · now: '+q.map(x=>x.count+' '+Economy.TROOPS[x.troop||x.type].label).join(', ')+' (next in '+fmtTime((q[0].per-q[0].prog)/Math.max(.01,Economy.trainSpeed(K)))+')':'')+'<br>Waiting at the castle: '+Object.entries(rs).map(([k2,v])=>v+' '+Economy.TROOPS[k2].label).join(', ')+' · they join your army when it is at the castle.');
+      for(const tr in Economy.TROOPS)for(const n of[5,20]){const v=kcmds.can({type:'train',troop:tr,count:n});panel.append(btn('Train '+n+' '+Economy.TROOPS[tr].label+' · '+costStr(Economy.trainCost(tr,n)),v.ok?null:v.reason,()=>{const r2=kcmds.dispatch({type:'train',troop:tr,count:n});if(!r2.ok)info(r2.reason);showTile(ti);hud()}))}}
     if(t.building==='Academy'){h('<b>Research</b> · slots '+K.researching.length+'/'+Economy.slots(K));if(K.researching.length)h(K.researching.map(q=>q.tech+' → '+q.level+' ('+fmtTime(q.remaining)+')').join(', '));
       for(const tech in Economy.TECHS){const v=kcmds.can({type:'research',tech}),lv=K.tech[tech]||0;panel.append(btn(tech+' '+lv+'/5'+(lv<5?' → '+(lv+1):''),v.ok||lv>=5?null:v.reason,()=>{const q=kcmds.dispatch({type:'research',tech});if(!q.ok)info(q.reason);showTile(ti);hud()}))}}
   }else if(t.terrain==='grass'&&!(r<2||r>10||c<2||c>10)){h('<b>Empty ground</b> · choose a building');
@@ -557,6 +564,6 @@ function tileTap(e){if(!inside||battle||e.target!==cv)return;const city=cityOf(i
 setInterval(()=>{hud();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,showTile,rebake,enterPlace,leavePlace,get inside(){return inside}};
+window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,showTile,rebake,enterPlace,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();

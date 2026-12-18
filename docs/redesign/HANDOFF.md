@@ -38,7 +38,8 @@ Final: PR `redesign` -> `main` for the owner's approval.
 - `game/index.html` + `game/game.js` (promoted from the slice; loads ../slice/* modules) + `game/economy.js` (pure kingdom economy). Tests: `tests/game-economy.cjs`, `tests/game.py` (browser, 3 screen sizes).
 - Done: five-resource HUD with per-hour rates and morale, builders, build/upgrade in a tile city (tap a tile), Town Hall tax slider, Academy research, construction sites with timers, tier badges, field drawn with one scale (no stretch).
 - Done: portrait-native city view (upright on tall screens, taps mapped through City.tileAt, layout redrawn from live tiles every frame).
-- TODO next: city view art closer to the main game (tiers look clearly different), notifications when timers end, build queues, saves, remove mages/mana from any UI, soldiers/training at Barracks (iron), commanders/Tavern, caravans, fog, AI kingdoms.
+- Done: Barracks training (iron, queue, Drill research), reserves join your army at the castle, army keeps its real troop mix through battles, soldier upkeep (0.25 food, 0.12 gold per soldier per hour, GUESS), soldiers in the HUD.
+- TODO next: Tavern and commanders, city view art closer to the main game (tiers look clearly different), notifications when timers end, build queues, saves, remove mages/mana from any UI, soldiers/training at Barracks (iron), commanders/Tavern, caravans, fog, AI kingdoms.
 
 ## Known gaps / todo
 - Phone play-test not done (only desktop and 844x390 screenshots).
