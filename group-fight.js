@@ -8,6 +8,7 @@
 
 let fightRate=1;              // 0 pauses a fight, .5 slows it, 2 speeds it up. Only fights use it.
 let fightShots=[];            // tower shots waiting to be drawn
+let fightAttack={};            // group id -> the fight step it last struck at
 let fightHits=[];             // who hit whom this second, for arrows and sparks
 let fightFires=[];            // burning spots: {at, until} in fight steps
 let fightFloats=[];           // damage numbers waiting to be drawn
@@ -170,7 +171,7 @@ function groupFightTick(q,b){
     const from=f.groups.find(g=>g.id===e.from);
     if(from?.side==='ally'||e.from<0)hit+=e.dmg;else incoming+=e.dmg;
   }
-  for(const e of events){if(e.t==='hit'&&e.from>0&&e.dmg>=1)fightHits.push(e);if(fightHits.length>30)fightHits.splice(0,fightHits.length-30);if(e.t==='shot')fightShots.push(e);if(e.t==='arrive'){const g=f.groups.find(x=>x.id===e.group);if(g)q.last=(g.side==='ally'?'Your reserve joins the fight: ':'Enemy reinforcements arrive: ')+g.name}}
+  for(const e of events){if(e.t==='hit'&&e.from>0&&e.dmg>=1){fightHits.push(e);fightAttack[e.from]=f.step}if(fightHits.length>30)fightHits.splice(0,fightHits.length-30);if(e.t==='shot')fightShots.push(e);if(e.t==='arrive'){const g=f.groups.find(x=>x.id===e.group);if(g)q.last=(g.side==='ally'?'Your reserve joins the fight: ':'Enemy reinforcements arrive: ')+g.name}}
   b.hit=hit;b.incoming=incoming;
   {const per={};for(const e of events)if(e.t==='hit'&&e.dmg>=1)per[e.to]=(per[e.to]||0)+e.dmg;
    for(const id of Object.keys(per)){const g=f.groups.find(x=>x.id===Number(id));if(g){fightFloats.push({at:g.at,side:g.side,n:Math.round(per[id])});
@@ -395,7 +396,8 @@ function groupFightRender(){
     t.setAttribute('x',x(fl.at)+(Math.random()*20-10));t.setAttribute('y',y(fl.at)-20);t.setAttribute('text-anchor','middle');t.textContent='-'+fl.n;
     svg.append(t);setTimeout(()=>t.remove(),1200);
   }
-  if(el.fireRef!==f){el.fireRef=f;fightFires=[]}
+  if(el.fireRef!==f){el.fireRef=f;fightFires=[];fightAttack={};if(typeof FightFigures!=='undefined')FightFigures.reset()}
+  let corpses=svg.querySelector('g.corpses');if(!corpses){corpses=document.createElementNS('http://www.w3.org/2000/svg','g');corpses.setAttribute('class','corpses');svg.prepend(corpses)}
   svg.querySelector('g.fires')?.remove();
   {const fg=document.createElementNS('http://www.w3.org/2000/svg','g');fg.setAttribute('class','fires');
    fightFires=fightFires.filter(fr=>fr.until>f.step);
@@ -413,22 +415,44 @@ function groupFightRender(){
     node.style.transform='translate('+x(g.at)+'px,'+y(g.at)+'px)';
     node.style.opacity=g.pending?(g.side==='ally'?'.45':'0'):g.routed?'.45':n?'1':'0';
     const sig=Object.entries(g.units).map(([k,v])=>k+v).join()+'/'+(fightPick===g.id)+'/'+g.routed+'/'+g.side;
-    if(node.sig!==sig){
-      node.sig=sig;
+    const types=Object.keys(g.units).filter(k=>g.units[k]>0);
+    const figures=typeof FightFigures!=='undefined'&&!g.pending&&(types.length>0&&types.every(k=>FightFigures.available(k))||types.length===0&&!!node.figList?.length);
+    let ui=node.querySelector(':scope > g.gfui');if(!ui){ui=document.createElementNS('http://www.w3.org/2000/svg','g');ui.setAttribute('class','gfui');node.append(ui)}
+    if(figures){
+      // Which way are they looking, and what are they doing?
+      const foes=f.groups.filter(o=>o.side!==g.side&&GroupBattle.alive(o)).sort((a,b)=>distanceTiles(g.at,a.at)-distanceTiles(g.at,b.at));
+      const near=foes[0],gap=near?distanceTiles(g.at,near.at):99;
+      let dx=g.side==='ally'?0:0,dy=g.side==='ally'?-1:1;
+      if(near){dx=tileColumn(near.at)-tileColumn(g.at);dy=tileRow(near.at)-tileRow(g.at);if(!dx&&!dy)dy=g.side==='ally'?-1:1}
+      else if(g.path?.length){dx=tileColumn(g.path[0])-tileColumn(g.at);dy=tileRow(g.path[0])-tileRow(g.at)}
+      if(g.routed){dx=-dx;dy=-dy}
+      const moved=node.lastAt!=null&&node.lastAt!==g.at||g.path?.length>0&&!g.routed;
+      node.lastAt=g.at;
+      const striking=(fightAttack[g.id]??-9)>=f.step-1&&!b.done;
+      const action=g.routed?'run':striking?'attack':moved&&!b.done?(g.units.Cavalry||g.order?.kind==='attack'||g.side==='foe'?'run':'walk'):b.done?'idle':gap<=4?'defend':'idle';
+      FightFigures.sync(node,corpses,{side:g.side,units:g.units,start:g.start,action,facing:{dx,dy},routed:g.routed});
+    }
+    if(node.sig!==sig||node.figMode!==figures){
+      node.sig=sig;node.figMode=figures;
       const start=f.startUnits[g.id]||g.units,hp0=Object.keys(start).reduce((t,k)=>t+(start[k]||0)*unitStats[k].hp,0)||1;
       const hp=Object.values(g.pool).reduce((t,v)=>t+v,0)/hp0;
-      const types=Object.keys(g.units).filter(k=>g.units[k]>0),shown=Math.min(9,n);
+      const shown=Math.min(9,n);
       let body='';
-      for(let j=0;j<shown;j++){
-        const type=types[j%Math.max(1,types.length)]||'Raider',col=j%3,row=Math.floor(j/3);
-        body+='<g transform="translate('+((col-1)*11)+' '+((row-1)*9)+')" class="'+(g.side==='ally'?'ally':'foe')+'" data-unit="'+type+'">'+(type==='Ram'?'<text y="5" text-anchor="middle" font-size="15">🐏</text>':ascensionPreviewUnitBody(type,g.side==='ally'?'ally':'foe',13,1,b))+'</g>';
+      if(!figures){
+        node.querySelector(':scope > g.figs')?.remove();node.figList=[];
+        for(let j=0;j<shown;j++){
+          const type=types[j%Math.max(1,types.length)]||'Raider',col=j%3,row=Math.floor(j/3);
+          body+='<g transform="translate('+((col-1)*11)+' '+((row-1)*9)+')" class="'+(g.side==='ally'?'ally':'foe')+'" data-unit="'+type+'">'+(type==='Ram'?'<text y="5" text-anchor="middle" font-size="15">🐏</text>':ascensionPreviewUnitBody(type,g.side==='ally'?'ally':'foe',13,1,b))+'</g>';
+        }
       }
       const color=g.side==='foe'?'#f46b58':hp<.3?'#f5a34b':'#83e472';
-      const flag='<line x1="0" y1="-14" x2="0" y2="-32" stroke="#e8dcc0" stroke-width="1.5"/><path d="M0 -32 l15 4.5 l-15 4.5z" fill="'+(g.side==='foe'?'#c8372d':'#2f6fc0')+'" stroke="#e8c46a" stroke-width=".8"/>';
-      node.innerHTML=flag+(fightPick===g.id?'<circle r="26" fill="none" stroke="#ffe087" stroke-width="3" stroke-dasharray="6 3"/>':'')+
+      const top=figures?-52:-14;
+      const flag='<line x1="0" y1="'+top+'" x2="0" y2="'+(top-18)+'" stroke="#e8dcc0" stroke-width="1.5"/><path d="M0 '+(top-18)+' l15 4.5 l-15 4.5z" fill="'+(g.side==='foe'?'#c8372d':'#2f6fc0')+'" stroke="#e8c46a" stroke-width=".8"/>';
+      const by=figures?26:19;
+      ui.innerHTML=flag+(fightPick===g.id?'<circle r="28" cy="4" fill="none" stroke="#ffe087" stroke-width="3" stroke-dasharray="6 3"/>':'')+
         body+
-        '<rect x="-17" y="19" width="34" height="5" rx="2" fill="#171b20" stroke="#eee6cf" stroke-width=".7"/><rect x="-16" y="20" width="'+(32*Math.max(0,Math.min(1,hp)))+'" height="3" rx="1" fill="'+color+'"/>'+
-        '<text y="35" text-anchor="middle" font-size="11" fill="#fff" stroke="#17241f" paint-order="stroke" stroke-width="3">'+n+'</text>';
+        '<rect x="-17" y="'+by+'" width="34" height="5" rx="2" fill="#171b20" stroke="#eee6cf" stroke-width=".7"/><rect x="-16" y="'+(by+1)+'" width="'+(32*Math.max(0,Math.min(1,hp)))+'" height="3" rx="1" fill="'+color+'"/>'+
+        '<text y="'+(by+16)+'" text-anchor="middle" font-size="11" fill="#fff" stroke="#17241f" paint-order="stroke" stroke-width="3">'+n+'</text>';
     }
   }
   for(const node of [...svg.querySelectorAll('g.gf')])if(!seen.has(node.id))node.remove();
