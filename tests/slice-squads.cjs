@@ -40,4 +40,12 @@ assert.equal(duel('archers','cavalry').over.winner,'foe');
  const y0=c.squads[0].x;S.step(c,1);const free=y0-c.squads[0].x;assert(slowed<free*.8,'slowed '+slowed+' vs free '+free);
  // the slow wears off
  for(let i=0;i<120;i++)S.step(a,.05);assert.equal(a.squads[0].slow,0)}
+// auto-engage: a squad with no orders that has an enemy close by moves in and fights; one that is out of reach holds
+{const b=S.create([{type:'infantry',count:100}],[{type:'infantry',count:100}]);b.setup=0;b.squads[0].x=10;b.squads[1].x=17;b.squads[1].path=[{x:17,y:b.squads[1].y}];b.squads[1].seg=0;
+ run(b,6);assert(b.squads[0].x>10.5,'an unordered squad moves on an enemy that is close');assert(b.squads[0].count<100||b.squads[1].count<100,'and fights it')}
+{const b=S.create([{type:'infantry',count:100}],[{type:'infantry',count:100}]);b.setup=0;b.squads[0].x=5;b.squads[1].x=35;b.squads[1].path=[{x:35,y:b.squads[1].y}];b.squads[1].seg=0;
+ run(b,3);assert.equal(b.squads[0].x,5,'an enemy far away does not pull the squad out of position')}
+// a squad that has finished its path then engages whatever is near
+{const b=S.create([{type:'infantry',count:100}],[{type:'infantry',count:100}]);b.setup=0;b.squads[0].x=10;b.squads[1].x=30;b.squads[1].path=[{x:30,y:b.squads[1].y}];b.squads[1].seg=0;
+ S.setPath(b,'you-1',[{x:14,y:b.squads[0].y}]);run(b,5);const q=b.squads[0];assert(q.seg>=1,'path finished');b.squads[1].x=q.x+6;run(b,4);assert(b.squads[1].count<100,'after arriving it engages the enemy that came close')}
 console.log('slice squad tests passed');
