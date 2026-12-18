@@ -60,4 +60,10 @@ assert(T.travelTime(w,path,base,road).seconds<=est.seconds,'roads never slow a m
  assert.equal(JSON.stringify(w.ponds),JSON.stringify(w2.ponds),'ponds are deterministic');assert.equal(Buffer.from(w.stream).toString('hex'),Buffer.from(w2.stream).toString('hex'));
  for(const p of w.ponds)assert(w.elev[Math.floor(p.y)*w.N+Math.floor(p.x)]>w.sea,'ponds on land');
  assert.equal(Buffer.from(w.biome).toString('hex'),Buffer.from(T.generate(7,96).biome).toString('hex'),'scenery never changes the world')}
+// biomes and features of the bigger world
+{const w=T.generate(7,128);const have=new Set([...w.biome].map(b=>T.NAMES[b]));
+ for(const n of['ocean','coast','plains','forest','desert','snow','hills','mountain','river','swamp','badlands','tundra'])assert(have.has(n),'biome present: '+n);
+ assert(w.lakes.length>=3,'inland lakes');for(const L of w.lakes)assert.equal(T.NAMES[w.biome[L.y*w.N+L.x]],'ocean','lake centres are water');
+ assert(w.ponds.some(p=>p.kind==='oasis'),'an oasis in the desert');
+ assert(T.SPEED.swamp<T.SPEED.plains&&T.SPEED.badlands<T.SPEED.plains,'swamp and badlands slow armies')}
 console.log('slice terrain tests passed');

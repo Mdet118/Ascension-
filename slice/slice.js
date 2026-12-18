@@ -1,7 +1,7 @@
 // Redesign slice: a painted world, free movement, terrain speed, finger-drawn paths, contact options.
 (function(){
 'use strict';
-const T=Terrain,N=96,w=T.generate(7,N);
+const T=Terrain,N=128,w=T.generate(7,N);
 const $=id=>document.getElementById(id),cv=$('c'),ctx=cv.getContext('2d');
 const ids=Sim.createIds();let S={armies:[],places:[],time:0,speed:1,selected:null,sel:null};
 const cmds=Sim.createCommands(()=>S);
@@ -10,7 +10,7 @@ const cmds=Sim.createCommands(()=>S);
 function find(biome,near,rad){let best=null,bd=1e9;
   for(let i=0;i<N*N;i++)if(T.NAMES[w.biome[i]]===biome){const x=i%N,y=(i/N)|0,d=Math.hypot(x-near.x,y-near.y);if(d>=rad&&d<bd){bd=d;best={x,y}}}
   return best}
-const castle=find('plains',{x:34,y:52},0),village=find('plains',{x:58,y:46},8),camp=find('forest',{x:40,y:76},0),hub=find('plains',{x:20,y:30},0);
+const castle=find('plains',{x:N*.35,y:N*.55},0),village=find('plains',{x:N*.6,y:N*.48},10),camp=find('forest',{x:N*.42,y:N*.8},0),hub=find('plains',{x:N*.2,y:N*.32},0);
 T.connect(w,castle,village);T.connect(w,castle,camp);T.connect(w,castle,hub);
 S.places=[{id:ids.make('place'),kind:'castle',x:castle.x,y:castle.y,owner:'you',name:'Your castle'},
   {id:ids.make('place'),kind:'village',x:village.x,y:village.y,owner:'neutral',name:'Village'},
@@ -26,8 +26,8 @@ cmds.register('move',{
 cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
 // ---- painted ground: elevation shading, soft biome colours, drawn once to a small canvas
-const COL={ocean:[40,92,126],coast:[196,184,132],plains:[116,154,84],forest:[64,110,70],desert:[214,178,104],snow:[236,240,244],hills:[132,138,88],mountain:[150,118,92],river:[80,140,190]};
-const RES=12,GW=N*RES,g=document.createElement('canvas');g.width=GW;g.height=GW;const gc=g.getContext('2d'),im=gc.createImageData(GW,GW);
+const COL={ocean:[40,92,126],coast:[196,184,132],plains:[116,154,84],forest:[64,110,70],desert:[214,178,104],snow:[236,240,244],hills:[132,138,88],mountain:[150,118,92],river:[80,140,190],swamp:[78,100,72],badlands:[178,100,68],tundra:[148,160,134]};
+const RES=10,GW=N*RES,g=document.createElement('canvas');g.width=GW;g.height=GW;const gc=g.getContext('2d'),im=gc.createImageData(GW,GW);
 const cellCol=(x,y)=>COL[T.NAMES[w.biome[Math.min(N-1,Math.max(0,y))*N+Math.min(N-1,Math.max(0,x))]]];
 const elevAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>w.elev[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
   return e(x0,y0)*(1-fx)*(1-fy)+e(x0+1,y0)*fx*(1-fy)+e(x0,y0+1)*(1-fx)*fy+e(x0+1,y0+1)*fx*fy};
@@ -50,11 +50,17 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const isSea=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]]==='ocean';
   // sea: long soft wave streaks and a little depth variation instead of flat colour
   const wave=isSea?((hash(px*7+3,py*13+5)>.988?.15:0)+(hash(px,py)-.5)*.05+Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
-  const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:sh+Math.max(-.12,Math.min(.14,ao*1.1))+Math.max(0,ec-.55)*.25)+n+wave,k=(py*GW+px)*4;
+  let lakeT=1;for(const L of w.lakes){const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1)lakeT=Math.min(lakeT,d*d*(3-2*d))}
+  const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:(sh+Math.max(-.12,Math.min(.14,ao*1.1)))*lakeT+Math.max(0,ec-.55)*.25)+n+wave,k=(py*GW+px)*4;
   {let hh=isSea?0:Math.max(0,ec-w.sea);
     if(!isSea){const t=Math.max(0,Math.min(1,(ec-.62)/.4)),m=t*t*(3-2*t);
       if(m>0){const r1=1-Math.abs(2*vnoise(u0*.9+5,v0*.9+9)-1),r2=1-Math.abs(2*vnoise(u0*2.3+17,v0*2.3+3)-1),r3=1-Math.abs(2*vnoise(u0*5.1,v0*5.1+21)-1);
         hh+=m*(Math.pow(r1,1.5)*.6+Math.pow(r2,1.7)*.22)}}
+    if(!isSea){const bn=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]];
+      if(bn==='desert'){const d1=vnoise(u0*.7+40,v0*2.6),d2=vnoise(u0*1.5+8,v0*5.5+3);hh+=(Math.sin((d1*5+d2*2)*3.14)*.5+.5)*.14}                    // rolling dunes
+      else if(bn==='badlands'){const t=vnoise(u0*.32+2,v0*.32+9),m=Math.max(0,Math.min(1,(t-.56)/.03)),t2=vnoise(u0*.9+5,v0*.9+1),m2=Math.max(0,Math.min(1,(t2-.6)/.03));
+        hh+=m*m*(3-2*m)*.17+m2*m2*(3-2*m2)*m*.1+(vnoise(u0*3,v0*3)-.5)*.015}}                                                                 // flat-topped mesas with sheer sides
+    if(hh>0)for(const L of w.lakes){const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1){const t=d*d*(3-2*d);hh*=t}} // land around a lake lies flat, so the lake is not a pit
     HF[py*GW+px]=hh}
   im.data[k]=Math.min(255,col[0]*f);im.data[k+1]=Math.min(255,col[1]*f);im.data[k+2]=Math.min(255,col[2]*f);im.data[k+3]=255}
 gc.putImageData(im,0,0);
@@ -85,7 +91,7 @@ stamp(1.5);
 {const trail=(a,b)=>{const pth=T.findPath(w,{x:a.x,y:a.y},{x:b.x,y:b.y},false,{snapTo:true});if(!pth||pth.length<2)return;
    for(const pass of[[RES*.7,'rgba(116,86,52,.55)',2],[RES*.45,'rgba(176,142,92,.9)',1.5],[RES*.2,'rgba(214,186,134,.7)',1]]){
      lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();pth.forEach((q,i)=>{const px=(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,py=(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12;i?lc.lineTo(px,py):lc.moveTo(px,py)});lc.stroke();stamp(pass[2])}};
-   for(const[a,b]of[[castle,village],[castle,hub],[castle,camp],[village,camp]])trail(a,b)}
+   for(const[a,b]of[[castle,village],[castle,hub]])trail(a,b)} // no trails lead to bandit camps
 // sea edge: a soft pale foam line
 lc.fillStyle='rgba(255,255,255,.5)';
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(T.NAMES[w.biome[y*N+x]]!=='ocean')continue;
@@ -122,9 +128,14 @@ const deco=[],R=T.rng(5);
 for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]],x=i%N,y=(i/N)|0;
   if(nm==='forest'&&R()<.8){const r=R();deco.push({t:r<.68?'bush':'tree',x:x+R(),y:y+R(),v:R()})}
   if(nm==='plains'&&R()<.09)deco.push({t:R()<.5?'tuft':'flower',x:x+R(),y:y+R(),v:R()});
+  if(nm==='swamp'){if(R()<.35)deco.push({t:'reed',x:x+R(),y:y+R(),v:R()});if(R()<.05)deco.push({t:'dead',x:x+R(),y:y+R()})}
+  if(nm==='badlands'&&R()<.012)deco.push({t:'mesa',x:x+R(),y:y+R(),s:.7+R()*.6});
+  if(nm==='desert'){if(R()<.03)deco.push({t:'cactus',x:x+R(),y:y+R(),v:R()});if(R()<.05)deco.push({t:'dune',x:x+R(),y:y+R()})}
+  if(nm==='tundra'){if(R()<.1)deco.push({t:'tree',x:x+R(),y:y+R(),snow:1});if(R()<.05)deco.push({t:'rock',x:x+R(),y:y+R(),s:.5})}
   if(nm==='hills'&&R()<.05)deco.push({t:'rock',x:x+R(),y:y+R(),s:.5+R()*.4});
   if(nm==='mountain'&&R()<.05)deco.push({t:'rock',x:x+R(),y:y+R(),s:1+R()*.6});
   if(nm==='snow'&&R()<.06)deco.push({t:'tree',x:x+R(),y:y+R(),snow:1})}
+for(const pd of w.ponds)if(pd.kind==='oasis')for(let k=0;k<5;k++){const a=k*1.26+.4;deco.push({t:'palm',x:pd.x+Math.cos(a)*(pd.r+.5),y:pd.y+Math.sin(a)*(pd.r*.8+.4),v:k/5})}
 deco.sort((a,b)=>a.y-b.y);
 
 // ---- camera
@@ -144,7 +155,18 @@ function draw(){
   const u=cam.s;
   {const gr=ctx.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*.35,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,14,20,.38)');ctx.fillStyle=gr;ctx.fillRect(0,0,cv.width,cv.height)}
   for(const d of deco){const[x,y]=toScreen(d.x,d.y);if(x<-30||y<-30||x>cv.width+30||y>cv.height+30)continue;
-    if(d.t==='bush'){const h=u*.9,pal=d.v<.02?['#8a3f3a','#b4574a','#d27a62']:d.v<.4?['#2f6a4a','#3d7f55','#5a9b66']:['#376e3c','#4a8745','#6aa655'];
+    if(d.t==='reed'){ctx.strokeStyle=d.v<.5?'#6b7a3a':'#8a8f4c';ctx.lineWidth=Math.max(1,u*.04);ctx.beginPath();for(let i=-2;i<=2;i++){ctx.moveTo(x+i*u*.06,y);ctx.lineTo(x+i*u*.1,y-u*(.3+(i&1)*.12))}ctx.stroke();ctx.fillStyle='#5a3f26';ctx.fillRect(x+u*.08,y-u*.34,u*.04,u*.1)}
+    else if(d.t==='dead'){ctx.strokeStyle='#4a3d33';ctx.lineWidth=Math.max(1.5,u*.07);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-u*.8);ctx.moveTo(x,y-u*.5);ctx.lineTo(x-u*.28,y-u*.75);ctx.moveTo(x,y-u*.6);ctx.lineTo(x+u*.22,y-u*.88);ctx.stroke()}
+    else if(d.t==='mesa'){const h=u*1.1*d.s,wd=u*.9*d.s;ctx.fillStyle='rgba(0,0,0,.24)';ctx.beginPath();ctx.ellipse(x+wd*.35,y+u*.03,wd*.95,u*.13,0,0,7);ctx.fill();
+      const bands=['#b0654a','#9a4f3a','#c07a56','#8c4634'];for(let i=0;i<4;i++){const y0=y-h*(i+1)/4,y1=y-h*i/4,i0=wd*(.42-.04*i+.02*(4-i)*.2),i1=wd*(.46-.035*(i-1));
+        ctx.fillStyle=bands[i];ctx.beginPath();ctx.moveTo(x-i0,y0);ctx.lineTo(x+i0,y0);ctx.lineTo(x+(i?i1:wd*.5),y1);ctx.lineTo(x-(i?i1:wd*.5),y1);ctx.fill()}
+      ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.moveTo(x+wd*.08,y-h);ctx.lineTo(x+wd*.4,y-h);ctx.lineTo(x+wd*.5,y);ctx.lineTo(x+wd*.12,y);ctx.fill();
+      ctx.fillStyle='#d49467';ctx.beginPath();ctx.ellipse(x,y-h,wd*.4,u*.07*d.s,0,0,7);ctx.fill()}
+    else if(d.t==='cactus'){ctx.strokeStyle='#4e8a4a';ctx.lineCap='round';ctx.lineWidth=Math.max(2,u*.14);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-u*.6);ctx.stroke();ctx.lineWidth=Math.max(1.5,u*.09);ctx.beginPath();ctx.moveTo(x,y-u*.3);ctx.lineTo(x+u*.2,y-u*.3);ctx.lineTo(x+u*.2,y-u*.5);if(d.v<.5){ctx.moveTo(x,y-u*.22);ctx.lineTo(x-u*.18,y-u*.22);ctx.lineTo(x-u*.18,y-u*.4)}ctx.stroke()}
+    else if(d.t==='dune'){ctx.strokeStyle='rgba(150,110,60,.35)';ctx.lineWidth=Math.max(1,u*.05);ctx.beginPath();ctx.moveTo(x-u*.5,y);ctx.quadraticCurveTo(x,y-u*.28,x+u*.5,y);ctx.stroke();ctx.strokeStyle='rgba(255,240,200,.35)';ctx.beginPath();ctx.moveTo(x-u*.45,y-u*.05);ctx.quadraticCurveTo(x,y-u*.33,x+u*.45,y-u*.05);ctx.stroke()}
+    else if(d.t==='palm'){ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x+u*.25,y+u*.04,u*.4,u*.1,0,0,7);ctx.fill();ctx.strokeStyle='#7a5a36';ctx.lineWidth=Math.max(2,u*.08);ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+u*.1,y-u*.5,x+u*.05,y-u*.9);ctx.stroke();
+      ctx.strokeStyle='#4f9a4a';ctx.lineWidth=Math.max(2,u*.07);for(let i=0;i<6;i++){const a=i*1.05;ctx.beginPath();ctx.moveTo(x+u*.05,y-u*.9);ctx.quadraticCurveTo(x+u*.05+Math.cos(a)*u*.3,y-u*1.12,x+u*.05+Math.cos(a)*u*.5,y-u*.85+Math.sin(a)*u*.1);ctx.stroke()}}
+    else if(d.t==='bush'){const h=u*.9,pal=d.v<.02?['#8a3f3a','#b4574a','#d27a62']:d.v<.4?['#2f6a4a','#3d7f55','#5a9b66']:['#376e3c','#4a8745','#6aa655'];
       ctx.fillStyle='rgba(0,0,0,.26)';ctx.beginPath();ctx.ellipse(x+u*.3,y+u*.05,u*.5,u*.15,0,0,7);ctx.fill();
       ctx.fillStyle='#4a3622';ctx.fillRect(x-u*.04,y-u*.2,u*.08,u*.24);
       for(const[ox,oy,rr,c]of[[-.16,-.5,.3,0],[.17,-.5,.28,0],[0,-.74,.34,1],[-.08,-.86,.2,2]]){ctx.fillStyle=pal[c];ctx.beginPath();ctx.arc(x+ox*u,y+oy*u*(h/u),rr*u,0,7);ctx.fill()}}
