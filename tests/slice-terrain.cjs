@@ -53,4 +53,11 @@ assert(prog.done,'the army arrives');assert(Math.abs(t-est.seconds)<est.seconds*
 // a road is faster
 const road=new Uint8Array(w.N*w.N);for(const p of path)road[p.y*w.N+p.x]=1;
 assert(T.travelTime(w,path,base,road).seconds<=est.seconds,'roads never slow a march');
+// streams and ponds: scenery only, deterministic, start in the mountains, never on sea or river, ponds sit on dry land
+{const w=T.generate(7,96),w2=T.generate(7,96);let n=0,falls=0;
+ for(let i=0;i<w.N*w.N;i++){if(w.stream[i]){n++;assert(!w.river[i],'streams are not rivers');assert(w.elev[i]>=w.sea,'streams stay on land')}if(w.fall[i]){falls++;assert(w.stream[i],'falls sit on streams')}}
+ assert(n>60,'there are streams: '+n);assert(falls>0,'and some waterfalls');
+ assert.equal(JSON.stringify(w.ponds),JSON.stringify(w2.ponds),'ponds are deterministic');assert.equal(Buffer.from(w.stream).toString('hex'),Buffer.from(w2.stream).toString('hex'));
+ for(const p of w.ponds)assert(w.elev[Math.floor(p.y)*w.N+Math.floor(p.x)]>w.sea,'ponds on land');
+ assert.equal(Buffer.from(w.biome).toString('hex'),Buffer.from(T.generate(7,96).biome).toString('hex'),'scenery never changes the world')}
 console.log('slice terrain tests passed');

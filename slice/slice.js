@@ -49,7 +49,7 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const n=(vnoise(u0*6,v0*6)-.5)*.07+(vnoise(u0*2.2,v0*2.2)-.5)*.1+(vnoise(u0*18,v0*18)-.5)*.03;
   const isSea=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]]==='ocean';
   // sea: long soft wave streaks and a little depth variation instead of flat colour
-  const wave=isSea?(Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
+  const wave=isSea?((hash(px*7+3,py*13+5)>.988?.15:0)+(hash(px,py)-.5)*.05+Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
   const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:sh+Math.max(-.12,Math.min(.14,ao*1.1))+Math.max(0,ec-.55)*.25)+n+wave,k=(py*GW+px)*4;
   {let hh=isSea?0:Math.max(0,ec-w.sea);
     if(!isSea){const t=Math.max(0,Math.min(1,(ec-.62)/.4)),m=t*t*(3-2*t);
@@ -70,6 +70,22 @@ for(const pass of[[RES*1.9,'rgba(30,72,84,.5)',3],[RES*1.3,'rgb(64,160,182)',2],
   for(const i of rc){const[x,y]=rj(i);lc.moveTo(x,y);lc.lineTo(x+.01,y);
     for(const[dx,dy]of[[1,0],[0,1],[1,1],[-1,1]]){const nx=i%N+dx,ny=(i/N|0)+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&w.river[ny*N+nx]){const[ex,ey]=rj(ny*N+nx);lc.moveTo(x,y);lc.lineTo(ex,ey)}}}
   lc.stroke();stamp(pass[2])}
+// streams: thin creeks off the mountains, waterfalls where they drop, little ponds, and dirt trails between places
+for(const pass of[[RES*.55,'rgba(34,84,96,.45)',1.2],[RES*.32,'rgb(112,204,222)',.8],[RES*.1,'rgba(240,252,255,.7)',.5]]){
+  lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
+  for(const[a,b]of w.links){const[x,y]=rj(a),[ex,ey]=rj(b);lc.moveTo(x,y);lc.lineTo(ex,ey)}
+  lc.stroke();stamp(pass[2])}
+lc.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<N*N;i++)if(w.fall[i]){const[x,y]=rj(i);lc.beginPath();lc.ellipse(x,y,RES*.22,RES*.42,0,0,7);lc.fill()}
+stamp(1.2);
+for(const pd of w.ponds){const x=pd.x*RES,y=pd.y*RES,r=pd.r*RES;
+  lc.fillStyle='rgba(30,70,80,.55)';lc.beginPath();lc.ellipse(x,y,r*1.15,r*.95,0,0,7);lc.fill();
+  lc.fillStyle='rgb(70,168,192)';lc.beginPath();lc.ellipse(x,y,r,r*.8,0,0,7);lc.fill();
+  lc.fillStyle='rgba(190,238,245,.55)';lc.beginPath();lc.ellipse(x-r*.2,y-r*.2,r*.55,r*.3,0,0,7);lc.fill()}
+stamp(1.5);
+{const trail=(a,b)=>{const pth=T.findPath(w,{x:a.x,y:a.y},{x:b.x,y:b.y},false,{snapTo:true});if(!pth||pth.length<2)return;
+   for(const pass of[[RES*.7,'rgba(116,86,52,.55)',2],[RES*.45,'rgba(176,142,92,.9)',1.5],[RES*.2,'rgba(214,186,134,.7)',1]]){
+     lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();pth.forEach((q,i)=>{const px=(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,py=(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12;i?lc.lineTo(px,py):lc.moveTo(px,py)});lc.stroke();stamp(pass[2])}};
+   for(const[a,b]of[[castle,village],[castle,hub],[castle,camp],[village,camp]])trail(a,b)}
 // sea edge: a soft pale foam line
 lc.fillStyle='rgba(255,255,255,.5)';
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(T.NAMES[w.biome[y*N+x]]!=='ocean')continue;
@@ -104,7 +120,9 @@ const hAt=(x,y)=>{const fx=Math.max(0,Math.min(GW-2,x*RES)),fy=Math.max(0,Math.m
 // decorations: trees on forests, side-on peaks on mountains and hills
 const deco=[],R=T.rng(5);
 for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]],x=i%N,y=(i/N)|0;
-  if(nm==='forest'&&R()<.8)deco.push({t:'tree',x:x+R(),y:y+R()});
+  if(nm==='forest'&&R()<.8){const r=R();deco.push({t:r<.68?'bush':'tree',x:x+R(),y:y+R(),v:R()})}
+  if(nm==='plains'&&R()<.09)deco.push({t:R()<.5?'tuft':'flower',x:x+R(),y:y+R(),v:R()});
+  if(nm==='hills'&&R()<.05)deco.push({t:'rock',x:x+R(),y:y+R(),s:.5+R()*.4});
   if(nm==='mountain'&&R()<.05)deco.push({t:'rock',x:x+R(),y:y+R(),s:1+R()*.6});
   if(nm==='snow'&&R()<.06)deco.push({t:'tree',x:x+R(),y:y+R(),snow:1})}
 deco.sort((a,b)=>a.y-b.y);
@@ -126,7 +144,13 @@ function draw(){
   const u=cam.s;
   {const gr=ctx.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*.35,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,14,20,.38)');ctx.fillStyle=gr;ctx.fillRect(0,0,cv.width,cv.height)}
   for(const d of deco){const[x,y]=toScreen(d.x,d.y);if(x<-30||y<-30||x>cv.width+30||y>cv.height+30)continue;
-    if(d.t==='tree'){const h=u*.95,sh=d.snow?'#e8f0f2':(d.x*7%2<1?'#2d5a2c':'#3d6e30');
+    if(d.t==='bush'){const h=u*.9,pal=d.v<.02?['#8a3f3a','#b4574a','#d27a62']:d.v<.4?['#2f6a4a','#3d7f55','#5a9b66']:['#376e3c','#4a8745','#6aa655'];
+      ctx.fillStyle='rgba(0,0,0,.26)';ctx.beginPath();ctx.ellipse(x+u*.3,y+u*.05,u*.5,u*.15,0,0,7);ctx.fill();
+      ctx.fillStyle='#4a3622';ctx.fillRect(x-u*.04,y-u*.2,u*.08,u*.24);
+      for(const[ox,oy,rr,c]of[[-.16,-.5,.3,0],[.17,-.5,.28,0],[0,-.74,.34,1],[-.08,-.86,.2,2]]){ctx.fillStyle=pal[c];ctx.beginPath();ctx.arc(x+ox*u,y+oy*u*(h/u),rr*u,0,7);ctx.fill()}}
+    else if(d.t==='tuft'){ctx.strokeStyle='#4f8a46';ctx.lineWidth=Math.max(1,u*.05);ctx.beginPath();for(let i=-1;i<=1;i++){ctx.moveTo(x+i*u*.06,y);ctx.lineTo(x+i*u*.12,y-u*.22)}ctx.stroke()}
+    else if(d.t==='flower'){const c=d.v<.33?'#f2e9b8':d.v<.66?'#e89aae':'#b7a6e8';ctx.fillStyle=c;for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(x+(i-1)*u*.14,y-(i%2)*u*.08,Math.max(1,u*.045),0,7);ctx.fill()}}
+    else if(d.t==='tree'){const h=u*.95,sh=d.snow?'#e8f0f2':(d.x*7%2<1?'#2d5a2c':'#3d6e30');
       ctx.fillStyle='rgba(0,0,0,.26)';ctx.beginPath();ctx.ellipse(x+u*.3,y+u*.04,u*.46,u*.14,0,0,7);ctx.fill();
       ctx.fillStyle='#4f3a22';ctx.fillRect(x-u*.045,y-u*.14,u*.09,u*.2);
       for(let i=0;i<3;i++){ctx.fillStyle=i===1?(d.snow?'#cfdcdc':'#356a2e'):sh;ctx.beginPath();ctx.moveTo(x,y-h+i*h*.22);ctx.lineTo(x-u*(.2+i*.1),y-h*.2-(2-i)*h*.12+h*.1);ctx.lineTo(x+u*(.2+i*.1),y-h*.2-(2-i)*h*.12+h*.1);ctx.fill()}}
