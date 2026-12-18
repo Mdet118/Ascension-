@@ -15,10 +15,14 @@ try:
       pg.goto('http://localhost:8790/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(800)
       hud=pg.inner_text('#top');check(label+': resource bar shows five resources and morale',all(x in pg.inner_html('#top') for x in ['🌾','🪵','🪨','⛏','🪙','🙂']))
       pg.evaluate("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_timeout(400)
-      tile=lambda pred:pg.evaluate("(src)=>{const c=slice.cityOf(slice.S.places[0]),f=eval(src);const i=c.tiles.findIndex(f);const r=Math.floor(i/c.w),cc=i%c.w;return {i,x:((c.rows-1-r+.5)*40/c.rows)/40*innerWidth,y:96+((cc+.5)*2)/24*(innerHeight-170)}}",pred)
-      e=tile("t=>!t.building&&t.terrain==='grass'&&true");
-      # an empty tile inside the walls: rows 3..9, cols 3..9
-      e=pg.evaluate("()=>{const c=slice.cityOf(slice.S.places[0]);for(let r=3;r<10;r++)for(let cc=3;cc<10;cc++){const i=r*c.w+cc;if(!c.tiles[i].building&&c.tiles[i].terrain==='grass')return {i,x:((c.rows-1-r+.5)*40/c.rows)/40*innerWidth,y:96+((cc+.5)*2)/24*(innerHeight-170)}}}")
+      e=pg.evaluate("()=>{const c=slice.cityOf(slice.S.places[0]);for(let r=3;r<10;r++)for(let cc=3;cc<10;cc++){const i=r*c.w+cc;if(!c.tiles[i].building&&c.tiles[i].terrain==='grass'){const p=slice.tileScreen(i);return {i,x:p[0],y:p[1]}}}}")
+      if label=='phone portrait':
+        check(label+': the city is shown upright and fills the width',pg.evaluate("()=>slice.upright()&&slice.viewSize(slice.S.places[0]).h>slice.viewSize(slice.S.places[0]).w&&slice.fieldBox(innerWidth,innerHeight,1,24,40).sx*24>innerWidth*.6"))
+      else:
+        check(label+': the city is shown turned on a wide screen',pg.evaluate("()=>!slice.upright()"))
+      h=pg.evaluate("()=>{const c=slice.cityOf(slice.S.places[0]),i=c.tiles.findIndex(t=>t.building==='Hall'),p=slice.tileScreen(i);return {i,x:p[0],y:p[1]}}")
+      pg.mouse.click(h['x'],h['y']);pg.wait_for_timeout(300)
+      check(label+': tapping the hall on screen opens the Town Hall','Town Hall' in pg.inner_text('#tilepanel') and 'Tax' in pg.inner_text('#tilepanel'))
       pg.mouse.click(e['x'],e['y']);pg.wait_for_timeout(300)
       check(label+': tapping empty ground lists buildings',pg.is_visible('#tilepanel') and 'Quarry' in pg.inner_text('#tilepanel'))
       pg.evaluate("(i)=>{const v=slice.kcmds.dispatch({type:'build',city:slice.S.places[0].id,tile:i,name:'Quarry'});window.__v=v}",e['i']);check(label+': building a quarry is accepted',pg.evaluate("()=>window.__v.ok"))

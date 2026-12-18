@@ -37,7 +37,8 @@ Final: PR `redesign` -> `main` for the owner's approval.
 ## Full game (game/) status
 - `game/index.html` + `game/game.js` (promoted from the slice; loads ../slice/* modules) + `game/economy.js` (pure kingdom economy). Tests: `tests/game-economy.cjs`, `tests/game.py` (browser, 3 screen sizes).
 - Done: five-resource HUD with per-hour rates and morale, builders, build/upgrade in a tile city (tap a tile), Town Hall tax slider, Academy research, construction sites with timers, tier badges, field drawn with one scale (no stretch).
-- TODO next: portrait-native city view (draw the 12x24 city upright so it fills a tall phone; right now it is correct but small), city view art closer to the main game (tiers look clearly different), notifications when timers end, build queues, saves, remove mages/mana from any UI, soldiers/training at Barracks (iron), commanders/Tavern, caravans, fog, AI kingdoms.
+- Done: portrait-native city view (upright on tall screens, taps mapped through City.tileAt, layout redrawn from live tiles every frame).
+- TODO next: city view art closer to the main game (tiers look clearly different), notifications when timers end, build queues, saves, remove mages/mana from any UI, soldiers/training at Barracks (iron), commanders/Tavern, caravans, fog, AI kingdoms.
 
 ## Known gaps / todo
 - Phone play-test not done (only desktop and 844x390 screenshots).

@@ -13,3 +13,12 @@ const gate=L.find(b=>b.t==='gate'),gy=gate.y+gate.h/2,gx=gate.x+gate.w/2;
 ok(Squads.clearLine(f,gx-3,gy,gx+3,gy),'the gate is open');
 const wallPt=L.find(b=>b.t==='wall'&&b.h>3);ok(!Squads.clearLine(f,wallPt.x-2,wallPt.y+wallPt.h/2,wallPt.x+wallPt.w+2,wallPt.y+wallPt.h/2),'walls block');
 console.log('slice city tests passed ('+n+')');
+{const City=require('../slice/city.js'),Squads=require('../slice/squads.js');const c=City.create('town',2),U=City.toLayout(c,40,24,{upright:true}),fs=City.fieldSize(c,{upright:true});
+ if(!(fs.w===24&&fs.h===40))throw new Error('upright field is tall');
+ const hall=c.tiles.findIndex(t=>t.building==='Hall'),hb=U.find(b=>b.t==='keep');if(hb.ti!==hall)throw new Error('hall block keeps its tile');
+ for(let i=0;i<c.tiles.length;i+=7){const r=Math.floor(i/c.w),cc=i%c.w;if(City.tileAt(c,(cc+.5)*2,(r+.5)*40/24,40,24,{upright:true})!==i)throw new Error('upright tap maps to tile '+i);
+   if(City.tileAt(c,(c.rows-1-r+.5)*40/24,(cc+.5)*2)!==i)throw new Error('landscape tap maps to tile '+i)}
+ const f=Squads.create([{type:'infantry',count:5}],[{type:'infantry',count:5}],fs,U),g=U.filter(b=>b.t==='gate').sort((a,z)=>z.y-a.y)[0];
+ if(!Squads.clearLine(f,g.x+g.w/2,g.y-2,g.x+g.w/2,g.y+g.h+2))throw new Error('upright gate open');
+ const wl=U.find(b=>b.t==='wall'&&b.w>3);if(Squads.clearLine(f,wl.x+wl.w/2,wl.y-2,wl.x+wl.w/2,wl.y+wl.h+2))throw new Error('upright wall blocks');
+ console.log('upright city tests passed')}
