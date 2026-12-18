@@ -35,17 +35,21 @@ const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;
 // smooth value noise (no hard blocks): used to warp biome edges and add soft ground texture
 const vnoise=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
   return(hash(x0,y0)*(1-sx)+hash(x0+1,y0)*sx)*(1-sy)+(hash(x0,y0+1)*(1-sx)+hash(x0+1,y0+1)*sx)*sy};
+const seaD=new Float32Array(N*N).fill(99);{const q=[];for(let i=0;i<N*N;i++)if(T.NAMES[w.biome[i]]!=='ocean'){seaD[i]=0;q.push(i)}
+  for(let h=0;h<q.length;h++){const i=q[h],x=i%N,y=(i/N)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&seaD[ny*N+nx]>seaD[i]+1){seaD[ny*N+nx]=seaD[i]+1;q.push(ny*N+nx)}}}}
+const seaAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>seaD[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
+  return e(x0,y0)*(1-fx)*(1-fy)+e(x0+1,y0)*fx*(1-fy)+e(x0,y0+1)*(1-fx)*fy+e(x0+1,y0+1)*fx*fy};
 for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
   // blend the four nearest cells' colours so biome edges are soft, not blocky
   const c00=cellCol(x0,y0),c10=cellCol(x0+1,y0),c01=cellCol(x0,y0+1),c11=cellCol(x0+1,y0+1);
   const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);const col=[0,1,2].map(i=>(c00[i]*(1-sx)+c10[i]*sx)*(1-sy)+(c01[i]*(1-sx)+c11[i]*sx)*sy);
-  const e1=elevAt(u-.5,v-.5),e2=elevAt(u+.5,v+.5),sh=Math.max(-.4,Math.min(.4,(e1-e2)*5));
+  const e1=elevAt(u-.5,v-.5),e2=elevAt(u+.5,v+.5),sh=Math.max(-.55,Math.min(.55,(e1-e2)*6)),ec=elevAt(u,v),ao=(elevAt(u-1.6,v)+elevAt(u+1.6,v)+elevAt(u,v-1.6)+elevAt(u,v+1.6))/4-ec; // light from the north-west; ao darkens hollows and brightens crests
   const n=(vnoise(u0*6,v0*6)-.5)*.07+(vnoise(u0*2.2,v0*2.2)-.5)*.1+(vnoise(u0*18,v0*18)-.5)*.03;
   const isSea=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]]==='ocean';
   // sea: long soft wave streaks and a little depth variation instead of flat colour
   const wave=isSea?(Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
-  const f=1+(isSea?0:sh)+n+wave,k=(py*GW+px)*4;
+  const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:sh+Math.max(-.12,Math.min(.14,ao*1.1))+Math.max(0,ec-.55)*.25)+n+wave,k=(py*GW+px)*4;
   im.data[k]=Math.min(255,col[0]*f);im.data[k+1]=Math.min(255,col[1]*f);im.data[k+2]=Math.min(255,col[2]*f);im.data[k+3]=255}
 gc.putImageData(im,0,0);
 // rivers: smooth blue ribbons with a darker bank; sea edge: a pale foam line
@@ -85,9 +89,10 @@ function draw(){
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(g,0,0,GW,GW,-cam.x*cam.s,-cam.y*cam.s,N*cam.s,N*cam.s);
   const u=cam.s;
+  {const gr=ctx.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*.35,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,14,20,.38)');ctx.fillStyle=gr;ctx.fillRect(0,0,cv.width,cv.height)}
   for(const d of deco){const[x,y]=toScreen(d.x,d.y);if(x<-30||y<-30||x>cv.width+30||y>cv.height+30)continue;
     if(d.t==='tree'){const h=u*.95,sh=d.snow?'#e8f0f2':(d.x*7%2<1?'#2d5a2c':'#3d6e30');
-      ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(x+u*.18,y+u*.02,u*.34,u*.12,0,0,7);ctx.fill();
+      ctx.fillStyle='rgba(0,0,0,.26)';ctx.beginPath();ctx.ellipse(x+u*.3,y+u*.04,u*.46,u*.14,0,0,7);ctx.fill();
       ctx.fillStyle='#4f3a22';ctx.fillRect(x-u*.045,y-u*.14,u*.09,u*.2);
       for(let i=0;i<3;i++){ctx.fillStyle=i===1?(d.snow?'#cfdcdc':'#356a2e'):sh;ctx.beginPath();ctx.moveTo(x,y-h+i*h*.22);ctx.lineTo(x-u*(.2+i*.1),y-h*.2-(2-i)*h*.12+h*.1);ctx.lineTo(x+u*(.2+i*.1),y-h*.2-(2-i)*h*.12+h*.1);ctx.fill()}}
     else if(d.t==='peak'){const h=u*1.7*d.s,wd=h*.62;
