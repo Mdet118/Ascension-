@@ -53,7 +53,7 @@ function generate(seed=7,N=96){
     const th=y/(N-1)>.62?.4:.56;if(e<sea+.12||e>.92||g<th)continue;const wgt=Math.min(1,(g-th)/.06),t=e/STEP,fl=Math.floor(t),fr=t-fl,sm=Math.max(0,Math.min(1,(fr-.78)/.22)),q=(fl+sm*sm*(3-2*sm))*STEP;
     elev[k]=e*(1-wgt)+q*wgt}}
   // rivers: start at high points, follow the steepest way down to the sea
-  const river=new Uint8Array(N*N),ford=new Uint8Array(N*N);
+  const river=new Uint8Array(N*N),ford=new Uint8Array(N*N),riverChains=[];
   const starts=[];for(let i=0;i<400&&starts.length<4;i++){const x=Math.floor(R()*N),y=Math.floor(R()*N),e=elev[y*N+x];
     if(e>.6&&e<1.1&&starts.every(([a,b])=>Math.hypot(a-x,b-y)>N*.2))starts.push([x,y])}
   for(const[sx,sy]of starts){let x=sx,y=sy,steps=0;const seen=new Set(),cells=[];let reached=false;
@@ -62,7 +62,7 @@ function generate(seed=7,N=96){
       for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const nx=x+dx,ny=y+dy;
         if(nx<0||ny<0||nx>=N||ny>=N||seen.has(ny*N+nx))continue;const e=elev[ny*N+nx];if(e<be){be=e;bx=nx;by=ny}}
       if(bx<0)break;x=bx;y=by}
-    if(reached)for(const k of cells)river[k]=1}
+    if(reached){for(const k of cells)river[k]=1;riverChains.push(cells.concat([y*N+x]))}}
   // fords every so often along each river
   let run=0;for(let i=0;i<N*N;i++){if(river[i]){run++;if(run%11===5)ford[i]=1}}
   const biome=new Uint8Array(N*N);
@@ -85,20 +85,21 @@ function generate(seed=7,N=96){
   }
   // Streams and ponds are scenery only (a separate random stream, so the world itself never changes): thin creeks start high
   // in the mountains and run downhill until they meet a river or the sea, leaving ponds where they hollow out.
-  const SR=rng((seed^0x5bd1e995)>>>0),stream=new Uint8Array(N*N),fall=new Uint8Array(N*N),ponds=[],links=[];
+  const SR=rng((seed^0x5bd1e995)>>>0),stream=new Uint8Array(N*N),fall=new Uint8Array(N*N),ponds=[],links=[],streamChains=[];
   {const hi=[];for(let i=0;i<N*N;i++)if(elev[i]>.92&&biome[i]===BIOME.mountain)hi.push(i);
    const want=Math.min(hi.length,26);
-   for(let n=0;n<want;n++){let k=hi[Math.floor(SR()*hi.length)],x=k%N,y=(k/N)|0,len=0;const seen=new Set();
-     while(len++<70){const c=y*N+x;if(seen.has(c))break;seen.add(c);if(elev[c]<sea||river[c])break;stream[c]=1;
+   for(let n=0;n<want;n++){let k=hi[Math.floor(SR()*hi.length)],x=k%N,y=(k/N)|0,len=0;const seen=new Set(),chain=[];
+     while(len++<70){const c=y*N+x;if(seen.has(c))break;seen.add(c);if(elev[c]<sea||river[c]){if(chain.length)chain.push(c);break}stream[c]=1;chain.push(c);
        let bx=-1,by=-1,be=elev[c]+.002;
        for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=N||ny>=N||seen.has(ny*N+nx))continue;const e=elev[ny*N+nx];if(e<be){be=e;bx=nx;by=ny}}
        if(bx<0){if(len>12&&elev[c]>sea+.04)ponds.push({x:x+.5,y:y+.5,r:1.1+SR()*.9});break}
        if(elev[c]-be>.045)fall[c]=1; // a steep drop: a small waterfall
-       links.push([c,by*N+bx]);x=bx;y=by}}}
+       links.push([c,by*N+bx]);x=bx;y=by}
+     if(chain.length>1)streamChains.push(chain)}}
   // oases: a pond and a few palms in the middle of the desert
   {const ds=[];for(let i=0;i<N*N;i++)if(biome[i]===BIOME.desert)ds.push(i);
    for(let n=0;n<3&&ds.length;n++){const k=ds[Math.floor(SR()*ds.length)],x=k%N,y=(k/N)|0;if(ponds.some(p=>p.kind==='oasis'&&Math.hypot(p.x-x,p.y-y)<N*.15))continue;ponds.push({x:x+.5,y:y+.5,r:1.5,kind:'oasis'})}}
-  return {N,seed,elev,biome,river,ford,sea,ridge,lakes,stream,fall,ponds,links,
+  return {N,seed,elev,biome,river,ford,sea,ridge,lakes,stream,fall,ponds,links,riverChains,streamChains,
     biomeAt:(x,y)=>NAMES[biome[y*N+x]],
     inside:(x,y)=>x>=0&&y>=0&&x<N&&y<N};
 }
