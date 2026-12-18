@@ -72,3 +72,8 @@ console.log('slice squad tests passed');
 {const S=require('../slice/squads.js');const run=h=>{const b=S.create([{type:'infantry',count:50}],[{type:'infantry',count:50}]);if(h)b.hfn=(x,y)=>x<20?h:0;b.setup=0;for(const q of b.squads){q.x=q.side==='you'?19:21;q.y=12}
   for(let i=0;i<200&&!b.over;i++)S.step(b,.1);return[S.total(b,'you'),S.total(b,'foe')]};
  const flat=run(0),high=run(.4);if(!(high[0]>flat[0]&&high[1]<flat[1]))throw new Error('high ground gives no edge '+flat+' vs '+high);console.log('high ground test passed')}
+// commander bonuses: more damage and armour win the same fight
+{const S=require('../slice/squads.js');const run=bonus=>{const b=S.create([{type:'infantry',count:50}],[{type:'infantry',count:50}]);b.setup=0;for(const q of b.squads){q.x=q.side==='you'?19:21;q.y=12;if(bonus&&q.side==='you'){q.mult=1.3;q.armor=1.2}}
+  for(let i=0;i<300&&!b.over;i++)S.step(b,.1);return S.total(b,'you')-S.total(b,'foe')};if(!(run(true)>run(false)))throw new Error('commander bonus gives no edge');
+ const b=S.create([{type:'archers',count:20}],[{type:'infantry',count:20}]);b.setup=0;b.squads[0].x=5;b.squads[1].x=5+13;b.squads[0].y=b.squads[1].y=12;b.squads[1].path=[{x:30,y:12}];
+ b.squads[0].rangeMul=1.2;S.step(b,.1);if(b.squads[0].target!==b.squads[1].id)throw new Error('longer range reaches 13');console.log('commander squad tests passed')}

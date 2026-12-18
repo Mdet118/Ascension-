@@ -25,7 +25,7 @@ S.places=[{id:ids.make('place'),kind:'castle',x:castle.x,y:castle.y,owner:'you',
   {id:ids.make('place'),kind:'town',x:town.x,y:town.y,owner:'neutral',name:'Redwall'},
   {id:ids.make('place'),kind:'village',x:village2.x,y:village2.y,owner:'neutral',name:'Millbrook'}];
 S.places[1].name='Ashford';for(const pl of S.places)Places.init(pl);S.places[0].garrison=S.places[0].max;
-S.armies=[{id:ids.make('army'),owner:'you',x:castle.x+4,y:castle.y+3,count:240,path:null,prog:null},
+S.armies=[{id:ids.make('army'),owner:'you',x:castle.x+4,y:castle.y+3,count:200,troops:{infantry:84,archers:66,cavalry:50},path:null,prog:null},
   {id:ids.make('army'),owner:'foe',x:camp.x,y:camp.y,count:160,path:null,prog:null,home:camp}];
 const BASE=.9;
 cmds.register('move',{
@@ -291,7 +291,7 @@ cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(cam.s*(e.deltaY<0?1.12:.89),e.clientX,e.clientY)},{passive:false});
 function zoom(s,px,py){const before=toWorld(px,py);cam.s=Math.min(40,s);const after=toWorld(px,py);cam.x+=before.x-after.x;cam.y+=(before.y-after.y)*TILT;clamp()}
 function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x,wp.y-a.y)<2.4);
-  if(hit){S.selected=hit.id;info('Army selected: '+hit.count+' soldiers. Tap the map to send it, tap an enemy army to attack it, or drag from it to draw a route.');return}
+  if(hit){S.selected=hit.id;info('Army selected: '+hit.count+' soldiers'+(commanderOf(hit)?' led by '+commanderOf(hit).name+' (level '+commanderOf(hit).level+', '+commanderOf(hit).rarity+')':' with NO commander: hire one at a Tavern')+'. Tap the map to send it, tap an enemy army to attack it, or drag from it to draw a route.');return}
   const ph=S.places.find(pl=>pl.owner==='you'&&Math.hypot(wp.x-pl.x,wp.y-pl.y)<2.4);if(ph){enterPlace(ph);return}
   const a=army();if(!a){info('Tap your blue army first.');return}
   const foeHit=S.armies.find(f=>f.owner==='foe'&&Math.hypot(wp.x-f.x,wp.y-f.y)<2.4);
@@ -300,7 +300,7 @@ function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x
 function nearFoe(a,d){return S.armies.some(f=>f.owner==='foe'&&Math.hypot(f.x-a.x,f.y-a.y)<d)}
 function engage(a,foe){a.attack=foe.id;const r=cmds.dispatch({type:'move',army:a.id,to:{x:foe.x,y:foe.y},chase:true},{tick:Math.floor(S.time)});
   if(!r.ok){a.attack=null;info('Cannot reach that army: '+r.reason+'.');return}info('Attacking the enemy army. Your army will engage it on contact.')}
-function order(a,to){a.rush=false;if(nearFoe(a,3.5)&&!a.attack)a.slow=5;else if(a.attack)a.attack=null;const r=cmds.dispatch({type:'move',army:a.id,to},{tick:Math.floor(S.time)});
+function order(a,to){if(a.owner==='you'&&!commanderOf(a)){info('This army has no commander. Hire one at a Tavern and assign them first.');return}a.rush=false;if(nearFoe(a,3.5)&&!a.attack)a.slow=5;else if(a.attack)a.attack=null;const r=cmds.dispatch({type:'move',army:a.id,to},{tick:Math.floor(S.time)});
   if(!r.ok){info('Order refused: '+r.reason+'.');return}report(a)}
 function drawnPath(pts){const a=army();if(!a)return;if(nearFoe(a,3.5))a.slow=5;a.attack=null;
   // use the drawn line where it is walkable, otherwise route to where the finger ended
@@ -315,9 +315,9 @@ function info(t){$('info').textContent=t}
 let contact=null,last=performance.now();
 function frame(now){clamp();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   if(!battle)Places.tick(S.places,dt);
-  if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0);Economy.tick(K,dt);
+  if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count*(commanderOf(a)?Commanders.mods(commanderOf(a)).upkeep:1),0);Economy.tick(K,dt);
     const home=S.places[0],a=S.armies.find(z=>z.owner==='you'),n=Object.values(K.reserve).reduce((x,y)=>x+y,0);
-    if(a&&n>0&&home.owner==='you'&&!battle&&Math.hypot(a.x-home.x,a.y-home.y)<6.5){a.troops=troopsOf(a);for(const t in K.reserve){a.troops[t]=(a.troops[t]||0)+K.reserve[t];K.reserve[t]=0}a.count=Object.values(a.troops).reduce((x,y)=>x+y,0);info(n+' new soldiers from the Barracks join your army ('+a.count+' now).')}}
+    if(a&&n>0&&commanderOf(a)&&a.count<Commanders.mods(commanderOf(a)).size&&home.owner==='you'&&!battle&&Math.hypot(a.x-home.x,a.y-home.y)<6.5){const cap=Commanders.mods(commanderOf(a)).size;let room=cap-a.count,joined=0;if(room>0){a.troops=troopsOf(a);for(const t in K.reserve){const m=Math.min(room,K.reserve[t]);a.troops[t]=(a.troops[t]||0)+m;K.reserve[t]-=m;room-=m;joined+=m}a.count=Object.values(a.troops).reduce((x,y)=>x+y,0);if(joined)info(joined+' new soldiers from the Barracks join your army ('+a.count+'/'+cap+').')}}}
   // an army that stops beside a place it does not own has to beat the garrison
   {const me0=S.armies.find(a=>a.owner==='you');
    if(me0&&!contact&&!offer&&!battle&&S.time>(S.coolUntil||0)&&S.time>2&&(!me0.path||(me0.prog&&me0.prog.done))){
@@ -325,7 +325,7 @@ function frame(now){clamp();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.
      if(pl&&pl.garrison>=1){me0.attack=null;offerBattle(me0,{id:'garrison-'+pl.id,owner:'foe',x:pl.x,y:pl.y,count:Math.max(10,Math.round(pl.garrison)),place:pl,path:null})}}}
   for(const a of S.armies){if(a.owner==='foe'&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:{x:S.places[1].x,y:S.places[1].y};
       const p=T.findPath(w,{x:a.x,y:a.y},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
-    if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?.8:1)*(a.slow>0?.55:1)*(a.rush?2.2:1));a.prog=r;if(r.done)a.rush=false;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
+    if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?.8:1)*(a.slow>0?.55:1)*(a.rush?2.2:1)*(a.owner==='you'&&typeof commanderOf==='function'&&commanderOf(a)?Commanders.mods(commanderOf(a)).speed:1));a.prog=r;if(r.done)a.rush=false;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
     if(a.slow>0)a.slow=Math.max(0,a.slow-dt)}
   // an attack order: keep heading for the enemy (it moves too), and fight on contact without asking
   // an army never rests inside water: if its position rounds into a river or the sea, step it to dry land
@@ -363,6 +363,7 @@ function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.sty
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'none':''});
   const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,o.foe.place?layoutOf(o.foe.place):undefined);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(!battle.site)setupField(battle,o.me,o.foe);else{const fs=battle.squads.filter(q=>q.side==='foe'),hall=(battle.blocks||[]).find(r=>r.t==='keep');fs.forEach((q,i)=>{const tx=hall?hall.x-3.2:28,ty=(hall?hall.y+hall.h/2:12)+(i-(fs.length-1)/2)*3.4,o=Squads.openNear(battle,tx,ty);q.x=o.x;q.y=o.y})}
+  {const cm=commanderOf(o.me);if(o.me.owner==='you'&&cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;if(q.type==='cavalry')q.chargeMul=m.charge}battle.cmd=cm}}
   if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
 // the battle/city field (40 x 24) is drawn with one scale for both axes and centred, so nothing stretches on a tall phone
 function fieldBox(W,H,k,fw=40,fh=24){const availH=H-170*k,u=Math.min(W/fw,availH/fh);return{sx:u,sy:u,ox:(W-fw*u)/2,oy:96*k+(availH-fh*u)/2,u}}
@@ -498,7 +499,8 @@ function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you';
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
   const lost=won?b.foe:b.me,winner=won?b.me:b.foe,sideKey=won?'foe':'you';
   winner.count=Math.max(1,Squads.total(b,won?'you':'foe'));winner.rush=false;
-  {const o={infantry:0,archers:0,cavalry:0};for(const q of b.squads)if(q.side==='you'&&!q.dead)o[q.type]+=Math.round(q.count);if(b.me&&b.me.owner==='you')b.me.troops=o} // your army keeps the soldiers that survived, by type
+  {const o={infantry:0,archers:0,cavalry:0};for(const q of b.squads)if(q.side==='you'&&!q.dead)o[q.type]+=Math.round(q.count);if(b.me&&b.me.owner==='you')b.me.troops=o}
+  {const cm=b.me&&commanderOf(b.me);if(cm){const foeLost=b.squads.filter(q=>q.side==='foe').reduce((n,q)=>n+(q.start-q.count),0),lv=cm.level;Commanders.addXp(cm,Math.round(foeLost*(won?3:1.2)+(won?40:10)));if(cm.level>lv)setTimeout(()=>info(cm.name+' reached level '+cm.level+'! The army can hold '+Commanders.mods(cm).size+' soldiers now.'),1600)}} // your army keeps the soldiers that survived, by type
   const left=Math.round(b.squads.filter(q=>q.side===sideKey&&!q.dead).reduce((n,q)=>n+q.count,0)),home=lost.home||(lost.owner==='you'?castle:null);
   const pl=b.foe.place;
   if(pl){ // a garrison fight: win and the place is yours, lose and the garrison keeps what it has left
@@ -524,7 +526,10 @@ function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const 
   return true}
 for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(inside&&!battle){e.stopImmediatePropagation();if(t==='up')tileTap(e);return}if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);
 // ---- the kingdom: resources, builders, research and your cities (economy.js), shown in the top bar and the city view
-const K=Economy.newKingdom(),kcmds=Sim.createCommands(()=>K);Economy.install(kcmds);S.kingdom=K;
+const K=Economy.newKingdom(),kcmds=Sim.createCommands(()=>K);Economy.install(kcmds);Commanders.install(kcmds);S.kingdom=K;K.seed=7;
+// every army needs a commander: your first army starts with a Common one from the Tavern pool
+K.commanders=[Commanders.make(Commanders.POOL[0])];K.hired=[Commanders.POOL[0][0]];K.commanders[0].army=S.armies.find(a=>a.owner==='you').id;
+function commanderOf(a){return a&&(K.commanders||[]).find(c=>c.army===a.id)||null}
 function addCity(pl){const c=cityOf(pl);if(!c)return;c.id=pl.id;if(!K.cities.includes(c))K.cities.push(c)}
 addCity(S.places[0]);
 const fmtN=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e4?(v/1e3).toFixed(0)+'k':a>=1e3?(v/1e3).toFixed(1)+'k':String(Math.floor(v))};
@@ -550,6 +555,13 @@ function showTile(ti){if(!inside)return;const city=cityOf(inside.pl);if(!city)re
       row.querySelector('input').oninput=e=>{row.querySelector('#taxv').textContent=e.target.value+'%'};row.querySelector('input').onchange=e=>{kcmds.dispatch({type:'setTax',value:e.target.value/100});hud()}}
     if(t.building==='Barracks'&&!(t.remaining>0)){const rs=K.reserve,q=K.training;h('<b>Barracks</b> · trains '+(Economy.trainSpeed(K)).toFixed(2)+'× speed · queue '+Economy.queued(K)+'/'+Economy.queueCap(K)+(q.length?' · now: '+q.map(x=>x.count+' '+Economy.TROOPS[x.troop||x.type].label).join(', ')+' (next in '+fmtTime((q[0].per-q[0].prog)/Math.max(.01,Economy.trainSpeed(K)))+')':'')+'<br>Waiting at the castle: '+Object.entries(rs).map(([k2,v])=>v+' '+Economy.TROOPS[k2].label).join(', ')+' · they join your army when it is at the castle.');
       for(const tr in Economy.TROOPS)for(const n of[5,20]){const v=kcmds.can({type:'train',troop:tr,count:n});panel.append(btn('Train '+n+' '+Economy.TROOPS[tr].label+' · '+costStr(Economy.trainCost(tr,n)),v.ok?null:v.reason,()=>{const r2=kcmds.dispatch({type:'train',troop:tr,count:n});if(!r2.ok)info(r2.reason);showTile(ti);hud()}))}}
+    if(t.building==='Tavern'&&!(t.remaining>0)){h('<b>Tavern</b> · new commanders in '+fmtTime(Commanders.nextSetIn(K))+' · the last '+Commanders.KEEP_SETS+' sets stay');
+      for(const set of Commanders.offers(K)){if(!set.names.length)continue;h('<small>Set leaves in '+fmtTime(set.leaves-K.t)+'</small>');
+        for(const nm of set.names){const e=Commanders.entryOf(nm),v=kcmds.can({type:'hire',name:nm}),sk=e[2].map(x=>x[0]==='~'?'minor '+x.slice(1):x).join(', ')+(e[3]?' · unique: '+e[3]:'');
+          panel.append(btn('Hire '+nm+' · '+e[1]+' · '+sk+' · '+fmtN(Commanders.RARITY[e[1]].cost)+' gold',v.ok?null:v.reason,()=>{const r2=kcmds.dispatch({type:'hire',name:nm});info(r2.ok?nm+' joins you. Assign them to an army below.':r2.reason);showTile(ti);hud()}))}}
+      h('<b>Your commanders</b>');for(const cm of K.commanders){const a=S.armies.find(z=>z.id===cm.army),m=Commanders.mods(cm);
+        h(cm.name+' · '+cm.rarity+' · level '+cm.level+' ('+cm.xp+'/'+Commanders.xpFor(cm.level+1)+' xp) · army size '+m.size+' · '+cm.skills.map(x=>{const n2=x[0]==='~'?x.slice(1):x;return n2+(Commanders.SKILLS[n2].active?'':' (coming)')}).join(', ')+' · '+(a?'leads your army':'waiting'));
+        const mine=S.armies.find(z=>z.owner==='you');if(mine&&cm.army!==mine.id)panel.append(btn('Make '+cm.name+' lead your army',null,()=>{kcmds.dispatch({type:'assign',commander:cm.id,army:mine.id});info(cm.name+' now leads your army.');showTile(ti)}))}}
     if(t.building==='Academy'){h('<b>Research</b> · slots '+K.researching.length+'/'+Economy.slots(K));if(K.researching.length)h(K.researching.map(q=>q.tech+' → '+q.level+' ('+fmtTime(q.remaining)+')').join(', '));
       for(const tech in Economy.TECHS){const v=kcmds.can({type:'research',tech}),lv=K.tech[tech]||0;panel.append(btn(tech+' '+lv+'/5'+(lv<5?' → '+(lv+1):''),v.ok||lv>=5?null:v.reason,()=>{const q=kcmds.dispatch({type:'research',tech});if(!q.ok)info(q.reason);showTile(ti);hud()}))}}
   }else if(t.terrain==='grass'&&!(r<2||r>10||c<2||c>10)){h('<b>Empty ground</b> · choose a building');
@@ -564,6 +576,6 @@ function tileTap(e){if(!inside||battle||e.target!==cv)return;const city=cityOf(i
 setInterval(()=>{hud();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,showTile,rebake,enterPlace,leavePlace,get inside(){return inside}};
+window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,Commanders,commanderOf,showTile,rebake,enterPlace,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();

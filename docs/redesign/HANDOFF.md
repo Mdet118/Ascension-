@@ -39,7 +39,8 @@ Final: PR `redesign` -> `main` for the owner's approval.
 - Done: five-resource HUD with per-hour rates and morale, builders, build/upgrade in a tile city (tap a tile), Town Hall tax slider, Academy research, construction sites with timers, tier badges, field drawn with one scale (no stretch).
 - Done: portrait-native city view (upright on tall screens, taps mapped through City.tileAt, layout redrawn from live tiles every frame).
 - Done: Barracks training (iron, queue, Drill research), reserves join your army at the castle, army keeps its real troop mix through battles, soldier upkeep (0.25 food, 0.12 gold per soldier per hour, GUESS), soldiers in the HUD.
-- TODO next: Tavern and commanders, city view art closer to the main game (tiers look clearly different), notifications when timers end, build queues, saves, remove mages/mana from any UI, soldiers/training at Barracks (iron), commanders/Tavern, caravans, fog, AI kingdoms.
+- Done: Tavern and commanders (game/commanders.js): the design-doc pool of 23, rarity odds and gold costs, offers every 2 real hours with the last 3 sets kept, hire and assign, xp curve (100 for level 2, +30% per level), army size 200 to 600 by level, +1% damage/armor/morale per level, skills Guard Master, Bowmaster, Horse Lord, Shieldwall Captain, Pathfinder, Quartermaster, Inspiring active in battle/march/upkeep (Siege Engineer, Field Surgeon, Plunderer, Scout shown as coming), armies need a commander to move, xp from battles.
+- TODO next: army count cap by holdings (1 + cities, max 8) with a way to raise new armies, city view art closer to the main game (tiers look clearly different), notifications when timers end, build queues, saves, remove mages/mana from any UI, soldiers/training at Barracks (iron), commanders/Tavern, caravans, fog, AI kingdoms.
 
 ## Known gaps / todo
 - Phone play-test not done (only desktop and 844x390 screenshots).
