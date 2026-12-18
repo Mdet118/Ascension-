@@ -53,8 +53,10 @@ function step(b,dt){
     let m=BEATS[q.type]===o.type?COUNTER:BEATS[o.type]===q.type?1/COUNTER:1;
     if(q.type==='cavalry'&&!q.charged){m*=def.charge;q.charged=true}
     if(shaken(q))m*=.75;
-    dmg.set(o.id,(dmg.get(o.id)||0)+q.count*def.dps*m*dt/TYPES[o.type].hp)}
+    dmg.set(o.id,(dmg.get(o.id)||0)+q.count*def.dps*m*dt/TYPES[o.type].hp);if(o.side==='foe'&&!o.attack){o.hitBy=q.id}}
   for(const[id,d]of dmg){const o=b.squads.find(s=>s.id===id);o.count=Math.max(0,o.count-d);
+    // an enemy squad that is attacked drops its path and turns on whoever hit it
+    if(o.side==='foe'&&o.hitBy&&!o.dead){o.path=null;o.seg=0;o.attack=o.hitBy;o.hitBy=null}
     if(o.count<.5)o.dead=true;else if(moraleOf(o)<ROUT){o.routed=true;b.log.push(o.id+' routs')}}
   for(const side of['you','foe'])if(!b.squads.some(q=>q.side===side&&!q.dead&&!q.routed)){b.over={winner:side==='you'?'foe':'you'}}
   return b;

@@ -48,4 +48,7 @@ assert.equal(duel('archers','cavalry').over.winner,'foe');
 // a squad that has finished its path then engages whatever is near
 {const b=S.create([{type:'infantry',count:100}],[{type:'infantry',count:100}]);b.setup=0;b.squads[0].x=10;b.squads[1].x=30;b.squads[1].path=[{x:30,y:b.squads[1].y}];b.squads[1].seg=0;
  S.setPath(b,'you-1',[{x:14,y:b.squads[0].y}]);run(b,5);const q=b.squads[0];assert(q.seg>=1,'path finished');b.squads[1].x=q.x+6;run(b,4);assert(b.squads[1].count<100,'after arriving it engages the enemy that came close')}
+// an enemy squad that is attacked drops its path and fights back
+{const b=S.create([{type:'archers',count:100}],[{type:'infantry',count:100}]);b.setup=0;const a=b.squads[0],f=b.squads[1];a.x=10;f.x=30;f.y=a.y;f.path=[{x:60,y:a.y}];f.seg=0;
+ run(b,1);assert(f.path,'not hit yet, still walking');a.x=f.x-5;run(b,1);assert(!f.path,'attacked: path dropped');assert.equal(f.attack,a.id,'and it turns on the attacker')}
 console.log('slice squad tests passed');
