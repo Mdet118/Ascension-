@@ -58,7 +58,7 @@ try:
       pickrow(pg,'archers','All here');pickrow(pg,'cavalry','All here');pg.screenshot(path=OUT+'/keep_village_%s.png'%tag)
       click(pg,'Form an army with Brenna Ashford (up to 200)')
       st=pg.evaluate("(id)=>{const pl=slice.S.places.find(p=>p.id===id),m=slice.myArmies(),n=m[m.length-1],c=slice.commanderOf(n);return {n:m.length,count:n.count,cm:c&&c.name,near:Math.hypot(n.x-pl.x,n.y-pl.y)<6.5,g:Math.round(pl.garrison),sel:slice.S.selected===n.id}}",vid)
-      check(label+': forming takes the picked village troops into a new army beside the village (%s)'%st,st['n']==2 and st['count']==36 and st['cm']=='Brenna Ashford' and st['near'] and st['g']==0 and st['sel'])
+      check(label+': forming takes the picked village troops into a new army beside the village (%s)'%st,st['n']==2 and st['count']==36 and st['cm']=='Brenna Ashford' and st['near'] and st['g']<=2 and st['sel'])  # the village starts regrowing at once
       t=pg.inner_text('#tilepanel');check(label+': the new army is listed at the village keep','Brenna Ashford · 36/200' in t)
       pg.screenshot(path=OUT+'/keep_village_army_%s.png'%tag)
       # the village regrows, and its new troops stay in the keep
@@ -72,7 +72,8 @@ try:
       check(label+': Select on the roster selects that army and closes the roster',pg.evaluate("()=>!!slice.S.selected")and not pg.is_visible('#tilepanel'))
       pg.screenshot(path=OUT+'/map_%s.png'%tag)
       # sending everyone back disbands the army and frees its commander
-      pg.evaluate("(id)=>{const pl=slice.S.places.find(p=>p.id===id),a=slice.myArmies()[1];slice.transfer(pl,a,{infantry:999,archers:999,cavalry:999},'out')}",vid)
+      tr=pg.evaluate("(id)=>{const pl=slice.S.places.find(p=>p.id===id),a=slice.myArmies()[1];return slice.transfer(pl,a,{infantry:999,archers:999,cavalry:999},'out')}",vid)
+      print('  disband result:',tr)
       check(label+': sending all back disbands the army and frees its commander',pg.evaluate("()=>slice.myArmies().length===1&&slice.K.commanders.find(c=>c.name==='Brenna Ashford').army===null"))
       check(label+': no page errors',not errs);pg.close()
 finally:srv.kill()
