@@ -55,7 +55,7 @@ function step(b,dt){
   if(b.setup>0){b.setup-=dt;if(b.setup>0)return b;dt=-b.setup;b.setup=0}
   b.t+=dt;const live=b.squads.filter(q=>!q.dead&&!q.routed);
   for(const q of live){
-    const def=TYPES[q.type],foes=live.filter(o=>o.side!==q.side);
+    const base=TYPES[q.type],def=q.rangeMul?Object.assign({},base,{range:base.range*q.rangeMul}):base,foes=live.filter(o=>o.side!==q.side);
     let tgt=null,td=1e9;for(const o of foes){const d=Math.hypot(o.x-q.x,o.y-q.y);if(d<td){td=d;tgt=o}}
     const seen=o=>o&&(def.range>2||clearLine(b,q.x,q.y,o.x,o.y));
     q.target=tgt&&td<=def.range+.5&&seen(tgt)?tgt.id:null;
@@ -76,14 +76,14 @@ function step(b,dt){
   for(const q of live){if(!q.target||(q.path&&q.seg<q.path.length&&TYPES[q.type].range<2))continue;
     const o=live.find(z=>z.id===q.target),def=TYPES[q.type];
     let m=BEATS[q.type]===o.type?COUNTER:BEATS[o.type]===q.type?1/COUNTER:1;
-    if(q.type==='cavalry'&&!q.charged){m*=def.charge;q.charged=true}
+    if(q.type==='cavalry'&&!q.charged){m*=def.charge*(q.chargeMul||1);q.charged=true}
     if(shaken(q))m*=.75;
     if(b.hfn)m*=1+Math.max(-.2,Math.min(.2,(b.hfn(q.x,q.y)-b.hfn(o.x,o.y))*.5)); // high ground: up to 20% better above, worse below
-    dmg.set(o.id,(dmg.get(o.id)||0)+q.count*def.dps*m*dt/TYPES[o.type].hp);if(o.side==='foe'&&!o.attack){o.hitBy=q.id}}
+    dmg.set(o.id,(dmg.get(o.id)||0)+q.count*def.dps*m*(q.mult||1)*dt/(TYPES[o.type].hp*(o.armor||1)));if(o.side==='foe'&&!o.attack){o.hitBy=q.id}}
   for(const[id,d]of dmg){const o=b.squads.find(s=>s.id===id);o.count=Math.max(0,o.count-d);
     // an enemy squad that is attacked drops its path and turns on whoever hit it
     if(o.side==='foe'&&o.hitBy&&!o.dead){o.path=null;o.seg=0;o.attack=o.hitBy;o.hitBy=null}
-    if(o.count<.5)o.dead=true;else if(moraleOf(o)<ROUT){o.routed=true;b.log.push(o.id+' routs')}}
+    if(o.count<.5)o.dead=true;else if(moraleOf(o)<ROUT/(o.moraleMul||1)){o.routed=true;b.log.push(o.id+' routs')}}
   for(const side of['you','foe'])if(!b.squads.some(q=>q.side===side&&!q.dead&&!q.routed)){b.over={winner:side==='you'?'foe':'you'}}
   return b;
 }
