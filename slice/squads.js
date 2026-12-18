@@ -23,6 +23,7 @@ const DISENGAGE_SLOW=4,DISENGAGE_SPEED=.55;
 function engaged(b,q){return b.t>0&&b.squads.some(o=>o.side!==q.side&&!o.dead&&!o.routed&&Math.hypot(o.x-q.x,o.y-q.y)<=TYPES[q.type].range+1.2)}
 function setPath(b,id,pts){const q=b.squads.find(s=>s.id===id);if(!q||q.dead||q.routed)return false;
   if(pts&&pts.length&&engaged(b,q)&&q.slow<=0)q.slow=DISENGAGE_SLOW;
+  q.forced=!!(pts&&pts.length&&b.setup<=0&&b.squads.some(o=>o.side!==q.side&&!o.dead&&!o.routed&&Math.hypot(o.x-q.x,o.y-q.y)<=TYPES[q.type].range+.5)); // ordered to move while an enemy is in range: keep moving (retreat)
   q.attack=null;q.path=pts&&pts.length?pts.map(p=>({x:p.x,y:p.y})):null;q.seg=0;return true}
 // During setup a squad can be put anywhere in its own deployment zone (your side: the left 40% of the field).
 function place(b,id,x,y){const q=b.squads.find(s=>s.id===id);if(!q||b.setup<=0||q.side!=='you'||q.dead)return false;
@@ -44,7 +45,9 @@ function step(b,dt){
     if(!(q.path&&q.seg<q.path.length)&&tgt&&td>def.range&&(q.attack||q.side==='foe'||td<9))q.chase={x:tgt.x,y:tgt.y}; else q.chase=null;
     let dest=null;
     if(q.path&&q.seg<q.path.length)dest=q.path[q.seg];else if(q.chase)dest=q.chase;
-    if(dest&&!(q.target&&!q.path)){ // squads fight when in range unless told to move
+    if(!q.target)q.forced=false;
+    const stopToShoot=q.target&&def.range>2&&q.path&&!q.forced&&!q.attack; // ranged squads halt their route and fire at anything in range
+    if(dest&&!stopToShoot&&!(q.target&&!q.path)){ // squads fight when in range unless told to move
       const dx=dest.x-q.x,dy=dest.y-q.y,d=Math.hypot(dx,dy),s=def.speed*dt*(shaken(q)?.7:1)*(q.slow>0?DISENGAGE_SPEED:1);
       if(d<=s){q.x=dest.x;q.y=dest.y;if(q.path&&q.seg<q.path.length)q.seg++}else{q.x+=dx/d*s;q.y+=dy/d*s}}
   }
