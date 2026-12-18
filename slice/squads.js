@@ -88,6 +88,7 @@ function step(b,dt){
   return b;
 }
 const total=(b,side)=>Math.round(b.squads.filter(q=>q.side===side&&!q.dead).reduce((n,q)=>n+q.count,0));
-const Squads={blocked,clearLine,TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,create,step,setPath,place,setTarget,engaged,total,moraleOf};
+function openNear(b,x,y){const[cx,cy]=nearestOpen(b,Math.floor(x),Math.floor(y));return{x:cx+.5,y:cy+.5}}
+const Squads={openNear,blocked,clearLine,TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,create,step,setPath,place,setTarget,engaged,total,moraleOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=Squads;else root.Squads=Squads;
 })(typeof globalThis!=='undefined'?globalThis:this);
