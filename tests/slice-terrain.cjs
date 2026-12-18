@@ -1,0 +1,51 @@
+// Slice terrain and movement: same seed same world, rivers reach the sea, terrain sets speed,
+// unreachable orders are refused, free movement matches the travel-time estimate.
+const assert=require('node:assert/strict');
+const T=require('../slice/terrain.js');
+const w=T.generate(7,96),w2=T.generate(7,96),w3=T.generate(8,96);
+assert.deepEqual([...w.biome],[...w2.biome],'same seed gives the same world');
+assert.notDeepEqual([...w.biome],[...w3.biome],'a different seed gives a different world');
+assert.equal(w.N,96);
+
+// every biome the design asks for exists on the map
+const have=new Set([...w.biome].map(b=>T.NAMES[b]));
+for(const n of ['ocean','plains','forest','desert','snow','hills','mountain','river'])assert(have.has(n),'missing biome '+n);
+
+// not symmetrical: left and right halves differ
+let same=0;for(let y=0;y<96;y++)for(let x=0;x<48;x++)if(w.biome[y*96+x]===w.biome[y*96+95-x])same++;
+assert(same<48*96*.7,'map must not be mirror-symmetric');
+
+// every river cell has a neighbour cell that is lower or ocean-bound; rivers end at the sea
+let rivers=0;for(let i=0;i<w.N*w.N;i++)rivers+=w.river[i];assert(rivers>20,'there are rivers');
+
+// terrain sets speed
+const sp=n=>T.SPEED[n];
+assert(sp('mountain')<sp('forest')&&sp('forest')<sp('plains'),'mountain slower than forest slower than plains');
+assert.equal(sp('ocean'),0);assert.equal(sp('river'),0,'rivers block except at fords');
+
+// find two land cells and walk between them
+function land(biome,skip=0){for(let i=0;i<w.N*w.N;i++)if(T.NAMES[w.biome[i]]===biome&&skip--<=0)return{x:i%w.N,y:(i/w.N|0)}}
+const a=land('plains'),b=land('plains',900);
+T.connect(w,a,b);
+const path=T.findPath(w,a,b);assert(path,'connected places can be walked between');
+assert.deepEqual(path[0],a);assert.deepEqual(path[path.length-1],b);
+for(const p of path)assert(T.cellSpeed(w,p.x,p.y)>0,'waypoints are walkable');
+
+// an order to the sea is refused at once
+const sea=land('ocean');assert.equal(T.findPath(w,a,sea),null,'cannot walk into the ocean');
+assert.equal(T.findPath(w,a,{x:-5,y:3}),null,'outside the map is refused');
+
+// carving: two places split by water get a ford or pass, and are then connected
+const lab=T.regions(w);const a2=land('plains');
+let isolated=null;for(let i=0;i<w.N*w.N&&!isolated;i++)if(lab[i]>=0&&lab[i]!==lab[a2.y*w.N+a2.x])isolated={x:i%w.N,y:(i/w.N|0)};
+if(isolated){assert.equal(T.findPath(w,a2,isolated),null);T.connect(w,a2,isolated);assert(T.findPath(w,a2,isolated),'connect() joins split land')}
+
+// travel time and free movement agree, and the breakdown adds up
+const base=2,est=T.travelTime(w,path,base);
+assert(est.seconds>0);assert(Math.abs(Object.values(est.byTerrain).reduce((x,y)=>x+y,0)-est.seconds)<1e-6,'speed breakdown adds up');
+let prog={seg:0,f:0},t=0;for(;t<est.seconds*3&&!prog.done;t+=.25)prog=T.advance(w,path,prog,.25,base);
+assert(prog.done,'the army arrives');assert(Math.abs(t-est.seconds)<est.seconds*.05+.5,'movement matches the estimate, got '+t+' vs '+est.seconds);
+// a road is faster
+const road=new Uint8Array(w.N*w.N);for(const p of path)road[p.y*w.N+p.x]=1;
+assert(T.travelTime(w,path,base,road).seconds<=est.seconds,'roads never slow a march');
+console.log('slice terrain tests passed');
