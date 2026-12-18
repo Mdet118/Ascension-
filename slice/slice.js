@@ -26,7 +26,7 @@ cmds.register('move',{
 cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
 // ---- painted ground: elevation shading, soft biome colours, drawn once to a small canvas
-const COL={ocean:[44,86,128],coast:[196,184,132],plains:[132,162,74],forest:[78,124,60],desert:[214,178,104],snow:[236,240,244],hills:[150,142,86],mountain:[120,112,104],river:[80,140,190]};
+const COL={ocean:[40,92,126],coast:[196,184,132],plains:[116,154,84],forest:[64,110,70],desert:[214,178,104],snow:[236,240,244],hills:[132,138,88],mountain:[150,118,92],river:[80,140,190]};
 const RES=12,GW=N*RES,g=document.createElement('canvas');g.width=GW;g.height=GW;const gc=g.getContext('2d'),im=gc.createImageData(GW,GW);
 const cellCol=(x,y)=>COL[T.NAMES[w.biome[Math.min(N-1,Math.max(0,y))*N+Math.min(N-1,Math.max(0,x))]]];
 const elevAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>w.elev[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
@@ -35,6 +35,7 @@ const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;
 // smooth value noise (no hard blocks): used to warp biome edges and add soft ground texture
 const vnoise=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
   return(hash(x0,y0)*(1-sx)+hash(x0+1,y0)*sx)*(1-sy)+(hash(x0,y0+1)*(1-sx)+hash(x0+1,y0+1)*sx)*sy};
+const HF=new Float32Array(GW*GW); // height above sea level per ground pixel, for the 2.5D projection
 const seaD=new Float32Array(N*N).fill(99);{const q=[];for(let i=0;i<N*N;i++)if(T.NAMES[w.biome[i]]!=='ocean'){seaD[i]=0;q.push(i)}
   for(let h=0;h<q.length;h++){const i=q[h],x=i%N,y=(i/N)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&seaD[ny*N+nx]>seaD[i]+1){seaD[ny*N+nx]=seaD[i]+1;q.push(ny*N+nx)}}}}
 const seaAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>seaD[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
@@ -50,44 +51,78 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   // sea: long soft wave streaks and a little depth variation instead of flat colour
   const wave=isSea?(Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
   const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:sh+Math.max(-.12,Math.min(.14,ao*1.1))+Math.max(0,ec-.55)*.25)+n+wave,k=(py*GW+px)*4;
+  {let hh=isSea?0:Math.max(0,ec-w.sea);
+    if(!isSea){const t=Math.max(0,Math.min(1,(ec-.62)/.4)),m=t*t*(3-2*t);
+      if(m>0){const r1=1-Math.abs(2*vnoise(u0*.9+5,v0*.9+9)-1),r2=1-Math.abs(2*vnoise(u0*2.3+17,v0*2.3+3)-1),r3=1-Math.abs(2*vnoise(u0*5.1,v0*5.1+21)-1);
+        hh+=m*(Math.pow(r1,1.5)*.6+Math.pow(r2,1.7)*.22)}}
+    HF[py*GW+px]=hh}
   im.data[k]=Math.min(255,col[0]*f);im.data[k+1]=Math.min(255,col[1]*f);im.data[k+2]=Math.min(255,col[2]*f);im.data[k+3]=255}
 gc.putImageData(im,0,0);
-// rivers: smooth blue ribbons with a darker bank; sea edge: a pale foam line
+// rivers: bright turquoise ribbons with a darker bank and pale foam, drawn as ONE path per pass on a layer, then blurred once
+// (blurring every little stroke separately made the first draw take many seconds)
 gc.lineCap='round';gc.lineJoin='round';
 const rc=[];for(let i=0;i<N*N;i++)if(w.river[i])rc.push(i);
-// river centres wander a little so the ribbon curves instead of running in straight 45-degree steps
 const rj=i=>[(i%N+.5+(hash(i%N,(i/N|0))-.5)*.5)*RES,((i/N|0)+.5+(hash((i/N|0)+91,i%N)-.5)*.5)*RES];
-for(const pass of[[RES*1.7,'rgba(40,70,100,.45)',3],[RES*1.15,'rgb(80,146,198)',2],[RES*.5,'rgba(170,215,240,.55)',2],[RES*.18,'rgba(235,248,255,.5)',1]]){gc.filter='blur('+pass[2]+'px)';gc.strokeStyle=pass[1];gc.fillStyle=pass[1];gc.lineWidth=pass[0];
-  for(const i of rc){const[x,y]=rj(i);gc.beginPath();gc.arc(x,y,pass[0]/2,0,7);gc.fill();
-    for(const[dx,dy]of[[1,0],[0,1],[1,1],[-1,1]]){const nx=i%N+dx,ny=(i/N|0)+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&w.river[ny*N+nx]){gc.beginPath();const[ex,ey]=rj(ny*N+nx);gc.moveTo(x,y);gc.lineTo(ex,ey);gc.stroke()}}}}
-gc.filter='none';
-gc.filter='blur(3px)';gc.fillStyle='rgba(255,255,255,.4)';
+const layer=document.createElement('canvas');layer.width=GW;layer.height=GW;const lc=layer.getContext('2d');lc.lineCap='round';lc.lineJoin='round';
+function stamp(blur){gc.filter=blur?'blur('+blur+'px)':'none';gc.drawImage(layer,0,0);gc.filter='none';lc.clearRect(0,0,GW,GW)}
+for(const pass of[[RES*1.9,'rgba(30,72,84,.5)',3],[RES*1.3,'rgb(64,160,182)',2],[RES*.6,'rgba(150,218,228,.6)',2],[RES*.2,'rgba(240,252,255,.55)',1]]){
+  lc.strokeStyle=pass[1];lc.fillStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
+  for(const i of rc){const[x,y]=rj(i);lc.moveTo(x,y);lc.lineTo(x+.01,y);
+    for(const[dx,dy]of[[1,0],[0,1],[1,1],[-1,1]]){const nx=i%N+dx,ny=(i/N|0)+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&w.river[ny*N+nx]){const[ex,ey]=rj(ny*N+nx);lc.moveTo(x,y);lc.lineTo(ex,ey)}}}
+  lc.stroke();stamp(pass[2])}
+// sea edge: a soft pale foam line
+lc.fillStyle='rgba(255,255,255,.5)';
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(T.NAMES[w.biome[y*N+x]]!=='ocean')continue;
-  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&T.NAMES[w.biome[ny*N+nx]]==='coast'){gc.fillRect((x+(dx>0?1:0))*RES-(dx?1:0),(y+(dy>0?1:0))*RES-(dy?1:0),dx?4:RES,dy?4:RES)}}}
-gc.filter='none';
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&T.NAMES[w.biome[ny*N+nx]]==='coast'){lc.fillRect((x+(dx>0?1:0))*RES-(dx?2:0),(y+(dy>0?1:0))*RES-(dy?2:0),dx?4:RES,dy?4:RES)}}}
+stamp(3);
+// ---- 2.5D: tilt the map and lift the land by its height (voxel-style projection baked once).
+const TILT=.66,HGT=6.5,HMAX=HGT*1.25,GH=Math.ceil((N*TILT+HMAX+.5)*RES);
+const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.getContext('2d');
+(function smoothHF(){const T2=new Float32Array(HF.length),R2=5;
+  for(let y=0;y<GW;y++){let acc=0;const row=y*GW;for(let x=-R2;x<=R2;x++)acc+=HF[row+Math.max(0,Math.min(GW-1,x))];for(let x=0;x<GW;x++){T2[row+x]=acc/(2*R2+1);acc+=HF[row+Math.min(GW-1,x+R2+1)]-HF[row+Math.max(0,x-R2)]}}
+  for(let x=0;x<GW;x++){let acc=0;for(let y=-R2;y<=R2;y++)acc+=T2[Math.max(0,Math.min(GW-1,y))*GW+x];for(let y=0;y<GW;y++){HF[y*GW+x]=acc/(2*R2+1);acc+=T2[Math.min(GW-1,y+R2+1)*GW+x]-T2[Math.max(0,y-R2)*GW+x]}}})();
+(function bake25d(){const src=new Uint8Array(gc.getImageData(0,0,GW,GW).data),out=g2c.createImageData(GW,GH),od=new Uint8ClampedArray(GW*GH*4),off=HMAX*RES;
+ const hAtPx=(px,py)=>HF[Math.min(GW-1,py)*GW+px];
+ for(let px=0;px<GW;px++){
+  for(let py=0;py<GW;py++){
+    const y0=py*TILT-hAtPx(px,py)*HGT*RES+off,y1=(py+1<GW?(py+1)*TILT-hAtPx(px,py+1)*HGT*RES+off:y0+TILT);
+    const k=(py*GW+px)*4;let r=src[k],gg=src[k+1],b=src[k+2];
+    {const hh=hAtPx(px,py);if(hh>.02){const sl=(hAtPx(Math.max(0,px-2),Math.max(0,py-2))-hAtPx(Math.min(GW-1,px+2),Math.min(GW-1,py+2)))*4.2,f=Math.max(.5,Math.min(1.28,1+sl));
+      const sn=Math.max(0,Math.min(1,(hh-.92)/.2)),sm=sn*sn*(3-2*sn)*Math.max(.25,Math.min(1,1.2-Math.abs(sl)*1.6));
+      r=r*f;gg=gg*f;b=b*f;r+=(240-r)*sm;gg+=(244-gg)*sm;b+=(248-b)*sm}}
+    const a=Math.max(0,Math.floor(y0)),z=Math.min(GH-1,Math.ceil(Math.max(y0+TILT,y1)));
+    const gap=y1-y0; // positive and large: the ground drops toward the viewer, so we see a cliff face
+    for(let y=a;y<=z;y++){
+      const o=(y*GW+px)*4;let rr=r,g3=gg,bb=b;
+      const t=Math.max(0,Math.min(1,(gap-TILT)/(RES*.9)));
+      if(y>y0+TILT&&t>0){const d=(y-y0)/Math.max(1,gap),m=.62*t; // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
+        rr=r*(1-m)+122*m;g3=gg*(1-m)+108*m;bb=b*(1-m)+96*m;const sh=1-(.1+.22*d)*t;rr*=sh;g3*=sh;bb*=sh}
+      od[o]=rr;od[o+1]=g3;od[o+2]=bb;od[o+3]=255}}}
+ out.data.set(od);g2c.putImageData(out,0,0)})();
+// height above sea at a map position (cells), smooth, used for placing everything on the tilted ground
+const hAt=(x,y)=>{const fx=Math.max(0,Math.min(GW-2,x*RES)),fy=Math.max(0,Math.min(GW-2,y*RES)),x0=fx|0,y0=fy|0,tx=fx-x0,ty=fy-y0,i=y0*GW+x0;return(HF[i]*(1-tx)+HF[i+1]*tx)*(1-ty)+(HF[i+GW]*(1-tx)+HF[i+GW+1]*tx)*ty};
 // decorations: trees on forests, side-on peaks on mountains and hills
 const deco=[],R=T.rng(5);
 for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]],x=i%N,y=(i/N)|0;
   if(nm==='forest'&&R()<.8)deco.push({t:'tree',x:x+R(),y:y+R()});
-  if(nm==='mountain'&&R()<.9)deco.push({t:'peak',x:x+R(),y:y+R(),s:1+R()*.6});
-  if(nm==='hills'&&R()<.12)deco.push({t:'hill',x:x+R(),y:y+R()});
+  if(nm==='mountain'&&R()<.05)deco.push({t:'rock',x:x+R(),y:y+R(),s:1+R()*.6});
   if(nm==='snow'&&R()<.06)deco.push({t:'tree',x:x+R(),y:y+R(),snow:1})}
 deco.sort((a,b)=>a.y-b.y);
 
 // ---- camera
 let cam={s:8,x:0,y:0};
 function fit(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;
-  if(!cam.set){cam.s=Math.max(cv.width,cv.height)/(N*.5);cam.x=castle.x-cv.width/cam.s/2;cam.y=castle.y-cv.height/cam.s/2;cam.set=1}clamp()}
-function clamp(){cam.s=Math.max(cam.s,Math.max(cv.width,cv.height)/N);cam.x=Math.max(0,Math.min(N-cv.width/cam.s,cam.x));cam.y=Math.max(0,Math.min(N-cv.height/cam.s,cam.y))}
+  if(!cam.set){cam.s=Math.max(cv.width,cv.height)/(N*.5);cam.x=castle.x-cv.width/cam.s/2;cam.y=castle.y*TILT-cv.height/cam.s/2;cam.set=1}clamp()}
+function clamp(){cam.s=Math.max(cam.s,Math.max(cv.width/N,cv.height/(N*TILT+HMAX)));cam.x=Math.max(0,Math.min(N-cv.width/cam.s,cam.x));cam.y=Math.max(-HMAX,Math.min(N*TILT-cv.height/cam.s,cam.y))}
 addEventListener('resize',fit);fit();
-const toWorld=(px,py)=>({x:cam.x+px*devicePixelRatio/cam.s,y:cam.y+py*devicePixelRatio/cam.s});
-const toScreen=(x,y)=>[(x-cam.x)*cam.s,(y-cam.y)*cam.s];
+const toWorld=(px,py)=>{const x=cam.x+px*devicePixelRatio/cam.s,Y=cam.y+py*devicePixelRatio/cam.s;let y=Y/TILT;for(let i=0;i<5;i++)y=(Y+hAt(x,y)*HGT)/TILT;return{x,y}};
+const toScreen=(x,y)=>[(x-cam.x)*cam.s,(y*TILT-hAt(x,y)*HGT-cam.y)*cam.s];
 
 // ---- drawing
 function draw(){
   ctx.fillStyle='#1b1a14';ctx.fillRect(0,0,cv.width,cv.height);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  ctx.drawImage(g,0,0,GW,GW,-cam.x*cam.s,-cam.y*cam.s,N*cam.s,N*cam.s);
+  ctx.drawImage(g2,0,0,GW,GH,-cam.x*cam.s,(-HMAX-cam.y)*cam.s,N*cam.s,GH/RES*cam.s);
   const u=cam.s;
   {const gr=ctx.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*.35,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,14,20,.38)');ctx.fillStyle=gr;ctx.fillRect(0,0,cv.width,cv.height)}
   for(const d of deco){const[x,y]=toScreen(d.x,d.y);if(x<-30||y<-30||x>cv.width+30||y>cv.height+30)continue;
@@ -100,7 +135,7 @@ function draw(){
       ctx.fillStyle='#8a8478';ctx.beginPath();ctx.moveTo(x-wd,y);ctx.lineTo(x,y-h);ctx.lineTo(x+wd*.1,y);ctx.fill();
       ctx.fillStyle='#5e5a52';ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x+wd,y);ctx.lineTo(x+wd*.1,y);ctx.fill();
       ctx.fillStyle='#f3f6f8';ctx.beginPath();ctx.moveTo(x-wd*.28,y-h*.7);ctx.lineTo(x,y-h);ctx.lineTo(x+wd*.28,y-h*.7);ctx.lineTo(x+wd*.1,y-h*.62);ctx.lineTo(x-wd*.05,y-h*.74);ctx.fill()}
-    else{ctx.fillStyle='rgba(90,84,50,.5)';ctx.beginPath();ctx.ellipse(x,y,u*.6,u*.28,0,Math.PI,0);ctx.fill()}}
+    else{ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x+u*.12,y+u*.05,u*.4*(d.s||1),u*.12,0,0,7);ctx.fill();ctx.fillStyle='#8c8478';ctx.beginPath();ctx.ellipse(x,y-u*.1,u*.36*(d.s||1),u*.24*(d.s||1),0,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.ellipse(x-u*.1,y-u*.18,u*.16*(d.s||1),u*.09*(d.s||1),0,0,7);ctx.fill()}}
   for(const p of S.places){const[x,y]=toScreen(p.x+.5,p.y+.5);drawPlace(p,x,y,u)}
   // planned path as a big translucent arrow
   for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
@@ -164,7 +199,7 @@ cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinc
   S.sel=null;if(d.mode==='pan'&&d.moved<8)tap(d.start)});
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch=null});
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(cam.s*(e.deltaY<0?1.12:.89),e.clientX,e.clientY)},{passive:false});
-function zoom(s,px,py){const before=toWorld(px,py);cam.s=Math.min(40,s);const after=toWorld(px,py);cam.x+=before.x-after.x;cam.y+=before.y-after.y;clamp()}
+function zoom(s,px,py){const before=toWorld(px,py);cam.s=Math.min(40,s);const after=toWorld(px,py);cam.x+=before.x-after.x;cam.y+=(before.y-after.y)*TILT;clamp()}
 function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x,wp.y-a.y)<2.4);
   if(hit){S.selected=hit.id;info('Army selected: '+hit.count+' soldiers. Tap the map to send it, tap an enemy army to attack it, or drag from it to draw a route.');return}
   const a=army();if(!a){info('Tap your blue army first.');return}
@@ -187,7 +222,7 @@ function info(t){$('info').textContent=t}
 
 // ---- time, movement, the foe, and contact options with a 10-second window
 let contact=null,last=performance.now();
-function frame(now){clamp();const dt=Math.min(.1,(now-last)/1000)*S.speed;last=now;S.time+=dt;
+function frame(now){clamp();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   for(const a of S.armies){if(a.owner==='foe'&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:{x:S.places[1].x,y:S.places[1].y};
       const p=T.findPath(w,{x:a.x,y:a.y},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
     if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?.8:1)*(a.slow>0?.55:1)*(a.rush?2.2:1));a.prog=r;if(r.done)a.rush=false;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
@@ -290,6 +325,6 @@ function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const 
 for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle};
+window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld};
 requestAnimationFrame(frame);
 })();

@@ -12,7 +12,7 @@ try:
     b=p.chromium.launch(executable_path=CHROME);pg=b.new_page(viewport={'width':844,'height':390},device_scale_factor=2)
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto('http://localhost:8768/slice/index.html');pg.wait_for_timeout(400)
-    pos=pg.evaluate("()=>{const a=slice.S.armies[0];return [(a.x-slice.cam.x)*slice.cam.s/devicePixelRatio,(a.y-slice.cam.y)*slice.cam.s/devicePixelRatio]}")
+    pos=pg.evaluate("()=>{const a=slice.S.armies[0],p=slice.toScreen(a.x+.5,a.y+.5);return [p[0]/devicePixelRatio,p[1]/devicePixelRatio]}")
     pg.mouse.click(pos[0],pos[1]);check('tap selects the army',pg.evaluate("()=>slice.S.selected")=='army-1')
     sea=pg.evaluate("()=>{const w=slice.w;for(let i=0;i<w.N*w.N;i++)if(slice.T.NAMES[w.biome[i]]==='ocean')return [i%w.N,(i/w.N|0)]}")
     pg.evaluate("([x,y])=>slice.order(slice.army(),{x,y})",sea);check('order into the sea is refused at once','refused' in pg.inner_text('#info'))
@@ -59,7 +59,7 @@ try:
     # attack by tapping the enemy: own army then enemy army
     pg.reload();pg.wait_for_timeout(500)
     pg.evaluate("()=>{const [m,f]=slice.S.armies;f.x=m.x+7;f.y=m.y;f.path=null;slice.S.selected=m.id}")
-    pos=pg.evaluate("()=>{const f=slice.S.armies[1],c=slice.cam;return [(f.x-c.x)*c.s/devicePixelRatio,(f.y-c.y)*c.s/devicePixelRatio]}")
+    pos=pg.evaluate("()=>{const f=slice.S.armies[1],p=slice.toScreen(f.x+.5,f.y+.5);return [p[0]/devicePixelRatio,p[1]/devicePixelRatio]}")
     pg.mouse.click(pos[0],pos[1]);check('tapping an enemy army gives an attack order',pg.evaluate("()=>slice.S.armies[0].attack")=='army-2')
     for _ in range(60):
       if pg.evaluate("()=>!!slice.offer"):break
