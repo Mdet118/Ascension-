@@ -36,7 +36,11 @@ try:
       if pg.evaluate("()=>!slice.battle"):break
       pg.wait_for_timeout(1000)
     check('the battle ends and returns to the map','Victory' in pg.inner_text('#info') or 'Defeat' in pg.inner_text('#info'))
-    check('the surviving army heads home fast','Victory' not in pg.inner_text('#info') or pg.evaluate("()=>{const a=slice.S.armies.find(x=>x.owner==='you');return !a||a.rush===true||!!a.path}"))
+    # the beaten side's survivors fall back to their garrison; the winner stays on the field
+    pg.reload();pg.wait_for_timeout(500)
+    r=pg.evaluate("""()=>{const [m,f]=slice.S.armies;m.x=f.x-6;m.y=f.y;slice.offerBattle(m,f);slice.endOffer(true);return 1}""");pg.wait_for_timeout(300)
+    r=pg.evaluate("""()=>{const b=slice.battle;if(!b)return 'nobattle';b.setup=0;const foe=b.squads.filter(q=>q.side==='foe');foe.forEach((q,i)=>{q.routed=true;q.count=20});b.over={winner:'you'};const f=slice.S.armies.find(a=>a.owner==='foe');slice.finishBattle();const lf=slice.S.armies.find(a=>a.owner==='foe');return {rush:lf&&lf.rush,path:lf&&!!lf.path,count:lf&&lf.count}}""")
+    check('the beaten enemy survivors retreat home fast',r!='nobattle' and r['rush'] and r['path'])
     # both armies hold still while they are interacting
     pg.reload();pg.wait_for_timeout(500)
     pg.evaluate("()=>{const [m,f]=slice.S.armies;f.x=m.x+1;f.y=m.y;f.path=null;slice.S.time=5}")
