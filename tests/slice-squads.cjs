@@ -26,4 +26,18 @@ assert.equal(duel('archers','cavalry').over.winner,'foe');
 {const b=S.create([{type:'infantry',count:80}],[{type:'infantry',count:80}]);b.setup=0;const y0=b.squads[0].x;run(b,5);
  assert.equal(b.squads[0].x,y0,'your unordered squad holds its ground');assert(b.squads[1].x<b.size.w*.85,'the enemy squad advances');
  run(b,120);assert(b.over,'the battle ends without any orders');}
+// attack order: tap an enemy squad and your squad chases it and fights it
+{const b=S.create([{type:'infantry',count:300},{type:'archers',count:60}],[{type:'archers',count:30},{type:'infantry',count:30}]);b.setup=0;
+ for(const q of b.squads)q.x=q.side==='you'?5:35;
+ assert(S.setTarget(b,'you-1','foe-1'),'can target an enemy squad');assert.equal(S.setTarget(b,'you-1','you-2'),false,'cannot target your own squad');
+ assert.equal(b.squads[0].attack,'foe-1');
+ run(b,90);const tg=b.squads[2];assert(tg.dead||tg.routed,'the ordered squad fights its target until it falls or breaks')}
+// walking away from a fight slows the squad; walking away before any fight does not
+{const mk=()=>{const b=S.create([{type:'infantry',count:100}],[{type:'infantry',count:100}]);b.setup=0;b.squads[0].x=20;b.squads[1].x=21;return b};
+ const a=mk();S.step(a,.5);S.setPath(a,'you-1',[{x:2,y:12}]);assert(a.squads[0].slow>0,'moving away from a fight in progress slows you');
+ const x0=a.squads[0].x;S.step(a,1);const slowed=x0-a.squads[0].x;
+ const c=mk();c.squads[1].x=38;S.step(c,.5);S.setPath(c,'you-1',[{x:2,y:12}]);assert.equal(c.squads[0].slow,0,'no slow when nobody is near');
+ const y0=c.squads[0].x;S.step(c,1);const free=y0-c.squads[0].x;assert(slowed<free*.8,'slowed '+slowed+' vs free '+free);
+ // the slow wears off
+ for(let i=0;i<120;i++)S.step(a,.05);assert.equal(a.squads[0].slow,0)}
 console.log('slice squad tests passed');
