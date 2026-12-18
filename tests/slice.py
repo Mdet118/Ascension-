@@ -36,6 +36,7 @@ try:
       if pg.evaluate("()=>!slice.battle"):break
       pg.wait_for_timeout(1000)
     check('the battle ends and returns to the map','Victory' in pg.inner_text('#info') or 'Defeat' in pg.inner_text('#info'))
+    check('the surviving army heads home fast','Victory' not in pg.inner_text('#info') or pg.evaluate("()=>{const a=slice.S.armies.find(x=>x.owner==='you');return !a||a.rush===true||!!a.path}"))
     # both armies hold still while they are interacting
     pg.reload();pg.wait_for_timeout(500)
     pg.evaluate("()=>{const [m,f]=slice.S.armies;f.x=m.x+1;f.y=m.y;f.path=null;slice.S.time=5}")
