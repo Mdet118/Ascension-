@@ -85,7 +85,7 @@ try:
     # sites: the fight is inside the place; a bandit camp is destroyed, not captured
     pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
     pg.evaluate("()=>{const s=slice,pl=s.S.places[1];s.offerBattle(s.S.armies[0],{id:'g',owner:'foe',x:pl.x,y:pl.y,count:40,place:pl,path:null});s.endOffer(true)}")
-    check('a battle at a village is fought inside it',pg.evaluate("()=>slice.battle.site==='village'"));pg.wait_for_timeout(600)
+    check('a battle at a village is fought inside it',pg.evaluate("()=>slice.battle.site==='village'"));check('the village battle uses its real city (hall, towers, gates)',pg.evaluate("()=>{const b=slice.battle.blocks;return b.some(r=>r.t==='keep')&&b.filter(r=>r.t==='tower').length===4&&b.filter(r=>r.t==='gate').length===2}"));pg.wait_for_timeout(600)
     pg.evaluate("()=>slice.finishBattle()")
     pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
     r=pg.evaluate("()=>{const s=slice,pl=s.S.places.find(p=>p.kind==='camp');s.offerBattle(s.S.armies[0],{id:'g',owner:'foe',x:pl.x,y:pl.y,count:10,place:pl,path:null});s.endOffer(false);return [s.S.places.some(p=>p.kind==='camp'),s.S.ruins&&s.S.ruins.length,s.battle]}")
@@ -98,7 +98,7 @@ try:
     check('tapping a place you own enters it',pg.evaluate("()=>!!slice.inside&&slice.inside.pl===slice.S.places[1]"))
     pg.evaluate("()=>slice.leavePlace()");check('leaving returns to the map',pg.evaluate("()=>!slice.inside"))
     # walls are real: melee cannot hit through the wall, archers can
-    w2=pg.evaluate("()=>{const s=slice,pl=s.S.places.find(p=>p.kind==='town'),L=s.Places.layout(pl),b=s.Squads.create([{type:'infantry',count:10}],[{type:'infantry',count:10}],undefined,L);return [s.Squads.clearLine(b,10,5,20,5),s.Squads.clearLine(b,10,12,20,12)]}")
+    w2=pg.evaluate("()=>{const s=slice,pl=s.S.places.find(p=>p.kind==='town'),L=s.layoutOf(pl),b=s.Squads.create([{type:'infantry',count:10}],[{type:'infantry',count:10}],undefined,L);const g=L.find(r=>r.t==='gate'),wl=L.find(r=>r.t==='wall'&&r.h>3);return [s.Squads.clearLine(b,wl.x-2,wl.y+wl.h/2,wl.x+3,wl.y+wl.h/2),s.Squads.clearLine(b,g.x-2,g.y+g.h/2,g.x+3,g.y+g.h/2)]}")
     check('walls block a straight line but the gate is open',w2[0] is False and w2[1] is True)
     check('no page errors',not errs)
     if errs:print(errs)

@@ -19,12 +19,15 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
 - Slice code: `slice/` (terrain.js seeded world N=128 with biomes/rivers/lakes/streams; places.js places, garrisons, capture, territory, battle layouts; squads.js squad battles with walls/gate pathing and high ground; slice.js renderer, 2.5D projection, game loop). Tests: `tests/*.cjs` (node) and `python3 tests/slice.py` (browser, ~3 min; wrap with `timeout 290`).
 - Main game (current live game): `index.html` + many js files. Its city view is a tile city (s.tiles, city-render.js, city-art.js): walled square, gate, corner watch houses, road, house/farm plots, hall. Raid battles: `group-battle.js`, `battle-hud.js`.
 
+## Slice is FINISHED (owner said so, 2026-12-18 09:12)
+The slice in `slice/` is the proven prototype. Stop polishing it. Build the full game now, reusing slice code (terrain.js, places.js, city.js, squads.js, sim-core.js, renderer ideas) in the real game on the `redesign` branch. `slice/city.js` already turns main-game-shaped city tiles (12x24, Wall/Gate/Watchtower/House/Hall...) into battle layouts. Known slice gap to fix in the full game: on a portrait phone the battle canvas stretches the 40x24 field to the screen (distorts buildings); keep the aspect ratio (letterbox or rotate the field).
+
 ## Stage plan and status
 1. Sim core: DONE.
 2. World map slice (terrain, camera, armies, field battle): DONE, polish ongoing.
 3. Places and territory: DONE in slice (places, garrisons regrow, capture, soft territory colours, bandit camps destroyed not captured, place spacing, tap owned place to enter).
 4a. Field battles: bigger, slower, terrain-matched with high ground: DONE (see git log).
-5. Economy and city (NEXT, biggest): connect the slice to the real game's city. A place you own becomes a real city grid with real buildings; battles at a city read the real city (walls, buildings, garrison) instead of the generated layout in places.js `layout()`. Also iron, Town Hall, tiers, research tree, remove mages/mana, HUD cleanup, own the final HUD.
+5. Economy and city (NEXT, biggest; city.js adapter + real-city battle layouts DONE in the slice): connect the slice to the real game's city. A place you own becomes a real city grid with real buildings; battles at a city read the real city (walls, buildings, garrison) instead of the generated layout in places.js `layout()`. Also iron, Town Hall, tiers, research tree, remove mages/mana, HUD cleanup, own the final HUD.
 4b. Sieges: gate/wall breaking, archers on walls, hall last stand, on the real city data (after 5). Cap squads per side for phone readability, simple enemy AI orders.
 6. Commanders and Tavern.
 7. Life on the map: caravans, bandits, ruins, monsters, fog of war, AI kingdoms.
