@@ -90,6 +90,16 @@ try:
     pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
     r=pg.evaluate("()=>{const s=slice,pl=s.S.places.find(p=>p.kind==='camp');s.offerBattle(s.S.armies[0],{id:'g',owner:'foe',x:pl.x,y:pl.y,count:10,place:pl,path:null});s.endOffer(false);return [s.S.places.some(p=>p.kind==='camp'),s.S.ruins&&s.S.ruins.length,s.battle]}")
     check('a beaten bandit camp is destroyed, not captured',r[0] is False and r[1]==1)
+    # spacing and entering an owned place
+    sp=pg.evaluate("()=>{const P=slice.S.places;let m=1e9,cm=1e9;for(const a of P)for(const b of P)if(a!==b){const d=Math.hypot(a.x-b.x,a.y-b.y);m=Math.min(m,d);if(a.kind==='camp'||b.kind==='camp')cm=Math.min(cm,d)}return [m,cm]}")
+    check('places keep their distance (camp furthest)',sp[0]>=12 and sp[1]>=18)
+    pg.evaluate("()=>{const pl=slice.S.places[1];slice.Places.capture(pl,'you');slice.S.selected=null}")
+    pg.evaluate("()=>{const pl=slice.S.places[1];slice.tap({x:pl.x+.3,y:pl.y})}");pg.wait_for_timeout(300)
+    check('tapping a place you own enters it',pg.evaluate("()=>!!slice.inside&&slice.inside.pl===slice.S.places[1]"))
+    pg.evaluate("()=>slice.leavePlace()");check('leaving returns to the map',pg.evaluate("()=>!slice.inside"))
+    # walls are real: melee cannot hit through the wall, archers can
+    w2=pg.evaluate("()=>{const s=slice,pl=s.S.places.find(p=>p.kind==='town'),L=s.Places.layout(pl),b=s.Squads.create([{type:'infantry',count:10}],[{type:'infantry',count:10}],undefined,L);const wl=L.find(r=>r.t==='wall');return [s.Squads.clearLine(b,wl.x-1,wl.y+1,wl.x+3,wl.y+1),s.Squads.clearLine(b,26,12,28,12)]}")
+    check('walls block a straight line but the gate is open',w2[0] is False and w2[1] is True)
     check('no page errors',not errs)
     if errs:print(errs)
 finally: srv.terminate()
