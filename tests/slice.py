@@ -27,6 +27,10 @@ try:
     q=pg.evaluate("()=>{const b=slice.battle,s=b.squads[0];return [s.x/b.size.w*innerWidth,96+s.y/b.size.h*(innerHeight-170)]}")
     pg.mouse.move(q[0],q[1]);pg.mouse.down()
     for i in range(1,8):pg.mouse.move(q[0]+i*20,q[1]-i*5)
+    pg.mouse.up();check('during setup a dragged squad is placed, not sent',pg.evaluate("()=>!slice.battle.squads[0].path&&slice.battle.squads[0].x>slice.battle.size.w*.15+1"))
+    pg.evaluate("()=>{slice.battle.setup=0}");q=pg.evaluate("()=>{const b=slice.battle,s=b.squads[0];return [s.x/b.size.w*innerWidth,96+s.y/b.size.h*(innerHeight-170)]}")
+    pg.mouse.move(q[0],q[1]);pg.mouse.down()
+    for i in range(1,8):pg.mouse.move(q[0]+i*20,q[1]-i*5)
     pg.mouse.up();check('a squad can be given a finger-drawn path',pg.evaluate("()=>!!slice.battle.squads[0].path"))
     for _ in range(80):
       if pg.evaluate("()=>!slice.battle"):break

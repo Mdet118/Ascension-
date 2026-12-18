@@ -252,7 +252,7 @@ function drawBattle(b){
     ctx.font=sx*.62+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=3;const lab=Squads.TYPES[q.type].label+(q.routed?' (routed)':q.slow>0?' (slowed)':'');ctx.strokeText(lab,x,y+sy*1.9);ctx.fillText(lab,x,y+sy*1.9)}
   ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,56*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
   ctx.fillText('You '+Squads.total(b,'you')+'   vs   Enemy '+Squads.total(b,'foe'),14*k,78*k);
-  if(b.setup>0){ctx.textAlign='center';ctx.font='bold '+54*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.95)';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.strokeText(Math.ceil(b.setup),W/2,H/2);ctx.fillText(Math.ceil(b.setup),W/2,H/2);ctx.font=18*k+'px system-ui';ctx.fillText('Set up: tap a squad, then drag a route or tap an enemy squad to attack it',W/2,H/2+34*k)}}
+  if(b.setup>0){ctx.textAlign='center';ctx.font='bold '+54*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.95)';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.strokeText(Math.ceil(b.setup),W/2,H/2);ctx.fillText(Math.ceil(b.setup),W/2,H/2);ctx.font=18*k+'px system-ui';ctx.fillText('Set up: drag your squads into place (your side only) before the timer ends',W/2,H/2+34*k)}}
 function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you',left=Squads.total(b,'you');
   b.me.count=Math.max(1,left);if(won){S.armies=S.armies.filter(a=>a!==b.foe);info('Victory! '+left+' of your soldiers remain.')}else{S.armies=S.armies.filter(a=>a!==b.me);info('Defeat. Your army was broken.')}
   battle=null;S.selected=null}
@@ -262,8 +262,8 @@ function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const 
     const mine=near('you'),foe=near('foe');
     if(foe&&Math.hypot(foe.x-p.x,foe.y-p.y)<4&&b.sel){Squads.setTarget(b,b.sel,foe.id)}      // tap an enemy squad: attack it
     else if(mine&&Math.hypot(mine.x-p.x,mine.y-p.y)<4){b.sel=mine.id;bdrag={q:mine,pts:[{x:mine.x,y:mine.y}]}}
-    else if(b.sel){Squads.setPath(b,b.sel,[p])}}
-  else if(type==='move'&&bdrag){const l=bdrag.pts[bdrag.pts.length-1];if(Math.hypot(p.x-l.x,p.y-l.y)>1){bdrag.pts.push(p);Squads.setPath(b,bdrag.q.id,bdrag.pts.slice(1))}}
+    else if(b.sel){if(b.setup>0)Squads.place(b,b.sel,p.x,p.y);else Squads.setPath(b,b.sel,[p])}}
+  else if(type==='move'&&bdrag){const l=bdrag.pts[bdrag.pts.length-1];if(b.setup>0)Squads.place(b,bdrag.q.id,p.x,p.y);else if(Math.hypot(p.x-l.x,p.y-l.y)>1){bdrag.pts.push(p);Squads.setPath(b,bdrag.q.id,bdrag.pts.slice(1))}}
   else if(type==='up')bdrag=null;
   return true}
 for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);

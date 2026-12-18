@@ -24,6 +24,9 @@ function engaged(b,q){return b.t>0&&b.squads.some(o=>o.side!==q.side&&!o.dead&&!
 function setPath(b,id,pts){const q=b.squads.find(s=>s.id===id);if(!q||q.dead||q.routed)return false;
   if(pts&&pts.length&&engaged(b,q)&&q.slow<=0)q.slow=DISENGAGE_SLOW;
   q.attack=null;q.path=pts&&pts.length?pts.map(p=>({x:p.x,y:p.y})):null;q.seg=0;return true}
+// During setup a squad can be put anywhere in its own deployment zone (your side: the left 40% of the field).
+function place(b,id,x,y){const q=b.squads.find(s=>s.id===id);if(!q||b.setup<=0||q.side!=='you'||q.dead)return false;
+  q.x=Math.max(1,Math.min(b.size.w*.4,x));q.y=Math.max(1,Math.min(b.size.h-1,y));q.path=null;q.seg=0;q.attack=null;return true}
 // Tap an enemy squad: chase it and fight it until it falls or breaks.
 function setTarget(b,id,targetId){const q=b.squads.find(s=>s.id===id),o=b.squads.find(s=>s.id===targetId);
   if(!q||!o||q.dead||q.routed||o.dead||o.routed||o.side===q.side)return false;q.attack=targetId;q.path=null;q.seg=0;return true}
@@ -62,6 +65,6 @@ function step(b,dt){
   return b;
 }
 const total=(b,side)=>Math.round(b.squads.filter(q=>q.side===side&&!q.dead).reduce((n,q)=>n+q.count,0));
-const Squads={TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,create,step,setPath,setTarget,engaged,total,moraleOf};
+const Squads={TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,create,step,setPath,place,setTarget,engaged,total,moraleOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=Squads;else root.Squads=Squads;
 })(typeof globalThis!=='undefined'?globalThis:this);
