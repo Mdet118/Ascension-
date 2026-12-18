@@ -4,7 +4,7 @@
 const M=()=>root.ascensionPreviewUnitManifest;
 const FILE={infantry:'guard',archers:'archer',cavalry:'cavalry'},NAME={infantry:'Guard',archers:'Archer',cavalry:'Cavalry'};
 const img={},tinted={};let pending=0,onReady=null;
-function load(name){const i=new Image();pending++;i.onload=i.onerror=()=>{if(--pending===0&&onReady)onReady()};i.src='art/'+name+'.webp';return i}
+function load(name){const i=new Image();pending++;i.onload=i.onerror=()=>{if(--pending===0&&onReady)onReady()};i.src=(globalThis.ASCENSION_ART||'art/')+name+'.webp';return i}
 function init(cb){onReady=cb;for(const f of Object.values(FILE)){img[f]=load(f);img[f+'-mask']=load(f+'-mask')}}
 const TEAM={you:[38,107,230],foe:[217,41,31]};
 // Paint the cloth-and-shield mask in the team colour onto a copy of the sheet, once per type and team.
