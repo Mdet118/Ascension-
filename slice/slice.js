@@ -85,14 +85,15 @@ gc.lineCap='round';gc.lineJoin='round';
 const rc=[];for(let i=0;i<N*N;i++)if(w.river[i])rc.push(i);
 const rj=i=>[(i%N+.5+(hash(i%N,(i/N|0))-.5)*.5)*RES,((i/N|0)+.5+(hash((i/N|0)+91,i%N)-.5)*.5)*RES];
 const chainPts=(cells,wob)=>{let P=cells.map(i=>[(i%N+.5)*RES,((i/N|0)+.5)*RES]);
+  for(let r=0;r<4;r++){const Q=P.map(q=>q.slice());for(let i=1;i<P.length-1;i++){const m=Math.min(3,i,P.length-1-i);let x=0,y=0;for(let j=-m;j<=m;j++){x+=P[i+j][0];y+=P[i+j][1]}Q[i]=[x/(2*m+1),y/(2*m+1)]}P=Q} // moving average first: long, even bends instead of grid zig-zags
   for(let r=0;r<3;r++){const Q=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}Q.push(P[P.length-1]);P=Q} // corner cutting rounds off the zig-zags
   return P.map(q=>[q[0]+(vnoise(q[0]/RES*.7,q[1]/RES*.7)-.5)*RES*wob,q[1]+(vnoise(q[0]/RES*.7+50,q[1]/RES*.7)-.5)*RES*wob])};
 const drawChains=(chains,wob)=>{for(const ch of chains){const P=chainPts(ch,wob);lc.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)lc.lineTo(P[i][0],P[i][1])}};
 const layer=document.createElement('canvas');layer.width=GW;layer.height=GW;const lc=layer.getContext('2d');lc.lineCap='round';lc.lineJoin='round';
 function stamp(blur){gc.filter=blur?'blur('+blur+'px)':'none';gc.drawImage(layer,0,0);gc.filter='none';lc.clearRect(0,0,GW,GW)}
-for(const pass of[[RES*1.9,'rgba(30,72,84,.5)',3],[RES*1.3,'rgb(64,160,182)',2],[RES*.6,'rgba(150,218,228,.6)',2],[RES*.2,'rgba(240,252,255,.55)',1]]){
+for(const pass of[[RES*2.1,'rgba(30,72,84,.42)',5],[RES*1.5,'rgba(64,160,182,.9)',3.5],[RES*.95,'rgba(110,194,210,.55)',3.5],[RES*.45,'rgba(205,238,244,.35)',3]]){
   lc.strokeStyle=pass[1];lc.fillStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
-  drawChains(w.riverChains,.9);
+  drawChains(w.riverChains,.35);
   lc.stroke();stamp(pass[2])}
 // streams: thin creeks off the mountains, waterfalls where they drop, little ponds, and dirt trails between places
 for(const pass of[[RES*.55,'rgba(34,84,96,.45)',1.2],[RES*.32,'rgb(112,204,222)',.8],[RES*.1,'rgba(240,252,255,.7)',.5]]){
@@ -101,11 +102,9 @@ for(const pass of[[RES*.55,'rgba(34,84,96,.45)',1.2],[RES*.32,'rgb(112,204,222)'
   lc.stroke();stamp(pass[2])}
 lc.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<N*N;i++)if(w.fall[i]){const[x,y]=rj(i);lc.beginPath();lc.ellipse(x,y,RES*.22,RES*.42,0,0,7);lc.fill()}
 stamp(1.2);
-for(const pd of w.ponds){const x=pd.x*RES,y=pd.y*RES,r=pd.r*RES;
-  lc.fillStyle='rgba(30,70,80,.55)';lc.beginPath();lc.ellipse(x,y,r*1.15,r*.95,0,0,7);lc.fill();
-  lc.fillStyle='rgb(70,168,192)';lc.beginPath();lc.ellipse(x,y,r,r*.8,0,0,7);lc.fill();
-  lc.fillStyle='rgba(190,238,245,.55)';lc.beginPath();lc.ellipse(x-r*.2,y-r*.2,r*.55,r*.3,0,0,7);lc.fill()}
-stamp(1.5);
+for(const[col,sc,dx,dy,blur]of[['rgba(30,70,80,.5)',1.22,0,0,4],['rgba(70,168,192,.95)',1,0,0,3.5],['rgba(190,238,245,.4)',.55,-.2,-.2,4]]){
+  lc.fillStyle=col;lc.beginPath();for(const pd of w.ponds){const x=(pd.x+dx*pd.r)*RES,y=(pd.y+dy*pd.r)*RES,r=pd.r*RES*sc;lc.moveTo(x+r,y);lc.ellipse(x,y,r,r*.8,0,0,7)}lc.fill();stamp(blur)}
+
 {const trail=(a,b)=>{const pth=T.findPath(w,{x:a.x,y:a.y},{x:b.x,y:b.y},false,{snapTo:true});if(!pth||pth.length<2)return;
    for(const pass of[[RES*.7,'rgba(116,86,52,.55)',2],[RES*.45,'rgba(176,142,92,.9)',1.5],[RES*.2,'rgba(214,186,134,.7)',1]]){
      lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();pth.forEach((q,i)=>{const px=(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,py=(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12;i?lc.lineTo(px,py):lc.moveTo(px,py)});lc.stroke();stamp(pass[2])}};
@@ -358,7 +357,7 @@ function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.sty
   el.querySelector('div:nth-child(2)').textContent='';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'':'none'});
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'none':''});
-  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,o.foe.place?Places.layout(o.foe.place):undefined);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;
+  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,o.foe.place?Places.layout(o.foe.place):undefined);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(!battle.site)setupField(battle,o.me,o.foe);
   if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
 const bpos=(b,px,py)=>({x:px/(cv.width/devicePixelRatio)*b.size.w,y:(py-96)/((cv.height/devicePixelRatio)-170)*b.size.h});
 function figCount(q){return q.dead?0:Math.max(1,Math.min(12,Math.ceil(q.count/(q.start/12))))}
@@ -394,14 +393,41 @@ function drawInside(){const pl=inside.pl,W=cv.width,H=cv.height,k=devicePixelRat
   const items=[];siteItems(fb,P,sx,sy,items,0);items.sort((a,z)=>a.y-z.y);for(const it of items)it.draw();
   ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,56*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
   ctx.fillText(pl.name+' · '+Places.KINDS[pl.kind].label+' · garrison '+Math.round(pl.garrison)+(pl.unrest>0?' · unrest':''),14*k,78*k)}
+// ---- open-field battle: the field is the terrain the armies stand on, with its real slope, trees and rocks. High ground fights better.
+const LIFT=3.2;
+function setupField(b,me,foe){
+  let dx=foe.x-me.x,dy=foe.y-me.y,d=Math.hypot(dx,dy);if(d<.3){dx=1;dy=0;d=1}dx/=d;dy/=d;const mx=(me.x+foe.x)/2,my=(me.y+foe.y)/2,GWd=41,GHd=25,hg=new Float32Array(GWd*GHd);
+  const wp=(x,y)=>[mx+dx*(x/40-.5)*7-dy*(y/24-.5)*4.2,my+dy*(x/40-.5)*7+dx*(y/24-.5)*4.2];
+  const base=hAt(mx,my);let lo=1e9;
+  for(let j=0;j<GHd;j++)for(let i=0;i<GWd;i++){const[x,y]=wp(i,j*24/24);hg[j*GWd+i]=(hAt(x,y)-base)*1.8;lo=Math.min(lo,hg[j*GWd+i])}
+  for(let k=0;k<hg.length;k++)hg[k]-=lo;
+  b.hfn=(x,y)=>{const fx=Math.max(0,Math.min(39.99,x)),fy=Math.max(0,Math.min(23.99,y)),i=fx|0,j=fy|0,tx=fx-i,ty=fy-j,o=j*GWd+i;return(hg[o]*(1-tx)+hg[o+1]*tx)*(1-ty)+(hg[o+GWd]*(1-tx)+hg[o+GWd+1]*tx)*ty};
+  const bn=b.biome==='coast'?'plains':b.biome,col=COL[bn]||COL.plains,R=20,cvs=document.createElement('canvas');cvs.width=40*R;cvs.height=24*R;const c=cvs.getContext('2d'),im=c.createImageData(40*R,24*R);
+  const[wx0,wy0]=wp(0,0);
+  for(let py=0;py<24*R;py++)for(let px=0;px<40*R;px++){const x=px/R,y=py/R,h=b.hfn(x,y),sl=b.hfn(x+.12,y+.12)-b.hfn(x-.12,y-.12),[wx,wy]=wp(x,y),n=(vnoise(wx*3.1,wy*3.1)-.5)*.16+(vnoise(wx*9,wy*9)-.5)*.1,f=1+n-sl*5+h*.06,k=(py*40*R+px)*4;
+    let r=col[0],g=col[1],bl=col[2];if(bn==='plains'&&vnoise(wx*1.3+7,wy*1.3)>.6){r*=1.07;g*=1.05;bl*=.95}
+    im.data[k]=Math.min(255,r*f);im.data[k+1]=Math.min(255,g*f);im.data[k+2]=Math.min(255,bl*f);im.data[k+3]=255}
+  c.putImageData(im,0,0);b.bg=cvs;
+  // scenery that matches the biome; kept clear of the two deployment lines so squads start on open ground
+  const dens={forest:.1,plains:.012,hills:.035,mountain:.03,desert:.012,snow:.045,tundra:.025,swamp:.05,badlands:.02}[bn]??.015,kind={forest:'tree',plains:'tree',hills:'tree',mountain:'rock',desert:'cactus',snow:'pine',tundra:'pine',swamp:'reed',badlands:'rock'}[bn]||'tree';
+  b.decor=[];for(let j=0;j<24;j+=1)for(let i=0;i<40;i+=1){const hsh=hash(i*7+Math.round(mx)*13,j*11+Math.round(my)*17);if(hsh>dens*2.2)continue;const x=i+.5+(hash(i,j+5)-.5)*.8,y=j+.5+(hash(i+9,j)-.5)*.8;
+    if(Math.abs(x-6)<3.5||Math.abs(x-34)<3.5)continue;b.decor.push({x,y,t:hash(i+3,j+8)<.8?kind:'rock',s:.7+hash(i,j+1)*.6})}
+  const avg=side=>{const q=b.squads.filter(z=>z.side===side);return q.reduce((n,z)=>n+b.hfn(z.x,z.y),0)/q.length};b.high=avg('you')-avg('foe')}
+function decorItem(b,P,sx,sy,d,items){const[px,py]=P(d.x,d.y),s=d.s;items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(px+sx*.2,py,sx*.7*s,sy*.25*s,0,0,7);ctx.fill();
+  if(d.t==='tree'){ctx.fillStyle='#4a3420';ctx.fillRect(px-sx*.1,py-sy*.8*s,sx*.2,sy*.8*s);for(const[ox,oy,r,c]of[[0,-1.9,.9,'#2f6a38'],[-.5,-1.4,.7,'#37773f'],[.5,-1.4,.7,'#2a5e33']]){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(px+ox*sx*s,py+oy*sy*s,r*sx*s,r*sy*s*1.1,0,0,7);ctx.fill()}}
+  else if(d.t==='pine'){ctx.fillStyle='#3d2c1c';ctx.fillRect(px-sx*.08,py-sy*.6*s,sx*.16,sy*.6*s);for(let i=0;i<3;i++){ctx.fillStyle=['#2d5a45','#35684f','#dfeaea'][i];ctx.beginPath();ctx.moveTo(px-sx*(1-i*.22)*s,py-sy*(.5+i*.9)*s);ctx.lineTo(px,py-sy*(1.9+i*.9)*s);ctx.lineTo(px+sx*(1-i*.22)*s,py-sy*(.5+i*.9)*s);ctx.fill()}}
+  else if(d.t==='cactus'){ctx.fillStyle='#4f8a4a';ctx.fillRect(px-sx*.14,py-sy*1.5*s,sx*.28,sy*1.5*s);ctx.fillRect(px-sx*.6,py-sy*1.1*s,sx*.5,sy*.22*s);ctx.fillRect(px+sx*.1,py-sy*.8*s,sx*.5,sy*.22*s)}
+  else if(d.t==='reed'){ctx.strokeStyle='#6a7a3a';ctx.lineWidth=2;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(px+i*sx*.15,py);ctx.lineTo(px+i*sx*.2,py-sy*(.9+((i+9)%3)*.3)*s);ctx.stroke()}}
+  else{ctx.fillStyle='#8a847a';ctx.beginPath();ctx.ellipse(px,py-sy*.3*s,sx*.6*s,sy*.45*s,0,0,7);ctx.fill();ctx.fillStyle='#a9a398';ctx.beginPath();ctx.ellipse(px-sx*.15*s,py-sy*.45*s,sx*.3*s,sy*.2*s,0,0,7);ctx.fill()}}})}
 function drawBattle(b){
   const W=cv.width,H=cv.height,k=devicePixelRatio,sx=W/b.size.w,sy=(H-170*k)/b.size.h,oy=96*k,now=performance.now()/1000;
   const c=COL[b.biome==='coast'?'plains':b.biome]||COL.plains;ctx.fillStyle='rgb('+c.join(',')+')';ctx.fillRect(0,0,W,H);
+  if(b.bg)ctx.drawImage(b.bg,0,oy,W,H-170*k);
   // ground texture: grass tufts and a few stones, the same every frame
-  for(let i=0;i<260;i++){const gx=((i*97)%b.size.w)*sx,gy=oy+((i*53)%b.size.h)*sy;ctx.fillStyle=i%7?'rgba(30,60,20,.13)':'rgba(120,110,100,.35)';ctx.beginPath();ctx.ellipse(gx,gy,sx*(i%7?.35:.2),sy*(i%7?.15:.1),0,0,7);ctx.fill()}
-  const P=(x,y)=>[x*sx,oy+y*sy],size=Math.min(sx*3.0,sy*3.6);
+  if(!b.bg)for(let i=0;i<260;i++){const gx=((i*97)%b.size.w)*sx,gy=oy+((i*53)%b.size.h)*sy;ctx.fillStyle=i%7?'rgba(30,60,20,.13)':'rgba(120,110,100,.35)';ctx.beginPath();ctx.ellipse(gx,gy,sx*(i%7?.35:.2),sy*(i%7?.15:.1),0,0,7);ctx.fill()}
+  const P=(x,y)=>[x*sx,oy+y*sy-(b.hfn?b.hfn(x,y)*sy*LIFT:0)],size=Math.min(sx*3.0,sy*3.6);
   b.corpses=b.corpses||[];b.fx=b.fx||[];b.vis=b.vis||{};
-  const items=[];
+  const items=[];if(b.decor)for(const d of b.decor)decorItem(b,P,sx,sy,d,items);
   for(const q of b.squads){
     const team=q.side==='you'?'you':'foe',[x,y]=P(q.x,q.y),n=figCount(q),was=b.vis[q.id]??n;
     // soldiers that fell since the last frame drop where they stood and stay on the ground
@@ -432,7 +458,7 @@ function drawBattle(b){
     ctx.fillStyle='#fff';ctx.font='bold '+sx*.8+'px system-ui';ctx.textAlign='center';ctx.fillText(Math.round(q.count),x,y-sy*1.75+sx*.28);
     ctx.font=sx*.62+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=3;const lab=Squads.TYPES[q.type].label+(q.routed?' (routed)':q.slow>0?' (slowed)':'');ctx.strokeText(lab,x,y+sy*1.9);ctx.fillText(lab,x,y+sy*1.9)}
   ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,56*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
-  ctx.fillText((b.site?(b.foe.place?b.foe.place.name+' · ':'')+'inside the walls  ·  ':'')+'You '+Squads.total(b,'you')+'   vs   '+(b.site?'Garrison ':'Enemy ')+Squads.total(b,'foe'),14*k,78*k);
+  ctx.fillText((b.site?(b.foe.place?b.foe.place.name+' · ':'')+'inside the walls  ·  ':'')+'You '+Squads.total(b,'you')+'   vs   '+(b.site?'Garrison ':'Enemy ')+Squads.total(b,'foe')+(b.hfn&&Math.abs(b.high)>.05?'   ·   High ground: '+(b.high>0?'you':'enemy')+' +'+Math.round(Math.min(20,Math.abs(b.high)*50))+'%':''),14*k,78*k);
   if(b.setup>0){ctx.textAlign='center';ctx.font='bold '+54*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.95)';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.strokeText(Math.ceil(b.setup),W/2,H/2);ctx.fillText(Math.ceil(b.setup),W/2,H/2);ctx.font=18*k+'px system-ui';ctx.fillText('Set up: drag your squads into place (your side only) before the timer ends',W/2,H/2+34*k)}}
 function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you';
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
