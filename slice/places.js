@@ -29,16 +29,25 @@ function tooClose(list,x,y,kind){const g=kind==='camp'?GAP.camp:GAP.other;return
 // are blocks that really stop movement and melee; the gate is the gap in the wall. Same place, same layout, every time.
 function hash(str){let h=2166136261;for(const c of String(str))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 function layout(p,W=40,H=24){const blocks=[],r=(()=>{let a=hash(p.id||p.name||p.kind);return()=>((a=Math.imul(a^a>>>15,2246822519)>>>0)/4294967296)})();
-  const add=(t,x,y,w,h,open)=>blocks.push({t,x,y,w,h,open}),stone=p.kind==='castle'||p.kind==='city'||p.kind==='town'||p.kind==='hub',wx=W*.66,gate=H/2,gw=4;
-  if(p.kind!=='camp'){ // farms outside the gate (you can cross them), then the walled streets and the keep
-    add('farm',wx-12,1,9,5,true);add('farm',wx-12,18,9,5,true);if(p.kind!=='village')add('farm',wx-6,7.2,4.5,2.4,true);add('farm',wx-6,14.4,4.5,2.4,true)}
-  if(stone){add('wall',wx,0,1.4,gate-gw/2);add('wall',wx,gate+gw/2,1.4,H-gate-gw/2);add('tower',wx-1.2,gate-gw/2-3.2,3.8,3.2);add('tower',wx-1.2,gate+gw/2,3.8,3.2)}
-  else for(let y=0;y<H;y+=1.6){if(Math.abs(y+.8-gate)<2.4)continue;add('stake',wx,y,.8,1.6)} // villages and camps: a wooden palisade
-  if(p.kind==='camp'){[[.78,.24],[.93,.26],[.78,.76],[.93,.74],[.86,.5]].forEach(([hx,hy])=>add('tent',W*hx-1,H*hy-1,2.2,2.2));return blocks}
-  add('keep',36,gate-2,3.6,4);                  // the keep: where the townsfolk run and the last defenders hold
-  const cols=[W*.74,W*.94],rows=p.kind==='city'?[2.2,7.6,15.4,20.6]:[2.6,8.4,15.6,21];
-  cols.forEach((cx,ci)=>rows.forEach(ry=>{if(p.kind==='village'&&r()<.35)return;if(p.kind!=='city'&&r()<.15)return;add('house',cx-1.3+r()*.6,ry-1.1+r()*.5,2.6,2.2)}));
-  if(p.kind==='city')add('house',W*.835,gate-1.1,2.6,2.2);
+  const add=(t,x,y,w,h,open)=>blocks.push({t,x,y,w,h,open}),gate=H/2,gw=4,stone=p.kind!=='village'&&p.kind!=='camp';
+  const x0=15,x1=38.5,y0=1.5,y1=22.5,T=1.2; // the walled compound, like the city view: gate in the wall facing the attackers (west)
+  if(p.kind==='camp'){for(let y=0;y<H;y+=1.6){if(Math.abs(y+.8-gate)<2.4)continue;add('stake',x0+3,y,.8,1.6)}
+    [[.78,.24],[.93,.26],[.78,.76],[.93,.74],[.86,.5]].forEach(([hx,hy])=>add('tent',W*hx-1,H*hy-1,2.2,2.2));return blocks}
+  const wt=stone?'wall':'palisade';
+  add(wt,x0,y0,x1-x0,T);add(wt,x0,y1-T,x1-x0,T);add(wt,x1-T,y0,T,y1-y0);               // north, south, east walls
+  add(wt,x0,y0,T,gate-gw/2-y0);add(wt,x0,gate+gw/2,T,y1-gate-gw/2);                      // west wall with the gate gap
+  add('gate',x0-.3,gate-gw/2-.4,1.8,.8,true);add('gate',x0-.3,gate+gw/2-.4,1.8,.8,true);  // gate posts (decor)
+  for(const[cx,cy]of[[x0,y0],[x1,y0],[x0,y1],[x1,y1]])add('tower',cx-1.2,cy-1.2,2.4,2.4);  // corner watch houses
+  add('road',x0,gate-.8,x1-x0-4.4,1.6,true);add('road',27.4,y0+2,1.2,y1-y0-4,true);       // the main road and a cross street
+  add('well',26.4,gate+1.4,1.4,1.4,true);
+  add('keep',34,gate-2,3.6,4);                                                              // the town hall/keep: where the townsfolk run
+  const xs=[17.2,21.8,31.2],slots=[];
+  for(const x of xs)slots.push([x,3.4],[x,15.6]);
+  const want={village:4,hub:5,town:6,castle:6,city:6}[p.kind]||5;
+  if(p.kind==='town'||p.kind==='city'||p.kind==='castle'){add('house',34.4,3.6,2.2,1.9);add('house',34.4,18.4,2.2,1.9)}
+  if(p.kind==='city'){add('house',34.4,7,2.2,1.9);add('house',34.4,15.2,2.2,1.9)}
+  slots.slice(0,want).forEach(([sx,sy],i)=>{add('plot',sx,sy,4.2,4.2,true);const k=r();
+    if(k<.3)add('farm',sx+.4,sy+.4,3.4,3.4,true);else add('house',sx+1,sy+1.1,2.2,1.9)});
   return blocks}
 const Places={GAP,tooClose,layout,KINDS,AFTER_CAPTURE,UNREST,init,tick,capture,damage,influence,ownerAt,supplyAt};
 if(typeof module!=='undefined'&&module.exports)module.exports=Places;else root.Places=Places;

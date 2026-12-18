@@ -357,26 +357,35 @@ function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.sty
   el.querySelector('div:nth-child(2)').textContent='';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'':'none'});
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'none':''});
-  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,o.foe.place?Places.layout(o.foe.place):undefined);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(!battle.site)setupField(battle,o.me,o.foe);
+  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,o.foe.place?Places.layout(o.foe.place):undefined);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(!battle.site)setupField(battle,o.me,o.foe);else{const fs=battle.squads.filter(q=>q.side==='foe');fs.forEach((q,i)=>{q.x=28;q.y=4.5+i*(15/Math.max(1,fs.length-1||1))*(fs.length>1?1:0)+(fs.length===1?7.5:0)})}
   if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
 const bpos=(b,px,py)=>({x:px/(cv.width/devicePixelRatio)*b.size.w,y:(py-96)/((cv.height/devicePixelRatio)-170)*b.size.h});
 function figCount(q){return q.dead?0:Math.max(1,Math.min(12,Math.ceil(q.count/(q.start/12))))}
 // the fight happens inside the place itself: its walls, gate and buildings fill the defenders' end of the field
 function siteItems(b,P,sx,sy,items){
-  const W=b.size.w,H=b.size.h,wx=W*.66,site=b.site||'village';
-  // ground: farm fields outside the gate, cobbled streets inside the walls
-  items.push({y:-1e9,draw:()=>{const[x0,y0]=P(wx,0),[x1,y1]=P(W,H);ctx.fillStyle=site==='camp'?'rgba(110,85,60,.55)':'rgba(176,160,128,.8)';ctx.fillRect(x0,y0,x1-x0,y1-y0);
-    ctx.fillStyle='rgba(205,190,155,.8)';const[a1,a2]=P(wx,H/2-1.2),[,a3]=P(W,H/2+1.2);ctx.fillRect(a1,a2,x1-a1,a3-a2);const[v1]=P(W*.8,0);ctx.fillRect(v1-sx*.6,y0,sx*1.2,y1-y0)}});
-  for(const r of b.blocks||[])if(r.t==='farm')items.push({y:-1e9+1,draw:()=>{const[px,py]=P(r.x,r.y),w=r.w*sx,h=r.h*sy;ctx.fillStyle='#c9b25a';ctx.fillRect(px,py,w,h);ctx.fillStyle='#8aa83e';for(let i=0;i<r.w*1.3;i+=2){ctx.fillRect(px+i*w/(r.w*1.3),py,w/(r.w*1.3),h)}ctx.strokeStyle='rgba(60,45,20,.5)';ctx.lineWidth=2;ctx.strokeRect(px,py,w,h)}});
-  for(const r of b.blocks||[]){if(r.t==='farm')continue;const[px,py]=P(r.x,r.y+r.h),w=r.w*sx,h=r.h*sy,t=r.t;
-    const hgt=t==='wall'?sy*1.6:t==='tower'?sy*2.6:t==='keep'?sy*3.2:t==='house'?sy*1.2:t==='tent'?sy*1.4:sy*1.3;
-    items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(px+sx*.3,py-h*.15,w,h*.35);
-      const body=t==='wall'||t==='tower'?'#9a9484':t==='keep'?'#a8a190':t==='stake'?'#5a4028':t==='tent'?'#6b4a34':'#d8c7a0';
-      if(t==='tent'){ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(px-sx*.2,py);ctx.lineTo(px+w/2,py-h-hgt);ctx.lineTo(px+w+sx*.2,py);ctx.fill();return}
-      ctx.fillStyle=body;ctx.fillRect(px,py-h-hgt*.4,w,h+hgt*.4);ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(px,py-hgt*.4,w,hgt*.4);
-      if(t==='house'||t==='tower'||t==='keep'){ctx.fillStyle=t==='house'?'#a8452f':t==='keep'?'#b13a2a':'#7d786b';ctx.beginPath();ctx.moveTo(px-sx*.25,py-h-hgt*.4);ctx.lineTo(px+w/2,py-h-hgt*.4-sy*1.5);ctx.lineTo(px+w+sx*.25,py-h-hgt*.4);ctx.fill()}
-      if(t==='keep'){ctx.fillStyle='#3a2a18';ctx.fillRect(px-sx*.05,py-sy*1.4,sx*.5,sy*1.4)}
-      if(t==='wall'){ctx.fillStyle='#b4ae9c';for(let y=0;y<r.h;y+=1.2){const[qx,qy]=P(r.x,r.y+y);ctx.fillRect(qx,qy-sy*.5,w,sy*.4)}}}})}
+  const W=b.size.w,H=b.size.h,site=b.site||'village',B=b.blocks||[];
+  // the ground is the dark mossy ground of the city view; plots, farms and roads are flat patches on it
+  items.push({y:-1e9,draw:()=>{const[a,c]=P(0,0),[d,e]=P(W,H);ctx.fillStyle='#4b5c38';ctx.fillRect(a,c,d-a,e-c);
+    for(let i=0;i<340;i++){const x=hash(i,3)*W,y=hash(i,7)*H,[px,py]=P(x,y);ctx.fillStyle=i%3?'rgba(30,45,25,.16)':'rgba(120,140,80,.13)';ctx.beginPath();ctx.ellipse(px,py,sx*(.5+hash(i,1)*1.2),sy*(.3+hash(i,2)*.7),0,0,7);ctx.fill()}}});
+  for(const r of B){const rect=(fill,ord,rad)=>items.push({y:-1e9+ord,draw:()=>{const[px,py]=P(r.x,r.y),w=r.w*sx,h=r.h*sy;ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect?ctx.roundRect(px,py,w,h,rad||0):ctx.rect(px,py,w,h);ctx.fill()}});
+    if(r.t==='plot')rect('rgba(150,165,135,.3)',1,sx*1.2);
+    else if(r.t==='road')rect('rgba(150,128,96,.85)',2,sy*.4);
+    else if(r.t==='farm')items.push({y:-1e9+3,draw:()=>{const[px,py]=P(r.x,r.y),w=r.w*sx,h=r.h*sy;ctx.fillStyle='#8c7a3a';ctx.fillRect(px,py,w,h);ctx.strokeStyle='#d6bf5a';ctx.lineWidth=2;for(let i=.4;i<r.w;i+=.55){ctx.beginPath();ctx.moveTo(px+i*sx,py+h*.06);ctx.lineTo(px+i*sx,py+h*.94);ctx.stroke()}}});
+    else if(r.t==='well'){const[px,py]=P(r.x,r.y+r.h);items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(px+sx*.8,py,sx*.9,sy*.4,0,0,7);ctx.fill();ctx.fillStyle='#8a867c';ctx.beginPath();ctx.ellipse(px+sx*.7,py-sy*.5,sx*.8,sy*.7,0,0,7);ctx.fill();ctx.fillStyle='#3a5a6a';ctx.beginPath();ctx.ellipse(px+sx*.7,py-sy*.6,sx*.5,sy*.4,0,0,7);ctx.fill()}})}}
+  for(const r of B){const t=r.t;if(['plot','road','farm','well'].includes(t))continue;const[px,py]=P(r.x,r.y+r.h),w=r.w*sx,h=r.h*sy;
+    if(t==='wall'||t==='palisade'){items.push({y:py-(r.w>r.h?0:h)+1,draw:()=>{const stone=t==='wall',base=stone?'#7c776c':'#5e4630',seg=stone?'#a39d8f':'#8a6a48',tx=px,ty=py-h;ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(tx+sx*.15,ty+sy*.25,w,h);ctx.fillStyle=base;ctx.fillRect(tx,ty,w,h);
+        ctx.fillStyle=seg;const horiz=r.w>r.h,n=Math.max(1,Math.round((horiz?r.w:r.h)/1.15));for(let i=0;i<n;i++){ctx.beginPath();if(horiz)ctx.roundRect(tx+i*w/n+2,ty+sy*.12,w/n-4,h-sy*.24,3);else ctx.roundRect(tx+sx*.12,ty+i*h/n+2,w-sx*.24,h/n-4,3);ctx.fill()}}});continue}
+    if(t==='gate'){items.push({y:py+2,draw:()=>{ctx.fillStyle='#6b5a44';ctx.fillRect(px,py-h,w,h);ctx.fillStyle='#2f2418';ctx.beginPath();ctx.arc(px+w/2,py-h*.5,sx*.5,Math.PI,0);ctx.fill()}});continue}
+    if(t==='tower'){items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.3)';ctx.ellipse?0:0;ctx.fillRect(px+sx*.3,py-h*.3,w,h*.5);ctx.fillStyle='#8f8a80';ctx.fillRect(px+sx*.2,py-h-sy*.7,w-sx*.4,h+sy*.7);ctx.fillStyle='#5f5a52';ctx.beginPath();ctx.moveTo(px,py-h-sy*.6);ctx.lineTo(px+w/2,py-h-sy*2.1);ctx.lineTo(px+w,py-h-sy*.6);ctx.fill();ctx.fillStyle='#c9a24a';ctx.fillRect(px+w/2,py-h-sy*3.3,sx*.08,sy*1.4);ctx.fillRect(px+w/2,py-h-sy*3.3,sx*.5,sy*.5)}});continue}
+    if(t==='house'){items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(px+sx*.3,py-h*.15,w,h*.3);ctx.fillStyle='#b69c78';ctx.fillRect(px,py-h,w,h);ctx.fillStyle='#6f4a30';ctx.beginPath();ctx.moveTo(px-sx*.2,py-h*.5);ctx.lineTo(px+w/2,py-h-sy*1.3);ctx.lineTo(px+w+sx*.2,py-h*.5);ctx.fill();ctx.fillStyle='#5a3a24';ctx.fillRect(px,py-h*.5,w,h*.5);ctx.fillStyle='#2f2418';ctx.fillRect(px+w*.42,py-h*.45,w*.16,h*.45)}});continue}
+    if(t==='keep'){items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(px+sx*.3,py-h*.15,w,h*.3);ctx.fillStyle='#7d8aa0';ctx.fillRect(px,py-h-sy*.6,w,h+sy*.6);ctx.fillStyle='#3d4a68';ctx.beginPath();ctx.moveTo(px-sx*.25,py-h-sy*.6);ctx.lineTo(px+w/2,py-h-sy*2.6);ctx.lineTo(px+w+sx*.25,py-h-sy*.6);ctx.fill();ctx.fillStyle='#2f2418';ctx.fillRect(px+w*.1,py-sy*1.3,sx*.6,sy*1.3);ctx.fillStyle='#c9a24a';ctx.fillRect(px+w/2,py-h-sy*3.7,sx*.08,sy*1.4);ctx.fillRect(px+w/2,py-h-sy*3.7,sx*.55,sy*.5)}});continue}
+    if(t==='stake'){items.push({y:py,draw:()=>{ctx.fillStyle='#5a4028';ctx.fillRect(px,py-h-sy*.5,w,h+sy*.5)}});continue}
+    if(t==='tent'){items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(px-sx*.3,py-sy*.2,sx*2.8,sy*.7);ctx.fillStyle='#6b4a34';ctx.beginPath();ctx.moveTo(px-sx*.2,py);ctx.lineTo(px+w/2,py-h-sy*1.4);ctx.lineTo(px+w+sx*.2,py);ctx.fill()}});continue}}
+  // trees and rocks outside the walls, like the city view's surroundings
+  for(let i=0;i<46;i++){const x=hash(i,11)*13.5,y=.8+hash(i,13)*22.4;if(x>2.4&&x<9.6&&y>3&&y<21)continue;const[px,py]=P(x,y),big=hash(i,17)<.65,s2=.8+hash(i,19)*.5;
+    items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(px+sx*.3,py,sx*.8*s2,sy*.3*s2,0,0,7);ctx.fill();
+      if(big){for(let k=0;k<3;k++){ctx.fillStyle=['#1f4a35','#2a5a3f','#173c2c'][k];ctx.beginPath();ctx.moveTo(px-sx*(.9-k*.15)*s2,py-sy*(.5+k*.9)*s2);ctx.lineTo(px,py-sy*(2.1+k*.9)*s2);ctx.lineTo(px+sx*(.9-k*.15)*s2,py-sy*(.5+k*.9)*s2);ctx.fill()}}
+      else{ctx.fillStyle='#8b8a86';ctx.beginPath();ctx.ellipse(px,py-sy*.4,sx*.7*s2,sy*.55*s2,0,0,7);ctx.fill();ctx.fillStyle='#a9a8a2';ctx.beginPath();ctx.ellipse(px-sx*.2,py-sy*.6,sx*.35*s2,sy*.25*s2,0,0,7);ctx.fill()}}})}
   // townsfolk: they leave their houses and run to the keep while the soldiers fight
   const keep=(b.blocks||[]).find(r=>r.t==='keep');
   if(keep){if(!b.citizens){let n=0;b.citizens=[];const hs=b.blocks.filter(r=>r.t==='house');const per={village:14,town:26,city:44,hub:18,castle:0}[site]||0;
