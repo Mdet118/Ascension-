@@ -11,7 +11,7 @@ def check(n,ok):
   if not ok:fails.append(n)
 ROOF="""(i)=>{const s=slice,c=s.cityOf(s.S.places[0]),[x,y]=s.tileScreen(i),k=devicePixelRatio,cv=document.querySelector('canvas'),g=cv.getContext('2d');
   // the roof sits above the footprint by the wall height: sample a small patch there and average it
-  const VS=s.viewSize(s.S.places[0]),f=s.fieldBox(cv.width,cv.height,k,VS.w,VS.h),u=f.sx,px=x*k,py=y*k-u*.75,d=g.getImageData(Math.round(px-u*.3),Math.round(py-u*.2),Math.round(u*.6),Math.round(u*.4)).data;
+  const f=s.insideBox(),u=f.u,v=s.peaceView(s.S.places[0]).vis.get(i),px=x*k,py=(f.oy+(v.y+v.h*.5)*u)-u*.75,d=g.getImageData(Math.round(px-u*.3),Math.round(py-u*.2),Math.round(u*.6),Math.round(u*.4)).data;
   let r=0,gg=0,b=0,n=0;for(let j=0;j<d.length;j+=4){r+=d[j];gg+=d[j+1];b+=d[j+2];n++}return [r/n,gg/n,b/n]}"""
 try:
   with sync_playwright() as p:

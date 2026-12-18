@@ -22,3 +22,11 @@ console.log('slice city tests passed ('+n+')');
  if(!Squads.clearLine(f,g.x+g.w/2,g.y-2,g.x+g.w/2,g.y+g.h+2))throw new Error('upright gate open');
  const wl=U.find(b=>b.t==='wall'&&b.w>3);if(Squads.clearLine(f,wl.x+wl.w/2,wl.y-2,wl.x+wl.w/2,wl.y+wl.h+2))throw new Error('upright wall blocks');
  console.log('upright city tests passed')}
+// roads like the main game's: every building reaches the road network, roads never run through buildings or walls, same city same roads
+{const City=require('../slice/city.js');for(const kind of['village','town','city','castle']){const c=City.create(kind,5),R=City.roads(c),T=c.tiles,W=c.w;
+  const hall=T.findIndex(t=>t.building==='Hall');if(!R.paths.some(p=>p.main&&p.tiles[p.tiles.length-1]===hall))throw new Error(kind+': a main street reaches the hall');
+  for(const p of R.paths)p.tiles.forEach((i,k)=>{const b=T[i].building;if(k>0&&k<p.tiles.length-1&&b&&b!=='Gate')throw new Error(kind+': road through '+b);if(k>0&&Math.abs(i-p.tiles[k-1])!==1&&Math.abs(i-p.tiles[k-1])!==W)throw new Error(kind+': roads step to neighbours')});
+  const reached=new Set(R.paths.map(p=>p.tiles[0]));T.forEach((t,i)=>{if(t.building&&!['Wall','Gate','Watchtower','Hall'].includes(t.building)&&!reached.has(i))throw new Error(kind+': '+t.building+' at '+i+' has no road')});
+  if(JSON.stringify(City.roads(City.create(kind,5)).paths)!==JSON.stringify(R.paths))throw new Error(kind+': roads deterministic');
+  for(let i=0;i<T.length;i+=5){const q=City.tileCenter(c,i);if(City.tileAt(c,q.x,q.y)!==i)throw new Error('tileCenter inverts tileAt');const u=City.tileCenter(c,i,{upright:true});if(City.tileAt(c,u.x,u.y,40,24,{upright:true})!==i)throw new Error('upright tileCenter')}}
+ console.log('city roads tests passed')}

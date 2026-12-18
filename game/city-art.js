@@ -160,7 +160,7 @@ function site(ctx,px,py,w,h,u,label){ctx.fillStyle='rgba(140,112,72,.55)';rr(ctx
   for(let i=0;i<3;i++){ctx.fillStyle=i%2?'#c9a274':'#b48a5c';ctx.fillRect(px+w*.2,py-u*.12-i*u*.1,w*.5,u*.09)}
   if(label){ctx.font='bold '+Math.max(10,u*.5)+'px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,20,10,.85)';ctx.strokeText(label,px+w/2,py-h*.2-H-u*.15);ctx.fillStyle='#ffe9a8';ctx.fillText(label,px+w/2,py-h*.2-H-u*.15)}}
 // ---- the painted ground, baked once per layout and size: muted teal-green fields, a packed-earth town inside the walls, roads from the gates to the keep
-function ground(cv0,W,H,sx,sy,blocks){const c=cv0||document.createElement('canvas');c.width=Math.max(1,Math.round(W*sx));c.height=Math.max(1,Math.round(H*sy));const g=c.getContext('2d');
+function ground(cv0,W,H,sx,sy,blocks,roads,stone){const c=cv0||document.createElement('canvas');c.width=Math.max(1,Math.round(W*sx));c.height=Math.max(1,Math.round(H*sy));const g=c.getContext('2d');
   const bg=g.createLinearGradient(0,0,c.width,c.height);bg.addColorStop(0,'#5e7f57');bg.addColorStop(1,'#4f7056');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);
   const N=Math.round(c.width*c.height/900);const cols=['rgba(38,62,44,.10)','rgba(120,150,95,.10)','rgba(70,110,95,.10)','rgba(150,150,90,.07)'];
   for(let i=0;i<N;i++){const x=h01(i,3)*c.width,y=h01(i,7)*c.height,r=sx*(.4+h01(i,1)*1.6);g.fillStyle=cols[i%4];g.beginPath();g.ellipse(x,y,r,r*(.5+h01(i,2)*.4),0,0,7);g.fill()}
@@ -169,14 +169,49 @@ function ground(cv0,W,H,sx,sy,blocks){const c=cv0||document.createElement('canva
   if(fort.length){const x0=Math.min(...fort.map(r=>r.x)),y0=Math.min(...fort.map(r=>r.y)),x1=Math.max(...fort.map(r=>r.x+r.w)),y1=Math.max(...fort.map(r=>r.y+r.h));
     g.fillStyle='rgba(140,122,86,.42)';rr(g,(x0+.5)*sx,(y0+.5)*sy,(x1-x0-1)*sx,(y1-y0-1)*sy,sx*.8);g.fill();
     for(let i=0;i<N/3;i++){const x=(x0+h01(i,31)*(x1-x0))*sx,y=(y0+h01(i,37)*(y1-y0))*sy;g.fillStyle=i%2?'rgba(90,70,45,.10)':'rgba(190,170,130,.10)';g.beginPath();g.arc(x,y,sx*(.15+h01(i,41)*.35),0,7);g.fill()}
-    const kp=blocks.find(r=>r.t==='keep');if(kp){const kx=(kp.x+kp.w/2)*sx,ky=(kp.y+kp.h/2)*sy;
+    const kp=!roads&&blocks.find(r=>r.t==='keep');if(kp){const kx=(kp.x+kp.w/2)*sx,ky=(kp.y+kp.h/2)*sy;
       for(const gt of blocks.filter(r=>r.t==='gate')){const gx=(gt.x+gt.w/2)*sx,gy=(gt.y+gt.h/2)*sy;
         // outward road beyond the gate, then a bending road in to the keep
         const ox=gx-(kx-gx)*.9,oy=gy-(ky-gy)*.9;for(const[wid,col]of[[sx*1.25,'rgba(120,98,66,.75)'],[sx*.95,'rgba(170,146,104,.85)']]){g.strokeStyle=col;g.lineWidth=wid;g.lineCap='round';g.beginPath();g.moveTo(ox,oy);g.lineTo(gx,gy);g.quadraticCurveTo((gx+kx)/2+(ky-gy)*.12,(gy+ky)/2,kx,ky);g.stroke()}
         for(let i=0;i<40;i++){const f=i/40,x=gx+(kx-gx)*f+(h01(i,51)-.5)*sx*.6,y=gy+(ky-gy)*f+(h01(i,53)-.5)*sx*.6;g.fillStyle='rgba(205,188,150,.55)';g.beginPath();g.arc(x,y,sx*.09,0,7);g.fill()}}}}
+  // winding roads given as smoothed polylines in field units: main streets wider (cobbled in a stone town), lanes narrower
+  if(roads)for(const pass of[0,1,2])for(const rd of roads){const pts=rd.pts;if(pts.length<2)continue;const wid=(rd.main?.95:.55)*sx;
+    g.lineCap='round';g.lineJoin='round';g.strokeStyle=pass===0?'rgba(96,78,52,.55)':pass===1?(rd.main&&stone?'rgba(168,156,132,.95)':'rgba(170,146,104,.92)'):'rgba(0,0,0,0)';g.lineWidth=pass===0?wid*1.3:wid;
+    if(pass<2){g.beginPath();g.moveTo(pts[0].x*sx,pts[0].y*sy);for(let i=1;i<pts.length-1;i++){const mx=(pts[i].x+pts[i+1].x)/2,my=(pts[i].y+pts[i+1].y)/2;g.quadraticCurveTo(pts[i].x*sx,pts[i].y*sy,mx*sx,my*sy)}const L=pts[pts.length-1];g.lineTo(L.x*sx,L.y*sy);g.stroke()}
+    else{for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*(rd.main&&stone?4:2.2));for(let j=0;j<n;j++){const f=j/n,x=(a.x+(b.x-a.x)*f)*sx+(h01(i*31+j,71)-.5)*wid*.7,y=(a.y+(b.y-a.y)*f)*sy+(h01(i*37+j,73)-.5)*wid*.7;
+      g.fillStyle=rd.main&&stone?'rgba(120,112,98,.55)':'rgba(205,188,150,.5)';g.beginPath();g.ellipse(x,y,sx*(rd.main&&stone?.11:.07),sx*(rd.main&&stone?.08:.05),0,0,7);g.fill()}}}}
   // grass tufts
   g.strokeStyle='rgba(30,52,34,.35)';g.lineWidth=Math.max(1,sx*.05);for(let i=0;i<N/2;i++){const x=h01(i,61)*c.width,y=h01(i,67)*c.height;g.beginPath();g.moveTo(x,y);g.lineTo(x-sx*.08,y-sx*.22);g.moveTo(x,y);g.lineTo(x+sx*.06,y-sx*.25);g.stroke()}
   return c}
-const CityArt={collect:null,live:null,TIER,pal,shadow,face,gable,house,keep,wall,tower,gate,work,farm,garden,well,tree,rock,site,ground,banner,smoke};
+// a fenced vegetable plot or kitchen garden beside a house
+function yard(ctx,x,y,w,h,u,seed){ctx.fillStyle='rgba(96,74,44,.55)';rr(ctx,x,y,w,h,u*.12);ctx.fill();const rows=3+Math.floor(h01(seed,3)*2);
+  for(let i=0;i<rows;i++){const yy=y+h*(i+.5)/rows;ctx.strokeStyle=h01(seed,i)<.5?'#7fa04e':'#98b45a';ctx.lineWidth=Math.max(1.5,u*.12);ctx.setLineDash([u*.1,u*.08]);ctx.beginPath();ctx.moveTo(x+w*.1,yy);ctx.lineTo(x+w*.9,yy);ctx.stroke();ctx.setLineDash([])}
+  ctx.strokeStyle='#7a5a3a';ctx.lineWidth=Math.max(1,u*.05);ctx.strokeRect(x,y,w,h);for(let xx=x;xx<=x+w;xx+=u*.35){ctx.fillStyle='#6a4a30';ctx.fillRect(xx-1,y+h-u*.18,Math.max(2,u*.06),u*.2)}}
+// small life beside work buildings: hay, logs, stone blocks, crates and a cart, barrels and a bench, training posts
+function props(ctx,kind,cx,by,u,seed){ctx.fillStyle='rgba(18,26,16,.22)';ctx.beginPath();ctx.ellipse(cx+u*.2,by,u*.75,u*.22,0,0,7);ctx.fill();
+  if(kind==='hay'){for(const[dx,s2]of[[-.3,.8],[.35,.65]]){ctx.fillStyle='#d8bd5a';ctx.beginPath();ctx.ellipse(cx+dx*u,by-u*.25*s2,u*.32*s2,u*.3*s2,0,0,7);ctx.fill();ctx.fillStyle='#b89a40';ctx.beginPath();ctx.ellipse(cx+dx*u,by-u*.12*s2,u*.32*s2,u*.14*s2,0,0,Math.PI);ctx.fill()}}
+  else if(kind==='logs')logs(ctx,cx-u*.4,by,u,u);
+  else if(kind==='stone'){for(let i=0;i<4;i++){const x=cx+(i%2-.5)*u*.45,y=by-Math.floor(i/2)*u*.25;ctx.fillStyle=i%2?'#b8b3a6':'#a9a497';ctx.fillRect(x-u*.2,y-u*.22,u*.4,u*.22);ctx.fillStyle='#8f8a7e';ctx.fillRect(x-u*.2,y-u*.05,u*.4,u*.05)}}
+  else if(kind==='cart'){ctx.fillStyle='#8a6646';ctx.fillRect(cx-u*.45,by-u*.42,u*.8,u*.25);ctx.strokeStyle='#5a3a24';ctx.lineWidth=Math.max(1.5,u*.06);ctx.beginPath();ctx.moveTo(cx+u*.35,by-u*.3);ctx.lineTo(cx+u*.75,by-u*.18);ctx.stroke();
+    ctx.fillStyle='#4a3424';for(const dx of[-.28,.2]){ctx.beginPath();ctx.arc(cx+dx*u,by-u*.12,u*.13,0,7);ctx.fill()}ctx.fillStyle='#d8bd5a';ctx.fillRect(cx-u*.38,by-u*.55,u*.6,u*.14)}
+  else if(kind==='barrels'){for(const dx of[-.3,.05,.4]){ctx.fillStyle='#7a5638';rr(ctx,cx+dx*u-u*.15,by-u*.42,u*.3,u*.4,u*.08);ctx.fill();ctx.strokeStyle='#3a3f48';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx+dx*u-u*.15,by-u*.3);ctx.lineTo(cx+dx*u+u*.15,by-u*.3);ctx.moveTo(cx+dx*u-u*.15,by-u*.12);ctx.lineTo(cx+dx*u+u*.15,by-u*.12);ctx.stroke()}}
+  else if(kind==='dummies'){for(const dx of[-.35,.35]){ctx.fillStyle='#6a4a30';ctx.fillRect(cx+dx*u-u*.03,by-u*.75,u*.06,u*.75);ctx.fillRect(cx+dx*u-u*.25,by-u*.6,u*.5,u*.06);ctx.fillStyle='#c9a274';ctx.beginPath();ctx.arc(cx+dx*u,by-u*.8,u*.11,0,7);ctx.fill();ctx.fillStyle='#b48a5c';ctx.fillRect(cx+dx*u-u*.12,by-u*.68,u*.24,u*.3)}}
+  else crates(ctx,cx-u*.4,by,u)}
+// animals around the town: drawn live each frame (deer graze and wander, rabbits hop)
+function deer(ctx,x,y,u,face,t,moving){const s=u*.55,f=face<0?-1:1,leg=moving?Math.sin(t*9)*s*.12:0;ctx.fillStyle='rgba(18,26,16,.25)';ctx.beginPath();ctx.ellipse(x,y,s*.75,s*.2,0,0,7);ctx.fill();
+  ctx.strokeStyle='#5a3a24';ctx.lineWidth=Math.max(1.2,s*.09);ctx.beginPath();for(const lx of[-.35,-.15,.2,.4]){ctx.moveTo(x+lx*s*f,y-s*.55);ctx.lineTo(x+lx*s*f+(lx<0?leg:-leg),y)}ctx.stroke();
+  ctx.fillStyle='#9a6a3e';ctx.beginPath();ctx.ellipse(x,y-s*.62,s*.55,s*.22,0,0,7);ctx.fill();ctx.fillStyle='#e8d8c0';ctx.beginPath();ctx.ellipse(x-s*.5*f,y-s*.64,s*.08,s*.08,0,0,7);ctx.fill();
+  ctx.fillStyle='#9a6a3e';ctx.beginPath();ctx.ellipse(x+s*.55*f,y-s*.95,s*.14,s*.12,0,0,7);ctx.fill();ctx.fillRect(x+s*.38*f-(f<0?s*.12:0),y-s*.95,s*.12,s*.35);
+  ctx.strokeStyle='#5a3a24';ctx.lineWidth=Math.max(1,s*.05);ctx.beginPath();ctx.moveTo(x+s*.55*f,y-s*1.05);ctx.lineTo(x+s*.5*f,y-s*1.3);ctx.moveTo(x+s*.6*f,y-s*1.05);ctx.lineTo(x+s*.72*f,y-s*1.28);ctx.stroke()}
+function rabbit(ctx,x,y,u,face,hop){const s=u*.28,f=face<0?-1:1,yy=y-Math.max(0,hop)*u*.25;ctx.fillStyle='rgba(18,26,16,.22)';ctx.beginPath();ctx.ellipse(x,y,s*.6,s*.18,0,0,7);ctx.fill();
+  ctx.fillStyle='#8a7a68';ctx.beginPath();ctx.ellipse(x,yy-s*.4,s*.55,s*.38,0,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(x+s*.45*f,yy-s*.75,s*.22,s*.2,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(x+s*.4*f,yy-s*1.1,s*.07,s*.26,-.2*f,0,7);ctx.fill();ctx.fillStyle='#eee';ctx.beginPath();ctx.arc(x-s*.55*f,yy-s*.45,s*.13,0,7);ctx.fill()}
+function walker(ctx,x,y,u,hue,t,moving){const s=u*.42,bob=moving?Math.abs(Math.sin(t*8))*s*.1:0;ctx.fillStyle='rgba(18,26,16,.25)';ctx.beginPath();ctx.ellipse(x,y,s*.35,s*.12,0,0,7);ctx.fill();
+  ctx.fillStyle=['#7a5a3a','#5a7a4a','#8a4a4a','#4a5a8a'][hue%4];rr(ctx,x-s*.22,y-s*1.05-bob,s*.44,s*.8,s*.12);ctx.fill();ctx.fillStyle='#e0b890';ctx.beginPath();ctx.arc(x,y-s*1.2-bob,s*.18,0,7);ctx.fill();
+  if(hue%3===0){ctx.fillStyle='#a08050';ctx.beginPath();ctx.ellipse(x,y-s*1.32-bob,s*.25,s*.08,0,0,7);ctx.fill()}}
+// a soft glow under a selected building or spot (no squares)
+function glow(ctx,cx,cy,rx,ry,t){const a=.55+.25*Math.sin(t*4);ctx.save();ctx.strokeStyle='rgba(255,226,138,'+a+')';ctx.lineWidth=Math.max(2,rx*.08);ctx.shadowColor='rgba(255,226,138,.9)';ctx.shadowBlur=rx*.35;
+  ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,7);ctx.stroke();ctx.fillStyle='rgba(255,226,138,.12)';ctx.fill();ctx.restore()}
+const CityArt={yard,props,deer,rabbit,walker,glow,collect:null,live:null,TIER,pal,shadow,face,gable,house,keep,wall,tower,gate,work,farm,garden,well,tree,rock,site,ground,banner,smoke};
 if(typeof module!=='undefined'&&module.exports)module.exports=CityArt;else root.CityArt=CityArt;
 })(typeof globalThis!=='undefined'?globalThis:this);

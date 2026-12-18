@@ -42,6 +42,29 @@ function tileAt(city,x,y,W=40,H=24,opts){const up=!!(opts&&opts.upright);if(up&&
   let r,c;if(up){c=Math.floor(x/(W/city.w));r=Math.floor(y/(H/city.rows))}else{r=city.rows-1-Math.floor(x/(W/city.rows));c=Math.floor(y/(H/city.w))}
   return r>=0&&c>=0&&r<city.rows&&c<city.w?r*city.w+c:-1}
 function fieldSize(city,opts){return opts&&opts.upright?{w:city.w*2,h:40}:{w:40,h:24}}
-const City={WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize};
+// field position of a tile's centre (the inverse of tileAt), for drawing roads and decorations
+function tileCenter(city,i,opts){const up=!!(opts&&opts.upright),r=Math.floor(i/city.w),c=i%city.w;
+  return up?{x:(c+.5)*2,y:(r+.5)*40/city.rows}:{x:(city.rows-1-r+.5)*40/city.rows,y:(c+.5)*24/city.w}}
+// Roads, like the main game's local roads: a main street from every gate to the hall (and out of the gate into the country),
+// then a lane from each building to the nearest road. Cheapest paths over open ground (forest is slower, rock and buildings
+// are in the way). Pure and deterministic: the same city always gets the same roads.
+function roads(city){const W=city.w,R=city.rows,N=W*R,T=city.tiles,hall=T.findIndex(t=>t.building==='Hall');if(hall<0)return{paths:[],cells:new Set()};
+  const blocked=i=>{const t=T[i];return !!t.building&&t.building!=='Gate'},cost=i=>T[i].terrain==='forest'?3:T[i].terrain==='rock'?6:1;
+  const nb=i=>{const r=Math.floor(i/W),c=i%W,o=[];if(r>0)o.push(i-W);if(r<R-1)o.push(i+W);if(c>0)o.push(i-1);if(c<W-1)o.push(i+1);return o};
+  function path(from,isGoal,canEnter){const d=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),open=[[0,from]];d[from]=0;
+    while(open.length){let bi=0;for(let j=1;j<open.length;j++)if(open[j][0]<open[bi][0]||(open[j][0]===open[bi][0]&&open[j][1]<open[bi][1]))bi=j;const[dc,i]=open.splice(bi,1)[0];if(dc>d[i])continue;
+      if(i!==from&&isGoal(i)){const out=[];for(let k=i;k!==-1;k=prev[k])out.push(k);return out.reverse()}
+      for(const j of nb(i)){if(!canEnter(j))continue;const nd=dc+cost(j)+(Math.floor(j/W)!==Math.floor(i/W)?.01:0);if(nd<d[j]){d[j]=nd;prev[j]=i;open.push([nd,j])}}}
+    return null}
+  const cells=new Set(),paths=[];const gates=T.map((t,i)=>t.building==='Gate'?i:-1).filter(i=>i>=0);
+  for(const g of gates){const p=path(g,i=>i===hall,j=>j===hall||!blocked(j));if(p){paths.push({main:true,tiles:p});p.forEach(i=>i!==hall&&cells.add(i))}
+    // out of the gate, away from the hall, to the edge of the map (the road into the country)
+    const gr=Math.floor(g/W),hr=Math.floor(hall/W),dir=gr>=hr?1:-1,out=[g];for(let r=gr+dir;r>=0&&r<R;r+=dir){const i=r*W+g%W;if(blocked(i))break;out.push(i);cells.add(i)}if(out.length>1)paths.push({main:true,tiles:out})}
+  const skip=new Set(['Wall','Gate','Watchtower','Hall']);
+  for(let i=0;i<N;i++){const t=T[i];if(!t.building||skip.has(t.building)||cells.has(i))continue;
+    if(nb(i).some(j=>cells.has(j)||j===hall)){const j=nb(i).find(j=>cells.has(j))??hall;paths.push({main:false,tiles:[i,j]});continue}
+    const p=path(i,j=>cells.has(j)||nb(j).includes(hall),j=>!blocked(j));if(p){paths.push({main:false,tiles:p});p.slice(1).forEach(k=>cells.add(k))}}
+  return{paths,cells}}
+const City={WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize,tileCenter,roads};
 if(typeof module!=='undefined'&&module.exports)module.exports=City;else root.City=City;
 })(typeof globalThis!=='undefined'?globalThis:this);
