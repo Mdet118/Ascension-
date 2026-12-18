@@ -22,6 +22,23 @@ function influence(places,x,y){const by={};let total=0;for(const p of places){co
 function ownerAt(places,x,y){const{by}=influence(places,x,y);let best=null,bv=0;for(const o in by)if(by[o]>bv){bv=by[o];best=o}return bv>=1?best:null}
 // Supply and healing: 1.5x on your own land, about 0.5x in enemy land, 1x elsewhere.
 function supplyAt(places,owner,x,y){const o=ownerAt(places,x,y);return o==null?1:o===owner?1.5:.5}
-const Places={KINDS,AFTER_CAPTURE,UNREST,init,tick,capture,damage,influence,ownerAt,supplyAt};
+// Spacing: no place sits on top of another. A bandit camp keeps further away from everything than other places do.
+const GAP={camp:18,other:12};
+function tooClose(list,x,y,kind){const g=kind==='camp'?GAP.camp:GAP.other;return list.some(p=>Math.hypot(p.x-x,p.y-y)<Math.max(g,p.kind==='camp'?GAP.camp:0))}
+// The battle map of a place (a 40x24 field; you attack from the left, the garrison holds the right). Walls, towers, houses and tents
+// are blocks that really stop movement and melee; the gate is the gap in the wall. Same place, same layout, every time.
+function hash(str){let h=2166136261;for(const c of String(str))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function layout(p,W=40,H=24){const blocks=[],r=(()=>{let a=hash(p.id||p.name||p.kind);return()=>((a=Math.imul(a^a>>>15,2246822519)>>>0)/4294967296)})();
+  const add=(t,x,y,w,h)=>blocks.push({t,x,y,w,h}),walled=p.kind==='castle'||p.kind==='city'||p.kind==='town'||p.kind==='hub',wx=W*.66,gate=H/2,gw=4;
+  if(walled){add('wall',wx,0,1.4,gate-gw/2);add('wall',wx,gate+gw/2,1.4,H-gate-gw/2);add('tower',wx-1.2,gate-gw/2-3.2,3.8,3.2);add('tower',wx-1.2,gate+gw/2,3.8,3.2);
+    if(p.kind==='castle')add('keep',W*.88,gate-3,6,6);
+    const cols=p.kind==='city'?[W*.74,W*.93]:[W*.74,W*.94],rows=p.kind==='city'?[2.2,7.6,15.4,20.6]:[2.6,9,15,21];
+    cols.forEach((cx,ci)=>rows.forEach((ry,ri)=>{if(p.kind==='castle'&&ci===1&&ri>0&&ri<3)return;if(p.kind!=='city'&&r()<.25)return;add('house',cx-1.3+r()*.6,ry-1.1+r()*.5,2.6,2.2)}));
+    if(p.kind==='city')add('house',W*.835,gate-1.1,2.6,2.2)}
+  else if(p.kind==='camp'){for(let y=0;y<H;y+=1.6){if(Math.abs(y+.8-gate)<2.4)continue;add('stake',wx,y,.8,1.6)}
+    [[.78,.24],[.93,.26],[.78,.76],[.93,.74],[.86,.5]].forEach(([hx,hy])=>add('tent',W*hx-1,H*hy-1,2.2,2.2))}
+  else{[[.72,.2],[.9,.22],[.74,.8],[.92,.78],[.97,.5]].forEach(([hx,hy])=>add('house',W*hx-1.3,H*hy-1,2.6,2.2))}
+  return blocks}
+const Places={GAP,tooClose,layout,KINDS,AFTER_CAPTURE,UNREST,init,tick,capture,damage,influence,ownerAt,supplyAt};
 if(typeof module!=='undefined'&&module.exports)module.exports=Places;else root.Places=Places;
 })(typeof window!=='undefined'?window:globalThis);

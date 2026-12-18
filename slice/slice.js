@@ -10,10 +10,14 @@ const cmds=Sim.createCommands(()=>S);
 function find(biome,near,rad){let best=null,bd=1e9;
   for(let i=0;i<N*N;i++)if(T.NAMES[w.biome[i]]===biome){const x=i%N,y=(i/N)|0,d=Math.hypot(x-near.x,y-near.y);if(d>=rad&&d<bd){bd=d;best={x,y}}}
   return best}
-const castle=find('plains',{x:N*.35,y:N*.55},0),village=find('plains',{x:N*.6,y:N*.48},10),camp=find('forest',{x:N*.42,y:N*.8},0),hub=find('plains',{x:N*.2,y:N*.32},0);
-T.connect(w,castle,village);T.connect(w,castle,camp);T.connect(w,castle,hub);
-const town=find('plains',{x:N*.76,y:N*.3},0),village2=find('plains',{x:N*.58,y:N*.7},0);
-T.connect(w,castle,town);T.connect(w,castle,village2);
+// find a spot near a target that keeps its distance from the places already chosen (a camp keeps further away)
+function findSpaced(biome,near,rad,kind,chosen){let best=null,bd=1e9;
+  for(let i=0;i<N*N;i++)if(T.NAMES[w.biome[i]]===biome){const x=i%N,y=(i/N)|0,d=Math.hypot(x-near.x,y-near.y);if(d>=rad&&d<bd&&!Places.tooClose(chosen,x,y,kind)){bd=d;best={x,y}}}
+  return best||find(biome,near,rad)}
+const chosen=[];const pick=(biome,near,rad,kind)=>{const p=findSpaced(biome,near,rad,kind,chosen);chosen.push({x:p.x,y:p.y,kind});return p};
+const castle=pick('plains',{x:N*.35,y:N*.55},0,'castle'),village=pick('plains',{x:N*.6,y:N*.48},10,'village'),hub=pick('plains',{x:N*.2,y:N*.32},0,'hub'),
+  town=pick('plains',{x:N*.76,y:N*.3},0,'town'),village2=pick('plains',{x:N*.58,y:N*.7},0,'village'),camp=pick('forest',{x:N*.42,y:N*.8},0,'camp');
+T.connect(w,castle,village);T.connect(w,castle,camp);T.connect(w,castle,hub);T.connect(w,castle,town);T.connect(w,castle,village2);
 S.places=[{id:ids.make('place'),kind:'castle',x:castle.x,y:castle.y,owner:'you',name:'Your castle'},
   {id:ids.make('place'),kind:'village',x:village.x,y:village.y,owner:'neutral',name:'Village'},
   {id:ids.make('place'),kind:'camp',x:camp.x,y:camp.y,owner:'bandit',name:'Bandit camp'},
@@ -289,6 +293,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(cam.s*(e.deltaY<0?1.12:.
 function zoom(s,px,py){const before=toWorld(px,py);cam.s=Math.min(40,s);const after=toWorld(px,py);cam.x+=before.x-after.x;cam.y+=(before.y-after.y)*TILT;clamp()}
 function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x,wp.y-a.y)<2.4);
   if(hit){S.selected=hit.id;info('Army selected: '+hit.count+' soldiers. Tap the map to send it, tap an enemy army to attack it, or drag from it to draw a route.');return}
+  const ph=S.places.find(pl=>pl.owner==='you'&&Math.hypot(wp.x-pl.x,wp.y-pl.y)<2.4);if(ph){enterPlace(ph);return}
   const a=army();if(!a){info('Tap your blue army first.');return}
   const foeHit=S.armies.find(f=>f.owner==='foe'&&Math.hypot(wp.x-f.x,wp.y-f.y)<2.4);
   if(foeHit){engage(a,foeHit);return}
@@ -333,7 +338,7 @@ function frame(now){clamp();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.
   if(offer){offer.left-=dt/Math.max(S.speed,1);$('ctime').textContent=Math.max(0,Math.ceil(offer.left))+' s';if(offer.left<=0)endOffer(false)}
   if(battle&&battle.view){Squads.step(battle,Math.min(.1,(now-(frame.l||now))/1000)*(battle.slow?.3:1));if(battle.over)finishBattle()}
   frame.l=now;
-  $('clock').textContent='time '+Math.floor(S.time)+' s';if(battle&&battle.view)drawBattle(battle);else draw();requestAnimationFrame(frame)}
+  $('clock').textContent='time '+Math.floor(S.time)+' s';if(battle&&battle.view)drawBattle(battle);else if(inside)drawInside();else draw();requestAnimationFrame(frame)}
 function startContact(me,foe){contact={left:10,me,foe,cool:0};$('cmsg').textContent='An enemy army ('+foe.count+') is in reach. What do you do?';$('contact').style.display='block'}
 function resolveContact(choice){const c=contact;$('contact').style.display='none';
   if(choice==='attack')offerBattle(c.me,c.foe);
@@ -353,22 +358,30 @@ function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.sty
   el.querySelector('div:nth-child(2)').textContent='';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'':'none'});
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'none':''});
-  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'));battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;
+  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,o.foe.place?Places.layout(o.foe.place):undefined);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;
   if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
 const bpos=(b,px,py)=>({x:px/(cv.width/devicePixelRatio)*b.size.w,y:(py-96)/((cv.height/devicePixelRatio)-170)*b.size.h});
 function figCount(q){return q.dead?0:Math.max(1,Math.min(12,Math.ceil(q.count/(q.start/12))))}
 // the fight happens inside the place itself: its walls, gate and buildings fill the defenders' end of the field
-function siteItems(b,P,sx,sy,items){const k=b.site,W=b.size.w,H=b.size.h,walled=k==='castle'||k==='city'||k==='town'||k==='hub',camp=k==='camp',x0=W*.66;
-  const block=(x,y,w,h,fill,roof)=>{const[px,py]=P(x,y);items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(px-w*sx/2+sx*.3,py-sy*.3,w*sx,sy*.7);ctx.fillStyle=fill;ctx.fillRect(px-w*sx/2,py-h*sy,w*sx,h*sy);
-    if(roof){ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(px-w*sx/2-sx*.25,py-h*sy);ctx.lineTo(px,py-h*sy-sy*1.5);ctx.lineTo(px+w*sx/2+sx*.25,py-h*sy);ctx.fill()}}})};
-  if(walled){const gate=H/2,step=1.6;for(let y=1.2;y<H;y+=step){if(Math.abs(y-gate)<2.4)continue;block(x0,y,1.3,2.2,'#9a9484');const[px,py]=P(x0,y);items.push({y:py+1,draw:()=>{ctx.fillStyle='#b4ae9c';ctx.fillRect(px-sx*.65,py-sy*2.4,sx*.35,sy*.3);ctx.fillRect(px+sx*.3,py-sy*2.4,sx*.35,sy*.3)}})}
-    for(const gy of[gate-2.6,gate+2.6])block(x0,gy,2,4,'#8b8576','#b13a2a');
-    const[gx,gyy]=P(x0,gate);items.push({y:gyy-sy*2.5,draw:()=>{ctx.fillStyle='#3a2a18';ctx.fillRect(gx-sx*.5,gyy-sy*2.2,sx,sy*2.2)}});
-    const homes=k==='castle'?[[.84,.28],[.94,.5],[.84,.74]]:[[.78,.18],[.92,.2],[.78,.8],[.92,.82],[.97,.5]];
-    for(const[hx,hy]of homes)block(W*hx,H*hy,k==='castle'?4:3,k==='castle'?3.4:2.4,k==='castle'?'#a8a190':'#d8c7a0',k==='castle'?'#7d786b':'#a8452f')}
-  else if(camp){for(const[hx,hy]of[[.78,.25],[.92,.3],[.8,.75],[.93,.7],[.97,.5]]){const[px,py]=P(W*hx,H*hy);items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(px-sx*1.3,py-sy*.2,sx*2.8,sy*.7);ctx.fillStyle='#6b4a34';ctx.beginPath();ctx.moveTo(px-sx*1.6,py);ctx.lineTo(px,py-sy*2.6);ctx.lineTo(px+sx*1.6,py);ctx.fill()}})}
-    for(let y=1;y<H;y+=1.4){if(Math.abs(y-H/2)<2)continue;const[px,py]=P(x0,y);items.push({y:py,draw:()=>{ctx.fillStyle='#5a4028';ctx.fillRect(px-sx*.15,py-sy*1.5,sx*.3,sy*1.5)}})}}
-  else{for(const[hx,hy]of[[.74,.2],[.9,.24],[.76,.78],[.92,.74],[.97,.5]])block(W*hx,H*hy,2.6,2,'#d8c7a0','#a8452f')}}
+function siteItems(b,P,sx,sy,items){
+  for(const r of b.blocks||[]){const[px,py]=P(r.x,r.y+r.h),w=r.w*sx,h=r.h*sy,t=r.t;
+    const hgt=t==='wall'?sy*1.6:t==='tower'?sy*2.6:t==='keep'?sy*4:t==='house'?sy*1.2:t==='tent'?sy*1.4:sy*1.3;
+    items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(px+sx*.3,py-h*.15,w,h*.35);
+      const body=t==='wall'||t==='tower'||t==='keep'?'#9a9484':t==='stake'?'#5a4028':t==='tent'?'#6b4a34':'#d8c7a0';
+      if(t==='tent'){ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(px-sx*.2,py);ctx.lineTo(px+w/2,py-h-hgt);ctx.lineTo(px+w+sx*.2,py);ctx.fill();return}
+      ctx.fillStyle=body;ctx.fillRect(px,py-h-hgt*.4,w,h+hgt*.4);ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(px,py-hgt*.4,w,hgt*.4);
+      if(t==='house'||t==='tower'||t==='keep'){ctx.fillStyle=t==='house'?'#a8452f':'#7d786b';ctx.beginPath();ctx.moveTo(px-sx*.25,py-h-hgt*.4);ctx.lineTo(px+w/2,py-h-hgt*.4-sy*1.5);ctx.lineTo(px+w+sx*.25,py-h-hgt*.4);ctx.fill()}
+      if(t==='wall'){ctx.fillStyle='#b4ae9c';for(let y=0;y<r.h;y+=1.2){const[qx,qy]=P(r.x,r.y+y);ctx.fillRect(qx,qy-sy*.5,w,sy*.4)}}}})}}
+// ---- inside a place you own: the same layout the fight uses, in peacetime (city management arrives with the economy stage)
+let inside=null;
+function enterPlace(pl){inside={pl,layout:Places.layout(pl)};let b=document.getElementById('leave');if(!b){b=document.createElement('button');b.id='leave';b.textContent='Leave';b.style.cssText='position:fixed;right:12px;top:100px;z-index:9;padding:10px 18px;font:bold 16px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(b);b.onclick=leavePlace}b.style.display='block'}
+function leavePlace(){inside=null;const b=document.getElementById('leave');if(b)b.style.display='none'}
+function drawInside(){const pl=inside.pl,W=cv.width,H=cv.height,k=devicePixelRatio,fb={size:{w:40,h:24},blocks:inside.layout},sx=W/40,sy=(H-170*k)/24,oy=96*k,P=(x,y)=>[x*sx,oy+y*sy];
+  const c=COL.plains;ctx.fillStyle='rgb('+c.join(',')+')';ctx.fillRect(0,0,W,H);
+  for(let i=0;i<260;i++){ctx.fillStyle=i%7?'rgba(30,60,20,.13)':'rgba(120,110,100,.35)';ctx.beginPath();ctx.ellipse(((i*97)%40)*sx,oy+((i*53)%24)*sy,sx*(i%7?.35:.2),sy*(i%7?.15:.1),0,0,7);ctx.fill()}
+  const items=[];siteItems(fb,P,sx,sy,items,0);items.sort((a,z)=>a.y-z.y);for(const it of items)it.draw();
+  ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,56*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
+  ctx.fillText(pl.name+' · '+Places.KINDS[pl.kind].label+' · garrison '+Math.round(pl.garrison)+(pl.unrest>0?' · unrest':''),14*k,78*k)}
 function drawBattle(b){
   const W=cv.width,H=cv.height,k=devicePixelRatio,sx=W/b.size.w,sy=(H-170*k)/b.size.h,oy=96*k,now=performance.now()/1000;
   const c=COL[b.biome==='coast'?'plains':b.biome]||COL.plains;ctx.fillStyle='rgb('+c.join(',')+')';ctx.fillRect(0,0,W,H);
@@ -436,9 +449,9 @@ function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const 
   else if(type==='move'&&bdrag){const l=bdrag.pts[bdrag.pts.length-1];if(b.setup>0)Squads.place(b,bdrag.q.id,p.x,p.y);else if(Math.hypot(p.x-l.x,p.y-l.y)>1){bdrag.pts.push(p);Squads.setPath(b,bdrag.q.id,bdrag.pts.slice(1))}}
   else if(type==='up')bdrag=null;
   return true}
-for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);
+for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(inside&&!battle){e.stopImmediatePropagation();return}if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,Places,rebake};
+window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,Places,rebake,enterPlace,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
