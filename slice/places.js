@@ -6,10 +6,11 @@ const KINDS={ // garrison = full strength, radius = territory reach in map cells
   town:{label:'Town',garrison:80,radius:11,regrow:.05},
   village:{label:'Village',garrison:40,radius:8,regrow:.04},
   hub:{label:'Trade hub',garrison:60,radius:9,regrow:.04},
-  camp:{label:'Bandit camp',garrison:60,radius:5,regrow:.05}};
+  camp:{label:'Bandit camp',garrison:60,radius:5,regrow:.05},
+  den:{label:'Monster den',garrison:60,radius:0,regrow:.0016}};   // dens keep their own strength (p.max) and hold no territory
 const AFTER_CAPTURE=.15,UNREST=30; // garrison fraction after capture; seconds of unrest
 // Every place trains defenders over time (neutral ones too) up to its kind's full strength.
-function init(p){const k=KINDS[p.kind];p.max=k.garrison;if(p.garrison==null)p.garrison=k.garrison;p.unrest=p.unrest||0;return p}
+function init(p){const k=KINDS[p.kind];p.max=p.kind==='den'&&p.max>0?p.max:k.garrison;if(p.garrison==null)p.garrison=k.garrison;p.unrest=p.unrest||0;return p}
 function tick(places,dt){for(const p of places){const k=KINDS[p.kind];if(!k)continue;if(p.max==null)init(p);
   if(p.garrison<p.max)p.garrison=Math.min(p.max,p.garrison+p.max*k.regrow*dt/10);if(p.unrest>0)p.unrest=Math.max(0,p.unrest-dt)}}
 // A place changes hands only by beating its garrison in battle. The new owner starts with a small garrison that regrows.
@@ -33,6 +34,7 @@ function layout(p,W=40,H=24){const blocks=[],r=(()=>{let a=hash(p.id||p.name||p.
   const x0=15,x1=38.5,y0=1.5,y1=22.5,T=1.2; // the walled compound, like the city view: gate in the wall facing the attackers (west)
   if(p.kind==='camp'){for(let y=0;y<H;y+=1.6){if(Math.abs(y+.8-gate)<2.4)continue;add('stake',x0+3,y,.8,1.6)}
     [[.78,.24],[.93,.26],[.78,.76],[.93,.74],[.86,.5]].forEach(([hx,hy])=>add('tent',W*hx-1,H*hy-1,2.2,2.2));return blocks}
+  if(p.kind==='den'){const R=r;for(let i=0;i<9;i++){const s=1.4+R()*1.6;add('rock',6+R()*(W-12),2+R()*(H-4),s,s*.8,true)}return blocks}   // an open lair: scattered rocks, no walls
   const wt=stone?'wall':'palisade';
   add(wt,x0,y0,x1-x0,T);add(wt,x0,y1-T,x1-x0,T);add(wt,x1-T,y0,T,y1-y0);               // north, south, east walls
   add(wt,x0,y0,T,gate-gw/2-y0);add(wt,x0,gate+gw/2,T,y1-gate-gw/2);                      // west wall with the gate gap
