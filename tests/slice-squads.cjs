@@ -60,4 +60,11 @@ assert.equal(duel('archers','cavalry').over.winner,'foe');
 {assert.equal(S.TYPES.archers.range,12);
  const b=S.create([{type:'archers',count:100}],[{type:'infantry',count:100}]);b.setup=0;const a=b.squads[0],f=b.squads[1];a.x=10;f.x=21;f.y=a.y;f.path=[{x:21,y:a.y}];f.seg=0;
  run(b,2);assert(f.count<100,'idle archers shoot an enemy 11 away');assert.equal(a.x,10,'and stay put')}
+// archers on the move stop and shoot when an enemy comes into range, then carry on once it is gone
+{const b=S.create([{type:'archers',count:100}],[{type:'infantry',count:10},{type:'infantry',count:100}]);b.setup=0;b.squads[2].x=39;b.squads[2].y=1;const a=b.squads[0],f=b.squads[1];a.x=5;a.y=f.y=12;f.x=20;f.path=[{x:20,y:12}];f.seg=0;
+ S.setPath(b,a.id,[{x:35,y:12}]);run(b,2);const x1=a.x;assert(a.x>6,'on the way');run(b,3);assert(f.count<10||f.dead,'fired on the enemy');assert(a.x<20,'halted to shoot before reaching it');
+ run(b,12);assert(f.dead||f.routed,'enemy gone');run(b,10);assert(a.x>x1+5,'archers resume their route afterwards')}
+// but an order given while an enemy is in range is obeyed (retreat)
+{const b=S.create([{type:'archers',count:100}],[{type:'infantry',count:100}]);b.setup=0;const a=b.squads[0],f=b.squads[1];a.x=10;a.y=f.y=12;f.x=18;f.path=[{x:18,y:12}];f.seg=0;
+ S.setPath(b,a.id,[{x:2,y:12}]);run(b,2);assert(a.x<9.5,'retreat order is obeyed while an enemy is in range')}
 console.log('slice squad tests passed');
