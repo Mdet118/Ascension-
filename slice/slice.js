@@ -27,18 +27,21 @@ cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
 // ---- painted ground: elevation shading, soft biome colours, drawn once to a small canvas
 const COL={ocean:[44,86,128],coast:[196,184,132],plains:[132,162,74],forest:[78,124,60],desert:[214,178,104],snow:[236,240,244],hills:[150,142,86],mountain:[120,112,104],river:[80,140,190]};
-const RES=6,GW=N*RES,g=document.createElement('canvas');g.width=GW;g.height=GW;const gc=g.getContext('2d'),im=gc.createImageData(GW,GW);
+const RES=12,GW=N*RES,g=document.createElement('canvas');g.width=GW;g.height=GW;const gc=g.getContext('2d'),im=gc.createImageData(GW,GW);
 const cellCol=(x,y)=>COL[T.NAMES[w.biome[Math.min(N-1,Math.max(0,y))*N+Math.min(N-1,Math.max(0,x))]]];
 const elevAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>w.elev[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
   return e(x0,y0)*(1-fx)*(1-fy)+e(x0+1,y0)*fx*(1-fy)+e(x0,y0+1)*(1-fx)*fy+e(x0+1,y0+1)*fx*fy};
 const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;return((h^(h>>16))&1023)/1023};
+// smooth value noise (no hard blocks): used to warp biome edges and add soft ground texture
+const vnoise=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+  return(hash(x0,y0)*(1-sx)+hash(x0+1,y0)*sx)*(1-sy)+(hash(x0,y0+1)*(1-sx)+hash(x0+1,y0+1)*sx)*sy};
 for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
-  const u=(px+.5)/RES-.5,v=(py+.5)/RES-.5,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
+  const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
   // blend the four nearest cells' colours so biome edges are soft, not blocky
   const c00=cellCol(x0,y0),c10=cellCol(x0+1,y0),c01=cellCol(x0,y0+1),c11=cellCol(x0+1,y0+1);
   const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);const col=[0,1,2].map(i=>(c00[i]*(1-sx)+c10[i]*sx)*(1-sy)+(c01[i]*(1-sx)+c11[i]*sx)*sy);
   const e1=elevAt(u-.5,v-.5),e2=elevAt(u+.5,v+.5),sh=Math.max(-.4,Math.min(.4,(e1-e2)*5));
-  const n=(hash(px>>2,py>>2)-.5)*.045+(hash(px>>4,py>>4)-.5)*.06;
+  const n=(vnoise(u0*6,v0*6)-.5)*.07+(vnoise(u0*2.2,v0*2.2)-.5)*.1+(vnoise(u0*18,v0*18)-.5)*.03;
   const f=1+sh+n,k=(py*GW+px)*4;
   im.data[k]=Math.min(255,col[0]*f);im.data[k+1]=Math.min(255,col[1]*f);im.data[k+2]=Math.min(255,col[2]*f);im.data[k+3]=255}
 gc.putImageData(im,0,0);
@@ -252,7 +255,7 @@ function drawBattle(b){
     ctx.font=sx*.62+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=3;const lab=Squads.TYPES[q.type].label+(q.routed?' (routed)':q.slow>0?' (slowed)':'');ctx.strokeText(lab,x,y+sy*1.9);ctx.fillText(lab,x,y+sy*1.9)}
   ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,56*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
   ctx.fillText('You '+Squads.total(b,'you')+'   vs   Enemy '+Squads.total(b,'foe'),14*k,78*k);
-  if(b.setup>0){ctx.textAlign='center';ctx.font='bold '+54*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.95)';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.strokeText(Math.ceil(b.setup),W/2,H/2);ctx.fillText(Math.ceil(b.setup),W/2,H/2);ctx.font=18*k+'px system-ui';ctx.fillText('Set up: tap a squad, then drag a route or tap an enemy squad to attack it',W/2,H/2+34*k)}}
+  if(b.setup>0){ctx.textAlign='center';ctx.font='bold '+54*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.95)';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.strokeText(Math.ceil(b.setup),W/2,H/2);ctx.fillText(Math.ceil(b.setup),W/2,H/2);ctx.font=18*k+'px system-ui';ctx.fillText('Set up: drag your squads into place (your side only) before the timer ends',W/2,H/2+34*k)}}
 function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you',left=Squads.total(b,'you');
   b.me.count=Math.max(1,left);if(won){S.armies=S.armies.filter(a=>a!==b.foe);info('Victory! '+left+' of your soldiers remain.')}else{S.armies=S.armies.filter(a=>a!==b.me);info('Defeat. Your army was broken.')}
   battle=null;S.selected=null}
@@ -262,8 +265,8 @@ function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const 
     const mine=near('you'),foe=near('foe');
     if(foe&&Math.hypot(foe.x-p.x,foe.y-p.y)<4&&b.sel){Squads.setTarget(b,b.sel,foe.id)}      // tap an enemy squad: attack it
     else if(mine&&Math.hypot(mine.x-p.x,mine.y-p.y)<4){b.sel=mine.id;bdrag={q:mine,pts:[{x:mine.x,y:mine.y}]}}
-    else if(b.sel){Squads.setPath(b,b.sel,[p])}}
-  else if(type==='move'&&bdrag){const l=bdrag.pts[bdrag.pts.length-1];if(Math.hypot(p.x-l.x,p.y-l.y)>1){bdrag.pts.push(p);Squads.setPath(b,bdrag.q.id,bdrag.pts.slice(1))}}
+    else if(b.sel){if(b.setup>0)Squads.place(b,b.sel,p.x,p.y);else Squads.setPath(b,b.sel,[p])}}
+  else if(type==='move'&&bdrag){const l=bdrag.pts[bdrag.pts.length-1];if(b.setup>0)Squads.place(b,bdrag.q.id,p.x,p.y);else if(Math.hypot(p.x-l.x,p.y-l.y)>1){bdrag.pts.push(p);Squads.setPath(b,bdrag.q.id,bdrag.pts.slice(1))}}
   else if(type==='up')bdrag=null;
   return true}
 for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);
