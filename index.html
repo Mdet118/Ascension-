@@ -148,6 +148,7 @@
     <button hidden id="titleBack">‹ Back</button>
   </div>
 </dialog>
+<script src="./sim-core.js?v=1"></script>
 <script src="./graphics-preview-assets-1.js"></script>
 <script src="./graphics-preview-assets-2.js"></script>
 <script src="./graphics-preview-assets-3.js"></script>
@@ -237,6 +238,9 @@ function capitalIndex(){return (worldWidth()+1)*worldWidth()/2}
 // game hour, as before).
 const CLOCK={workMs:1000,workPerHour:560,battleWork:6};
 let s=fresh(),selected='House',speed=0;
+// Everything the player does goes through simCommands (checked, applied, logged). simIds hands out stable ids.
+const simIds=Sim.createIds(),simCommands=Sim.createCommands(()=>s);
+simCommands.register('setSpeed',{apply:(st,c)=>{applySpeed(c.value)}});
 // Temporary development-only resource bypass. Remove before release.
 let TEST_UNLIMITED=true;
 const defaultTesting=TEST_UNLIMITED;
