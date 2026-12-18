@@ -32,6 +32,21 @@ try:
       if pg.evaluate("()=>!slice.battle"):break
       pg.wait_for_timeout(1000)
     check('the battle ends and returns to the map','Victory' in pg.inner_text('#info') or 'Defeat' in pg.inner_text('#info'))
+    # both armies hold still while they are interacting
+    pg.reload();pg.wait_for_timeout(500)
+    pg.evaluate("()=>{const [m,f]=slice.S.armies;f.x=m.x+1;f.y=m.y;f.path=null;slice.S.time=5}")
+    for _ in range(20):
+      if pg.evaluate("()=>document.getElementById('contact').style.display")=='block':break
+      pg.wait_for_timeout(100)
+    st=pg.evaluate("()=>slice.S.armies.map(a=>[a.x,a.y])")
+    pg.evaluate("()=>{const [m,f]=slice.S.armies;const to={x:Math.round(m.x)+6,y:Math.round(m.y)};slice.order(m,to);f.path=m.path&&m.path.slice();f.prog={seg:0,f:0}}");pg.wait_for_timeout(1500)
+    check('both armies hold still while the contact options are open',pg.evaluate("()=>slice.S.armies.map(a=>[a.x,a.y])")==st)
+    # an army chasing one at the edge of a river is never stuck in the water
+    pg.reload();pg.wait_for_timeout(500)
+    ok=pg.evaluate("""()=>{const w=slice.w,T=slice.T;let rv=null;for(let i=0;i<w.N*w.N&&!rv;i++)if(T.NAMES[w.biome[i]]==='river'&&!w.ford[i])rv={x:i%w.N,y:(i/w.N|0)};
+      if(!rv)return true;const[m,f]=slice.S.armies;f.x=rv.x;f.y=rv.y;f.path=null;slice.S.selected=m.id;slice.S.time=5;
+      const p=slice.T.findPath(w,{x:m.x,y:m.y},{x:f.x,y:f.y},undefined,{snapTo:true});return !!p}""")
+    check('a chase aimed at the water\'s edge still finds a route',ok)
     # attack by tapping the enemy: own army then enemy army
     pg.reload();pg.wait_for_timeout(500)
     pg.evaluate("()=>{const [m,f]=slice.S.armies;f.x=m.x+7;f.y=m.y;f.path=null;slice.S.selected=m.id}")

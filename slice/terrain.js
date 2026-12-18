@@ -102,8 +102,20 @@ function connect(w,a,b){
 }
 
 // Cost-based pathfinding over the coarse layer. Returns null when no route exists.
-function findPath(w,from,to,road){
-  const N=w.N;if(cellSpeed(w,to.x,to.y,road)<=0||cellSpeed(w,from.x,from.y,road)<=0)return null;
+// The nearest cell an army can stand on, looking outward a few cells. Orders aimed at a river or an army
+// standing at the water's edge end beside it instead of failing, and an army whose rounded position falls
+// in a river cell still gets a route out.
+function nearestWalkable(w,p,road,maxR=4){
+  const x0=Math.round(p.x),y0=Math.round(p.y);if(cellSpeed(w,x0,y0,road)>0)return{x:x0,y:y0};
+  let best=null,bd=1e9;
+  for(let r=1;r<=maxR&&!best;r++)for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++){
+    if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=x0+dx,y=y0+dy;
+    if(cellSpeed(w,x,y,road)>0){const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;best={x,y}}}}
+  return best;
+}
+// A player order must name a place that can be stood on. A chase (opts.snapTo) may aim at an army at the water's edge.
+function findPath(w,from,to,road,opts){
+  const N=w.N;from=nearestWalkable(w,from,road);to=opts&&opts.snapTo?nearestWalkable(w,to,road):(cellSpeed(w,to.x,to.y,road)>0?to:null);if(!from||!to)return null;
   const lab=regions(w,road);if(lab[from.y*N+from.x]!==lab[to.y*N+to.x])return null;
   const g=new Float32Array(N*N).fill(Infinity),prev=new Int32Array(N*N).fill(-1),open=[[0,from.y*N+from.x]];
   g[from.y*N+from.x]=0;const goal=to.y*N+to.x,h=k=>Math.hypot(k%N-to.x,((k/N)|0)-to.y);
@@ -158,6 +170,6 @@ function advance(w,path,progress,dt,baseSpeed,road){
   return {seg:i,f,done,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};
 }
 
-const Terrain={BIOME,NAMES,SPEED,generate,cellSpeed,regions,connect,findPath,travelTime,advance,rng};
+const Terrain={BIOME,NAMES,SPEED,generate,cellSpeed,regions,connect,findPath,nearestWalkable,travelTime,advance,rng};
 if(typeof module!=='undefined'&&module.exports)module.exports=Terrain;else root.Terrain=Terrain;
 })(typeof globalThis!=='undefined'?globalThis:this);

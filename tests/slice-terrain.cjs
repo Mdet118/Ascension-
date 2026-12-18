@@ -35,6 +35,11 @@ for(const p of path)assert(T.cellSpeed(w,p.x,p.y)>0,'waypoints are walkable');
 const sea=land('ocean');assert.equal(T.findPath(w,a,sea),null,'cannot walk into the ocean');
 assert.equal(T.findPath(w,a,{x:-5,y:3}),null,'outside the map is refused');
 
+// an order aimed at a river cell, or from a river cell, still gets a route (it ends beside the water)
+{let rv=null;for(let i=0;i<w.N*w.N;i++)if(T.NAMES[w.biome[i]]==='river'&&!w.ford[i]){rv={x:i%w.N,y:(i/w.N|0)};break}
+ if(rv){const near=T.nearestWalkable(w,rv);assert(near&&T.cellSpeed(w,near.x,near.y)>0,'a walkable cell is found beside the river');
+  assert.equal(T.findPath(w,a,rv),null,'a player order into a river cell is still refused');const pa=T.findPath(w,a,rv,undefined,{snapTo:true});if(pa)assert(Math.hypot(pa[pa.length-1].x-rv.x,pa[pa.length-1].y-rv.y)<=4,'the route ends beside the river cell');
+  const pb=T.findPath(w,rv,a);if(T.findPath(w,near,a))assert(pb,'an army standing at a river cell can still leave it')}}
 // carving: two places split by water get a ford or pass, and are then connected
 const lab=T.regions(w);const a2=land('plains');
 let isolated=null;for(let i=0;i<w.N*w.N&&!isolated;i++)if(lab[i]>=0&&lab[i]!==lab[a2.y*w.N+a2.x])isolated={x:i%w.N,y:(i/w.N|0)};

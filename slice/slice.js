@@ -20,9 +20,9 @@ S.armies=[{id:ids.make('army'),owner:'you',x:castle.x+4,y:castle.y+3,count:240,p
 const BASE=.9;
 cmds.register('move',{
   check:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);if(!a)return 'No such army';
-    const p=c.path||T.findPath(w,{x:Math.round(a.x),y:Math.round(a.y)},c.to);return p?null:'Cannot reach that place'},
+    const p=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,undefined,{snapTo:!!c.chase});return p?null:'Cannot reach that place'},
   apply:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);
-    a.path=c.path||T.findPath(w,{x:Math.round(a.x),y:Math.round(a.y)},c.to);a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
+    a.path=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,undefined,{snapTo:!!c.chase});a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
 cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
 // ---- painted ground: elevation shading, soft biome colours, drawn once to a small canvas
@@ -157,7 +157,7 @@ function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x
   if(foeHit){engage(a,foeHit);return}
   order(a,{x:Math.round(wp.x),y:Math.round(wp.y)})}
 function nearFoe(a,d){return S.armies.some(f=>f.owner==='foe'&&Math.hypot(f.x-a.x,f.y-a.y)<d)}
-function engage(a,foe){a.attack=foe.id;const r=cmds.dispatch({type:'move',army:a.id,to:{x:Math.round(foe.x),y:Math.round(foe.y)}},{tick:Math.floor(S.time)});
+function engage(a,foe){a.attack=foe.id;const r=cmds.dispatch({type:'move',army:a.id,to:{x:foe.x,y:foe.y},chase:true},{tick:Math.floor(S.time)});
   if(!r.ok){a.attack=null;info('Cannot reach that army: '+r.reason+'.');return}info('Attacking the enemy army. Your army will engage it on contact.')}
 function order(a,to){if(nearFoe(a,3.5)&&!a.attack)a.slow=5;else if(a.attack)a.attack=null;const r=cmds.dispatch({type:'move',army:a.id,to},{tick:Math.floor(S.time)});
   if(!r.ok){info('Order refused: '+r.reason+'.');return}report(a)}
@@ -174,13 +174,15 @@ function info(t){$('info').textContent=t}
 let contact=null,last=performance.now();
 function frame(now){clamp();const dt=Math.min(.1,(now-last)/1000)*S.speed;last=now;S.time+=dt;
   for(const a of S.armies){if(a.owner==='foe'&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:{x:S.places[1].x,y:S.places[1].y};
-      const p=T.findPath(w,{x:Math.round(a.x),y:Math.round(a.y)},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
-    if(a.path&&a.prog&&!a.prog.done&&!(contact&&contact.holding)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?.8:1)*(a.slow>0?.55:1));a.prog=r;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
+      const p=T.findPath(w,{x:a.x,y:a.y},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
+    if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?.8:1)*(a.slow>0?.55:1));a.prog=r;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
     if(a.slow>0)a.slow=Math.max(0,a.slow-dt)}
   // an attack order: keep heading for the enemy (it moves too), and fight on contact without asking
+  // an army never rests inside water: if its position rounds into a river or the sea, step it to dry land
+  for(const a of S.armies){if(T.cellSpeed(w,Math.round(a.x),Math.round(a.y))<=0){const n=T.nearestWalkable(w,a);if(n){a.x=n.x;a.y=n.y;if(a.path)a.path[a.prog.seg]={x:a.x,y:a.y}}}}
   const hunter=S.armies.find(a=>a.owner==='you'&&a.attack),prey=hunter&&S.armies.find(f=>f.id===hunter.attack);
   if(hunter&&!prey)hunter.attack=null;
-  if(hunter&&prey&&!offer&&!battle){S.rep=(S.rep||0)+dt;if(S.rep>1){S.rep=0;const p=T.findPath(w,{x:Math.round(hunter.x),y:Math.round(hunter.y)},{x:Math.round(prey.x),y:Math.round(prey.y)});if(p){hunter.path=p;hunter.path[0]={x:hunter.x,y:hunter.y};hunter.prog={seg:0,f:0}}}
+  if(hunter&&prey&&!offer&&!battle){S.rep=(S.rep||0)+dt;if(S.rep>1){S.rep=0;const p=T.findPath(w,{x:hunter.x,y:hunter.y},{x:prey.x,y:prey.y},undefined,{snapTo:true});if(p){hunter.path=p;hunter.path[0]={x:hunter.x,y:hunter.y};hunter.prog={seg:0,f:0}}}
     if(Math.hypot(hunter.x-prey.x,hunter.y-prey.y)<2.6){hunter.attack=null;hunter.path=null;offerBattle(hunter,prey)}}
   const me=S.armies.find(a=>a.owner==='you'),foe=S.armies.find(a=>a.owner==='foe');
   if(me&&foe&&!contact&&!offer&&!battle&&S.time>(S.coolUntil||0)&&Math.hypot(me.x-foe.x,me.y-foe.y)<2.6&&S.time>2)startContact(me,foe);
