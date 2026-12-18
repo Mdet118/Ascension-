@@ -12,9 +12,15 @@ function find(biome,near,rad){let best=null,bd=1e9;
   return best}
 const castle=find('plains',{x:N*.35,y:N*.55},0),village=find('plains',{x:N*.6,y:N*.48},10),camp=find('forest',{x:N*.42,y:N*.8},0),hub=find('plains',{x:N*.2,y:N*.32},0);
 T.connect(w,castle,village);T.connect(w,castle,camp);T.connect(w,castle,hub);
+const town=find('plains',{x:N*.76,y:N*.3},0),village2=find('plains',{x:N*.58,y:N*.7},0);
+T.connect(w,castle,town);T.connect(w,castle,village2);
 S.places=[{id:ids.make('place'),kind:'castle',x:castle.x,y:castle.y,owner:'you',name:'Your castle'},
   {id:ids.make('place'),kind:'village',x:village.x,y:village.y,owner:'neutral',name:'Village'},
-  {id:ids.make('place'),kind:'camp',x:camp.x,y:camp.y,owner:'bandit',name:'Bandit camp'}];
+  {id:ids.make('place'),kind:'camp',x:camp.x,y:camp.y,owner:'bandit',name:'Bandit camp'},
+  {id:ids.make('place'),kind:'hub',x:hub.x,y:hub.y,owner:'neutral',name:'Trade hub'},
+  {id:ids.make('place'),kind:'town',x:town.x,y:town.y,owner:'neutral',name:'Redwall'},
+  {id:ids.make('place'),kind:'village',x:village2.x,y:village2.y,owner:'neutral',name:'Millbrook'}];
+S.places[1].name='Ashford';for(const pl of S.places)Places.init(pl);S.places[0].garrison=S.places[0].max;
 S.armies=[{id:ids.make('army'),owner:'you',x:castle.x+4,y:castle.y+3,count:240,path:null,prog:null},
   {id:ids.make('army'),owner:'foe',x:camp.x,y:camp.y,count:160,path:null,prog:null,home:camp}];
 const BASE=.9;
@@ -35,7 +41,8 @@ const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;
 // smooth value noise (no hard blocks): used to warp biome edges and add soft ground texture
 const vnoise=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
   return(hash(x0,y0)*(1-sx)+hash(x0+1,y0)*sx)*(1-sy)+(hash(x0,y0+1)*(1-sx)+hash(x0+1,y0+1)*sx)*sy};
-const HF=new Float32Array(GW*GW); // height above sea level per ground pixel, for the 2.5D projection
+const HF=new Float32Array(GW*GW),WM=new Uint8Array(GW*GW); // WM: 1 where the ground is water
+ // height above sea level per ground pixel, for the 2.5D projection
 const seaD=new Float32Array(N*N).fill(99);{const q=[];for(let i=0;i<N*N;i++)if(T.NAMES[w.biome[i]]!=='ocean'){seaD[i]=0;q.push(i)}
   for(let h=0;h<q.length;h++){const i=q[h],x=i%N,y=(i/N)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&seaD[ny*N+nx]>seaD[i]+1){seaD[ny*N+nx]=seaD[i]+1;q.push(ny*N+nx)}}}}
 const seaAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>seaD[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
@@ -47,7 +54,7 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);let col=[0,1,2].map(i=>(c00[i]*(1-sx)+c10[i]*sx)*(1-sy)+(c01[i]*(1-sx)+c11[i]*sx)*sy);
   const e1=elevAt(u-.5,v-.5),e2=elevAt(u+.5,v+.5),sh=Math.max(-.55,Math.min(.55,(e1-e2)*6)),ec=elevAt(u,v),ao=(elevAt(u-1.6,v)+elevAt(u+1.6,v)+elevAt(u,v-1.6)+elevAt(u,v+1.6))/4-ec; // light from the north-west; ao darkens hollows and brightens crests
   const n=(vnoise(u0*6,v0*6)-.5)*.07+(vnoise(u0*2.2,v0*2.2)-.5)*.1+(vnoise(u0*18,v0*18)-.5)*.03;
-  const isSea=ec<w.sea-.004; // water is decided from the smooth height, not from whole cells, so shores curve
+  const isSea=ec<w.sea-.004;WM[py*GW+px]=isSea?1:0; // water is decided from the smooth height, not from whole cells, so shores curve
   // sea: long soft wave streaks and a little depth variation instead of flat colour
   const wave=isSea?((hash(px*7+3,py*13+5)>.988?.15:0)+(hash(px,py)-.5)*.05+Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
   let lakeT=1;for(const L of w.lakes){const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1)lakeT=Math.min(lakeT,d*d*(3-2*d))}
@@ -110,7 +117,15 @@ const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.
 (function smoothHF(){const T2=new Float32Array(HF.length),R2=5;
   for(let y=0;y<GW;y++){let acc=0;const row=y*GW;for(let x=-R2;x<=R2;x++)acc+=HF[row+Math.max(0,Math.min(GW-1,x))];for(let x=0;x<GW;x++){T2[row+x]=acc/(2*R2+1);acc+=HF[row+Math.min(GW-1,x+R2+1)]-HF[row+Math.max(0,x-R2)]}}
   for(let x=0;x<GW;x++){let acc=0;for(let y=-R2;y<=R2;y++)acc+=T2[Math.max(0,Math.min(GW-1,y))*GW+x];for(let y=0;y<GW;y++){HF[y*GW+x]=acc/(2*R2+1);acc+=T2[Math.min(GW-1,y+R2+1)*GW+x]-T2[Math.max(0,y-R2)*GW+x]}}})();
-(function bake25d(){const src=new Uint8Array(gc.getImageData(0,0,GW,GW).data),out=g2c.createImageData(GW,GH),od=new Uint8ClampedArray(GW*GH*4),off=HMAX*RES;
+// ---- territory: a soft colour wash from each owned place's pull (Places.influence), recomputed when a place changes hands
+const TGN=N*2,TR=new Float32Array(TGN*TGN),TGc=new Float32Array(TGN*TGN),TB=new Float32Array(TGN*TGN),TAl=new Float32Array(TGN*TGN);
+const OWNER_RGB={you:[64,118,232],foe:[218,72,62],bandit:[130,70,70]};
+function computeTerritory(){for(let gy=0;gy<TGN;gy++)for(let gx=0;gx<TGN;gx++){const x=(gx+.5)/TGN*N-.5,y=(gy+.5)/TGN*N-.5,inf=Places.influence(S.places,x,y),k=gy*TGN+gx;let tr=0,tg=0,tb=0;
+  for(const o in inf.by){const c=OWNER_RGB[o]||[160,160,160];tr+=c[0]*inf.by[o];tg+=c[1]*inf.by[o];tb+=c[2]*inf.by[o]}
+  const t=inf.total||1;TR[k]=tr/t;TGc[k]=tg/t;TB[k]=tb/t;const m=Math.max(0,Math.min(1,(inf.total-.35)/1.4));TAl[k]=.3*m*m*(3-2*m)}}
+computeTerritory();
+const FLAT=new Uint8Array(gc.getImageData(0,0,GW,GW).data);
+function rebake(){computeTerritory();const src=FLAT,out=g2c.createImageData(GW,GH),od=new Uint8ClampedArray(GW*GH*4),off=HMAX*RES;
  const hAtPx=(px,py)=>HF[Math.min(GW-1,py)*GW+px];
  for(let px=0;px<GW;px++){
   for(let py=0;py<GW;py++){
@@ -119,6 +134,10 @@ const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.
     {const hh=hAtPx(px,py);if(hh>.02){const sl=(hAtPx(Math.max(0,px-2),Math.max(0,py-2))-hAtPx(Math.min(GW-1,px+2),Math.min(GW-1,py+2)))*4.2,f=Math.max(.5,Math.min(1.28,1+sl));
       const sn=Math.max(0,Math.min(1,(hh-.92)/.2)),sm=sn*sn*(3-2*sn)*Math.max(.25,Math.min(1,1.2-Math.abs(sl)*1.6));
       r=r*f;gg=gg*f;b=b*f;r+=(240-r)*sm;gg+=(244-gg)*sm;b+=(248-b)*sm}}
+    if(!WM[py*GW+px]){const gx=Math.max(0,Math.min(TGN-1.001,(px/RES+.5)/N*TGN-.5)),gy=Math.max(0,Math.min(TGN-1.001,(py/RES+.5)/N*TGN-.5)),x0=gx|0,y0=gy|0,fx=gx-x0,fy=gy-y0,i0=y0*TGN+x0,
+      w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy,ta=TAl[i0]*w00+TAl[i0+1]*w10+TAl[i0+TGN]*w01+TAl[i0+TGN+1]*w11; // soft territory colour
+      if(ta>.004){const tr=TR[i0]*w00+TR[i0+1]*w10+TR[i0+TGN]*w01+TR[i0+TGN+1]*w11,tg=TGc[i0]*w00+TGc[i0+1]*w10+TGc[i0+TGN]*w01+TGc[i0+TGN+1]*w11,tb=TB[i0]*w00+TB[i0+1]*w10+TB[i0+TGN]*w01+TB[i0+TGN+1]*w11;
+        r+=(tr-r)*ta;gg+=(tg-gg)*ta;b+=(tb-b)*ta}}
     const a=Math.max(0,Math.floor(y0)),z=Math.min(GH-1,Math.ceil(Math.max(y0+TILT,y1)));
     const gap=y1-y0; // positive and large: the ground drops toward the viewer, so we see a cliff face
     for(let y=a;y<=z;y++){
@@ -127,7 +146,9 @@ const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.
       if(y>y0+TILT&&t>0){const d=(y-y0)/Math.max(1,gap),m=.88*t; // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
         rr=r*(1-m)+122*m;g3=gg*(1-m)+108*m;bb=b*(1-m)+96*m;const sh=1-(.1+.22*d)*t;rr*=sh;g3*=sh;bb*=sh}
       od[o]=rr;od[o+1]=g3;od[o+2]=bb;od[o+3]=255}}}
- out.data.set(od);g2c.putImageData(out,0,0)})();
+ out.data.set(od);g2c.putImageData(out,0,0)}
+
+rebake();
 // height above sea at a map position (cells), smooth, used for placing everything on the tilted ground
 const hAt=(x,y)=>{const fx=Math.max(0,Math.min(GW-2,x*RES)),fy=Math.max(0,Math.min(GW-2,y*RES)),x0=fx|0,y0=fy|0,tx=fx-x0,ty=fy-y0,i=y0*GW+x0;return(HF[i]*(1-tx)+HF[i+1]*tx)*(1-ty)+(HF[i+GW]*(1-tx)+HF[i+GW+1]*tx)*ty};
 // decorations: trees on forests, side-on peaks on mountains and hills
@@ -213,11 +234,20 @@ function drawPlace(p,x,y,u){
       ctx.fillStyle='#d8c7a0';ctx.fillRect(hx-w/2,hy-h,w,h);ctx.fillStyle='#5a4028';ctx.fillRect(hx-w*.1,hy-h*.5,w*.2,h*.5);
       ctx.fillStyle='#a8452e';ctx.beginPath();ctx.moveTo(hx-w*.62,hy-h);ctx.lineTo(hx,hy-h*1.85);ctx.lineTo(hx+w*.62,hy-h);ctx.fill();ctx.fillStyle='#7a2f20';ctx.beginPath();ctx.moveTo(hx,hy-h*1.85);ctx.lineTo(hx+w*.62,hy-h);ctx.lineTo(hx+w*.1,hy-h);ctx.fill()}
     ctx.fillStyle='rgba(220,220,220,.55)';for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(x-u*.1+Math.sin(S.time+i)*u*.15,y-u*1.8-i*u*.35,u*(.16+i*.05),0,7);ctx.fill()}}
+  else if(p.kind==='town'){shadow(u*2.2,u*.7);ctx.fillStyle='#8f8a7c';ctx.fillRect(x-u*2,y-u*.7,u*4,u*.9);ctx.fillStyle='#b4ae9c';for(let i=0;i<9;i++)ctx.fillRect(x-u*2+i*u*.5,y-u*.9,u*.28,u*.22);
+    for(const[dx,sc]of[[-.9,1.1],[0,1.5],[.95,1.05]]){const hx=x+dx*u*1.1,w2=u*1.0*sc,h2=u*.75*sc;ctx.fillStyle='#d8c7a0';ctx.fillRect(hx-w2/2,y-h2-u*.3,w2,h2);ctx.fillStyle='#a8452e';ctx.beginPath();ctx.moveTo(hx-w2*.62,y-h2-u*.3);ctx.lineTo(hx,y-h2*1.8-u*.3);ctx.lineTo(hx+w2*.62,y-h2-u*.3);ctx.fill()}
+    ctx.fillStyle='#4a3622';ctx.fillRect(x-u*.25,y-u*.2,u*.5,u*.4)}
+  else if(p.kind==='hub'){shadow(u*2,u*.65);for(const[dx,c1]of[[-1.2,'#c9503c'],[0,'#e0b84a'],[1.2,'#4a7fb5']]){const hx=x+dx*u;ctx.fillStyle=c1;ctx.beginPath();ctx.moveTo(hx-u*.8,y);ctx.lineTo(hx,y-u*1.1);ctx.lineTo(hx+u*.8,y);ctx.fill();ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(hx-u*.12,y-u*.35,u*.24,u*.35)}
+    ctx.fillStyle='#6a4a2a';ctx.fillRect(x-u*1.9,y+u*.15,u*3.8,u*.12);ctx.fillStyle='#d8c7a0';for(let i=0;i<4;i++)ctx.fillRect(x-u*1.5+i*u*.9,y+u*.3,u*.45,u*.3)}
   else{shadow(u*1.5,u*.5);ctx.fillStyle='#3a2a22';ctx.beginPath();ctx.moveTo(x-u*1.3,y+u*.3);ctx.lineTo(x,y-u*1.2);ctx.lineTo(x+u*1.3,y+u*.3);ctx.fill();
     ctx.fillStyle='#1c130f';ctx.beginPath();ctx.moveTo(x-u*.35,y+u*.3);ctx.lineTo(x,y-u*.5);ctx.lineTo(x+u*.35,y+u*.3);ctx.fill();
     ctx.fillStyle='#5a3b26';for(let i=-2;i<=2;i++)ctx.fillRect(x+i*u*.5-u*.05,y+u*.15,u*.1,u*.5);
     ctx.fillStyle='#b13030';ctx.fillRect(x+u*.9,y-u*1.8,u*.08,u*1.4);ctx.beginPath();ctx.moveTo(x+u*.98,y-u*1.8);ctx.lineTo(x+u*1.7,y-u*1.6);ctx.lineTo(x+u*.98,y-u*1.4);ctx.fill()}
-  ctx.fillStyle='#fff';ctx.font='bold '+(u*.8)+'px system-ui';ctx.textAlign='center';ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=3;ctx.strokeText(p.name,x,y+u*2.5);ctx.fillText(p.name,x,y+u*2.5)}
+  ctx.fillStyle='#fff';ctx.font='bold '+(u*.8)+'px system-ui';ctx.textAlign='center';ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=3;ctx.strokeText(p.name,x,y+u*2.5);ctx.fillText(p.name,x,y+u*2.5);
+  // owner flag dot and garrison strength under the name
+  const oc=p.owner==='you'?'#3a73d6':p.owner==='foe'?'#c63a34':p.owner==='bandit'?'#7a3a3a':'#9a9a9a';ctx.font='bold '+(u*.62)+'px system-ui';ctx.lineWidth=3;
+  const g=Math.round(p.garrison),t2=(p.unrest>0?'unrest · ':'')+'garrison '+g,tw=ctx.measureText(t2).width;ctx.strokeText(t2,x+u*.4,y+u*3.3);ctx.fillStyle='#ffe9b0';ctx.fillText(t2,x+u*.4,y+u*3.3);
+  ctx.fillStyle=oc;ctx.beginPath();ctx.arc(x+u*.4-tw/2-u*.45,y+u*3.1,u*.26,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()}
 function squad(a,x,y,u){const col=a.owner==='you'?'#3a73d6':'#c63a34',team=a.owner==='you'?'you':'foe';
   const moving=a.path&&a.prog&&!a.prog.done,hd=a.heading||{x:team==='you'?1:-1,y:1};
   const size=Math.max(28,u*2.6),cols=5,rows=2,n=Math.min(10,Math.max(4,Math.ceil(a.count/25)));
@@ -279,6 +309,12 @@ function info(t){$('info').textContent=t}
 // ---- time, movement, the foe, and contact options with a 10-second window
 let contact=null,last=performance.now();
 function frame(now){clamp();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
+  if(!battle)Places.tick(S.places,dt);
+  // an army that stops beside a place it does not own has to beat the garrison
+  {const me0=S.armies.find(a=>a.owner==='you');
+   if(me0&&!contact&&!offer&&!battle&&S.time>(S.coolUntil||0)&&S.time>2&&(!me0.path||(me0.prog&&me0.prog.done))){
+     const pl=S.places.find(q=>q.owner!=='you'&&Math.hypot(q.x-me0.x,q.y-me0.y)<2.8&&Math.hypot(q.x-me0.x,q.y-me0.y)<2.8);
+     if(pl&&pl.garrison>=1){me0.attack=null;offerBattle(me0,{id:'garrison-'+pl.id,owner:'foe',x:pl.x,y:pl.y,count:Math.max(10,Math.round(pl.garrison)),place:pl,path:null})}}}
   for(const a of S.armies){if(a.owner==='foe'&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:{x:S.places[1].x,y:S.places[1].y};
       const p=T.findPath(w,{x:a.x,y:a.y},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
     if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?.8:1)*(a.slow>0?.55:1)*(a.rush?2.2:1));a.prog=r;if(r.done)a.rush=false;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
@@ -364,6 +400,13 @@ function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you';
   const lost=won?b.foe:b.me,winner=won?b.me:b.foe,sideKey=won?'foe':'you';
   winner.count=Math.max(1,Squads.total(b,won?'you':'foe'));winner.rush=false;
   const left=Math.round(b.squads.filter(q=>q.side===sideKey&&!q.dead).reduce((n,q)=>n+q.count,0)),home=lost.home||(lost.owner==='you'?castle:null);
+  const pl=b.foe.place;
+  if(pl){ // a garrison fight: win and the place is yours, lose and the garrison keeps what it has left
+    if(won){const was=pl.owner;Places.capture(pl,'you');info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
+    else{pl.garrison=Math.max(1,Math.round(b.squads.filter(q=>q.side==='foe'&&!q.dead).reduce((n,q)=>n+q.count,0)));
+      if(left>=1){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:castle.x+4,y:castle.y+3},chase:true},{tick:Math.floor(S.time)});lost.slow=0}else S.armies=S.armies.filter(a=>a!==lost);
+      info('Defeat at '+pl.name+'. '+(left?'Your survivors ('+left+') fall back to the castle.':'Your army was broken.'))}
+    battle=null;S.selected=null;return}
   if(left>=1&&home){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:home.x+(lost.owner==='you'?4:0),y:home.y+(lost.owner==='you'?3:0)},chase:true},{tick:Math.floor(S.time)});lost.slow=0}
   else S.armies=S.armies.filter(a=>a!==lost);
   info(won?'Victory! '+(left?'The enemy falls back to its camp with '+left+'.':'The enemy army is destroyed.'):'Defeat. '+(left?'Your survivors ('+left+') fall back to the castle.':'Your army was broken.'));
@@ -381,6 +424,6 @@ function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const 
 for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld};
+window.slice={S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,Places,rebake};
 requestAnimationFrame(frame);
 })();
