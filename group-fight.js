@@ -8,6 +8,7 @@
 
 let fightRate=1;              // 0 pauses a fight, .5 slows it, 2 speeds it up. Only fights use it.
 let fightShots=[];            // tower shots waiting to be drawn
+let fightFires=[];            // burning spots: {at, until} in fight steps
 let fightFloats=[];           // damage numbers waiting to be drawn
 let fightPick=null;           // the ally group you are about to give orders to
 const fightMuster=20;         // seconds the raiders spend forming up while you place your groups
@@ -171,7 +172,10 @@ function groupFightTick(q,b){
   for(const e of events){if(e.t==='shot')fightShots.push(e);if(e.t==='arrive'){const g=f.groups.find(x=>x.id===e.group);if(g)q.last=(g.side==='ally'?'Your reserve joins the fight: ':'Enemy reinforcements arrive: ')+g.name}}
   b.hit=hit;b.incoming=incoming;
   {const per={};for(const e of events)if(e.t==='hit'&&e.dmg>=1)per[e.to]=(per[e.to]||0)+e.dmg;
-   for(const id of Object.keys(per)){const g=f.groups.find(x=>x.id===Number(id));if(g)fightFloats.push({at:g.at,side:g.side,n:Math.round(per[id])})}
+   for(const id of Object.keys(per)){const g=f.groups.find(x=>x.id===Number(id));if(g){fightFloats.push({at:g.at,side:g.side,n:Math.round(per[id])});
+     // A hard-hit group leaves a fire behind, as in a siege replay.
+     const hp0=Object.keys(f.startUnits[g.id]||g.units).reduce((n,k)=>n+((f.startUnits[g.id]||g.units)[k]||0)*unitStats[k].hp,0)||1;
+     if(per[id]>=hp0*.06&&!fightFires.some(x=>x.at===g.at)){fightFires.push({at:g.at,until:f.step+45});if(fightFires.length>14)fightFires.shift()}}}
    if(fightFloats.length>40)fightFloats.splice(0,fightFloats.length-40)}
   const foeGroups=f.groups.filter(g=>g.side==='foe'&&GroupBattle.alive(g)),allyGroups=f.groups.filter(g=>g.side==='ally'&&GroupBattle.alive(g));
   // `hp` stays on the scale of the raid's strength (a plain raider levy) however the army is built.
@@ -375,6 +379,12 @@ function groupFightRender(){
     t.setAttribute('x',x(fl.at)+(Math.random()*20-10));t.setAttribute('y',y(fl.at)-20);t.setAttribute('text-anchor','middle');t.textContent='-'+fl.n;
     svg.append(t);setTimeout(()=>t.remove(),1200);
   }
+  if(el.fireRef!==f){el.fireRef=f;fightFires=[]}
+  svg.querySelector('g.fires')?.remove();
+  {const fg=document.createElementNS('http://www.w3.org/2000/svg','g');fg.setAttribute('class','fires');
+   fightFires=fightFires.filter(fr=>fr.until>f.step);
+   fg.innerHTML=fightFires.map(fr=>'<g transform="translate('+x(fr.at)+' '+y(fr.at)+')"><circle class="smoke" cy="-14" r="7"/><circle class="smoke s2" cy="-14" r="5"/><text class="flame" y="6" text-anchor="middle" font-size="20">🔥</text></g>').join('');
+   svg.prepend(fg)}
   const seen=new Set();
   for(const g of f.groups){
     const id='gf'+g.id;seen.add(id);
@@ -398,7 +408,8 @@ function groupFightRender(){
         body+='<g transform="translate('+((col-1)*11)+' '+((row-1)*9)+')" class="'+(g.side==='ally'?'ally':'foe')+'" data-unit="'+type+'">'+(type==='Ram'?'<text y="5" text-anchor="middle" font-size="15">🐏</text>':ascensionPreviewUnitBody(type,g.side==='ally'?'ally':'foe',13,1,b))+'</g>';
       }
       const color=g.side==='foe'?'#f46b58':hp<.3?'#f5a34b':'#83e472';
-      node.innerHTML=(fightPick===g.id?'<circle r="26" fill="none" stroke="#ffe087" stroke-width="3" stroke-dasharray="6 3"/>':'')+
+      const flag='<line x1="0" y1="-14" x2="0" y2="-32" stroke="#e8dcc0" stroke-width="1.5"/><path d="M0 -32 l15 4.5 l-15 4.5z" fill="'+(g.side==='foe'?'#c8372d':'#2f6fc0')+'" stroke="#e8c46a" stroke-width=".8"/>';
+      node.innerHTML=flag+(fightPick===g.id?'<circle r="26" fill="none" stroke="#ffe087" stroke-width="3" stroke-dasharray="6 3"/>':'')+
         body+
         '<rect x="-17" y="19" width="34" height="5" rx="2" fill="#171b20" stroke="#eee6cf" stroke-width=".7"/><rect x="-16" y="20" width="'+(32*Math.max(0,Math.min(1,hp)))+'" height="3" rx="1" fill="'+color+'"/>'+
         '<text y="35" text-anchor="middle" font-size="11" fill="#fff" stroke="#17241f" paint-order="stroke" stroke-width="3">'+n+'</text>';
