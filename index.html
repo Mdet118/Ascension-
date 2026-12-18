@@ -158,6 +158,7 @@
 <script src="./graphics-preview-assets-8.js"></script>
 <script src="./graphics-preview-unit-manifest.js"></script>
 <script src="./graphics-preview-adapter.js?v=7"></script>
+<script src="./fight-figures.js?v=1"></script>
 <script src="./city-art.js?v=relocation1"></script>
 <script src="./city-render.js"></script><script src="./training.js?v=facilities2"></script><script src="./army-groups.js?v=1"></script><script src="./march.js?v=facilities2"></script><script src="./building-interiors.js?v=1"></script><script src="./districts.js?v=relocation1"></script><script src="./heraldry.js"></script><script src="./factions.js"></script><script src="./world-data.js"></script><script src="./civilization.js"></script><script>
 'use strict';
@@ -1914,12 +1915,19 @@ function route(start,end,friendly,planGates=false){
   }
   return [start];
 }
+function raidStrength(q){
+  const days=5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2);
+  const share=q.hard?.7:raidDifficulty(q)==='Easy'?.35:.5;
+  const army=Math.max(0,Number(q.army)||0);
+  return Math.max(days,army>20?Math.round(army*share):0);
+}
 function battleTick(){
   const q=realm();
   if(!q.battle&&s.tick%48===0){
     const entry=battlefieldEntry(s.tiles,cityWidth,Math.floor(s.tick/48));
     if(entry<0)return;
-    const hp=5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2);
+    // Raids grow with the days, and also keep pace with the army you field: a big army meets a big raid.
+    const hp=raidStrength(q);
     q.battle={hp,maxHp:hp,at:entry,home:hallSite(),round:0,wounds:{},losses:0,musterUntil:2};
     normalizeRaidHP(q.battle);
     if(CLOCK.battleWork&&typeof startGroupFight==='function')startGroupFight(q.battle,false);
@@ -2763,7 +2771,7 @@ function frontierAction(a){let q=realm();if(a==='Expedition'){if(!q.army||q.expe
 <script src="./ai-armies.js?v=1"></script>
 <script src="./clash.js?v=1"></script>
 <script src="./battle-hud.js?v=1"></script>
-<script src="./group-fight.js?v=1"></script>
+<script src="./group-fight.js?v=2"></script>
 <script src="./battle-test.js?v=1"></script>
 <script>
 tools();controls();setup();setupArchives();draw();$('simulateBattle').onclick=drillDialog;syncBattleTestButton();cameraSetup();mainNav();setupWorldView();setupTowns();hudSetup();setupTitle();setupCivilization();

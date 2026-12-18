@@ -116,3 +116,21 @@ svg.groupfight .shot{stroke:#ffe087;stroke-width:2.5;stroke-linecap:round;stroke
 #battleHud .card[data-form=wedge]::after{content:'▲';position:absolute;top:3px;right:6px;font-size:11px;color:#e8c46a}
 #battleHud .card{position:relative}
 #battleHud .bh-orders button[data-order^="form:"]{font-size:12px;padding:0 8px}
+svg.groupfight .flame{animation:bh-flame .45s ease-in-out infinite alternate;pointer-events:none;transform-origin:0 0}
+svg.groupfight .smoke{fill:rgba(40,40,40,.55);animation:bh-smoke 2.4s ease-out infinite;pointer-events:none}
+svg.groupfight .smoke.s2{animation-delay:1.2s}
+@keyframes bh-flame{from{transform:scale(.9)}to{transform:scale(1.15)}}
+@keyframes bh-smoke{from{transform:translateY(0) scale(.8);opacity:.7}to{transform:translateY(-26px) scale(1.8);opacity:0}}
+@media(prefers-reduced-motion:reduce){svg.groupfight .flame,svg.groupfight .smoke{animation:none}}
+svg.groupfight .bolt{pointer-events:none;animation:bh-bolt .6s linear forwards}
+svg.groupfight .bolt.arrow{fill:#f4ead0;stroke:#4a3a1c;stroke-width:.6}
+svg.groupfight .bolt.mage{fill:#c9a0ff;stroke:#fff;stroke-width:1;filter:drop-shadow(0 0 4px #b070ff)}
+@keyframes bh-bolt{from{transform:translate(0,0);opacity:1}to{transform:translate(var(--dx),var(--dy));opacity:.9}}
+svg.groupfight .spark{font:700 16px system-ui;fill:#ffe9a0;stroke:#5a2a10;stroke-width:2;paint-order:stroke;pointer-events:none;animation:bh-spark .5s ease-out forwards;transform-box:fill-box;transform-origin:center}
+svg.groupfight .spark.charge{font-size:22px}
+@keyframes bh-spark{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+@media(prefers-reduced-motion:reduce){svg.groupfight .bolt{animation:none;opacity:.5}svg.groupfight .spark{animation:none;opacity:.5}}
+svg.groupfight .ffbase{fill:rgba(0,0,0,.32);stroke-width:1.4}
+svg.groupfight .ff.ally .ffbase{stroke:#5ba0ff}
+svg.groupfight .ff.foe .ffbase{stroke:#ff5f4f}
+svg.groupfight .ff svg{pointer-events:none}
