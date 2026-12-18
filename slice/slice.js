@@ -44,13 +44,15 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
   // blend the four nearest cells' colours so biome edges are soft, not blocky
   const c00=cellCol(x0,y0),c10=cellCol(x0+1,y0),c01=cellCol(x0,y0+1),c11=cellCol(x0+1,y0+1);
-  const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);const col=[0,1,2].map(i=>(c00[i]*(1-sx)+c10[i]*sx)*(1-sy)+(c01[i]*(1-sx)+c11[i]*sx)*sy);
+  const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);let col=[0,1,2].map(i=>(c00[i]*(1-sx)+c10[i]*sx)*(1-sy)+(c01[i]*(1-sx)+c11[i]*sx)*sy);
   const e1=elevAt(u-.5,v-.5),e2=elevAt(u+.5,v+.5),sh=Math.max(-.55,Math.min(.55,(e1-e2)*6)),ec=elevAt(u,v),ao=(elevAt(u-1.6,v)+elevAt(u+1.6,v)+elevAt(u,v-1.6)+elevAt(u,v+1.6))/4-ec; // light from the north-west; ao darkens hollows and brightens crests
   const n=(vnoise(u0*6,v0*6)-.5)*.07+(vnoise(u0*2.2,v0*2.2)-.5)*.1+(vnoise(u0*18,v0*18)-.5)*.03;
-  const isSea=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]]==='ocean';
+  const isSea=ec<w.sea-.004; // water is decided from the smooth height, not from whole cells, so shores curve
   // sea: long soft wave streaks and a little depth variation instead of flat colour
   const wave=isSea?((hash(px*7+3,py*13+5)>.988?.15:0)+(hash(px,py)-.5)*.05+Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
   let lakeT=1;for(const L of w.lakes){const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1)lakeT=Math.min(lakeT,d*d*(3-2*d))}
+  if(isSea)col=COL.ocean.slice();
+  if(isSea){const dp=Math.max(0,w.sea-ec),t=Math.pow(1-Math.min(1,dp/.09),1.3)*.85;col=[col[0]+(112-col[0])*t,col[1]+(190-col[1])*t,col[2]+(196-col[2])*t]} // shallow, clear water along the shore (smooth: from elevation)
   const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:(sh+Math.max(-.12,Math.min(.14,ao*1.1)))*lakeT+Math.max(0,ec-.55)*.25)+n+wave,k=(py*GW+px)*4;
   {let hh=isSea?0:Math.max(0,ec-w.sea);
     if(!isSea){const t=Math.max(0,Math.min(1,(ec-.62)/.4)),m=t*t*(3-2*t);
@@ -58,6 +60,8 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
         hh+=m*(Math.pow(r1,1.5)*.6+Math.pow(r2,1.7)*.22)}}
     if(!isSea){const bn=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]];
       if(bn==='desert'){const d1=vnoise(u0*.7+40,v0*2.6),d2=vnoise(u0*1.5+8,v0*5.5+3);hh+=(Math.sin((d1*5+d2*2)*3.14)*.5+.5)*.14}                    // rolling dunes
+      else if((bn==='plains'||bn==='forest'||bn==='hills'||bn==='tundra')&&!w.river[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]){
+        const pp=vnoise(u0*.2+60,v0*.2+30),m=Math.max(0,Math.min(1,(pp-.64)/.025));hh+=m*m*(3-2*m)*.24}                                 // grassy plateaus with rock walls
       else if(bn==='badlands'){const t=vnoise(u0*.32+2,v0*.32+9),m=Math.max(0,Math.min(1,(t-.56)/.03)),t2=vnoise(u0*.9+5,v0*.9+1),m2=Math.max(0,Math.min(1,(t2-.6)/.03));
         hh+=m*m*(3-2*m)*.17+m2*m2*(3-2*m2)*m*.1+(vnoise(u0*3,v0*3)-.5)*.015}}                                                                 // flat-topped mesas with sheer sides
     if(hh>0)for(const L of w.lakes){const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1){const t=d*d*(3-2*d);hh*=t}} // land around a lake lies flat, so the lake is not a pit
@@ -69,17 +73,20 @@ gc.putImageData(im,0,0);
 gc.lineCap='round';gc.lineJoin='round';
 const rc=[];for(let i=0;i<N*N;i++)if(w.river[i])rc.push(i);
 const rj=i=>[(i%N+.5+(hash(i%N,(i/N|0))-.5)*.5)*RES,((i/N|0)+.5+(hash((i/N|0)+91,i%N)-.5)*.5)*RES];
+const chainPts=(cells,wob)=>{let P=cells.map(i=>[(i%N+.5)*RES,((i/N|0)+.5)*RES]);
+  for(let r=0;r<3;r++){const Q=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}Q.push(P[P.length-1]);P=Q} // corner cutting rounds off the zig-zags
+  return P.map(q=>[q[0]+(vnoise(q[0]/RES*.7,q[1]/RES*.7)-.5)*RES*wob,q[1]+(vnoise(q[0]/RES*.7+50,q[1]/RES*.7)-.5)*RES*wob])};
+const drawChains=(chains,wob)=>{for(const ch of chains){const P=chainPts(ch,wob);lc.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)lc.lineTo(P[i][0],P[i][1])}};
 const layer=document.createElement('canvas');layer.width=GW;layer.height=GW;const lc=layer.getContext('2d');lc.lineCap='round';lc.lineJoin='round';
 function stamp(blur){gc.filter=blur?'blur('+blur+'px)':'none';gc.drawImage(layer,0,0);gc.filter='none';lc.clearRect(0,0,GW,GW)}
 for(const pass of[[RES*1.9,'rgba(30,72,84,.5)',3],[RES*1.3,'rgb(64,160,182)',2],[RES*.6,'rgba(150,218,228,.6)',2],[RES*.2,'rgba(240,252,255,.55)',1]]){
   lc.strokeStyle=pass[1];lc.fillStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
-  for(const i of rc){const[x,y]=rj(i);lc.moveTo(x,y);lc.lineTo(x+.01,y);
-    for(const[dx,dy]of[[1,0],[0,1],[1,1],[-1,1]]){const nx=i%N+dx,ny=(i/N|0)+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&w.river[ny*N+nx]){const[ex,ey]=rj(ny*N+nx);lc.moveTo(x,y);lc.lineTo(ex,ey)}}}
+  drawChains(w.riverChains,.9);
   lc.stroke();stamp(pass[2])}
 // streams: thin creeks off the mountains, waterfalls where they drop, little ponds, and dirt trails between places
 for(const pass of[[RES*.55,'rgba(34,84,96,.45)',1.2],[RES*.32,'rgb(112,204,222)',.8],[RES*.1,'rgba(240,252,255,.7)',.5]]){
   lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
-  for(const[a,b]of w.links){const[x,y]=rj(a),[ex,ey]=rj(b);lc.moveTo(x,y);lc.lineTo(ex,ey)}
+  drawChains(w.streamChains,.6);
   lc.stroke();stamp(pass[2])}
 lc.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<N*N;i++)if(w.fall[i]){const[x,y]=rj(i);lc.beginPath();lc.ellipse(x,y,RES*.22,RES*.42,0,0,7);lc.fill()}
 stamp(1.2);
@@ -93,10 +100,10 @@ stamp(1.5);
      lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();pth.forEach((q,i)=>{const px=(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,py=(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12;i?lc.lineTo(px,py):lc.moveTo(px,py)});lc.stroke();stamp(pass[2])}};
    for(const[a,b]of[[castle,village],[castle,hub]])trail(a,b)} // no trails lead to bandit camps
 // sea edge: a soft pale foam line
-lc.fillStyle='rgba(255,255,255,.5)';
+lc.fillStyle='rgba(255,255,255,.34)';
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(T.NAMES[w.biome[y*N+x]]!=='ocean')continue;
   for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&T.NAMES[w.biome[ny*N+nx]]==='coast'){lc.fillRect((x+(dx>0?1:0))*RES-(dx?2:0),(y+(dy>0?1:0))*RES-(dy?2:0),dx?4:RES,dy?4:RES)}}}
-stamp(3);
+stamp(4.5);
 // ---- 2.5D: tilt the map and lift the land by its height (voxel-style projection baked once).
 const TILT=.66,HGT=6.5,HMAX=HGT*1.25,GH=Math.ceil((N*TILT+HMAX+.5)*RES);
 const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.getContext('2d');
@@ -117,7 +124,7 @@ const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.
     for(let y=a;y<=z;y++){
       const o=(y*GW+px)*4;let rr=r,g3=gg,bb=b;
       const t=Math.max(0,Math.min(1,(gap-TILT)/(RES*.9)));
-      if(y>y0+TILT&&t>0){const d=(y-y0)/Math.max(1,gap),m=.62*t; // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
+      if(y>y0+TILT&&t>0){const d=(y-y0)/Math.max(1,gap),m=.88*t; // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
         rr=r*(1-m)+122*m;g3=gg*(1-m)+108*m;bb=b*(1-m)+96*m;const sh=1-(.1+.22*d)*t;rr*=sh;g3*=sh;bb*=sh}
       od[o]=rr;od[o+1]=g3;od[o+2]=bb;od[o+3]=255}}}
  out.data.set(od);g2c.putImageData(out,0,0)})();
@@ -144,7 +151,10 @@ function fit(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*device
   if(!cam.set){cam.s=Math.max(cv.width,cv.height)/(N*.5);cam.x=castle.x-cv.width/cam.s/2;cam.y=castle.y*TILT-cv.height/cam.s/2;cam.set=1}clamp()}
 function clamp(){cam.s=Math.max(cam.s,Math.max(cv.width/N,cv.height/(N*TILT+HMAX)));cam.x=Math.max(0,Math.min(N-cv.width/cam.s,cam.x));cam.y=Math.max(-HMAX,Math.min(N*TILT-cv.height/cam.s,cam.y))}
 addEventListener('resize',fit);fit();
-const toWorld=(px,py)=>{const x=cam.x+px*devicePixelRatio/cam.s,Y=cam.y+py*devicePixelRatio/cam.s;let y=Y/TILT;for(let i=0;i<5;i++)y=(Y+hAt(x,y)*HGT)/TILT;return{x,y}};
+const toWorld=(px,py)=>{const x=cam.x+px*devicePixelRatio/cam.s,Y=cam.y+py*devicePixelRatio/cam.s;// the visible ground under a screen point is the nearest surface that projects to it: scan from the front backwards (cliffs make the simple formula wobble)
+  const g=yy=>yy*TILT-hAt(x,yy)*HGT;let hi=(Y+HGT*1.25)/TILT+.2,y=Y/TILT,prev=hi;
+  for(let yy=hi;yy>=Y/TILT-.01;yy-=.12){const gy=g(yy);if(gy<=Y){const gp=g(prev),t=gp===gy?0:(Y-gy)/(gp-gy);y=yy+(prev-yy)*Math.max(0,Math.min(1,t));break}prev=yy}
+  return{x,y}};
 const toScreen=(x,y)=>[(x-cam.x)*cam.s,(y*TILT-hAt(x,y)*HGT-cam.y)*cam.s];
 
 // ---- drawing

@@ -11,9 +11,11 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path=CHROME);pg=b.new_page(viewport={'width':844,'height':390},device_scale_factor=2)
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('http://localhost:8768/slice/index.html');pg.wait_for_timeout(400)
+    pg.goto('http://localhost:8768/slice/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
     pos=pg.evaluate("()=>{const a=slice.S.armies[0],p=slice.toScreen(a.x+.5,a.y+.5);return [p[0]/devicePixelRatio,p[1]/devicePixelRatio]}")
     pg.mouse.click(pos[0],pos[1]);check('tap selects the army',pg.evaluate("()=>slice.S.selected")=='army-1')
+    rt=pg.evaluate("()=>{let worst=0;for(const a of slice.S.armies)for(const[dx,dy]of[[0,0],[3,2],[-3,4]]){const p=slice.toScreen(a.x+dx,a.y+dy),q=slice.toWorld(p[0]/devicePixelRatio,p[1]/devicePixelRatio);worst=Math.max(worst,Math.hypot(q.x-(a.x+dx),q.y-(a.y+dy)))}return worst}")
+    check('screen and map positions round-trip on raised ground',rt<.5)
     sea=pg.evaluate("()=>{const w=slice.w;for(let i=0;i<w.N*w.N;i++)if(slice.T.NAMES[w.biome[i]]==='ocean')return [i%w.N,(i/w.N|0)]}")
     pg.evaluate("([x,y])=>slice.order(slice.army(),{x,y})",sea);check('order into the sea is refused at once','refused' in pg.inner_text('#info'))
     v=pg.evaluate("()=>{const p=slice.S.places[1];return [p.x,p.y]}")
@@ -37,12 +39,12 @@ try:
       pg.wait_for_timeout(1000)
     check('the battle ends and returns to the map','Victory' in pg.inner_text('#info') or 'Defeat' in pg.inner_text('#info'))
     # the beaten side's survivors fall back to their garrison; the winner stays on the field
-    pg.reload();pg.wait_for_timeout(500)
+    pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
     r=pg.evaluate("""()=>{const [m,f]=slice.S.armies;m.x=f.x-6;m.y=f.y;slice.offerBattle(m,f);slice.endOffer(true);return 1}""");pg.wait_for_timeout(300)
     r=pg.evaluate("""()=>{const b=slice.battle;if(!b)return 'nobattle';b.setup=0;const foe=b.squads.filter(q=>q.side==='foe');foe.forEach((q,i)=>{q.routed=true;q.count=20});b.over={winner:'you'};const f=slice.S.armies.find(a=>a.owner==='foe');slice.finishBattle();const lf=slice.S.armies.find(a=>a.owner==='foe');return {rush:lf&&lf.rush,path:lf&&!!lf.path,count:lf&&lf.count}}""")
     check('the beaten enemy survivors retreat home fast',r!='nobattle' and r['rush'] and r['path'])
     # both armies hold still while they are interacting
-    pg.reload();pg.wait_for_timeout(500)
+    pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
     pg.evaluate("()=>{const [m,f]=slice.S.armies;f.x=m.x+1;f.y=m.y;f.path=null;slice.S.time=5}")
     for _ in range(20):
       if pg.evaluate("()=>document.getElementById('contact').style.display")=='block':break
@@ -51,13 +53,13 @@ try:
     pg.evaluate("()=>{const [m,f]=slice.S.armies;const to={x:Math.round(m.x)+6,y:Math.round(m.y)};slice.order(m,to);f.path=m.path&&m.path.slice();f.prog={seg:0,f:0}}");pg.wait_for_timeout(1500)
     check('both armies hold still while the contact options are open',pg.evaluate("()=>slice.S.armies.map(a=>[a.x,a.y])")==st)
     # an army chasing one at the edge of a river is never stuck in the water
-    pg.reload();pg.wait_for_timeout(500)
+    pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
     ok=pg.evaluate("""()=>{const w=slice.w,T=slice.T;let rv=null;for(let i=0;i<w.N*w.N&&!rv;i++)if(T.NAMES[w.biome[i]]==='river'&&!w.ford[i])rv={x:i%w.N,y:(i/w.N|0)};
       if(!rv)return true;const[m,f]=slice.S.armies;f.x=rv.x;f.y=rv.y;f.path=null;slice.S.selected=m.id;slice.S.time=5;
       const p=slice.T.findPath(w,{x:m.x,y:m.y},{x:f.x,y:f.y},undefined,{snapTo:true});return !!p}""")
     check('a chase aimed at the water\'s edge still finds a route',ok)
     # attack by tapping the enemy: own army then enemy army
-    pg.reload();pg.wait_for_timeout(500)
+    pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
     pg.evaluate("()=>{const [m,f]=slice.S.armies;f.x=m.x+7;f.y=m.y;f.path=null;slice.S.selected=m.id}")
     pos=pg.evaluate("()=>{const f=slice.S.armies[1],p=slice.toScreen(f.x+.5,f.y+.5);return [p[0]/devicePixelRatio,p[1]/devicePixelRatio]}")
     pg.mouse.click(pos[0],pos[1]);check('tapping an enemy army gives an attack order',pg.evaluate("()=>slice.S.armies[0].attack")=='army-2')
