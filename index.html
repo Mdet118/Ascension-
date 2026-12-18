@@ -1914,12 +1914,19 @@ function route(start,end,friendly,planGates=false){
   }
   return [start];
 }
+function raidStrength(q){
+  const days=5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2);
+  const share=q.hard?.7:raidDifficulty(q)==='Easy'?.35:.5;
+  const army=Math.max(0,Number(q.army)||0);
+  return Math.max(days,army>20?Math.round(army*share):0);
+}
 function battleTick(){
   const q=realm();
   if(!q.battle&&s.tick%48===0){
     const entry=battlefieldEntry(s.tiles,cityWidth,Math.floor(s.tick/48));
     if(entry<0)return;
-    const hp=5+s.tick/48*(q.hard?5:raidDifficulty(q)==='Easy'?1:2);
+    // Raids grow with the days, and also keep pace with the army you field: a big army meets a big raid.
+    const hp=raidStrength(q);
     q.battle={hp,maxHp:hp,at:entry,home:hallSite(),round:0,wounds:{},losses:0,musterUntil:2};
     normalizeRaidHP(q.battle);
     if(CLOCK.battleWork&&typeof startGroupFight==='function')startGroupFight(q.battle,false);
