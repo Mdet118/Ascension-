@@ -213,6 +213,7 @@ function draw(){
       ctx.fillStyle='#5e5a52';ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x+wd,y);ctx.lineTo(x+wd*.1,y);ctx.fill();
       ctx.fillStyle='#f3f6f8';ctx.beginPath();ctx.moveTo(x-wd*.28,y-h*.7);ctx.lineTo(x,y-h);ctx.lineTo(x+wd*.28,y-h*.7);ctx.lineTo(x+wd*.1,y-h*.62);ctx.lineTo(x-wd*.05,y-h*.74);ctx.fill()}
     else{ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x+u*.12,y+u*.05,u*.4*(d.s||1),u*.12,0,0,7);ctx.fill();ctx.fillStyle='#8c8478';ctx.beginPath();ctx.ellipse(x,y-u*.1,u*.36*(d.s||1),u*.24*(d.s||1),0,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.ellipse(x-u*.1,y-u*.18,u*.16*(d.s||1),u*.09*(d.s||1),0,0,7);ctx.fill()}}
+  for(const r of S.ruins||[]){const[x,y]=toScreen(r.x+.5,r.y+.5);ctx.fillStyle='rgba(60,45,35,.55)';for(const[dx,dy,s2]of[[-.5,0,.5],[.3,.2,.4],[.0,-.3,.35]]){ctx.beginPath();ctx.ellipse(x+dx*u,y+dy*u,u*s2,u*s2*.5,0,0,7);ctx.fill()}}
   for(const p of S.places){const[x,y]=toScreen(p.x+.5,p.y+.5);drawPlace(p,x,y,u)}
   // planned path as a big translucent arrow
   for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
@@ -352,10 +353,22 @@ function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.sty
   el.querySelector('div:nth-child(2)').textContent='';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'':'none'});
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'none':''});
-  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'));battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];
+  const o=offer;offer=null;battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'));battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;
   if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
 const bpos=(b,px,py)=>({x:px/(cv.width/devicePixelRatio)*b.size.w,y:(py-96)/((cv.height/devicePixelRatio)-170)*b.size.h});
 function figCount(q){return q.dead?0:Math.max(1,Math.min(12,Math.ceil(q.count/(q.start/12))))}
+// the fight happens inside the place itself: its walls, gate and buildings fill the defenders' end of the field
+function siteItems(b,P,sx,sy,items){const k=b.site,W=b.size.w,H=b.size.h,walled=k==='castle'||k==='city'||k==='town'||k==='hub',camp=k==='camp',x0=W*.66;
+  const block=(x,y,w,h,fill,roof)=>{const[px,py]=P(x,y);items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(px-w*sx/2+sx*.3,py-sy*.3,w*sx,sy*.7);ctx.fillStyle=fill;ctx.fillRect(px-w*sx/2,py-h*sy,w*sx,h*sy);
+    if(roof){ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(px-w*sx/2-sx*.25,py-h*sy);ctx.lineTo(px,py-h*sy-sy*1.5);ctx.lineTo(px+w*sx/2+sx*.25,py-h*sy);ctx.fill()}}})};
+  if(walled){const gate=H/2,step=1.6;for(let y=1.2;y<H;y+=step){if(Math.abs(y-gate)<2.4)continue;block(x0,y,1.3,2.2,'#9a9484');const[px,py]=P(x0,y);items.push({y:py+1,draw:()=>{ctx.fillStyle='#b4ae9c';ctx.fillRect(px-sx*.65,py-sy*2.4,sx*.35,sy*.3);ctx.fillRect(px+sx*.3,py-sy*2.4,sx*.35,sy*.3)}})}
+    for(const gy of[gate-2.6,gate+2.6])block(x0,gy,2,4,'#8b8576','#b13a2a');
+    const[gx,gyy]=P(x0,gate);items.push({y:gyy-sy*2.5,draw:()=>{ctx.fillStyle='#3a2a18';ctx.fillRect(gx-sx*.5,gyy-sy*2.2,sx,sy*2.2)}});
+    const homes=k==='castle'?[[.84,.28],[.94,.5],[.84,.74]]:[[.78,.18],[.92,.2],[.78,.8],[.92,.82],[.97,.5]];
+    for(const[hx,hy]of homes)block(W*hx,H*hy,k==='castle'?4:3,k==='castle'?3.4:2.4,k==='castle'?'#a8a190':'#d8c7a0',k==='castle'?'#7d786b':'#a8452f')}
+  else if(camp){for(const[hx,hy]of[[.78,.25],[.92,.3],[.8,.75],[.93,.7],[.97,.5]]){const[px,py]=P(W*hx,H*hy);items.push({y:py,draw:()=>{ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(px-sx*1.3,py-sy*.2,sx*2.8,sy*.7);ctx.fillStyle='#6b4a34';ctx.beginPath();ctx.moveTo(px-sx*1.6,py);ctx.lineTo(px,py-sy*2.6);ctx.lineTo(px+sx*1.6,py);ctx.fill()}})}
+    for(let y=1;y<H;y+=1.4){if(Math.abs(y-H/2)<2)continue;const[px,py]=P(x0,y);items.push({y:py,draw:()=>{ctx.fillStyle='#5a4028';ctx.fillRect(px-sx*.15,py-sy*1.5,sx*.3,sy*1.5)}})}}
+  else{for(const[hx,hy]of[[.74,.2],[.9,.24],[.76,.78],[.92,.74],[.97,.5]])block(W*hx,H*hy,2.6,2,'#d8c7a0','#a8452f')}}
 function drawBattle(b){
   const W=cv.width,H=cv.height,k=devicePixelRatio,sx=W/b.size.w,sy=(H-170*k)/b.size.h,oy=96*k,now=performance.now()/1000;
   const c=COL[b.biome==='coast'?'plains':b.biome]||COL.plains;ctx.fillStyle='rgb('+c.join(',')+')';ctx.fillRect(0,0,W,H);
@@ -382,6 +395,7 @@ function drawBattle(b){
   }
   b.corpses=b.corpses.filter(c=>now-c.born<9);
   for(const c of b.corpses){const[x,y]=P(c.x,c.y);items.push({y,draw:()=>{ctx.fillStyle='rgba(0,0,0,.15)';ctx.beginPath();ctx.ellipse(x,y,size*.3,size*.1,0,0,7);ctx.fill();ctx.globalAlpha=Math.min(1,(9-(now-c.born))/2);Sprites.draw(ctx,c.type,c.team,c.dx,.2,'death',now-c.born,x,y,size,1);ctx.globalAlpha=1}})}
+  if(b.site)siteItems(b,P,sx,sy,items,size);
   items.sort((a,z)=>a.y-z.y);for(const it of items)it.draw();
   // arrows in flight
   b.fx=b.fx.filter(f=>now-f.t0<.55);
@@ -402,7 +416,8 @@ function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you';
   const left=Math.round(b.squads.filter(q=>q.side===sideKey&&!q.dead).reduce((n,q)=>n+q.count,0)),home=lost.home||(lost.owner==='you'?castle:null);
   const pl=b.foe.place;
   if(pl){ // a garrison fight: win and the place is yours, lose and the garrison keeps what it has left
-    if(won){const was=pl.owner;Places.capture(pl,'you');info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
+    if(won&&pl.kind==='camp'){S.places=S.places.filter(z=>z!==pl);S.ruins=(S.ruins||[]).concat([{x:pl.x,y:pl.y}]);info('Victory! The '+pl.name+' is destroyed. Bandits will not rebuild it.');setTimeout(rebake,60)}
+    else if(won){const was=pl.owner;Places.capture(pl,'you');info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
     else{pl.garrison=Math.max(1,Math.round(b.squads.filter(q=>q.side==='foe'&&!q.dead).reduce((n,q)=>n+q.count,0)));
       if(left>=1){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:castle.x+4,y:castle.y+3},chase:true},{tick:Math.floor(S.time)});lost.slow=0}else S.armies=S.armies.filter(a=>a!==lost);
       info('Defeat at '+pl.name+'. '+(left?'Your survivors ('+left+') fall back to the castle.':'Your army was broken.'))}
