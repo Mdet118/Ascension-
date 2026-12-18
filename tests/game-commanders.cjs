@@ -18,3 +18,15 @@ ok(!C.offers(k).some(s=>s.names.includes(name)),'a hired commander leaves the of
 const cm=k.commanders[0];ok(cmds.dispatch({type:'assign',commander:cm.id,army:'army-1'}).ok&&cm.army==='army-1','assign to an army');
 const c2=C.make(C.POOL[1]);k.commanders.push(c2);cmds.dispatch({type:'assign',commander:c2.id,army:'army-1'});ok(cm.army===null&&c2.army==='army-1','one commander per army');
 console.log('game commanders tests passed ('+n+')');
+// legendary uniques: Aurelian holds morale at half (his squads never shake or rout), Khaldun's cavalry charges a second, fresh target
+{const S=require('../slice/squads.js');let m=0;const ok2=(c,t)=>{if(!c)throw new Error('FAIL '+t);m++};
+ const au=C.make(C.POOL.find(p=>p[0]==='Aurelian the Unbroken')),kh=C.make(C.POOL.find(p=>p[0]==='Khaldun Swiftblade')),is=C.make(C.POOL.find(p=>p[0]==='Isolde of the Pass'));
+ ok2(C.mods(au).moraleFloor===.5&&C.mods(kh).charges===2&&C.mods(C.make(C.POOL[0])).charges===1,'unique modifiers');
+ ok2(C.UNIQUE_ACTIVE['Aurelian the Unbroken']&&C.UNIQUE_ACTIVE['Khaldun Swiftblade']&&!C.UNIQUE_ACTIVE['Isolde of the Pass'],'Isolde marked as coming');
+ const rout=floor=>{const b=S.create([{type:'infantry',count:20}],[{type:'infantry',count:60}]);b.setup=0;for(const q of b.squads){q.x=q.side==='you'?19:21;q.y=12;if(floor&&q.side==='you')q.moraleFloor=floor}
+   let routed=false;for(let i=0;i<3000&&!b.over;i++){S.step(b,.1);if(b.squads[0].routed)routed=true}return{routed,dead:b.squads[0].dead}};
+ const plain=rout(0),held=rout(.5);ok2(plain.routed,'an outnumbered squad routs');ok2(!held.routed&&held.dead,'under Aurelian it fights to the last instead');
+ const charge=n=>{const b=S.create([{type:'cavalry',count:20}],[{type:'archers',count:6},{type:'archers',count:30}]);b.setup=0;const[c,a1,a2]=b.squads;c.charges=n;c.x=10;c.y=12;a1.x=11;a1.y=12;a2.x=13;a2.y=12;
+   for(let i=0;i<600&&!b.over;i++)S.step(b,.1);return{charged:c.charged,left:S.total(b,'you')}};
+ const one=charge(1),two=charge(2);ok2(one.charged===1,'a normal charge happens once ('+one.charged+')');ok2(two.charged===2,'Khaldun charges a second target ('+two.charged+')');ok2(two.left>=one.left,'the second charge helps ('+one.left+' -> '+two.left+')');
+ console.log('commander unique tests passed ('+m+')')}

@@ -34,12 +34,15 @@ function offers(k){const s=Math.floor((k.t||0)/SLOT),sets=[];for(let i=Math.max(
 const nextSetIn=k=>SLOT-((k.t||0)%SLOT);
 const entryOf=name=>POOL.find(p=>p[0]===name);
 // what a commander gives his army: level raises everything a little, skills add more (grow with level, capped)
-function mods(c){const m={size:200,dmg:1,armor:1,morale:1,speed:1,upkeep:1,type:{infantry:1,archers:1,cavalry:1},range:1,charge:1};if(!c)return m;
+function mods(c){const m={size:200,dmg:1,armor:1,morale:1,speed:1,upkeep:1,type:{infantry:1,archers:1,cavalry:1},range:1,charge:1,charges:1,moraleFloor:0};if(!c)return m;
   const L=c.level||1,lv=(L-1)/(MAX_LEVEL-1),r=RARITY[c.rarity].mult;m.size=Math.round(200+400*lv);const g=1+.01*(L-1);m.dmg=g;m.armor=g;m.morale=g;m.speed=1+.005*(L-1);
   for(const raw of c.skills){const minor=raw[0]==='~',sk=minor?raw.slice(1):raw,amt=(.1+.2*lv)*r*(minor?.5:1);
     if(sk==='Guard Master')m.type.infantry+=amt;else if(sk==='Bowmaster'){m.type.archers+=amt;m.range+=amt*.5}else if(sk==='Horse Lord'){m.type.cavalry+=amt;m.charge+=amt}
     else if(sk==='Shieldwall Captain')m.armor+=amt;else if(sk==='Pathfinder')m.speed+=amt*.6;else if(sk==='Quartermaster')m.upkeep-=amt*.8;else if(sk==='Inspiring')m.morale+=amt}
+  // legendary uniques (design doc): Aurelian's army morale never drops below half, Khaldun's cavalry charges twice; Isolde's wall archers wait for sieges (stage 4b)
+  if(c.name==='Aurelian the Unbroken')m.moraleFloor=.5;if(c.name==='Khaldun Swiftblade')m.charges=2;
   return m}
+const UNIQUE_ACTIVE={'Aurelian the Unbroken':true,'Khaldun Swiftblade':true,'Isolde of the Pass':false};
 function armiesAllowed(holdings){return Math.min(ARMY_CAP,1+holdings)}
 function install(cmds){
   cmds.register('hire',{check(k,c){if(!tavernTier(k))return'Build a Tavern first';const e=entryOf(c.name);if(!e)return'Unknown commander';if(!offers(k).some(s=>s.names.includes(c.name)))return'Not on offer at the Tavern now';
@@ -48,6 +51,6 @@ function install(cmds){
   cmds.register('assign',{check(k,c){const cm=(k.commanders||[]).find(x=>x.id===c.commander);if(!cm)return'Unknown commander';if(!c.army)return'No army';return null},
     apply(k,c){for(const x of k.commanders)if(x.army===c.army)x.army=null;const cm=k.commanders.find(x=>x.id===c.commander);cm.army=c.army;return cm}});
 }
-const Commanders={SLOT,KEEP_SETS,MAX_LEVEL,ARMY_CAP,RARITY,ORDER,SKILLS,POOL,xpFor,addXp,make,tavernTier,setFor,offers,nextSetIn,entryOf,mods,armiesAllowed,install};
+const Commanders={UNIQUE_ACTIVE,SLOT,KEEP_SETS,MAX_LEVEL,ARMY_CAP,RARITY,ORDER,SKILLS,POOL,xpFor,addXp,make,tavernTier,setFor,offers,nextSetIn,entryOf,mods,armiesAllowed,install};
 if(typeof module!=='undefined'&&module.exports)module.exports=Commanders;else root.Commanders=Commanders;
 })(typeof globalThis!=='undefined'?globalThis:this);

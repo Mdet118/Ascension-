@@ -40,10 +40,12 @@ Final: PR `redesign` -> `main` for the owner's approval.
 - Done: portrait-native city view (upright on tall screens, taps mapped through City.tileAt, layout redrawn from live tiles every frame).
 - Done: Barracks training (iron, queue, Drill research), reserves join your army at the castle, army keeps its real troop mix through battles, soldier upkeep (0.25 food, 0.12 gold per soldier per hour, GUESS), soldiers in the HUD.
 - Done: Tavern and commanders (game/commanders.js): the design-doc pool of 23, rarity odds and gold costs, offers every 2 real hours with the last 3 sets kept, hire and assign, xp curve (100 for level 2, +30% per level), army size 200 to 600 by level, +1% damage/armor/morale per level, skills Guard Master, Bowmaster, Horse Lord, Shieldwall Captain, Pathfinder, Quartermaster, Inspiring active in battle/march/upkeep (Siege Engineer, Field Surgeon, Plunderer, Scout shown as coming), armies need a commander to move, xp from battles.
+- Done (6b): commanders roster from anywhere (crown button in the top bar: rarity-coloured cards, level, xp bar, skills with (coming) marks, army size and level bonuses, Lead your army). Legendary uniques now work in battle: Aurelian (morale floor 50%: his squads never shake or rout), Khaldun (cavalry gets a second charge on a fresh target); Isolde's wall archers wait for sieges. Squad panel is opaque. Tests: `tests/game-commanders.cjs` (+7 unique checks), `tests/commanders.py` (3 screen sizes). Fixed a racy check in `tests/game.py` (reserve joined between two evaluate calls).
+- Note: two sessions built stage 6a at the same time on 2026-12-18 (#164 merged first; the other run's duplicate was dropped and only its extras became 6b). Fetch and check open PRs/branches right before starting a stage.
 - TODO next: army count cap by holdings (1 + cities, max 8) with a way to raise new armies, city view art closer to the main game (tiers look clearly different), notifications when timers end, build queues, saves, remove mages/mana from any UI, soldiers/training at Barracks (iron), commanders/Tavern, caravans, fog, AI kingdoms.
 
 ## Known gaps / todo
-- Phone play-test not done (only desktop and 844x390 screenshots).
+- Phone play-test by a person not done (automated screenshots at desktop, 844x390 and 390x844 only).
 - Relief shading on field battles is faint; trees/rocks are scenery only (no cover).
 - Tavern costs and the 20% trade cut are guesses: say so.
 - Open offer to the owner: publish the slice on the live site at /slice/ via a PR to main (needs his yes).
