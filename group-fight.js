@@ -308,6 +308,7 @@ function fightCommand(key){
   const b=realm().battle,f=b?.fight,g=f?.groups.find(x=>x.id===fightPick);if(!g)return;
   if(key==='release'){GroupBattle.releaseGroup(f,g.id);groupFightPanel();groupFightRender();return}
   if(g.pending)return;
+  if(key.startsWith('form:')){if(GroupBattle.setFormation(f,g.id,key.slice(5)))groupFightPanel();return}
   if(key==='hold')fightOrder({kind:'hold'});
   else if(key==='advance'){
     const foe=fightGroups('foe').sort((x,y)=>distanceTiles(g.at,x.at)-distanceTiles(g.at,y.at))[0];
@@ -330,7 +331,8 @@ function fightRally(){
   const b=realm().battle,f=b?.fight;if(!f||!rallyReady(f))return false;
   const lvl=Math.max(1,...fieldArmies().filter(a=>forcePosition(a)===capitalIndex()).map(a=>a.level||1));
   f.rally={until:f.step+15,bonus:.2+.02*lvl};f.rallyAt=f.step+60;
-  say('Rally! Your soldiers fight harder for 15 seconds.');groupFightPanel();return true;
+  for(const g of f.groups)if(g.side==='ally'&&!g.routed&&!g.pending)g.morale=Math.min(100,GroupBattle.moraleOf(g)+30);
+  say('Rally! Your soldiers fight harder for 15 seconds and take heart.');groupFightPanel();return true;
 }
 function distanceTiles(a,b){return Math.abs(tileColumn(a)-tileColumn(b))+Math.abs(tileRow(a)-tileRow(b))}
 

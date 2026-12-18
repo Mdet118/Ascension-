@@ -110,3 +110,9 @@ svg.groupfight .shot{stroke:#ffe087;stroke-width:2.5;stroke-linecap:round;stroke
 #battleHud .bh-loss h3{margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
 #battleHud .bh-loss p{display:flex;justify-content:space-between;margin:1px 0;font-weight:500}
 #battleHud .bh-result button{background:linear-gradient(#3b86e0,#1a4a93);color:#fff;border:2px solid var(--gold);min-height:52px;font-size:16px;letter-spacing:.06em;text-transform:uppercase}
+#battleHud .card.shaken{border-color:#f5a34b}
+#battleHud .card.shaken .od{color:#f5a34b}
+#battleHud .card[data-form=shield]::after{content:'🛡';position:absolute;top:3px;right:5px;font-size:11px}
+#battleHud .card[data-form=wedge]::after{content:'▲';position:absolute;top:3px;right:6px;font-size:11px;color:#e8c46a}
+#battleHud .card{position:relative}
+#battleHud .bh-orders button[data-order^="form:"]{font-size:12px;padding:0 8px}
