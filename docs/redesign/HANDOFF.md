@@ -31,7 +31,8 @@ The slice in `slice/` is the proven prototype. Stop polishing it. Build the full
 4b. Sieges: DONE (2026-12-18, see Full game status). Squads per side are already capped at 3 (one per troop type).
 6. Commanders and Tavern.
 7. Life on the map: fog of war (7a DONE), dens and ruins (7b DONE), then caravans, bandit patrols, AI kingdoms (7c).
-8. Polish: sound, notifications, catch-up summary, saves (wipe old saves once when the redesign ships), remaining terrain features (bridges, canyons, volcano, frozen lakes), phone feel and performance pass, fill design-doc placeholders (Performance/tech, Sources).
+7z. MAP COMPLETION (added at the owner's request, 2026-12-18; do it after the AI kingdoms, before Stage 8 polish): a dedicated pass on the world map as a whole. The new map is 128 x 128 cells (16,384) against the live game's 48 x 48 (2,304), about 7 times the area, but holds only 6 places, 7 dens and 8 ruins so far. Scope: fill it with enough places, kingdoms, resource sites (iron deposits, harbors) and landmarks that it does not feel empty; tune the place layout and march times so the size feels right (test with timed marches, not guesses); the remaining terrain features (bridges, canyons, volcano, frozen lakes, currently listed under Stage 8, move here); check the whole map's art for rough spots (relief, edges, biome borders, fog edges); an overview/minimap if the big map needs one; map performance and touch controls on phone-size screens (844x390 and 390x844, plus a person on a real phone if the owner can). Test at three screen sizes with screenshots like every other chunk.
+8. Polish: sound, notifications, catch-up summary, saves (wipe old saves once when the redesign ships), remaining terrain features (moved to 7z), phone feel and performance pass, fill design-doc placeholders (Performance/tech, Sources).
 Final: PR `redesign` -> `main` for the owner's approval.
 
 ## Full game (game/) status
