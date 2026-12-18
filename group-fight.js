@@ -8,6 +8,7 @@
 
 let fightRate=1;              // 0 pauses a fight, .5 slows it, 2 speeds it up. Only fights use it.
 let fightShots=[];            // tower shots waiting to be drawn
+let fightHits=[];             // who hit whom this second, for arrows and sparks
 let fightFires=[];            // burning spots: {at, until} in fight steps
 let fightFloats=[];           // damage numbers waiting to be drawn
 let fightPick=null;           // the ally group you are about to give orders to
@@ -169,7 +170,7 @@ function groupFightTick(q,b){
     const from=f.groups.find(g=>g.id===e.from);
     if(from?.side==='ally'||e.from<0)hit+=e.dmg;else incoming+=e.dmg;
   }
-  for(const e of events){if(e.t==='shot')fightShots.push(e);if(e.t==='arrive'){const g=f.groups.find(x=>x.id===e.group);if(g)q.last=(g.side==='ally'?'Your reserve joins the fight: ':'Enemy reinforcements arrive: ')+g.name}}
+  for(const e of events){if(e.t==='hit'&&e.from>0&&e.dmg>=1)fightHits.push(e);if(fightHits.length>30)fightHits.splice(0,fightHits.length-30);if(e.t==='shot')fightShots.push(e);if(e.t==='arrive'){const g=f.groups.find(x=>x.id===e.group);if(g)q.last=(g.side==='ally'?'Your reserve joins the fight: ':'Enemy reinforcements arrive: ')+g.name}}
   b.hit=hit;b.incoming=incoming;
   {const per={};for(const e of events)if(e.t==='hit'&&e.dmg>=1)per[e.to]=(per[e.to]||0)+e.dmg;
    for(const id of Object.keys(per)){const g=f.groups.find(x=>x.id===Number(id));if(g){fightFloats.push({at:g.at,side:g.side,n:Math.round(per[id])});
@@ -373,6 +374,21 @@ function groupFightRender(){
     const ln=document.createElementNS('http://www.w3.org/2000/svg','line');ln.setAttribute('class','shot');
     ln.setAttribute('x1',x(sh.from));ln.setAttribute('y1',y(sh.from));ln.setAttribute('x2',x(tg.at));ln.setAttribute('y2',y(tg.at));
     svg.append(ln);setTimeout(()=>ln.remove(),700);
+  }
+  for(const e of fightHits.splice(0)){
+    const a=f.groups.find(g=>g.id===e.from),d=f.groups.find(g=>g.id===e.to);if(!a||!d)continue;
+    const ns='http://www.w3.org/2000/svg',ranged=e.kind==='Archer'||e.kind==='Mage';
+    const jx=Math.random()*16-8,jy=Math.random()*16-8;
+    if(ranged){
+      const m=document.createElementNS(ns,'circle');m.setAttribute('r',e.kind==='Mage'?4:2.2);m.setAttribute('class','bolt '+(e.kind==='Mage'?'mage':'arrow'));
+      m.setAttribute('cx',x(a.at));m.setAttribute('cy',y(a.at));
+      m.style.setProperty('--dx',(x(d.at)-x(a.at)+jx)+'px');m.style.setProperty('--dy',(y(d.at)-y(a.at)+jy)+'px');
+      svg.append(m);setTimeout(()=>m.remove(),650);
+    }else{
+      const sp=document.createElementNS(ns,'text');sp.setAttribute('class','spark'+(e.kind==='Cavalry'?' charge':''));
+      sp.setAttribute('x',x(d.at)+jx);sp.setAttribute('y',y(d.at)+jy);sp.setAttribute('text-anchor','middle');sp.textContent=e.kind==='Cavalry'?'💥':'✦';
+      svg.append(sp);setTimeout(()=>sp.remove(),500);
+    }
   }
   for(const fl of fightFloats.splice(0)){
     const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.setAttribute('class','float '+fl.side);

@@ -116,3 +116,11 @@ svg.groupfight .smoke.s2{animation-delay:1.2s}
 @keyframes bh-flame{from{transform:scale(.9)}to{transform:scale(1.15)}}
 @keyframes bh-smoke{from{transform:translateY(0) scale(.8);opacity:.7}to{transform:translateY(-26px) scale(1.8);opacity:0}}
 @media(prefers-reduced-motion:reduce){svg.groupfight .flame,svg.groupfight .smoke{animation:none}}
+svg.groupfight .bolt{pointer-events:none;animation:bh-bolt .6s linear forwards}
+svg.groupfight .bolt.arrow{fill:#f4ead0;stroke:#4a3a1c;stroke-width:.6}
+svg.groupfight .bolt.mage{fill:#c9a0ff;stroke:#fff;stroke-width:1;filter:drop-shadow(0 0 4px #b070ff)}
+@keyframes bh-bolt{from{transform:translate(0,0);opacity:1}to{transform:translate(var(--dx),var(--dy));opacity:.9}}
+svg.groupfight .spark{font:700 16px system-ui;fill:#ffe9a0;stroke:#5a2a10;stroke-width:2;paint-order:stroke;pointer-events:none;animation:bh-spark .5s ease-out forwards;transform-box:fill-box;transform-origin:center}
+svg.groupfight .spark.charge{font-size:22px}
+@keyframes bh-spark{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+@media(prefers-reduced-motion:reduce){svg.groupfight .bolt{animation:none;opacity:.5}svg.groupfight .spark{animation:none;opacity:.5}}
