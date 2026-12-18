@@ -316,7 +316,7 @@ function info(t){$('info').textContent=t}
 let contact=null,last=performance.now();
 function frame(now){clamp();syncFit();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   if(!battle)Places.tick(S.places,dt);
-  if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count*(commanderOf(a)?Commanders.mods(commanderOf(a)).upkeep:1),0);Economy.tick(K,dt);
+  if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count*(commanderOf(a)?Commanders.mods(commanderOf(a)).upkeep:1),0);econTick(dt);
     for(const pl of S.places)syncPool(pl);K.soldiers=S.places.filter(pl=>pl.owner==='you'&&!isCastle(pl)&&pl.kind!=='camp').reduce((n,pl)=>n+poolSum(poolOf(pl)),0); // troops at held places are soldiers too (upkeep)
     for(const cm of K.commanders||[])if(cm.army&&!S.armies.some(z=>z.id===cm.army))cm.army=null;   // a commander whose army was destroyed is free again
     }
@@ -866,8 +866,73 @@ function showInView(i){peaceView(inside.pl);skipIntro();const v=inside.pv.vis.ge
 addEventListener('resize',()=>{if(inside){inside.layout=layoutOf(inside.pl,true);inside.pv=null;peaceView(inside.pl);inside.cam=fitTown();placeButtons()}});
 setInterval(()=>{for(const id in S.cities)for(const t of S.cities[id].tiles)if(t.gateWear>0)t.gateWear=Math.max(0,t.gateWear-1/3600); // a damaged gate is repaired over an hour
   hud();if(rosterOpen&&panel.style.display==='block')rosterPanel();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
+// ---- notifications: a short toast when something you started finishes (a building, a tier, research, soldiers, new Tavern candidates)
+const toastBox=document.createElement('div');toastBox.id='toasts';toastBox.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:20;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(92vw,420px)';document.body.append(toastBox);
+const toastLog=[];
+function toast(text,icon){toastLog.push({t:Date.now(),text});if(toastLog.length>40)toastLog.shift();const d=document.createElement('div');d.className='toast';
+  d.style.cssText='background:rgba(32,24,14,.94);border:2px solid #c9a24a;color:#ffe9b0;border-radius:10px;padding:8px 12px;font:600 14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.4);opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s;max-width:100%';
+  d.textContent=(icon?icon+' ':'')+text;toastBox.append(d);while(toastBox.children.length>3)toastBox.firstChild.remove();
+  requestAnimationFrame(()=>{d.style.opacity='1';d.style.transform='none'});setTimeout(()=>{d.style.opacity='0';setTimeout(()=>d.remove(),300)},4200)}
+// what is running now, so a tick can tell what finished
+function econSnap(){const sites=[];for(const c of K.cities)c.tiles.forEach((t,i)=>{if(t.remaining>0&&t.building)sites.push({c,i,name:t.building,to:t.pending||t.level||1})});
+  return{sites,research:K.researching.map(q=>q.tech+'|'+q.level),reserve:Object.assign({},K.reserve),slot:Math.floor((K.t||0)/Commanders.SLOT)}}
+function econEvents(before){const out=[],L=t=>Economy.TROOPS[t]?Economy.TROOPS[t].label:t;
+  for(const s of before.sites){const t=s.c.tiles[s.i];if(t.building===s.name&&!(t.remaining>0)){const pl=S.places.find(p=>p.id===s.c.id);out.push({icon:'🏗',text:s.name+(s.to>1?' reached tier '+s.to:' is built')+(pl&&pl!==S.places[0]?' in '+pl.name:'')})}}
+  const now=new Set(K.researching.map(q=>q.tech+'|'+q.level));for(const r of before.research)if(!now.has(r)){const[tech,lv]=r.split('|');out.push({icon:'📜',text:'Research done: '+tech+' '+lv})}
+  const got=Object.keys(K.reserve).map(t=>[t,Math.floor((K.reserve[t]||0)-(before.reserve[t]||0))]).filter(x=>x[1]>0);if(got.length)out.push({icon:'⚔',text:got.map(([t,n])=>n+' '+L(t)).join(', ')+' trained · waiting in the castle keep'});
+  if(Commanders.tavernTier(K)&&Math.floor((K.t||0)/Commanders.SLOT)>before.slot)out.push({icon:'🍺',text:'New commanders at the Tavern'});
+  return out}
+let trainAgg=null;
+function econTick(dt){const b=econSnap();Economy.tick(K,dt);for(const e of econEvents(b)){
+    if(e.icon==='⚔'){const now=Date.now(),got=Object.keys(K.reserve).map(t=>[t,Math.floor((K.reserve[t]||0)-(b.reserve[t]||0))]).filter(x=>x[1]>0);
+      if(trainAgg&&now<trainAgg.until&&trainAgg.el.isConnected){for(const[t,n]of got)trainAgg.counts[t]=(trainAgg.counts[t]||0)+n;trainAgg.until=now+3000;
+        const txt=Object.entries(trainAgg.counts).map(([t,n])=>n+' '+Economy.TROOPS[t].label).join(', ')+' trained · waiting in the castle keep';trainAgg.el.textContent='⚔ '+txt;toastLog[toastLog.length-1]={t:now,text:txt};continue}
+      toast(e.text,e.icon);trainAgg={until:now+3000,counts:Object.fromEntries(got),el:toastBox.lastChild};continue}
+    toast(e.text,e.icon)}}
+// ---- saves: the world and kingdom are kept on this device and restored when you come back. The map itself is rebuilt from its seed.
+// Time keeps running while you are away (up to 14 days): buildings finish, research completes, soldiers train, garrisons regrow,
+// and a "while you were away" summary says what happened.
+const SAVE_KEY='ascension-redesign-save',SAVE_V=1,AUTOSAVE_S=15;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+function saveData(){const cities={};for(const id in S.cities)cities[id]=S.cities[id];
+  return{v:SAVE_V,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],coolUntil:S.coolUntil||0},K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
+let lastSave=0;
+function saveGame(why){if(battle||offer||contact||window.__noSave)return false;/* __noSave: tests that edit the stored save by hand */try{const ok=store.set(SAVE_KEY,JSON.stringify(saveData()));if(ok)lastSave=Date.now();return ok}catch(e){return false}}
+function validSave(d){return d&&d.v===SAVE_V&&d.S&&Array.isArray(d.S.places)&&d.S.places.length===S.places.length&&d.S.places.every((p,i)=>p.kind===S.places[i].kind||(S.places[i].kind==='camp'))&&d.K&&d.K.res}
+function loadGame(){const raw=store.get(SAVE_KEY);if(!raw)return null;let d;try{d=JSON.parse(raw)}catch(e){d=null}
+  if(!validSave(d)){store.set(SAVE_KEY+'-unreadable',raw);store.del(SAVE_KEY);return{bad:true}}
+  // restore (in place: other code holds S, K and the city objects)
+  S.time=d.S.time||0;S.speed=d.S.speed||1;S.places=d.S.places;S.armies=d.S.armies;S.cities=d.S.cities||{};S.ruins=d.S.ruins||[];S.coolUntil=d.S.coolUntil||0;S.selected=null;
+  for(const k of Object.keys(K))delete K[k];Object.assign(K,d.K);K.cities=(d.K.cityIds||[]).map(id=>S.cities[id]).filter(Boolean);delete K.cityIds;S.kingdom=K;
+  for(const kind in d.ids||{})ids.claim(kind+'-'+d.ids[kind]);
+  return{d,away:Math.max(0,(Date.now()-d.savedAt)/1000)}}
+function catchUpAway(seconds){seconds=Math.min(seconds,14*24*3600);if(seconds<30)return null;const r0=Object.assign({},K.res),ev=[];let left=seconds;
+  while(left>0){const d=Math.min(60,left),b=econSnap();Economy.tick(K,d);Places.tick(S.places,d);ev.push(...econEvents(b));left-=d}
+  const gain=Economy.RES.map(r=>[r,Math.floor(K.res[r]-r0[r])]).filter(x=>x[1]!==0);return{seconds,ev,gain}}
+function awayPanel(sum){const d=document.createElement('div');d.id='away';d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;width:min(90vw,380px);max-height:70vh;overflow:auto;background:#20180e;border:2px solid #c9a24a;border-radius:14px;padding:14px;color:#f1e6c8;font:14px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.5)';
+  const ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'},ev=sum.ev.slice(0,10);
+  d.innerHTML='<b style="color:#ffd978;font-size:16px">While you were away · '+fmtTime(sum.seconds)+'</b>'+(sum.seconds>=14*24*3600?'<br><small>(time away counts up to 14 days)</small>':'')+
+    '<div style="margin:8px 0">'+(sum.gain.length?sum.gain.map(([r,v])=>ic[r]+' '+(v>0?'+':'')+fmtN(v)).join(' &nbsp; '):'Your stores did not change.')+'</div>'+
+    (ev.length?ev.map(e=>'<div>'+e.icon+' '+e.text+'</div>').join('')+(sum.ev.length>ev.length?'<div><small>and '+(sum.ev.length-ev.length)+' more</small></div>':''):'<div>Nothing finished.</div>');
+  const ok=document.createElement('button');ok.textContent='Continue';ok.style.cssText='margin-top:10px;width:100%;padding:10px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font:bold 15px system-ui';ok.onclick=()=>d.remove();d.append(ok);document.body.append(d)}
+// the ⚙ menu: when it last saved, save now, start a new game
+function gameMenu(){rosterOpen=false;sel=null;panel.innerHTML='';panel.style.display='block';const h=t=>{const d=document.createElement('div');d.style.cssText='margin:2px 0 8px';d.innerHTML=t;panel.append(d)};
+  const close=document.createElement('button');close.textContent='✕';close.style.cssText='float:right;padding:4px 10px;border-radius:8px;border:1px solid #c9a24a;background:#3a2a18;color:#fff';close.onclick=()=>{panel.style.display='none'};panel.append(close);
+  h('<b>Game</b><br><small>Your game saves itself on this device every '+AUTOSAVE_S+' seconds and when you leave the page. '+(lastSave?'Last saved '+fmtTime((Date.now()-lastSave)/1000)+' ago.':'Not saved yet.')+' Time keeps running while you are away (up to 14 days).</small>');
+  panel.append(btn('Save now',battle||offer||contact?'Not during a battle':null,()=>{h(saveGame('menu')?'Saved.':'Could not save on this device (storage is blocked or full).')}));
+  panel.append(btn('New game (erases this save)',null,()=>{if(!confirm('Start a new game? Your current kingdom on this device will be erased.'))return;store.del(SAVE_KEY);newGame=true;location.reload()}));
+  if(toastLog.length)h('<b>Recent</b><br><small>'+toastLog.slice(-8).reverse().map(x=>x.text).join('<br>')+'</small>')}
+let newGame=false;
+{const gb=document.createElement('button');gb.id='gbtn';gb.textContent='⚙';gb.title='Game: save, new game';gb.setAttribute('aria-label','Game menu');gb.style.cssText='margin-left:auto;flex:none;min-width:44px;min-height:40px;padding:4px 10px;border-radius:10px;border:2px solid #c9a24a;background:#3a2a18;color:#fff;font-size:20px';
+  gb.onclick=()=>{if(panel.style.display==='block'&&panel.querySelector('b')&&panel.querySelector('b').textContent==='Game')panel.style.display='none';else gameMenu()};
+  const cb=document.getElementById('cbtn'),box=document.createElement('div');box.id='topbtns';cb.before(box);box.append(gb,cb);gb.style.marginLeft='0';cb.style.marginLeft='0';
+  const lay=()=>{const narrow=innerWidth<560;box.style.cssText='margin-left:auto;flex:none;display:flex;gap:6px;flex-direction:'+(narrow?'column':'row');for(const b of[gb,cb]){b.style.minHeight='40px';b.style.minWidth='44px';b.style.fontSize=narrow?'18px':'20px';b.style.padding=narrow?'2px 8px':'4px 10px'}};lay();addEventListener('resize',lay)}
+setInterval(()=>{if(!newGame)saveGame('auto')},AUTOSAVE_S*1000);
+addEventListener('pagehide',()=>{if(!newGame)saveGame('leave')});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&!newGame)saveGame('hidden')});
+{const r=loadGame();if(r&&r.bad)setTimeout(()=>info('An old save from an earlier version could not be read, so a new game has started. (It is kept on this device.)'),50);
+  else if(r){setTimeout(rebake,30);const sum=catchUpAway(r.away);if(sum)awayPanel(sum);hud()}}
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
