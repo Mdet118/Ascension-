@@ -22,7 +22,7 @@ console.log('game commanders tests passed ('+n+')');
 {const S=require('../slice/squads.js');let m=0;const ok2=(c,t)=>{if(!c)throw new Error('FAIL '+t);m++};
  const au=C.make(C.POOL.find(p=>p[0]==='Aurelian the Unbroken')),kh=C.make(C.POOL.find(p=>p[0]==='Khaldun Swiftblade')),is=C.make(C.POOL.find(p=>p[0]==='Isolde of the Pass'));
  ok2(C.mods(au).moraleFloor===.5&&C.mods(kh).charges===2&&C.mods(C.make(C.POOL[0])).charges===1,'unique modifiers');
- ok2(C.UNIQUE_ACTIVE['Aurelian the Unbroken']&&C.UNIQUE_ACTIVE['Khaldun Swiftblade']&&!C.UNIQUE_ACTIVE['Isolde of the Pass'],'Isolde marked as coming');
+ ok2(C.UNIQUE_ACTIVE['Aurelian the Unbroken']&&C.UNIQUE_ACTIVE['Khaldun Swiftblade']&&C.UNIQUE_ACTIVE['Isolde of the Pass']&&C.mods(C.make(C.entryOf('Isolde of the Pass'))).wall===1.25,'Isolde active: wall archers +25% range');
  const rout=floor=>{const b=S.create([{type:'infantry',count:20}],[{type:'infantry',count:60}]);b.setup=0;for(const q of b.squads){q.x=q.side==='you'?19:21;q.y=12;if(floor&&q.side==='you')q.moraleFloor=floor}
    let routed=false;for(let i=0;i<3000&&!b.over;i++){S.step(b,.1);if(b.squads[0].routed)routed=true}return{routed,dead:b.squads[0].dead}};
  const plain=rout(0),held=rout(.5);ok2(plain.routed,'an outnumbered squad routs');ok2(!held.routed&&held.dead,'under Aurelian it fights to the last instead');

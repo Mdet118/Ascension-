@@ -30,7 +30,7 @@ function toLayout(city,W=40,H=24,opts){const up=!!(opts&&opts.upright);if(up&&W=
     let c2=c;while(isWall(r,c2+1)&&!done.has(r*100+c2+1))c2++;let r2=r;while(isWall(r2+1,c)&&!done.has((r2+1)*100+c))r2++;
     if(c2>c){for(let k=c;k<=c2;k++)done.add(r*100+k);wallFrom(r,c,r,c2)}else if(r2>r){for(let k=r;k<=r2;k++)done.add(k*100+c);wallFrom(r,c,r2,c)}else{done.add(r*100+c);const q=rect(r,c);blocks.push({t:wt,x:q.x+(q.w-TH)/2,y:q.y+(q.h-TH)/2,w:TH,h:TH})}}
   for(let r=0;r<city.rows;r++)for(let c=0;c<city.w;c++){const t=at(r,c),b=t.building;if(t.remaining>0&&b&&b!=='Wall'){add('site',r,c,{open:true,name:b,left:t.remaining});continue}
-    if(b==='Watchtower')add('tower',r,c);else if(b==='Gate')add('gate',r,c,{open:true});
+    if(b==='Watchtower')add('tower',r,c);else if(b==='Gate')add('gate',r,c,{open:true,wear:t.gateWear||0});
     else if(b==='House')add('house',r,c,{x:rect(r,c).x+.1,y:rect(r,c).y+.2,w:cx-.2,h:cy-.4});
     else if(b==='Hall')add('keep',r,c,{x:rect(r,c).x-.6,y:rect(r,c).y-.5,w:cx+1.2,h:cy+1});
     else if(b==='Barracks')add('barracks',r,c);else if(b==='Warehouse')add('warehouse',r,c);

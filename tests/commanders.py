@@ -23,7 +23,7 @@ try:
       pg.screenshot(path=OUT+'/roster_%s.png'%tag)
       pg.evaluate("()=>{const C=slice.Commanders,k=slice.K;const a=C.make(C.POOL.find(p=>p[0]==='Khaldun Swiftblade'));a.level=12;a.xp=500;k.commanders.push(a);k.commanders.push(C.make(C.POOL.find(p=>p[0]==='Isolde of the Pass')))}")
       pg.wait_for_timeout(1300);t=pg.inner_text('#tilepanel')
-      check(label+': the roster refreshes and lists hired commanders with their unique','Khaldun Swiftblade' in t and 'charge twice' in t and 'coming with sieges' in t)
+      check(label+': the roster refreshes and lists hired commanders with their unique','Khaldun Swiftblade' in t and 'charge twice' in t and 'Archers on walls shoot farther' in t and 'coming with sieges' not in t)
       pg.get_by_text('Lead your army').first.click();pg.wait_for_timeout(300)
       lead=pg.evaluate("()=>slice.commanderOf(slice.S.armies.find(z=>z.owner==='you')).name")
       check(label+': Lead your army swaps the leader ('+lead+')',lead=='Khaldun Swiftblade')
