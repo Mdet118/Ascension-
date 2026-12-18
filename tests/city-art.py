@@ -20,7 +20,7 @@ try:
       tag=label.replace(' ','_');pg=br.new_page(viewport={'width':vw,'height':vh},device_scale_factor=2);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
       pg.goto('http://localhost:8798/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(600)
       check(label+': the city art module is loaded',pg.evaluate("()=>!!window.CityArt&&CityArt.TIER.length===6"))
-      pg.evaluate("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_timeout(500)
+      pg.evaluate("()=>(slice.enterPlace(slice.S.places[0]),slice.skipIntro())");pg.wait_for_timeout(500)
       hi=pg.evaluate("()=>slice.cityOf(slice.S.places[0]).tiles.findIndex(t=>t.building==='House')")
       cols=[]
       for lv in [1,2,3,4,5]:
@@ -35,7 +35,7 @@ try:
       ft=pg.evaluate("()=>new Promise(r=>{const t=[];let l=performance.now();function f(n){t.push(n-l);l=n;if(t.length<40)requestAnimationFrame(f);else{t.sort((a,b)=>a-b);r(t[20])}}requestAnimationFrame(f)})")
       pg.evaluate("()=>slice.leavePlace()");pg.wait_for_timeout(300)
       fm=pg.evaluate("()=>new Promise(r=>{const t=[];let l=performance.now();function f(n){t.push(n-l);l=n;if(t.length<40)requestAnimationFrame(f);else{t.sort((a,b)=>a-b);r(t[20])}}requestAnimationFrame(f)})")
-      pg.evaluate("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_timeout(300)
+      pg.evaluate("()=>(slice.enterPlace(slice.S.places[0]),slice.skipIntro())");pg.wait_for_timeout(300)
       # headless Chromium draws in software, so compare with the world map drawn on the same machine rather than an absolute number
       check(label+': the city view draws about as fast as the world map (city %.1f ms, map %.1f ms per frame)'%(ft,fm),ft<=max(fm*1.25,20))
       pg.screenshot(path=OUT+'/city_%s.png'%tag)

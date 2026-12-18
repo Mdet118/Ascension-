@@ -24,7 +24,7 @@ try:
       pg.wait_for_timeout(1000)
       check(label+': soldiers in the keep do not join the army by themselves',pg.evaluate("()=>slice.S.armies.find(z=>z.owner==='you').count")==120)
       # open the castle, tap the Keep shortcut: the keep panel lists what is here and the army at the castle
-      pg.evaluate("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_timeout(300);click(pg,'🏰 Keep');pg.wait_for_timeout(200)
+      pg.evaluate("()=>(slice.enterPlace(slice.S.places[0]),slice.skipIntro())");pg.wait_for_timeout(300);click(pg,'🏰 Keep');pg.wait_for_timeout(200)
       t=pg.inner_text('#tilepanel');check(label+': the keep shows its soldiers and the army at the castle','In the keep: 50 Guards' in t and 'Aldric Vane · 120/200' in t)
       pg.screenshot(path=OUT+'/keep_castle_%s.png'%tag)
       check(label+': the Keep button opens the keep first',pg.inner_text('#tilepanel').strip().split('\n')[0].find('Keep of your castle')>=0 or 'Keep of your castle' in pg.inner_text('#tilepanel')[:60])
@@ -49,7 +49,7 @@ try:
       # take a village: its garrison becomes troops in its keep; form a second army there from them
       vid=pg.evaluate("()=>{const pl=slice.S.places.find(p=>p.owner==='neutral'&&p.kind==='village');slice.Places.capture(pl,'you');pl.garrison=36;slice.addCityFor&&0;return pl.id}")
       pg.wait_for_timeout(300)
-      pg.evaluate("(id)=>slice.enterPlace(slice.S.places.find(p=>p.id===id))",vid);pg.wait_for_timeout(300);click(pg,'🏰 Keep');pg.wait_for_timeout(200)
+      pg.evaluate("(id)=>(slice.enterPlace(slice.S.places.find(p=>p.id===id)),slice.skipIntro())",vid);pg.wait_for_timeout(300);click(pg,'🏰 Keep');pg.wait_for_timeout(200)
       t=pg.inner_text('#tilepanel');check(label+': the village keep shows its garrison as troops and no army there','In the keep: 19 Guards' in t and 'No army of yours is at' in t)
       check(label+': the cap is now 2','armies 1/2' in t)
       pickrow(pg,'infantry','All here')

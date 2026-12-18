@@ -364,7 +364,7 @@ function offerBattle(me,foe){offer={me,foe,left:10};const el=$('contact');el.sty
   el.querySelector('div:nth-child(2)').textContent='';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'':'none'});
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';b.textContent='Enter battle';el.append(b)}else el.querySelector('[data-c=enter]').style.display=''}
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'?'none':''});
-  const o=offer;offer=null;battle=o.foe.place?Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,layoutOf(o.foe.place),o.foe.place.kind!=='camp'?{siege:true,attacker:'you',auto:enter?['foe']:['foe','you']}:undefined):Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),FIELD,undefined,FIELD_OPTS);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(!battle.site){setupField(battle,o.me,o.foe);fitBattle(battle,false);if(enter)info('Drag the ground to look around · pinch or wheel to zoom · ⤢ whole field')}else{const fs=battle.squads.filter(q=>q.side==='foe'&&!q.onWall),hall=(battle.blocks||[]).find(r=>r.t==='keep');fs.forEach((q,i)=>{const tx=hall?hall.x-3.2:28,ty=(hall?hall.y+hall.h/2:12)+(i-(fs.length-1)/2)*3.4,o=Squads.openNear(battle,tx,ty);q.x=o.x;q.y=o.y})}
+  const o=offer;offer=null;battle=o.foe.place?Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,siegeLayout(o.foe.place),o.foe.place.kind!=='camp'?{siege:true,attacker:'you',auto:enter?['foe']:['foe','you']}:undefined):Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),FIELD,undefined,FIELD_OPTS);battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(battle.site&&cityOf(o.foe.place)){battle.roads=organic(o.foe.place,false).roads;if(enter&&battle.siege)info('Siege of '+o.foe.place.name+': place your squads, then select one and tap the gate or a wall to batter it. Archers can shoot the defenders on the walls.')}if(!battle.site){setupField(battle,o.me,o.foe);fitBattle(battle,false);if(enter)info('Drag the ground to look around · pinch or wheel to zoom · ⤢ whole field')}else{const fs=battle.squads.filter(q=>q.side==='foe'&&!q.onWall),hall=(battle.blocks||[]).find(r=>r.t==='keep');fs.forEach((q,i)=>{const tx=hall?hall.x-3.2:28,ty=(hall?hall.y+hall.h/2:12)+(i-(fs.length-1)/2)*3.4,o=Squads.openNear(battle,tx,ty);q.x=o.x;q.y=o.y})}
   {const cm=commanderOf(o.me);if(o.me.owner==='you'&&cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;q.siegeMul=m.siege;q.wallMul=m.wall;if(q.type==='cavalry'){q.chargeMul=m.charge;q.charges=m.charges}if(m.moraleFloor)q.moraleFloor=m.moraleFloor}battle.cmd=cm}}
   if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
 // ---- the big open battlefield: 96 x 56 units with its own camera (drag empty ground to look around, pinch or wheel to zoom, ⤢ to see it all)
@@ -458,14 +458,16 @@ S.cities=S.cities||{};
 function cityOf(pl){if(pl.kind==='camp')return null;return S.cities[pl.id]||(S.cities[pl.id]=City.create(pl.kind,Math.round(pl.x*31+pl.y*17)))}
 const upright=()=>innerHeight>innerWidth*1.1;            // tall screen: show a city upright, as in the main game, so it fills the phone
 function layoutOf(pl,view){const c=cityOf(pl);return c?City.toLayout(c,40,24,{upright:!!view&&upright()}):Places.layout(pl)}
+// a siege is fought in the same gridless town you see in peace (turned so its gate faces the attackers), roads and gardens included
+function siegeLayout(pl){return cityOf(pl)?organic(pl,false).blocks.map(b=>Object.assign({},b)):Places.layout(pl)}
 function viewSize(pl){const c=cityOf(pl);return c?City.fieldSize(c,{upright:upright()}):{w:40,h:24}}
 // ---- inside a place you own: the same layout the fight uses, in peacetime (city management arrives with the economy stage)
 let inside=null;
 function enterPlace(pl){inside={pl,layout:layoutOf(pl,true)};let b=document.getElementById('leave');if(!b){b=document.createElement('button');b.id='leave';b.textContent='Leave';b.style.cssText='position:fixed;right:12px;top:100px;z-index:9;padding:10px 18px;font:bold 16px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(b);b.onclick=leavePlace}b.style.display='block';
   let kb=document.getElementById('keepbtn');if(!kb){kb=document.createElement('button');kb.id='keepbtn';kb.textContent='🏰 Keep';kb.style.cssText='position:fixed;right:112px;top:100px;z-index:9;padding:10px 14px;font:bold 16px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(kb);
     kb.onclick=()=>{const c=inside&&cityOf(inside.pl),i=c?c.tiles.findIndex(t=>t.building==='Hall'):-1;if(i>=0){keepFocus=true;sel=null;showInView(i);showTile(i)}}}kb.style.display=pl.owner==='you'?'block':'none';
-  let fb2=document.getElementById('fitbtn');if(!fb2){fb2=document.createElement('button');fb2.id='fitbtn';fb2.textContent='⤢';fb2.title='Show the whole town';fb2.setAttribute('aria-label','Show the whole town');fb2.style.cssText='position:fixed;z-index:9;width:44px;height:44px;font:bold 20px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(fb2);fb2.onclick=()=>{if(inside)inside.cam=fitTown()}}fb2.style.display='block';
-  peaceView(pl);inside.cam=fitTown();placeButtons();info(pl.name+': drag to look around, pinch or wheel to zoom, tap a building or open ground. The small map jumps to a spot.')}
+  let fb2=document.getElementById('fitbtn');if(!fb2){fb2=document.createElement('button');fb2.id='fitbtn';fb2.textContent='⤢';fb2.title='Show the whole town';fb2.setAttribute('aria-label','Show the whole town');fb2.style.cssText='position:fixed;z-index:9;width:44px;height:44px;font:bold 20px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(fb2);fb2.onclick=()=>{if(inside){skipIntro();inside.cam=fitTown()}}}fb2.style.display='block';
+  peaceView(pl);inside.cam=fitTown();startIntro();placeButtons();info(pl.name+': drag to look around, pinch or wheel to zoom, tap a building or open ground. The small map jumps to a spot.')}
 // Leave and Keep sit just under the place's name bar, whatever height the top bar has on this screen
 function placeButtons(){const y=(barY()+38)+'px';for(const id of['leave','keepbtn','fitbtn']){const e=document.getElementById(id);if(e)e.style.top=y}const kb=document.getElementById('keepbtn'),fb=document.getElementById('fitbtn');if(fb)fb.style.right=(kb&&kb.style.display!=='none'?212:112)+'px'}
 function leavePlace(){inside=null;if(typeof panel!=='undefined'){sel=null;panel.style.display='none'};const b=document.getElementById('leave');if(b)b.style.display='none';const kb=document.getElementById('keepbtn');if(kb)kb.style.display='none';const fb=document.getElementById('fitbtn');if(fb)fb.style.display='none'}
@@ -473,9 +475,12 @@ function leavePlace(){inside=null;if(typeof panel!=='undefined'){sel=null;panel.
 // There is a 12 x 24 layout underneath (the same as the live game's), but it is never shown: buildings are set off their cells,
 // sized a little differently, with yards, fields and props on the open ground beside them and winding roads from the gates.
 const PEACE_JIT={house:[.34,.3,.25],work:[.26,.24,.15],barracks:[.2,.2,.1],warehouse:[.22,.2,.12],site:[.2,.2,0],farm:[.12,.12,0],garden:[.3,.28,.1],well:[.3,.3,0],tree:[.7,.6,.4],rock:[.6,.5,.3],keep:[.06,.05,0]};
-function peaceView(pl){const city=cityOf(pl),up=upright(),L=layoutOf(pl,true),key=up+'|'+L.map(b=>b.t+(b.lvl||'')+(b.ti??'')).join(';');
-  if(inside.pv&&inside.pv.key===key)return inside.pv;
-  const VS=viewSize(pl),tw=up?VS.w/city.w:VS.w/city.rows,th=up?VS.h/city.rows:VS.h/city.w,R=City.roads(city),blocks=[],vis=new Map();
+// the gridless town for a place, drawn either way up (upright on a tall phone; turned, gate to the west, for a siege): the same seeds
+// give the same town in peace and in war. Decorations (fields, gardens, props, extra trees) never block movement.
+const organicCache=new Map();
+function organic(pl,up){const city=cityOf(pl),L=City.toLayout(city,40,24,{upright:up}),key=up+'|'+L.map(b=>b.t+(b.lvl||'')+(b.ti??'')).join(';'),ck=pl.id+'|'+up,hit=organicCache.get(ck);
+  if(hit&&hit.key===key)return hit;
+  const VS=City.fieldSize(city,{upright:up}),tw=up?VS.w/city.w:VS.w/city.rows,th=up?VS.h/city.rows:VS.h/city.w,R=City.roads(city),blocks=[],vis=new Map();
   for(const b of L){const j=PEACE_JIT[b.t];if(!j||b.ti==null){blocks.push(b);continue}const i=b.ti,sc=1+(hash(i,3)-.5)*j[2],w=b.w*sc,h=b.h*sc;
     const v=Object.assign({},b,{x:b.x+(b.w-w)/2+(hash(i,1)-.5)*tw*j[0],y:b.y+(b.h-h)/2+(hash(i,2)-.5)*th*j[1],w,h});blocks.push(v);vis.set(i,v)}
   // the open ground beside buildings: fields spread out from farms, kitchen gardens beside houses, props beside workshops
@@ -483,14 +488,14 @@ function peaceView(pl){const city=cityOf(pl),up=upright(),L=layoutOf(pl,true),ke
   const free=i=>!T[i].building&&T[i].terrain==='grass'&&!used.has(i),rect=i=>{const q=City.tileCenter(city,i,{upright:up});return{x:q.x-tw/2,y:q.y-th/2}};
   const PROP={Lumbermill:'logs',Quarry:'stone',Warehouse:'cart',Barracks:'dummies',Tavern:'barrels',Mine:'cart',Farm:'hay'};
   T.forEach((t,i)=>{if(!t.building||t.remaining>0)return;const n=nb(i).filter(free);if(!n.length)return;const pick=n[Math.floor(hash(i,7)*n.length)],q=rect(pick);
-    if(t.building==='Farm'){for(const f of n.slice(0,1+Math.min(2,(t.level||1)>=2?2:1))){const r=rect(f);used.add(f);blocks.push({t:'field',x:r.x+tw*.08,y:r.y+th*.08,w:tw*.84,h:th*.84,lvl:t.level||1})}
-      const h2=n.find(x=>!used.has(x));if(h2!=null){used.add(h2);const r=rect(h2);blocks.push({t:'props',kind:'hay',x:r.x+tw*.2,y:r.y+th*.2,w:tw*.6,h:th*.5,seed:i})}}
-    else if(t.building==='House'&&hash(i,9)<.6){used.add(pick);blocks.push({t:'yard',x:q.x+tw*(.18+hash(i,11)*.15),y:q.y+th*(.2+hash(i,13)*.15),w:tw*.5,h:th*.42,seed:i})}
-    else if(PROP[t.building]){used.add(pick);blocks.push({t:'props',kind:PROP[t.building],x:q.x+tw*(.15+hash(i,15)*.2),y:q.y+th*(.1+hash(i,17)*.2),w:tw*.6,h:th*.5,seed:i})}});
+    if(t.building==='Farm'){for(const f of n.slice(0,1+Math.min(2,(t.level||1)>=2?2:1))){const r=rect(f);used.add(f);blocks.push({t:'field',open:true,x:r.x+tw*.08,y:r.y+th*.08,w:tw*.84,h:th*.84,lvl:t.level||1})}
+      const h2=n.find(x=>!used.has(x));if(h2!=null){used.add(h2);const r=rect(h2);blocks.push({t:'props',open:true,kind:'hay',x:r.x+tw*.2,y:r.y+th*.2,w:tw*.6,h:th*.5,seed:i})}}
+    else if(t.building==='House'&&hash(i,9)<.6){used.add(pick);blocks.push({t:'yard',open:true,x:q.x+tw*(.18+hash(i,11)*.15),y:q.y+th*(.2+hash(i,13)*.15),w:tw*.5,h:th*.42,seed:i})}
+    else if(PROP[t.building]){used.add(pick);blocks.push({t:'props',open:true,kind:PROP[t.building],x:q.x+tw*(.15+hash(i,15)*.2),y:q.y+th*(.1+hash(i,17)*.2),w:tw*.6,h:th*.5,seed:i})}});
   // extra trees scattered on open country (the cells never show, so the woods do not stand in rows)
   T.forEach((t,i)=>{if(t.building||used.has(i)||t.terrain!=='grass'||hash(i,19)>.18)return;const r=rect(i);if(L.some(b=>(b.t==='wall'||b.t==='palisade'||b.t==='tower')&&r.x+tw>b.x-1&&r.x<b.x+b.w+1&&r.y+th>b.y-1&&r.y<b.y+b.h+1))return;
     const inTown=(()=>{const f=L.filter(b=>b.t==='wall'||b.t==='palisade');if(!f.length)return false;const x0=Math.min(...f.map(b=>b.x)),x1=Math.max(...f.map(b=>b.x+b.w)),y0=Math.min(...f.map(b=>b.y)),y1=Math.max(...f.map(b=>b.y+b.h));return r.x>x0&&r.x<x1&&r.y>y0&&r.y<y1})();
-    if(!inTown)blocks.push({t:'tree',x:r.x+tw*hash(i,21)*.6,y:r.y+th*hash(i,23)*.6,w:tw*.5,h:th*.5})});
+    if(!inTown)blocks.push({t:'tree',open:true,x:r.x+tw*hash(i,21)*.6,y:r.y+th*hash(i,23)*.6,w:tw*.5,h:th*.5})});
   // winding roads: through the cells' centres, nudged sideways a little, and into each building's door (its jittered front)
   const doorOf=i=>{const v=vis.get(i);return v?{x:v.x+v.w/2,y:v.y+v.h}:null},roads=R.paths.map((p,n)=>({main:p.main,pts:p.tiles.map((i,k)=>{const d=(k===0||k===p.tiles.length-1)&&doorOf(i);if(d)return d;
     const q=City.tileCenter(city,i,{upright:up});return{x:q.x+(hash(i,25)-.5)*tw*.35,y:q.y+(hash(i,27)-.5)*th*.3}})}));
@@ -498,7 +503,8 @@ function peaceView(pl){const city=cityOf(pl),up=upright(),L=layoutOf(pl,true),ke
   const walkers=[];const lanes=roads.filter(r=>r.pts.length>=2);for(let i=0;i<Math.min(14,4+T.filter(t=>t.building==='House').length);i++)if(lanes.length)walkers.push({road:lanes[i%lanes.length],ph:hash(i,29),sp:.035+hash(i,31)*.03,hue:i});
   const animals=[];for(let i=0;i<5;i++){const a=hash(i,33)*Math.PI*2,rad=.5+hash(i,35)*.5,cx=(town.x0+town.x1)/2,cy=(town.y0+town.y1)/2,ext=Math.max(town.x1-town.x0,town.y1-town.y0)*.5;
     animals.push({kind:i<2?'deer':'rabbit',hx:Math.max(1,Math.min(VS.w-1,cx+Math.cos(a)*(ext+2+rad*4))),hy:Math.max(1.5,Math.min(VS.h-1,cy+Math.sin(a)*(ext+2+rad*4))),ph:hash(i,37)*10})}
-  return inside.pv={key,blocks,vis,roads,town,walkers,animals,VS,tw,th}}
+  const o={key,blocks,vis,roads,town,walkers,animals,VS,tw,th};organicCache.set(ck,o);return o}
+function peaceView(pl){return inside.pv=organic(pl,upright())}
 // camera: z = zoom over "whole field fits", (cx,cy) = field point at the centre of the view area
 // the town fills the whole screen under the name bar (the info line and panels float over it, as in the live game)
 function insideArea(){const k=devicePixelRatio,top=(barY()+30)*k,bot=cv.height;return{top,h:Math.max(50,bot-top),w:cv.width}}
@@ -512,11 +518,35 @@ function clampCam(c){const pv=inside.pv,VS=pv?pv.VS:viewSize(inside.pl),A=inside
 function insideZoom(f,px,py){const c=inside.cam,B=insideBox(),fx=(px-B.ox)/B.u,fy=(py-B.oy)/B.u;c.z=Math.max(zMin(B.VS,B.A),Math.min(6,c.z*f));const u=B.u0*c.z;c.cx=fx-(px-B.A.w/2)/u;c.cy=fy-(py-B.A.top-B.A.h/2)/u;clampCam(c);inside.zoomAt=performance.now()}
 // the screen rectangle of the small city map (top left, under the name bar)
 function miniRect(){const k=devicePixelRatio,VS=inside.pv?inside.pv.VS:viewSize(inside.pl);let mh=Math.min(150,(insideArea().h/k)*.34),mw=mh*VS.w/VS.h;if(mw>130){mw=130;mh=mw*VS.h/VS.w}return{x:12*k,y:(barY()+54)*k,w:mw*k,h:mh*k}}
-function drawInside(){inside.layout=layoutOf(inside.pl,true);const pl=inside.pl,pv=peaceView(pl),W=cv.width,H=cv.height,k=devicePixelRatio,B=insideBox(),u=B.u,VS=pv.VS,tnow=performance.now()/1000;
-  ctx.fillStyle='#3f5436';ctx.fillRect(0,0,W,H);
+// ---- arriving at a town: the view comes down out of the sky like a bird gliding in. It starts high and wide and turned a little,
+// banks as it drops through the clouds, and settles on the town. Any touch skips it; it is off for people who ask for reduced motion.
+const INTRO=2.1;
+function startIntro(){const target=fitTown(),reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;inside.cam=target;if(reduce){inside.intro=null;return}
+  const VS=inside.pv.VS,side=hash(Math.round(inside.pl.x),Math.round(inside.pl.y))<.5?-1:1;
+  inside.intro={t0:performance.now()/1000,target:Object.assign({},target),from:{z:target.z*.42,cx:target.cx+side*VS.w*.12,cy:target.cy+VS.h*.16},rot:side*.16}}
+function skipIntro(){if(inside&&inside.intro){inside.cam=Object.assign({},inside.intro.target);inside.intro=null}}
+const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
+let cloudSprite=null;
+function cloud(){if(cloudSprite)return cloudSprite;const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  for(const[x,y,r]of[[128,140,80],[80,150,58],[176,150,60],[110,110,56],[160,112,50],[128,170,60]]){const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.6,'rgba(250,250,252,.75)');gr.addColorStop(1,'rgba(245,247,250,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  return cloudSprite=c}
+function introOverlay(e,tnow){const W=cv.width,H=cv.height,k=devicePixelRatio,cl=cloud(),a=1-e;if(a<=.01)return;
+  // clouds part to the sides as you drop through them, faster than the ground (they are nearer), and thin out
+  for(let i=0;i<14;i++){const ang=hash(i,41)*Math.PI*2,r0=(.05+hash(i,43)*.45)*Math.max(W,H),r=r0*(1+e*2.6),x=W/2+Math.cos(ang)*r,y=H/2+Math.sin(ang)*r*.75,sz=Math.max(W,H)*(.42+hash(i,47)*.4)*(1+e*1.4);
+    ctx.globalAlpha=Math.min(1,Math.pow(a,1.4)*1.2);ctx.drawImage(cl,x-sz/2,y-sz/2,sz,sz)}
+  ctx.globalAlpha=1;ctx.fillStyle='rgba(235,240,245,'+Math.max(0,a*a*a*.9)+')';ctx.fillRect(0,0,W,H);
+  // a few birds gliding below you across the view
+  const bx=W*(-.15+1.25*e),by=H*(.78-.45*e);for(let i=0;i<5;i++){const ox=bx-(i%2?1:-1)*Math.ceil(i/2)*26*k-Math.ceil(i/2)*10*k,oy=by+Math.ceil(i/2)*16*k,fl=Math.sin(tnow*11+i)*5*k;
+    ctx.strokeStyle='rgba(40,40,40,'+(.75*Math.min(1,a*2))+')';ctx.lineWidth=2*k;ctx.beginPath();ctx.moveTo(ox-9*k,oy-fl);ctx.quadraticCurveTo(ox-4*k,oy-6*k,ox,oy);ctx.quadraticCurveTo(ox+4*k,oy-6*k,ox+9*k,oy-fl);ctx.stroke()}}
+function drawInside(){inside.layout=layoutOf(inside.pl,true);const pl=inside.pl,pv=peaceView(pl),tnow0=performance.now()/1000;let introE=1,introRot=0;
+  if(inside.intro){const it=inside.intro,p=(tnow0-it.t0)/INTRO;if(p>=1){inside.cam=Object.assign({},it.target);inside.intro=null}else{const e=ease(p);introE=e;introRot=it.rot*(1-e)*(1-e);
+      inside.cam={z:it.from.z+(it.target.z-it.from.z)*e,cx:it.from.cx+(it.target.cx-it.from.cx)*e,cy:it.from.cy+(it.target.cy-it.from.cy)*e}}}
+  const W=cv.width,H=cv.height,k=devicePixelRatio,B=insideBox(),u=B.u,VS=pv.VS,tnow=performance.now()/1000;
+  ctx.fillStyle=introE<1?'#557458':'#3f5436';ctx.fillRect(0,0,W,H);
+  if(introRot){ctx.save();ctx.translate(W/2,H/2);ctx.rotate(introRot);ctx.translate(-W/2,-H/2)}
   // the whole town is painted once into an offscreen canvas at about the current zoom (capped in size for phones) and reused
   // while you pan; after a zoom settles it is repainted sharp. Nothing in it moves; smoke, people and animals are drawn live.
-  const maxU=Math.sqrt(7e6/(VS.w*VS.h)),wantU=Math.min(maxU,u),settled=!inside.zoomAt||tnow*1000-inside.zoomAt>220;
+  const maxU=Math.sqrt(7e6/(VS.w*VS.h)),wantU=Math.min(maxU,inside.intro?B.u0*inside.intro.target.z:u),settled=!inside.zoomAt||tnow*1000-inside.zoomAt>220;  // during the fly-in the town is painted once, at the zoom it lands on
   const key=[pv.key,inside.layout.map(b=>b.left!=null?fmtTime(b.left):'').join(',')].join('|');
   if(!inside.bake||inside.bake.key!==key||(settled&&Math.abs(inside.bake.u-wantU)/wantU>.04)){const ub=wantU,c=inside.bake?inside.bake.cv:document.createElement('canvas');c.width=Math.round(VS.w*ub);c.height=Math.round(VS.h*ub);
     const fb={size:VS,blocks:pv.blocks,roads:pv.roads,peace:true},main=ctx;ctx=c.getContext('2d');CityArt.collect=[];
@@ -533,6 +563,8 @@ function drawInside(){inside.layout=layoutOf(inside.pl,true);const pl=inside.pl,
   if(typeof sel!=='undefined'&&sel!=null){const v=pv.vis.get(sel),city=cityOf(pl);let cx,cy,rx,ry;
     if(v){[cx,cy]=P(v.x+v.w/2,v.y+v.h*.85);rx=v.w*u*.62;ry=v.h*u*.32}else{const q=City.tileCenter(city,sel,{upright:upright()});[cx,cy]=P(q.x,q.y);rx=pv.tw*u*.4;ry=pv.th*u*.25}
     CityArt.glow(ctx,cx,cy,rx,ry,tnow);if(v&&v.lvl){ctx.font='bold '+Math.max(11,u*.55)+'px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#3a2a18';ctx.fillStyle='#ffe28a';ctx.strokeText('Tier '+v.lvl,cx,cy+ry+u*.55);ctx.fillText('Tier '+v.lvl,cx,cy+ry+u*.55)}}
+  if(introRot)ctx.restore();
+  if(introE<1){introOverlay(introE,tnow);ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,barY()*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';ctx.fillText(pl.name,14*k,(barY()+22)*k);return}
   // the small city map: the whole town, with the part you are looking at outlined
   const M=miniRect();ctx.fillStyle='rgba(20,15,8,.8)';ctx.fillRect(M.x-3*k,M.y-16*k,M.w+6*k,M.h+19*k);ctx.drawImage(bk.cv,M.x,M.y,M.w,M.h);ctx.fillStyle='#e8d6a8';ctx.font='bold '+9*k+'px system-ui';ctx.textAlign='left';ctx.fillText('CITY MAP',M.x,M.y-5*k);
   const mx=v=>M.x+(v-B.ox)/u*M.w/VS.w,my=v=>M.y+(v-B.oy)/u*M.h/VS.h,vx0=Math.max(M.x,mx(0)),vy0=Math.max(M.y,my(B.A.top)),vx1=Math.min(M.x+M.w,mx(W)),vy1=Math.min(M.y+M.h,my(B.A.top+B.A.h));
@@ -544,7 +576,7 @@ function insideHit(px,py){const B=insideBox(),u=B.u,fx=(px-B.ox)/u,fy=(py-B.oy)/
   for(const[i,v]of pv.vis){if(!city.tiles[i].building)continue;const tall=v.t==='keep'?(v.lvl>1?2.4+.4*(v.lvl-2):1.2):v.t==='tree'||v.t==='rock'?0:v.t==='farm'||v.t==='garden'?0:.55+.13*((v.lvl||1)-1)+.3;if(fx>=v.x-.1&&fx<=v.x+v.w+.1&&fy>=v.y-tall&&fy<=v.y+v.h+.1&&v.y+v.h>by){by=v.y+v.h;best=i}}
   if(best>=0)return best;if(fx<0||fy<0||fx>B.VS.w||fy>B.VS.h)return -1;return City.tileAt(city,fx,fy,40,24,{upright:upright()})}
 let ipt=new Map(),ipan=null,ipinch=null;
-function insidePointer(type,e){const k=devicePixelRatio,px=e.clientX*k,py=e.clientY*k;
+function insidePointer(type,e){const k=devicePixelRatio,px=e.clientX*k,py=e.clientY*k;if(type==='down'&&inside.intro){skipIntro();return}
   if(type==='down'){ipt.set(e.pointerId,{x:px,y:py});const M=miniRect();
     if(ipt.size===1&&px>=M.x&&px<=M.x+M.w&&py>=M.y&&py<=M.y+M.h){const VS=inside.pv.VS;inside.cam.cx=(px-M.x)/M.w*VS.w;inside.cam.cy=(py-M.y)/M.h*VS.h;clampCam(inside.cam);ipan={mini:true,moved:99};return}
     if(ipt.size===2){const[a,b]=[...ipt.values()];ipinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};ipan=null}else ipan={x:px,y:py,moved:0}}
@@ -683,7 +715,7 @@ function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const 
     bpan=null;bdrag=null}
   return true}
 cv.addEventListener('pointercancel',e=>{if(battle&&battle.view){bptrs.delete(e.pointerId);bpan=null;bpinch=null;bdrag=null}},true);
-cv.addEventListener('wheel',e=>{if(inside&&!battle){e.preventDefault();e.stopImmediatePropagation();insideZoom(e.deltaY<0?1.15:.87,e.clientX*devicePixelRatio,e.clientY*devicePixelRatio);return}if(battle&&battle.view&&battle.cam){e.preventDefault();e.stopImmediatePropagation();zoomBattle(battle,battle.cam.z*(e.deltaY<0?1.15:.87),e.clientX,e.clientY)}},{capture:true,passive:false});
+cv.addEventListener('wheel',e=>{if(inside&&!battle){e.preventDefault();e.stopImmediatePropagation();skipIntro();insideZoom(e.deltaY<0?1.15:.87,e.clientX*devicePixelRatio,e.clientY*devicePixelRatio);return}if(battle&&battle.view&&battle.cam){e.preventDefault();e.stopImmediatePropagation();zoomBattle(battle,battle.cam.z*(e.deltaY<0?1.15:.87),e.clientX,e.clientY)}},{capture:true,passive:false});
 for(const[t,n]of[['down','pointerdown'],['move','pointermove'],['up','pointerup']])cv.addEventListener(n,e=>{if(inside&&!battle){e.stopImmediatePropagation();insidePointer(t,e);return}if(battle&&battle.view){battlePointer(t,e);e.stopImmediatePropagation()}},true);
 // ---- the kingdom: resources, builders, research and your cities (economy.js), shown in the top bar and the city view
 const K=Economy.newKingdom(),kcmds=Sim.createCommands(()=>K);Economy.install(kcmds);Commanders.install(kcmds);S.kingdom=K;K.seed=7;
@@ -830,12 +862,12 @@ function tileScreen(i){peaceView(inside.pl);showInView(i);const B=insideBox(),v=
     for(const[fx,fy]of[[0,0],[0,.35],[.3,.3],[-.3,.3],[.3,0],[-.3,0],[0,-.3],[.3,-.3],[-.3,-.3]]){const tx=q.x+fx*pv.tw,ty=q.y+fy*pv.th;if(insideHit(B.ox+tx*B.u,B.oy+ty*B.u)===i){x=tx;y=ty;break}}}
   return[(B.ox+x*B.u)/k,(B.oy+y*B.u)/k]}
 // bring a tile into view (the panel can cover the lower screen, so it goes in the upper middle)
-function showInView(i){peaceView(inside.pl);const v=inside.pv.vis.get(i),q=v?{x:v.x+v.w/2,y:v.y+v.h/2}:City.tileCenter(cityOf(inside.pl),i,{upright:upright()}),B=insideBox();inside.cam.cx=q.x;inside.cam.cy=q.y+B.A.h*.2/B.u;clampCam(inside.cam)}  // a third of the way down, clear of the panel
+function showInView(i){peaceView(inside.pl);skipIntro();const v=inside.pv.vis.get(i),q=v?{x:v.x+v.w/2,y:v.y+v.h/2}:City.tileCenter(cityOf(inside.pl),i,{upright:upright()}),B=insideBox();inside.cam.cx=q.x;inside.cam.cy=q.y+B.A.h*.2/B.u;clampCam(inside.cam)}  // a third of the way down, clear of the panel
 addEventListener('resize',()=>{if(inside){inside.layout=layoutOf(inside.pl,true);inside.pv=null;peaceView(inside.pl);inside.cam=fitTown();placeButtons()}});
 setInterval(()=>{for(const id in S.cities)for(const t of S.cities[id].tiles)if(t.gateWear>0)t.gateWear=Math.max(0,t.gateWear-1/3600); // a damaged gate is repaired over an hour
   hud();if(rosterOpen&&panel.style.display==='block')rosterPanel();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
