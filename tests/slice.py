@@ -98,7 +98,7 @@ try:
     check('tapping a place you own enters it',pg.evaluate("()=>!!slice.inside&&slice.inside.pl===slice.S.places[1]"))
     pg.evaluate("()=>slice.leavePlace()");check('leaving returns to the map',pg.evaluate("()=>!slice.inside"))
     # walls are real: melee cannot hit through the wall, archers can
-    w2=pg.evaluate("()=>{const s=slice,pl=s.S.places.find(p=>p.kind==='town'),L=s.Places.layout(pl),b=s.Squads.create([{type:'infantry',count:10}],[{type:'infantry',count:10}],undefined,L);const wl=L.find(r=>r.t==='wall');return [s.Squads.clearLine(b,wl.x-1,wl.y+1,wl.x+3,wl.y+1),s.Squads.clearLine(b,26,12,28,12)]}")
+    w2=pg.evaluate("()=>{const s=slice,pl=s.S.places.find(p=>p.kind==='town'),L=s.Places.layout(pl),b=s.Squads.create([{type:'infantry',count:10}],[{type:'infantry',count:10}],undefined,L);return [s.Squads.clearLine(b,10,5,20,5),s.Squads.clearLine(b,10,12,20,12)]}")
     check('walls block a straight line but the gate is open',w2[0] is False and w2[1] is True)
     check('no page errors',not errs)
     if errs:print(errs)
