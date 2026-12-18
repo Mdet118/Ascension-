@@ -56,4 +56,8 @@ assert.equal(duel('archers','cavalry').over.winner,'foe');
  assert(S.place(b,q.id,8,5),'placed during setup');assert.equal(q.x,8);assert.equal(q.y,5);
  S.place(b,q.id,35,5);assert(q.x<=40*.4+1e-9,'cannot deploy past your zone');assert(!S.place(b,b.squads[1].id,10,5),'cannot move the enemy');
  b.setup=0;assert(!S.place(b,q.id,5,5),'no placing once the battle starts')}
+// archers: range 12, shoot anyone in range by themselves, even while holding position or walking
+{assert.equal(S.TYPES.archers.range,12);
+ const b=S.create([{type:'archers',count:100}],[{type:'infantry',count:100}]);b.setup=0;const a=b.squads[0],f=b.squads[1];a.x=10;f.x=21;f.y=a.y;f.path=[{x:21,y:a.y}];f.seg=0;
+ run(b,2);assert(f.count<100,'idle archers shoot an enemy 11 away');assert.equal(a.x,10,'and stay put')}
 console.log('slice squad tests passed');
