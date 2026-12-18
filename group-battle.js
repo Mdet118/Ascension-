@@ -25,6 +25,13 @@ const counterOf=(attacker,target)=>1+(counters[attacker]?.[target]?counterBonus:
 const splashShare=.25,splashRange=2;
 // A group that falls below this share of its starting size breaks and runs.
 const routShare=.25;
+// Morale: every group starts steady (100). Losses, being flanked and seeing friends break wear it
+// down; it recovers slowly out of the fight. Shaken groups hit softer, and at 0 they break.
+const shakenBelow=40,shakenDamage=.75;
+const moraleOf=g=>g.morale??100;
+// Formations: Loose is the default. Shield wall is tough but slow to hurt; Wedge bites on the charge but is exposed.
+const formations={loose:{armor:0,damage:1,charge:1},shield:{armor:20,damage:.85,charge:1},wedge:{armor:-10,damage:1,charge:1.35}};
+const formOf=g=>formations[g.form]||formations.loose;
 const meleeFirst=['Guard','Cavalry','Raider','Archer','Mage'];
 
 function countOf(pool,stats,k){return Math.max(0,Math.ceil((pool[k]||0)/stats[k].hp-1e-9))}
@@ -102,6 +109,11 @@ function targetOf(b,g,stats){
     const x=distance(b,g.at,o.at);if(x<d||x===d&&best&&o.id<best.id){best=o;d=x}
   }
   return best?{group:best,distance:d}:near;
+}
+function setFormation(b,id,form){
+  const g=b.groups.find(x=>x.id===id);
+  if(!g||g.side!=='ally'||!alive(g)||!formations[form])return false;
+  g.form=form;return true;
 }
 function setOrder(b,id,order){
   const g=b.groups.find(x=>x.id===id);
@@ -193,7 +205,7 @@ function stepBattle(b,ctx){
       if(!g.units[k]||near.distance>stats[k].range+(stats[k].range>1&&onWall(g)?1:0))continue;
       // A cavalry charge: riders who have galloped into contact hit hard once.
       const charge=k==='Cavalry'&&(g.run||0)>=2?1.6:1;
-      const raw=g.units[k]*stats[k].damage*battleRate*(1+(mods.damage||0))*(1+(mods.classDamage?.[k]||0))*charge;
+      const raw=g.units[k]*stats[k].damage*battleRate*(1+(mods.damage||0))*(1+(mods.classDamage?.[k]||0))*charge*formOf(g).damage*(g.run>=2?formOf(g).charge:1)*(moraleOf(g)<shakenBelow?shakenDamage:1);
       hits.push({from:g.id,to:near.group.id,raw,kind:k});
       if(k==='Cavalry')for(const o of b.groups)if(o.side!==g.side&&o.id!==near.group.id&&alive(o)&&distance(b,near.group.at,o.at)<=splashRange)hits.push({from:g.id,to:o.id,raw:raw*splashShare,kind:k,splash:true});
       if(charge>1)events.push({t:'charge',group:g.id});
@@ -224,7 +236,7 @@ function stepBattle(b,ctx){
     if(total<=0)continue;
     let dealt=0;
     for(const k of Object.keys(t.pool)){
-      const share=t.pool[k]/total,armor=Math.min(80,stats[k].armor+(tmods.armor||0)+cover);
+      const share=t.pool[k]/total,armor=Math.max(0,Math.min(80,stats[k].armor+(tmods.armor||0)+cover+formOf(t).armor));
       const dmg=h.raw*share*(1-armor/100)*counterOf(h.kind,k);
       taken.set(t.id+':'+k,(taken.get(t.id+':'+k)||0)+dmg);dealt+=dmg;
     }
@@ -240,8 +252,19 @@ function stepBattle(b,ctx){
     syncUnits(g,stats);
     const lost=before-groupCount(g);
     if(lost>0)events.push({t:'fall',group:g.id,n:lost});
-    if(!g.routed&&groupCount(g)>0&&groupCount(g)<g.start*routShare){
-      g.routed=true;events.push({t:'rout',group:g.id});
+    if(g.routed||g.pending||groupCount(g)<=0)continue;
+    let m=moraleOf(g);
+    if(lost>0)m-=Math.min(40,lost/g.start*100*1.2);
+    else if(!attackers.has(g.id))m+=1;
+    if(attackers.get(g.id)?.size>=2)m-=2;
+    g.morale=Math.max(0,Math.min(100,m));
+  }
+  for(const g of order){
+    if(g.routed||g.pending||groupCount(g)<=0)continue;
+    if(groupCount(g)<g.start*routShare||moraleOf(g)<=0){
+      g.routed=true;g.morale=0;events.push({t:'rout',group:g.id});
+      // Friends nearby see it and lose heart.
+      for(const o of b.groups)if(o.side===g.side&&o!==g&&alive(o)&&distance(b,o.at,g.at)<=4)o.morale=Math.max(0,moraleOf(o)-10);
     }
   }
   const standing=side=>b.groups.some(g=>g.side===side&&(alive(g)||g.pending&&groupCount(g)>0));
@@ -272,11 +295,13 @@ function validateBattle(b,check,stats){
     ok(Number.isInteger(g.at)&&g.at>=0&&Array.isArray(g.path)&&g.path.every(Number.isInteger));
     ok(g.units&&g.pool&&Object.keys(g.units).every(k=>stats[k]&&Number.isSafeInteger(g.units[k])&&g.units[k]>=0&&Number.isFinite(g.pool[k])&&g.pool[k]>=0&&g.units[k]===countOf(g.pool,stats,k)));
     ok(g.pending===undefined||typeof g.pending==='boolean');
+    ok(g.morale===undefined||Number.isFinite(g.morale)&&g.morale>=0&&g.morale<=100);
+    ok(g.form===undefined||Object.hasOwn(formations,g.form));
     ok(Number.isSafeInteger(g.start)&&g.start>0&&typeof g.routed==='boolean'&&g.order&&typeof g.order.kind==='string');
   }
 }
 
-const api={counters,counterBonus,counterOf,releaseGroup,wallArmor,targetOf,battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
+const api={formations,shakenBelow,moraleOf,setFormation,counters,counterBonus,counterOf,releaseGroup,wallArmor,targetOf,battleRate,battleSpeed,routShare,createBattle,stepBattle,setOrder,survivors,groupCount,validateBattle,distance,alive};
 if(typeof module!=='undefined')module.exports=api;
 if(typeof globalThis!=='undefined')globalThis.GroupBattle=api;
 })();

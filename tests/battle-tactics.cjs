@@ -120,5 +120,24 @@ const play=(b,c,n)=>{let ev=[];for(let i=0;i<n&&!b.result;i++)ev=ev.concat(B2.st
  ok(Math.abs(withMods({classDamage:{Guard:.2}})/withMods({})-1.2)<.01,'commander passive adds damage to the chosen class');
  ok(withMods({classDamage:{Cavalry:.2}})===withMods({}),'and only to that class');
 }
+{const B3=require('../group-battle.js');// morale and formations
+ const mk=(a,f)=>B3.createBattle({allies:a,foes:f,stats,width:W,hall:at(0,0)});
+ const taken=(form)=>{const bb=mk([{id:1,name:'T',units:{Guard:10},at:at(5,5)}],[{id:200,name:'A',units:{Guard:10},at:at(5,4)}]);
+   if(form)ok(B3.setFormation(bb,1,form),'formation accepted');
+   return B3.stepBattle(bb,{stats,route:ctx.route,passable:()=>true,mods:{}}).filter(e=>e.t==='hit'&&e.to===1).reduce((n,e)=>n+e.dmg,0)};
+ ok(taken('shield')<taken(),'a shield wall takes less damage');
+ ok(taken('wedge')>taken(),'a wedge is more exposed');
+ const bb=mk([{id:1,name:'T',units:{Guard:10},at:at(5,5)}],[{id:200,name:'A',units:{Guard:10},at:at(5,4)}]);
+ ok(!B3.setFormation(bb,1,'bogus')&&!B3.setFormation(bb,200,'shield'),'bad formations and foe groups are refused');
+ // A group that shakes hits softer, and one at zero morale breaks even with numbers left.
+ const dealt=m=>{const b2=mk([{id:1,name:'T',units:{Guard:10},at:at(5,5)}],[{id:200,name:'A',units:{Guard:10},at:at(5,4)}]);b2.groups[1].morale=m;
+   return B3.stepBattle(b2,{stats,route:ctx.route,passable:()=>true,mods:{}}).filter(e=>e.t==='hit'&&e.to===1).reduce((n,e)=>n+e.dmg,0)};
+ ok(dealt(30)<dealt(100),'shaken groups deal less');
+ const b3=mk([{id:1,name:'T',units:{Guard:10},at:at(5,5)},{id:2,name:'U',units:{Guard:10},at:at(6,5)}],[{id:200,name:'A',units:{Guard:30},at:at(5,4)}]);
+ b3.groups[0].morale=0;const ev=B3.stepBattle(b3,{stats,route:ctx.route,passable:()=>true,mods:{}});
+ ok(ev.some(e=>e.t==='rout'&&e.group===1),'zero morale breaks a group');
+ ok(B3.moraleOf(b3.groups[1])<100,'and neighbours lose heart');
+ {let bad=0;B3.validateBattle(JSON.parse(JSON.stringify(b3)),x=>{if(!x)bad++},stats);ok(bad===0,'morale and formation state validates')}
+}
 console.log('walls, towers, reserves and rams passed');
 }

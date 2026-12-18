@@ -58,7 +58,7 @@ function battleHudBuild(){
   const rally=hudEl('button','',all,'Rally');rally.id='bhRally';rally.onclick=()=>fightRally();
   const orders=hudEl('div','bh-orders',bottom);orders.hidden=true;
   hudEl('b','',orders);
-  for(const [label,key] of [['Hold','hold'],['Advance','advance'],['Fall back','back'],['Send in','release']]){
+  for(const [label,key] of [['Hold','hold'],['Advance','advance'],['Fall back','back'],['Send in','release'],['Loose','form:loose'],['Shield wall','form:shield'],['Wedge','form:wedge']]){
     const b=hudEl('button','',orders,label);b.dataset.order=key;b.onclick=()=>fightCommand(key);
   }
   hudEl('div','bh-tray',bottom).setAttribute('role','group');
@@ -113,12 +113,12 @@ function battleHud(){
     }
     const n=GroupBattle.groupCount(g),out=!n||g.routed;
     const spot=(f.walls||[]).includes(g.at)&&!g.pending;
-    c.classList.toggle('sel',fightPick===g.id);c.classList.toggle('out',out);c.setAttribute('aria-pressed',String(fightPick===g.id));
+    c.classList.toggle('sel',fightPick===g.id);c.classList.toggle('out',out);c.classList.toggle('shaken',!out&&GroupBattle.moraleOf(g)<GroupBattle.shakenBelow);c.dataset.form=g.form||'loose';c.setAttribute('aria-pressed',String(fightPick===g.id));
     c.querySelector('.nm').textContent=g.name.replace(/^.* · /,'')||g.name;
     c.querySelector('.ct').textContent=n;
     c.querySelector('.kinds').textContent=Object.keys(g.units).filter(k=>g.units[k]>0).map(k=>hudKinds[k]+g.units[k]).join(' ');
     c.querySelector('u').style.width=Math.round(hudHP(g,f)*100)+'%';
-    c.querySelector('.od').textContent=g.pending?'Reserve':out?(g.routed?'Routed':'Fallen'):spot?'On wall':({hold:'Holding',move:'Moving',attack:'Attacking'})[g.order.kind]||'';
+    c.querySelector('.od').textContent=g.pending?'Reserve':out?(g.routed?'Routed':'Fallen'):GroupBattle.moraleOf(g)<GroupBattle.shakenBelow?'Shaken':spot?'On wall':({hold:'Holding',move:'Moving',attack:'Attacking'})[g.order.kind]||'';
     c.setAttribute('aria-label',g.name+': '+n+' soldiers, '+Math.round(hudHP(g,f)*100)+' percent health');
   }
   for(const id of Object.keys(hudCards))if(!seen.has(Number(id))){hudCards[id].remove();delete hudCards[id]}
@@ -130,7 +130,8 @@ function battleHud(){
   const orders=h.querySelector('.bh-orders:not(.bh-all)'),g=f.groups.find(x=>x.id===fightPick&&x.side==='ally');
   orders.hidden=!g||!!b.done;
   if(g){orders.querySelector('b').textContent=g.name.replace(/^.* · /,'')||g.name;
-    for(const x of orders.querySelectorAll('button'))x.hidden=g.pending?x.dataset.order!=='release':x.dataset.order==='release'}
+    for(const x of orders.querySelectorAll('button')){x.hidden=g.pending?x.dataset.order!=='release':x.dataset.order==='release';
+      if(x.dataset.order.startsWith('form:'))x.setAttribute('aria-pressed',String((g.form||'loose')===x.dataset.order.slice(5)))}}
   h.querySelector('.bh-bottom').hidden=false;
   battleResult(h,b,f);
 }
