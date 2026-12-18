@@ -169,7 +169,7 @@ function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x
 function nearFoe(a,d){return S.armies.some(f=>f.owner==='foe'&&Math.hypot(f.x-a.x,f.y-a.y)<d)}
 function engage(a,foe){a.attack=foe.id;const r=cmds.dispatch({type:'move',army:a.id,to:{x:foe.x,y:foe.y},chase:true},{tick:Math.floor(S.time)});
   if(!r.ok){a.attack=null;info('Cannot reach that army: '+r.reason+'.');return}info('Attacking the enemy army. Your army will engage it on contact.')}
-function order(a,to){if(nearFoe(a,3.5)&&!a.attack)a.slow=5;else if(a.attack)a.attack=null;const r=cmds.dispatch({type:'move',army:a.id,to},{tick:Math.floor(S.time)});
+function order(a,to){a.rush=false;if(nearFoe(a,3.5)&&!a.attack)a.slow=5;else if(a.attack)a.attack=null;const r=cmds.dispatch({type:'move',army:a.id,to},{tick:Math.floor(S.time)});
   if(!r.ok){info('Order refused: '+r.reason+'.');return}report(a)}
 function drawnPath(pts){const a=army();if(!a)return;if(nearFoe(a,3.5))a.slow=5;a.attack=null;
   // use the drawn line where it is walkable, otherwise route to where the finger ended
@@ -185,7 +185,7 @@ let contact=null,last=performance.now();
 function frame(now){clamp();const dt=Math.min(.1,(now-last)/1000)*S.speed;last=now;S.time+=dt;
   for(const a of S.armies){if(a.owner==='foe'&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:{x:S.places[1].x,y:S.places[1].y};
       const p=T.findPath(w,{x:a.x,y:a.y},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
-    if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?.8:1)*(a.slow>0?.55:1));a.prog=r;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
+    if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?.8:1)*(a.slow>0?.55:1)*(a.rush?2.2:1));a.prog=r;if(r.done)a.rush=false;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
     if(a.slow>0)a.slow=Math.max(0,a.slow-dt)}
   // an attack order: keep heading for the enemy (it moves too), and fight on contact without asking
   // an army never rests inside water: if its position rounds into a river or the sea, step it to dry land
@@ -256,7 +256,7 @@ function drawBattle(b){
   for(const f of b.fx){const u=(now-f.t0)/.55,x=f.x0+(f.x1-f.x0)*u,y=f.y0+(f.y1-f.y0)*u,[px,py]=P(x,y),lift=Math.sin(u*Math.PI)*sy*3;
     ctx.strokeStyle='#3a2a18';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px-sx*.4,py-lift+sy*.2);ctx.lineTo(px+sx*.4,py-lift-sy*.2);ctx.stroke()}
   // badges and labels on top
-  for(const q of b.squads){if(q.dead||!q.badge)continue;const{x,y,team}=q.badge,col=team==='you'?'#3a73d6':'#c63a34';
+  for(const q of b.squads){if(q.dead||q.routed||!q.badge)continue;const{x,y,team}=q.badge,col=team==='you'?'#3a73d6':'#c63a34';
     ctx.beginPath();ctx.arc(x,y-sy*1.75,sx*.85,0,7);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=b.sel===q.id?'#ffd978':'#fff';ctx.lineWidth=3;ctx.stroke();
     ctx.fillStyle='#fff';ctx.font='bold '+sx*.8+'px system-ui';ctx.textAlign='center';ctx.fillText(Math.round(q.count),x,y-sy*1.75+sx*.28);
     ctx.font=sx*.62+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=3;const lab=Squads.TYPES[q.type].label+(q.routed?' (routed)':q.slow>0?' (slowed)':'');ctx.strokeText(lab,x,y+sy*1.9);ctx.fillText(lab,x,y+sy*1.9)}
@@ -264,7 +264,7 @@ function drawBattle(b){
   ctx.fillText('You '+Squads.total(b,'you')+'   vs   Enemy '+Squads.total(b,'foe'),14*k,78*k);
   if(b.setup>0){ctx.textAlign='center';ctx.font='bold '+54*k+'px system-ui';ctx.fillStyle='rgba(255,217,120,.95)';ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=5;ctx.strokeText(Math.ceil(b.setup),W/2,H/2);ctx.fillText(Math.ceil(b.setup),W/2,H/2);ctx.font=18*k+'px system-ui';ctx.fillText('Set up: drag your squads into place (your side only) before the timer ends',W/2,H/2+34*k)}}
 function finishBattle(){const b=battle;const won=b.over&&b.over.winner==='you',left=Squads.total(b,'you');
-  b.me.count=Math.max(1,left);if(won){S.armies=S.armies.filter(a=>a!==b.foe);info('Victory! '+left+' of your soldiers remain.')}else{S.armies=S.armies.filter(a=>a!==b.me);info('Defeat. Your army was broken.')}
+  b.me.count=Math.max(1,left);if(won){S.armies=S.armies.filter(a=>a!==b.foe);info('Victory! '+left+' of your soldiers remain. They head home.');b.me.owner==='you'&&order(b.me,{x:castle.x+4,y:castle.y+3});b.me.rush=true}else{S.armies=S.armies.filter(a=>a!==b.me);info('Defeat. Your army was broken.')}
   battle=null;S.selected=null}
 let bdrag=null;
 function battlePointer(type,e){const b=battle;if(!b||!b.view)return false;const p=bpos(b,e.clientX,e.clientY);
