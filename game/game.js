@@ -504,7 +504,7 @@ function info(t){$('info').textContent=t}
 
 // ---- time, movement, the foe, and contact options with a 10-second window
 let contact=null,last=performance.now();
-function frame(now){clamp();syncFit();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
+function frame(now){clamp();syncFit();miniSync(now);const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   if(!battle)Places.tick(S.places,dt);
   if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count*(commanderOf(a)?Commanders.mods(commanderOf(a)).upkeep:1),0);econTick(dt);K.res.gold+=Kingdoms.allyIncome(S.kingdoms)*dt;nodeTick(dt);
     for(const pl of S.places)syncPool(pl);K.soldiers=S.places.filter(pl=>pl.owner==='you'&&!isCastle(pl)&&pl.kind!=='camp').reduce((n,pl)=>n+poolSum(poolOf(pl)),0); // troops at held places are soldiers too (upkeep)
@@ -1210,6 +1210,53 @@ addEventListener('pagehide',()=>{if(!newGame)saveGame('leave')});document.addEve
   else if(r){setTimeout(rebake,30);const sum=catchUpAway(r.away);if(sum)awayPanel(sum);hud()}}
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+// ---- 7z-2 minimap: the whole 128 x 128 world in a corner. One pixel per map cell (hillshaded biome colours, territory tint, fog),
+// scaled up with smoothing; places, sites, armies and the camera frame are drawn live on top. Tap or drag on it to jump the view.
+const miniBox=document.createElement('div');miniBox.id='mini';
+miniBox.style.cssText='position:fixed;right:8px;z-index:6;display:none;border:2px solid #c9a24a;border-radius:10px;background:#12100b;box-shadow:0 2px 8px rgba(0,0,0,.5);overflow:hidden;touch-action:none;user-select:none';
+const miniCv=document.createElement('canvas');miniCv.style.cssText='display:block;width:100%;height:100%;image-rendering:auto;touch-action:none';miniBox.append(miniCv);
+const miniBtn=document.createElement('button');miniBtn.id='miniBtn';miniBtn.textContent='\u{1F5FA}';miniBtn.setAttribute('aria-label','Toggle minimap');
+miniBtn.style.cssText='position:fixed;right:8px;z-index:6;display:none;width:40px;height:40px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:20px;padding:0';
+document.body.append(miniBox,miniBtn);
+let miniOpen=true,miniKey='',miniBase=document.createElement('canvas'),miniDrag=false,miniSize=0,miniTop=-1;miniBase.width=miniBase.height=N;
+try{if(localStorage.getItem('ascension-minimap')==='0')miniOpen=false}catch(e){}
+miniBtn.onclick=()=>{miniOpen=!miniOpen;try{localStorage.setItem('ascension-minimap',miniOpen?'1':'0')}catch(e){}miniKey=''};
+function miniRebuild(){const mc=miniBase.getContext('2d'),id=mc.createImageData(N,N),d=id.data;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,nm=T.NAMES[w.biome[i]];let c=COL[nm]||[120,120,120];
+    // hillshade: light from the upper left, slope from the neighbouring heights
+    const e=w.elev,eL=e[y*N+Math.max(0,x-1)],eR=e[y*N+Math.min(N-1,x+1)],eU=e[Math.max(0,y-1)*N+x],eD=e[Math.min(N-1,y+1)*N+x],sh=Math.max(-.28,Math.min(.28,((eL-eR)+(eU-eD))*2.2));
+    let r=c[0]*(1+sh),g=c[1]*(1+sh),b=c[2]*(1+sh);
+    if(nm==='mountain'){const k=Math.max(0,(e[i]-1)*5);r+=(236-r)*Math.min(.5,k);g+=(240-g)*Math.min(.5,k);b+=(244-b)*Math.min(.5,k)}
+    const k0=(y*2+1)*TGN+x*2+1,ta=(TAl[k0]+TAl[k0-1]+TAl[k0-TGN]+TAl[k0-TGN-1])/4*1.9;     // territory tint (about 2x stronger than on the map)
+    if(ta>.02){r+=(TR[k0]-r)*ta;g+=(TGc[k0]-g)*ta;b+=(TB[k0]-b)*ta}
+    const st=fogOn?Fog.state(FG,x,y):2;                    // fog: hidden = nearly black, remembered = dimmed
+    const f=st===0?.08:st===1?.62:1,o=i*4;d[o]=Math.max(0,Math.min(255,r*f+(st===0?10:0)));d[o+1]=Math.max(0,Math.min(255,g*f+(st===0?12:0)));d[o+2]=Math.max(0,Math.min(255,b*f+(st===0?18:0)));d[o+3]=255}
+  mc.putImageData(id,0,0)}
+function miniLayout(){const portrait=innerHeight>innerWidth,sz=Math.round(Math.max(96,Math.min(portrait?124:150,innerWidth*.34,innerHeight*.36)));
+  const top=barY()+8;if(sz!==miniSize||top!==miniTop){miniSize=sz;miniTop=top;miniBox.style.width=miniBox.style.height=sz+'px';miniBox.style.top=top+'px';miniBtn.style.top=top+'px';const px=Math.round(sz*devicePixelRatio);if(miniCv.width!==px){miniCv.width=miniCv.height=px}}}
+function miniDraw(){const c=miniCv.getContext('2d'),S0=miniCv.width,k=S0/N;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.clearRect(0,0,S0,S0);c.drawImage(miniBase,0,0,S0,S0);
+  const dot=(x,y,r,fill,stroke)=>{c.beginPath();c.arc((x+.5)*k,(y+.5)*k,r*devicePixelRatio,0,7);c.fillStyle=fill;c.fill();if(stroke){c.lineWidth=1.2*devicePixelRatio;c.strokeStyle=stroke;c.stroke()}};
+  const rgb=o=>{const q=OWNER_RGB[o]||[200,200,200];return 'rgb('+q.join(',')+')'};
+  for(const n of S.nodes||[])if(Fog.explored(FG,n.x,n.y))dot(n.x,n.y,1.6,n.kind==='iron'?'#b8c0c8':'#6fd0e8','#15120c');
+  for(const pl of S.places){if(!seePlace(pl))continue;const big=pl.kind==='castle'||pl.kind==='town'||pl.kind==='hub',sq=pl.kind==='den';const col=sq?'#9a5ac0':(pl.owner==='neutral'?'#d8cfb4':rgb(pl.kingdom||pl.owner));
+    if(pl.kind==='castle'||isCastle(pl)){c.save();c.translate((pl.x+.5)*k,(pl.y+.5)*k);c.fillStyle=col;c.strokeStyle='#fff';c.lineWidth=1.4*devicePixelRatio;const s=4.6*devicePixelRatio;c.beginPath();c.rect(-s,-s,2*s,2*s);c.fill();c.stroke();c.restore()}
+    else dot(pl.x,pl.y,big?3.6:2.6,col,'#15120c')}
+  for(const a of S.armies){if(a.owner!=='you'&&!seeFoe(a))continue;if(a.owner!=='you'&&a.role==='caravan')continue;const you=a.owner==='you';dot(a.x,a.y,you?3.2:2.4,you?'#5aa0ff':'#e0463c','#fff')}
+  // the screen frame: the ground rectangle you can see (the map is tilted, so the box is the flat footprint of the screen)
+  const x0=cam.x,x1=cam.x+cv.width/cam.s,y0=cam.y/TILT,y1=(cam.y+cv.height/cam.s)/TILT;
+  c.lineWidth=1.8*devicePixelRatio;c.strokeStyle='#ffe9a0';c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=2*devicePixelRatio;c.strokeRect(Math.max(0,x0)*k,Math.max(0,y0)*k,(Math.min(N,x1)-Math.max(0,x0))*k,(Math.min(N,y1)-Math.max(0,y0))*k);c.shadowBlur=0}
+let miniLast=0,miniBuilt=0;
+function miniSync(now){const on=!battle&&!inside&&!offer;miniBtn.style.display=on&&!miniOpen?'block':'none';miniBox.style.display=on&&miniOpen?'block':'none';if(!on)return;
+  miniLayout();if(!miniOpen)return;
+  const army=S.armies.reduce((s,a)=>s+((a.owner==='you'||seeFoe(a))?1:0),0);
+  const key=FG.rev+':'+FG.visRev+':'+fogOn+':'+S.places.map(p=>p.owner).join('')+':'+miniSize;if(key!==miniKey&&now-miniBuilt>250){miniKey=key;miniBuilt=now;miniRebuild();miniLast=0}
+  if(now-miniLast>90){miniLast=now;miniDraw()}}
+function miniGo(e){const r=miniBox.getBoundingClientRect(),fx=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),fy=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+  cam.x=fx*N-cv.width/cam.s/2;cam.y=fy*N*TILT-cv.height/cam.s/2;clamp();miniLast=0}
+miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;miniBox.setPointerCapture(e.pointerId);miniGo(e)});
+miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
+miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
+miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+window.slice={miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
