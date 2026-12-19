@@ -32,7 +32,11 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Step 2: 512x512, 8-10 kingdoms, 150-180 settlements, 300-500 parties. Phone release may use the Step 1 size.
   - Step 3: opt-in friend/private multiplayer; authoritative server for the world map (Cloudflare Durable Objects free tier likely fits one world; $5/month paid tier needs the owner's OK). A shared world cannot pause or speed up.
   - Public persistent multiplayer is deferred: empty servers kill small indie multiplayer games; launch single-player first.
-- **Order of work for the month (proposal, owner may change):** (1) finish 7z, (2) first-hour fun: tutorial, objectives, early pacing, time skip, (3) Step 0 multiplayer-ready core, (4) Stage 8 mobile readiness items above, (5) lords as separate parties (start of Step 1) if time allows. Report progress in the month log.
+- **Order of work for the month (owner decided 2026-12-19):** focus on the GAME itself.
+  1. Finish 7z map completion.
+  2. INDIVIDUAL LORDS (owner: "Individual lords is good"): every rival kingdom gets named lords with distinct personalities, each a separate party on the map with its own goals, and kingdoms muster temporary armies from them (Bannerlord model). This is the start of Bannerlord-scale Step 1; grow kingdoms/settlements/map size in steps after it, checking phone performance each step.
+  3. Step 0 multiplayer-ready core when it helps the lords work (sim in a worker, deterministic maths, replay checks).
+  - DEFERRED by the owner (keep, don't build yet): the first-hour fun work (tutorial, objectives, onboarding: it would change as the game develops) and mobile release readiness (not there yet). The first-hour and mobile notes above stay as the later goal.
 
 ## Where things are
 - Design doc (Claude Docs artifact): https://claude.ai/artifact/2f9V9cvupgeEYydVa8ez9W (doc id 0d6ca195-5363-48e9-bd3d-1d78c19e4ec9). Read it with the Claude Docs `read` tool; it holds every design decision.
