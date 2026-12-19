@@ -49,6 +49,14 @@ function sim(seconds,opts={}){const places=base().concat(JSON.parse(JSON.stringi
 {const s=sim(400,{mutate:(pl,L)=>{}});const k=s.L.kingdoms[1];for(const p of s.places)if(p.owner===k.id)p.owner='you';
   const env2={T,w,places:s.places,armies:s.armies,makeId:x=>x,time:500,isHeld:p=>p.owner==='you',capture(){},onEvent(){},attackYou(){}};K.tick(env2,s.L,1,false);
   ok(k.fallen&&!s.armies.some(x=>x.kid===k.id),'a kingdom that loses all its places falls and its armies disband')}
+// a playable defence: attackYou returns null, the army waits (held) and takes no new orders until the game releases it
+{const s=sim(K.GRACE+2500,{mutate:pl=>{pl.find(p=>p.id==='p6').owner='you'}});const ag=s.L.kingdoms.find(k=>k.style==='Aggressive');
+  const places=s.places,armies=s.armies;let arm=armies.find(a=>a.kid===ag.id);if(!arm){arm=K.spawnArmy(Object.assign(ag,{gold:1e4}),{makeId:x=>'x1',armies},places.find(p=>p.id===ag.id+'-capital'))}
+  const tgt=places.find(p=>p.owner==='you'&&p.kind!=='castle')||places.find(p=>p.id==='p1');arm.x=tgt.x;arm.y=tgt.y;arm.path=null;arm.prog=null;arm.wait=0;arm.target=tgt.id;arm.count=999;
+  let calls=0;const env={T,w,places,armies,makeId:x=>x+'-z',time:K.GRACE+3000,isHeld:p=>p.owner==='you',capture(){},onEvent(){},attackYou(){calls++;return null}};
+  K.tick(env,s.L,1,false);ok(calls===1&&arm.held===tgt.id,'a defence holds the army at the place');
+  for(let i=0;i<50;i++){env.time++;K.tick(env,s.L,1,false)}ok(calls===1&&arm.held===tgt.id&&!arm.path,'a held army waits and is not asked again');
+  arm.held=null;arm.target='home';arm.wait=0;env.time++;K.tick(env,s.L,1,false);ok(arm.path&&arm.path.length>1,'once released it walks home')}
 // save shape survives JSON
 {const s=sim(900);const r=JSON.parse(JSON.stringify({L:s.L,armies:s.armies,places:s.places}));ok(r.L.kingdoms.length===3&&r.armies.every(x=>x.kid),'state round-trips through JSON')}
 console.log('game-kingdoms: '+n+' checks passed');

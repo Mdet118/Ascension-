@@ -17,7 +17,7 @@ try:
       ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2);pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
       pg.goto('http://localhost:8802/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1200)
       E=lambda js,a=None:pg.evaluate(js,a) if a is not None else pg.evaluate(js)
-      E("()=>{window.__noSave=true}")
+      E("()=>{window.__noSave=true;window.__autoRaids=true}")
       ks=E("()=>slice.S.kingdoms.kingdoms.map(k=>({id:k.id,name:k.name,style:k.style}))")
       check(label+': three rival kingdoms exist ('+', '.join(k['name']+'/'+k['style'] for k in ks)+')',len(ks)==3)
       check(label+': each holds a capital and two villages',E("()=>slice.S.kingdoms.kingdoms.every(k=>slice.S.places.filter(p=>p.owner===k.id).length===3&&slice.S.places.some(p=>p.id===k.id+'-capital'))"))
