@@ -305,7 +305,8 @@ const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.
   for(let y=0;y<GW;y++){let acc=0;const row=y*GW;for(let x=-R2;x<=R2;x++)acc+=HF[row+Math.max(0,Math.min(GW-1,x))];for(let x=0;x<GW;x++){T2[row+x]=acc/(2*R2+1);acc+=HF[row+Math.min(GW-1,x+R2+1)]-HF[row+Math.max(0,x-R2)]}}
   for(let x=0;x<GW;x++){let acc=0;for(let y=-R2;y<=R2;y++)acc+=T2[Math.max(0,Math.min(GW-1,y))*GW+x];for(let y=0;y<GW;y++){HF[y*GW+x]=acc/(2*R2+1);acc+=T2[Math.min(GW-1,y+R2+1)*GW+x]-T2[Math.max(0,y-R2)*GW+x]}}})();
 // ---- territory: a soft colour wash from each owned place's pull (Places.influence), recomputed when a place changes hands
-const TGN=N*2,TR=new Float32Array(TGN*TGN),TGc=new Float32Array(TGN*TGN),TB=new Float32Array(TGN*TGN),TAl=new Float32Array(TGN*TGN);
+const TGN=N;   // one territory sample per cell (two per cell cost a second at start-up on the 192 map; the border is bilinear-smoothed anyway)
+const _tgn=0,TR=new Float32Array(TGN*TGN),TGc=new Float32Array(TGN*TGN),TB=new Float32Array(TGN*TGN),TAl=new Float32Array(TGN*TGN);
 const OWNER_RGB={you:[64,118,232],foe:[218,72,62],bandit:[130,70,70]};
 function ownerColors(){for(const k of S.kingdoms.kingdoms)OWNER_RGB[k.id]=k.color}
 function computeTerritory(){for(let gy=0;gy<TGN;gy++)for(let gx=0;gx<TGN;gx++){const x=(gx+.5)/TGN*N-.5,y=(gy+.5)/TGN*N-.5,inf=Places.influence(S.places,x,y),k=gy*TGN+gx;let tr=0,tg=0,tb=0;
