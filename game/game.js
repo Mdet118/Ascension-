@@ -489,6 +489,27 @@ function gateDraw(b,r,px,py,w,h,sxx,syy,now){const stone=!(b.blocks||[]).some(z=
 function structBars(b,P,sx,sy,items){for(const r of b.blocks||[]){if(!(r.max>0)||r.broken||r.hp>=r.max*.995)continue;if(r.t!=='gate'&&b.t-(r.hit||-99)>5)continue; // a bar for the gate once hurt, and for a wall section only while it is being battered
   const[px,py]=P(r.x+r.w/2,r.y),f=Math.max(0,r.hp/r.max);
   items.push({y:1e8,draw:()=>{const bw=Math.max(sx*2.4,r.w*sx*.9),bh=Math.max(4,sy*.32),x=px-bw/2,y=py-sy*(r.t==='gate'?2.2:1.7);ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(x-1,y-1,bw+2,bh+2);ctx.fillStyle=f>.5?'#8ccf6a':f>.25?'#e0b84a':'#d9553a';ctx.fillRect(x,y,bw*f,bh)}})}}
+// pre-rendered sprites (building-sprites.js) for buildings, walls and gates; the hand-drawn art in city-art.js is the fallback until the atlas has loaded.
+// A sprite is sized from its block (tile = one city cell in px), anchored at the footprint's ground centre, and uses its damaged / ruin picture
+// from the block's hit points or `broken`. Chimney smoke anchors from the atlas feed the live smoke (recorded while a town is baked).
+function sprItem(items,b,r,px,py,w,h,sx,sy,stoneTown,B,fb){
+  if(!window.BSprite)return false;const t=r.t,horiz=w>=h;let kind=(t==='wall'||t==='palisade')?(horiz?'wall':'wallv'):BSprite.kindOf(r);if(kind==='gate'&&!horiz)kind='gatev';if(!kind)return false;
+  const tile=sx*1.8,now=()=>performance.now()/1000,sm=(x,y)=>CityArt.smoke(ctx,x,y,sx*1.3,now());
+  const gl=Math.max(1,...B.filter(q=>q.t==='gate').map(q=>q.lvl||1)),lvl=t==='wall'?Math.max(2,gl):t==='palisade'?1:(r.lvl||1);
+  const state=()=>BSprite.stateOf(r);
+  if(kind==='wall'||kind==='wallv'){const len=horiz?w:h,n=Math.max(1,Math.round(len/tile));
+    for(let i=0;i<n;i++){const seg=len/n;
+      if(horiz){const cx=px+seg*(i+.5),cy=py-h/2;items.push({y:py+1,draw:()=>{if(!BSprite.draw(ctx,'wall',lvl,state(),cx,cy,tile,{xs:seg/tile})&&i===0)fb(0)}})}
+      else{const cy=py-len+seg*(i+.5),cx=px+w/2,ys=Math.min(1.5,seg/(tile*.64));items.push({y:cy+seg/2,draw:()=>{if(!BSprite.draw(ctx,'wallv',lvl,state(),cx,cy,tile,{ys})&&i===0)fb(0)}})}}
+    if(r.max>0)items.push({y:py+2,draw:()=>dust(b,r,px,py,w,h+sx*1.25,now())});return true}
+  let k=Math.min(w,h*1.3)/BSprite.NOM[kind]*.7,cy=py-h*.5,cx=px+w/2;
+  let ext;
+  if(kind==='gate'){k=Math.max(w,tile*1.3)/BSprite.NOM.gate}                  // as wide as the gap in the wall, centred on the wall line
+  else if(kind==='gatev'){k=tile;const L=Math.max(h,tile*1.2);ext={ys:Math.max(.7,Math.min(1.6,L/(BSprite.NOM.gatev*.64*tile)))}}
+  else if(kind==='watchtower')k=tile*.9/BSprite.NOM.watchtower*.7;
+  else if(kind==='hall')k=Math.min(w,h*1.5)/BSprite.NOM.hall*.9;
+  else if(kind==='farm'||kind==='garden'||kind==='well')k=tile*.95/BSprite.NOM[kind]*(kind==='well'?.55:1);
+  const gk=kind==='gate'||kind==='gatev',o=Object.assign({smoke:sm},ext);items.push({y:py+(gk?2:0),draw:()=>{if(!BSprite.draw(ctx,kind,lvl,state(),cx,cy,k,o))fb(0);else if(gk&&r.max>0)dust(b,r,px,py,w,sx*1.65,now())}});return true}
 function siteItems(b,P,sx,sy,items){
   const W=b.size.w,H=b.size.h,site=b.site||'village',B=b.blocks||[];
   // the ground is the dark mossy ground of the city view; plots, farms and roads are flat patches on it
@@ -499,12 +520,17 @@ function siteItems(b,P,sx,sy,items){
   for(const r of B){const rect=(fill,ord,rad)=>items.push({y:-1e9+ord,draw:()=>{const[px,py]=P(r.x,r.y),w=r.w*sx,h=r.h*sy;ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect?ctx.roundRect(px,py,w,h,rad||0):ctx.rect(px,py,w,h);ctx.fill()}});
     if(r.t==='plot')rect('rgba(150,165,135,.3)',1,sx*1.2);
     else if(r.t==='road')rect('rgba(150,128,96,.85)',2,sy*.4);
-    else if(r.t==='farm')items.push({y:-1e9+3,draw:()=>{const[px,py]=P(r.x,r.y);CityArt.farm(ctx,px+sx*.06,py+sy*.06,r.w*sx-sx*.12,r.h*sy-sy*.12,sx,r.lvl||1)}});
+    else if(r.t==='farm'){const[px,py]=P(r.x,r.y+r.h);if(!sprItem(items,b,r,px,py,r.w*sx,r.h*sy,sx,sy,stoneTown,B,()=>{const[qx,qy]=P(r.x,r.y);CityArt.farm(ctx,qx+sx*.06,qy+sy*.06,r.w*sx-sx*.12,r.h*sy-sy*.12,sx,r.lvl||1)}))items.push({y:-1e9+3,draw:()=>{const[qx,qy]=P(r.x,r.y);CityArt.farm(ctx,qx+sx*.06,qy+sy*.06,r.w*sx-sx*.12,r.h*sy-sy*.12,sx,r.lvl||1)}})}
     else if(r.t==='field')items.push({y:-1e9+3,draw:()=>{const[px,py]=P(r.x,r.y);CityArt.farm(ctx,px,py,r.w*sx,r.h*sy,sx,r.lvl||1)}});
     else if(r.t==='yard')items.push({y:-1e9+4,draw:()=>{const[px,py]=P(r.x,r.y);CityArt.yard(ctx,px,py,r.w*sx,r.h*sy,sx,r.seed||1)}});
     else if(r.t==='props'){const[px,py]=P(r.x+r.w/2,r.y+r.h);items.push({y:py,draw:()=>CityArt.props(ctx,r.kind,px,py,sx,r.seed||1)})}
-    else if(r.t==='well'){const[px,py]=P(r.x,r.y+r.h);items.push({y:py,draw:()=>CityArt.well(ctx,px,py,sx,r.lvl||1)})}}
+    else if(r.t==='well'){const[px,py]=P(r.x,r.y+r.h);if(!sprItem(items,b,r,px,py,r.w*sx,r.h*sy,sx,sy,stoneTown,B,()=>CityArt.well(ctx,px,py,sx,r.lvl||1)))items.push({y:py,draw:()=>CityArt.well(ctx,px,py,sx,r.lvl||1)})}}
   for(const r of B){const t=r.t;if(['plot','road','farm','well','field','yard','props'].includes(t))continue;const[px,py]=P(r.x,r.y+r.h),w=r.w*sx,h=r.h*sy;
+    {const FB={wall:()=>{if(r.broken)rubble(px,py,w,h,t);else{const stone=t==='wall',WH=sx*(stone?1.25:1.1);CityArt.wall(ctx,px,py,w,h,sx,stone);if(r.max>0){cracks(r,px,py-h-WH,w,h+WH,sx)}}},
+      gate:()=>r.max>0?gateDraw(b,r,px,py,w,h,sx,sy,performance.now()/1000):CityArt.gate(ctx,px,py,w,h,sx,r.lvl||1,stoneTown,'open'),
+      tower:()=>CityArt.tower(ctx,px,py,w,h,sx,r.lvl||1,now(),stoneTown),house:()=>CityArt.house(ctx,px,py,w,h,sx,r.lvl||1,r.ti||Math.round(r.x*7+r.y),now()),keep:()=>CityArt.keep(ctx,px,py,w,h,sx,r.lvl||1,now()),
+      garden:()=>CityArt.garden(ctx,px,py-h,w,h,sx),work:()=>CityArt.work(ctx,r.name,px,py,w,h,sx,r.lvl||1,now()),barracks:()=>CityArt.work(ctx,'Barracks',px,py,w,h,sx,r.lvl||1,now()),warehouse:()=>CityArt.work(ctx,'Warehouse',px,py,w,h,sx,r.lvl||1,now())};
+     const fbk=FB[t==='palisade'?'wall':t];if(fbk&&t!=='farm'&&sprItem(items,b,r,px,py,w,h,sx,sy,stoneTown,B,fbk))continue}
     if((t==='wall'||t==='palisade')&&r.broken){items.push({y:py,draw:()=>rubble(px,py,w,h,t)});continue}
     if(t==='wall'||t==='palisade'){items.push({y:py-(r.w>r.h?0:h)+1,draw:()=>{const stone=t==='wall',WH=sx*(stone?1.25:1.1);CityArt.wall(ctx,px,py,w,h,sx,stone);
         if(r.max>0){cracks(r,px,py-h-WH,w,h+WH,sx);dust(b,r,px,py,w,h+WH,now())}}});continue}
@@ -623,7 +649,7 @@ function drawInside(){inside.layout=layoutOf(inside.pl,true);const pl=inside.pl,
   // the whole town is painted once into an offscreen canvas at about the current zoom (capped in size for phones) and reused
   // while you pan; after a zoom settles it is repainted sharp. Nothing in it moves; smoke, people and animals are drawn live.
   const maxU=Math.sqrt(7e6/(VS.w*VS.h)),wantU=Math.min(maxU,inside.intro?B.u0*inside.intro.target.z:u),settled=!inside.zoomAt||tnow*1000-inside.zoomAt>220;  // during the fly-in the town is painted once, at the zoom it lands on
-  const key=[pv.key,inside.layout.map(b=>b.left!=null?fmtTime(b.left):'').join(',')].join('|');
+  const key=[pv.key,inside.layout.map(b=>b.left!=null?fmtTime(b.left):'').join(','),window.BSprite?BSprite.version():0].join('|');
   if(!inside.bake||inside.bake.key!==key||(settled&&Math.abs(inside.bake.u-wantU)/wantU>.04)){const ub=wantU,c=inside.bake?inside.bake.cv:document.createElement('canvas');c.width=Math.round(VS.w*ub);c.height=Math.round(VS.h*ub);
     const fb={size:VS,blocks:pv.blocks,roads:pv.roads,peace:true},main=ctx;ctx=c.getContext('2d');CityArt.collect=[];
     try{const items=[];siteItems(fb,(x,y)=>[x*ub,y*ub],ub,ub,items,0);items.sort((a,z)=>a.y-z.y);for(const it of items)it.draw()}finally{ctx=main}

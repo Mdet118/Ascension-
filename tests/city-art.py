@@ -27,6 +27,9 @@ try:
         pg.evaluate("([i,lv])=>{slice.cityOf(slice.S.places[0]).tiles[i].level=lv}",[hi,lv]);pg.wait_for_timeout(250);cols.append(pg.evaluate(ROOF,hi))
         if lv in(1,3,5):pg.screenshot(path=OUT+'/house_t%d_%s.png'%(lv,tag))
       dist=lambda a,b:sum((x-y)**2 for x,y in zip(a,b))**.5
+      # the houses are now pre-rendered sprites (building-sprites.js): compare the roof (upper 40% of each tier's sprite) in the atlas itself
+      cols=pg.evaluate("""async()=>{const im=new Image();im.src='art/b-ok.webp';await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);const out=[];
+        for(let t=1;t<=5;t++){const s=BSprite.sprite('house',t,'ok'),d=g.getImageData(s.x,s.y,s.w,Math.round(s.h*.4)).data;let r=0,gg=0,b=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>240){r+=d[i];gg+=d[i+1];b+=d[i+2];n++}out.push([r/n,gg/n,b/n])}return out}""")
       diffs=[round(dist(cols[i],cols[i+1])) for i in range(4)]
       check(label+': each house tier has its own roof colour %s'%diffs,min(diffs)>18)
       pg.evaluate("(i)=>slice.showTile(i)",hi);pg.wait_for_timeout(250)

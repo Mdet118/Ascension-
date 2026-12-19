@@ -19,7 +19,7 @@ button.on{background:#c9a24a;color:#2a2013;font-weight:700}
 <script src="art/b-atlas.js"></script>
 <script>
 (function(){
-const A=window.B_ATLAS,KINDS=['house','hall','farm','lumbermill','quarry','mine','warehouse','well','garden','barracks','academy','tavern','watchtower','wall','wallv','gate'];
+const A=window.B_ATLAS,KINDS=['house','hall','farm','lumbermill','quarry','mine','warehouse','well','garden','barracks','academy','tavern','watchtower','wall','wallv','gate','gatev'];
 const STATES=[['ok','Intact'],['dmg','Damaged'],['ruin','Ruin']];let state='ok';const imgs={},cells=[];
 function load(k){return imgs[k]||(imgs[k]=new Promise(function(res,rej){const i=new Image();i.onload=function(){res(i)};i.onerror=rej;i.src='art/'+A[k].image}))}
 function smokeAt(ctx,x,y,u,t){for(let i=0;i<4;i++){const f=((t*.35+i*.25)%1),r=u*(.07+f*.18);ctx.fillStyle='rgba(228,228,222,'+(.5*(1-f))+')';ctx.beginPath();ctx.arc(x+Math.sin(t*1.3+i)*u*.07+f*u*.2,y-f*u*.9,r,0,7);ctx.fill()}}

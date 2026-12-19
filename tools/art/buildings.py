@@ -13,7 +13,7 @@ from mathutils import Quaternion
 from bpy_extras.object_utils import world_to_camera_view
 
 R.S = 384; R.SCALE = 3.7
-KSCALE = {'house': 2.8, 'well': 2.2, 'garden': 2.8, 'tavern': 3.1, 'barracks': 3.1, 'academy': 3.4, 'warehouse': 3.1, 'lumbermill': 3.1, 'mine': 3.2, 'quarry': 3.3, 'farm': 3.4, 'hall': 3.7, 'watchtower': 3.5, 'wall': 2.4, 'wallv': 2.4, 'gate': 3.2}
+KSCALE = {'house': 2.8, 'well': 2.2, 'garden': 2.8, 'tavern': 3.1, 'barracks': 3.1, 'academy': 3.4, 'warehouse': 3.1, 'lumbermill': 3.1, 'mine': 3.2, 'quarry': 3.3, 'farm': 3.4, 'hall': 3.9, 'watchtower': 3.5, 'wall': 2.4, 'wallv': 2.4, 'gate': 3.2, 'gatev': 3.2}
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'
 FILTER = sys.argv[2:]
 os.makedirs(OUT, exist_ok=True)
@@ -124,32 +124,75 @@ def b_house(t):
     if t == 1: B(.15, d / 2 + .12, 0, .5, .2, .02, 'soil');
 
 def b_hall(t):
-    w, d = [(1.35, .85), (1.4, .9), (1.5, .95), (1.55, 1.0), (1.6, 1.05)][t - 1]
-    s = ST[t]; B(0, 0, 0, w + .12, d + .12, .06, s['base'] if t > 1 else 'timber', 'plinth')
-    wm = s['wall'] if t <= 2 else s['base']
-    o = B(0, 0, .06, w, d, .42 + .05 * t, wm, 'wall'); INFO['walls'].append(o); INFO['wallmat'] = wm
-    hh = .06 + .42 + .05 * t
-    if t <= 3: front_timber(0, -d / 2, .08, w * .98, hh - .1, .04)
-    door(0, -d / 2, .06, .3, .34, arch=True)
-    for k in (-1, 1): window(k * w * .32, -d / 2, .22, .13)
-    roof(0, 0, hh, w, d, .6 + .03 * t, .15, s['roof'], t, True)
-    if t >= 2:   # square keep tower at the back
-        kw = .52 + .03 * t; kh = .55 + .1 * t
-        o = B(0, d * .12, hh - .02, kw, kw, kh, s['base'] if t > 1 else 'stone', 'keep'); INFO['walls'].append(o)
+    """the keep, as a little castle: courtyard, curtain wall with a gatehouse, a central keep, corner towers from tier 3"""
+    s = ST[t]; W, D = 1.5, 1.2
+    stone = {1: 'wood', 2: 'stone', 3: 'stone', 4: 'ashlar', 5: 'white'}[t]; cap = 'stoneL' if t < 5 else 'white'
+    B(0, 0, 0, W + .1, D + .1, .03, 'dirt', 'courtyard')
+    wh = [.34, .3, .36, .4, .44][t - 1]       # curtain wall height
+    # curtain wall: back and sides full, front with a gatehouse in the middle
+    def wallbox(x, y, w, d, name):
+        o = B(x, y, .03, w, d, wh, stone, name); INFO['walls'].append(o)
+        if t == 1:
+            return
+        B(x, y, .03 + wh, w, d * .9, .04, cap, 'walk')
+    if t == 1:
+        for i in range(15):
+            xx = -W / 2 + (i + .5) * W / 15
+            for yy in (D / 2, -D / 2):
+                if yy < 0 and abs(xx) < .17: continue
+                CY(xx, yy, .03, .045, .38, 'wood', 8); CY(xx, yy, .41, .045, .1, 'wood', 8, r2=.004)
+        for i in range(10):
+            yy = -D / 2 + (i + .5) * D / 10
+            for xx in (-W / 2, W / 2): CY(xx, yy, .03, .045, .38, 'wood', 8); CY(xx, yy, .41, .045, .1, 'wood', 8, r2=.004)
+    else:
+        wallbox(0, D / 2, W, .1, 'back'); wallbox(-W / 2, 0, .1, D, 'left'); wallbox(W / 2, 0, .1, D, 'right')
+        wallbox(-.5, -D / 2, .5, .1, 'frontL'); wallbox(.5, -D / 2, .5, .1, 'frontR')
+        for xx in (-.5, .5):
+            for i in range(3): B(xx - .17 + i * .17, -D / 2 - .035, .03 + wh + .04, .09, .04, .07, cap, 'merlon')
+    # gatehouse with arched door in the middle of the front
+    gh = wh + .22
+    B(0, -D / 2, .03, .36, .22, gh, stone if t > 1 else 'wood', 'gatehouse'); INFO['walls'].append(INFO['walls'][-1] if INFO['walls'] else None) if False else None
+    B(0, -D / 2 - .11, .03, .24, .03, .24, 'woodD', 'gatedoor'); CY(0, -D / 2 - .112, .27, .12, .03, 'woodD', 18).rotation_euler = (math.radians(90), 0, 0)
+    if t >= 2:
+        for i in range(3): B(-.12 + i * .12, -D / 2 - .09, .03 + gh, .08, .05, .07, cap, 'merlon')
+        B(0, -D / 2, .03 + gh, .4, .24, .03, cap, 'cap')
+    else:
+        roof(0, -D / 2, .03 + gh, .3, .2, .16, .05, s['roof'], t, True, 'gatecap')
+    # the keep: a square tower in the middle-back, taller with the tier
+    kw = .6 + .02 * t; kh = .55 + .1 * t; ky = D * .12
+    ko = B(0, ky, .03, kw, kw, kh, stone if t > 1 else 'plaster', 'keep'); INFO['walls'].append(ko); INFO['wallmat'] = stone
+    if t == 1: front_timber(0, ky - kw / 2, .05, kw, kh - .05, .035)
+    B(0, ky, .03 + kh, kw + .1, kw + .1, .05, cap if t > 1 else 'woodD', 'corbel')
+    if t == 1: roof(0, ky, .08 + kh, kw, kw, .34, .08, s['roof'], t, True, 'keeproof')
+    else:
         for i in range(4):
-            B(-kw / 2 + .08 + i * (kw - .16) / 3, d * .12 - kw / 2 + .03, hh - .02 + kh, .1, .06, .09, 'stoneL' if t < 5 else 'white', 'merlon')
-            B(-kw / 2 + .08 + i * (kw - .16) / 3, d * .12 + kw / 2 - .03, hh - .02 + kh, .1, .06, .09, 'stoneL' if t < 5 else 'white', 'merlon')
-        window(0, d * .12 - kw / 2, hh + kh * .4, .1)
-        if t >= 4: roof(0, d * .12, hh - .02 + kh + .04, kw - .1, kw - .1, .3 + .04 * t, .06, s['roof'], t, True, 'keeproof')
-        if t == 5: CY(0, d * .12, hh + kh + .36 + .1, .012, .22, 'gold', 6)
-    if t >= 3:   # corner turrets
+            for sy in (-1, 1): B(-kw / 2 - .02 + i * (kw + .04) / 3, ky + sy * (kw / 2 + .02), .08 + kh, .1, .06, .1, cap, 'merlon')
+            for sx in (-1, 1):
+                if 0 < i < 3: B(sx * (kw / 2 + .02), ky - kw / 2 + i * kw / 3, .08 + kh, .06, .1, .1, cap, 'merlon')
+        if t >= 4: roof(0, ky, .08 + kh + .02, kw - .08, kw - .08, .28 + .03 * t, .04, s['roof'], t, True, 'keeproof')
+    for k in range(2): window(-.12 + k * .24, ky - kw / 2, .03 + kh * .5, .1)
+    B(0, ky - kw / 2 - .005, .03 + kh * .2, .001, .001, .001, 'iron')
+    # corner towers (round, conical roofs) from tier 3; tier 2 has square corner posts
+    if t >= 3:
         for sx in (-1, 1):
-            CY(sx * (w / 2 + .02), -d / 2 + .02, .06, .12, hh + .12, s['base'], 18)
-            CY(sx * (w / 2 + .02), -d / 2 + .02, hh + .18, .15, .24, 'red' if t < 5 else 'blueroof', 18, r2=.0)
-    if t >= 4: banner(-w * .36, -d / 2 - .04, hh + .6, .4); banner(w * .36, -d / 2 - .04, hh + .6, .4)
-    elif t >= 2: banner(0, -d / 2 - .06, hh + .55, .35)
-    flue(w * .34, 0, hh + .3, t, .4 + .04 * t)
-    INFO['w'] = w; INFO['d'] = d; INFO['tall'] = hh + .6; INFO['fronts'].append((0, -d / 2, hh * .5, w, hh))
+            for sy in (-1, 1):
+                tx, ty = sx * (W / 2), sy * (D / 2); th = wh + .38 + .04 * t
+                CY(tx, ty, .03, .14, th, stone, 20, r2=.13)
+                cone = CY(tx, ty, .03 + th, .18, .36 + .03 * t, 'tile' if t == 3 else 'slate' if t == 4 else 'blueroof', 20, r2=.0)
+                if sy > 0: INFO['roofs'].append((cone, tx, ty, .03 + th, .5, .5, .36, True))
+                if t == 5: CY(tx, ty, .03 + th + .36 + .03 * t, .012, .14, 'gold', 6)
+    elif t == 2:
+        for sx in (-1, 1):
+            for sy in (-1, 1): B(sx * W / 2, sy * D / 2, .03, .2, .2, wh + .14, stone, 'post'); B(sx * W / 2, sy * D / 2, .03 + wh + .14, .24, .24, .04, cap, 'postcap')
+    # banners and details
+    if t >= 2: banner(0, ky - kw / 2 - .03, .03 + kh + .3 + (.28 + .03 * t if t >= 4 else 0), .4 + .04 * t, 'cloth' if t < 5 else 'blueroof')
+    if t >= 4: banner(-W / 2 + .05, -D / 2 - .03, .03 + wh + .4, .35); banner(W / 2 - .05, -D / 2 - .03, .03 + wh + .4, .35)
+    flue(.18, ky + .1, .03 + kh * .6, t, .3)
+    for sx in (-1, 1): CY(sx * .24, -D / 2 - .13, .03, .03, .08, 'glass', 8)
+    # courtyard life: well, barrels, a cart
+    barrel(-.5, -.15); barrel(-.43, -.2); crate(.5, -.2, .03, .1); B(.45, .15, .03, .22, .14, .07, 'wood', 'cart')
+    INFO['w'] = W; INFO['d'] = D; INFO['tall'] = kh + .5; INFO['wallmat'] = stone; INFO['stump'] = .28
+    INFO['fronts'].append((0, ky - kw / 2, kh * .5, kw, kh))
 
 def b_farm(t):
     # flat wheat field with furrows in front, barn behind, haystack and silo beside, windmill from tier 4
@@ -435,9 +478,31 @@ def b_gate(t):
     beam_ok = BM(0, -d / 2 - .03, h + .3, 0, -d / 2 - .03, h + .72, .02, 'woodD'); B(0, -d / 2 - .04, h + .45, .22, .02, .26, 'cloth' if t < 5 else 'blueroof', 'flag')
     INFO['w'] = w; INFO['d'] = d; INFO['tall'] = h + .6; INFO['stump'] = .3
 
+def b_gatev(t):
+    """gate in a north-south wall: a gatehouse running along the wall with its door on the south end, so the door can be seen from the camera"""
+    s = ST[t]; w = [.5, .6, .66, .7, .74][t - 1]; d = 1.5; h = [.62, .72, .85, .95, 1.05][t - 1]
+    wm = 'wood' if t == 1 else 'plaster' if t == 2 else s['base']; cap = 'stoneL' if t < 5 else 'white'
+    B(0, 0, 0, w + .1, d + .1, .05, 'stoneL' if t > 2 else 'woodD', 'plinth')
+    o = B(0, 0, .05, w, d, h - .05, wm, 'block'); INFO['walls'].append(o); INFO['wallmat'] = wm
+    if t == 2: front_timber(0, -d / 2, .08, w * .98, h - .12, .035)
+    B(0, 0, h, w + .08, d + .08, .05, cap if t > 1 else 'woodD', 'cornice')
+    if t >= 3:
+        for i in range(5):
+            for sx in (-1, 1): B(sx * (w / 2 + .01), -.6 + i * .3, h + .05, .07, .15, .1, cap, 'merlon')
+    B(0, -d / 2 - .005, .05, w * .62, .03, .5, cap if t > 1 else 'woodD', 'frame')
+    dr = B(0, -d / 2 - .02, .05, w * .5, .03, .44, 'woodD', 'doors'); INFO.setdefault('door', []).append(dr)
+    B(0, -d / 2 - .035, .05, .012, .02, .44, 'iron')
+    CY(0, -d / 2 - .02, .47, w * .25, .03, 'woodD', 20).rotation_euler = (math.radians(90), 0, 0)
+    for sx in (-1, 1): CY(sx * (w / 2 - .02), -d / 2 - .04, .5, .03, .05, 'glass', 8)
+    roof(0, 0, h + .05, w * .78, d - .1, .3 + .02 * t, .08, s['roof'], t, False)
+    if t >= 4:
+        for sy in (-1, 1): CY(0, sy * (d / 2 - .02), .05, .16, h + .14, s['base'], 18); CY(0, sy * (d / 2 - .02), h + .19, .2, .3, 'slate' if t == 4 else 'blueroof', 18, r2=.0)
+    banner(0, -d / 2 - .03, h + .3, .36, 'cloth' if t < 5 else 'blueroof')
+    INFO['w'] = w; INFO['d'] = d; INFO['tall'] = h + .5; INFO['stump'] = .3
+
 KINDS = [('house', b_house), ('hall', b_hall), ('farm', b_farm), ('lumbermill', b_lumber), ('quarry', b_quarry), ('mine', b_mine), ('warehouse', b_warehouse),
          ('well', b_well), ('garden', b_garden), ('barracks', b_barracks), ('academy', b_academy), ('tavern', b_tavern), ('watchtower', b_watch),
-         ('wall', b_wall), ('wallv', b_wall), ('gate', b_gate)]
+         ('wall', b_wall), ('wallv', b_wall), ('gate', b_gate), ('gatev', b_gatev)]
 
 # ------------------------------------------------------------------ damage and ruin
 def cut(o, x, y, z, w, d, h):
@@ -475,11 +540,12 @@ def damage(kind, t):
         B(-.15, -d / 2 - .008, .1, .3, .01, .22, 'char', 'scorch'); B(.3, -d / 2 - .008, .25, .2, .01, .18, 'char', 'crack')
         rubble(0.1, -d / 2 - .1, .6, .18, 8, rnd, [INFO['wallmat']], .08)
         return
-    if kind == 'gate':
+    if kind in ('gate', 'gatev'):
         for d_ in INFO.get('door', []):
             d_.rotation_euler = (0, math.radians(14), 0); d_.location.x = .05; d_.location.y -= .04
-        for o in INFO['walls']: cut(o, .45, -d / 2 - .02, INFO['tall'] - .55, .3, .3, .18)
-        B(-.2, -d / 2 - .01, .1, .45, .01, .5, 'char', 'scorch'); B(.1, -d / 2 - .22, 0, .3, .1, .05, 'woodD', 'plank'); rubble(.35, -d / 2 - .15, .6, .25, 8, rnd, [INFO['wallmat'], 'woodD'], .08)
+        gx = .45 if kind == 'gate' else 0
+        for o in INFO['walls']: cut(o, gx, -d / 2 - .02, INFO['tall'] - .55, .3, .3, .18)
+        B(-.2 if kind == 'gate' else 0, -d / 2 - .01, .1, .45 if kind == 'gate' else .3, .01, .5, 'char', 'scorch'); B(.1, -d / 2 - .22, 0, .3, .1, .05, 'woodD', 'plank'); rubble(gx - .1, -d / 2 - .15, .6, .25, 8, rnd, [INFO['wallmat'], 'woodD'], .08)
     # roofs: a hole cut through, charred rafters, dark inside, fallen tiles
     for (o, x, y, z, W, D, h, rx) in INFO['roofs']:
         if W < .5 or D < .35 or o.name.startswith(('dormer', 'porch', 'frame')): continue
@@ -525,7 +591,7 @@ def ruin(kind, t):
         x = rnd.uniform(-w * .4, w * .4); y = rnd.uniform(-d * .4, d * .4); a = rnd.uniform(0, 6.28); L = rnd.uniform(.2, .4)
         BM(x, y, .03, x + math.cos(a) * L, y + math.sin(a) * L, rnd.uniform(.03, .22), .04, 'char')
     for k in range(4): B(rnd.uniform(-w * .4, w * .4), rnd.uniform(-d * .4, d * .4), .02, rnd.uniform(.15, .3), rnd.uniform(.12, .22), .01, 'ash', 'ash')
-    if kind == 'gate':
+    if kind in ('gate', 'gatev'):
         for sx in (-1, 1): B(sx * w * .38, 0, .02, .26, d * .8, st + .12, wm, 'pier'); rubble(sx * w * .38, 0, .3, d * .8, 6, rnd, [wm], .2)
         for k in range(3): rnd_rot(B(rnd.uniform(-.2, .2), -d / 2 - .1, .02, .4, .06, .03, 'woodD', 'door plank'), rnd)
     INFO['smoke'] = [(rnd.uniform(-.1, .1), rnd.uniform(-.05, .05), .06)]    # embers

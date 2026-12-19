@@ -11,7 +11,7 @@ fails=[]
 def check(n,ok):
   print(('PASS ' if ok else 'FAIL ')+n)
   if not ok:fails.append(n)
-KINDS=['house','hall','farm','lumbermill','quarry','mine','warehouse','well','garden','barracks','academy','tavern','watchtower','wall','wallv','gate']
+KINDS=['house','hall','farm','lumbermill','quarry','mine','warehouse','well','garden','barracks','academy','tavern','watchtower','wall','wallv','gate','gatev']
 ATLAS="""async(KINDS)=>{const A=window.B_ATLAS,out={bad:[],missing:[],sizes:{}};
  for(const st of['ok','dmg','ruin']){const im=new Image();im.src='art/'+A[st].image;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);
   let n=0;for(const k of KINDS)for(let t=1;t<=5;t++){const nm=k+'_t'+t,s=A[st].sprites[nm];if(!s){out.missing.push(st+':'+nm);continue}n++;
@@ -30,13 +30,13 @@ try:
       tag=label.replace(' ','_');pg=br.new_page(viewport={'width':vw,'height':vh},device_scale_factor=2);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
       pg.goto('http://localhost:8796/game/art-gallery.html');pg.wait_for_function('()=>window.GALLERY_READY',timeout=20000)
       r=pg.evaluate(ATLAS,KINDS)
-      check(label+': all 80 sprites present in each state %s'%r['missing'][:4],not r['missing'] and r['ok']==r['dmg']==r['ruin']==80)
+      check(label+': all 85 sprites present in each state %s'%r['missing'][:4],not r['missing'] and r['ok']==r['dmg']==r['ruin']==85)
       check(label+': sprites inside atlas, painted, anchored %s'%r['bad'][:4],not r['bad'])
       check(label+': chimney smoke anchors on house tiers 2-5 %s'%r['smoke'],all(n>=1 for n in r['smoke']))
       sz=r['sizes'];lower=sum(1 for k in KINDS for t in range(1,6) if sz['ruin:%s_t%d'%(k,t)][2]<sz['ok:%s_t%d'%(k,t)][2]*.95)
-      check(label+': ruins stand lower than the intact piece (%d of 80)'%lower,lower>=70)
+      check(label+': ruins stand lower than the intact piece (%d of 85)'%lower,lower>=75)
       for st in ('ok','dmg','ruin'):
-        c=pg.evaluate(CELLS,st);check(label+': every gallery cell draws in state %s (empty %s)'%(st,c['empty']),c['n']==80 and not c['empty'])
+        c=pg.evaluate(CELLS,st);check(label+': every gallery cell draws in state %s (empty %s)'%(st,c['empty']),c['n']==85 and not c['empty'])
         pg.evaluate("()=>window.scrollTo(0,0)");pg.screenshot(path=OUT+'/gallery_%s_%s.png'%(st,tag))
       # damaged differs from intact: compare canvases of the same cell
       pg.evaluate("async()=>{await GALLERY_SET('ok')}");a=pg.evaluate("()=>document.querySelectorAll('.cell canvas')[12].toDataURL()")
