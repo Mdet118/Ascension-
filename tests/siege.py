@@ -21,7 +21,7 @@ try:
         s.offerBattle(me,{id:'garrison-'+pl.id,owner:'foe',x:pl.x,y:pl.y,count:Math.max(10,Math.round(pl.garrison)),place:pl,path:null});s.endOffer(true);window.__pl=pl.id}""");pg.wait_for_timeout(300)
       check(label+': a place fight is a siege with a shut gate and wall sections','slice.battle' and pg.evaluate("()=>{const b=slice.battle;return b.siege&&b.blocks.filter(r=>r.t==='gate'&&r.closed).length===2&&b.blocks.filter(r=>r.seg).length>8}"))
       check(label+': the siege is fought in the same gridless town (roads, set-off houses)',pg.evaluate("()=>{const b=slice.battle,pl=b.foe.place,plain=slice.City.toLayout(slice.cityOf(pl)),hs=b.blocks.filter(r=>r.t==='house'),ph=plain.filter(r=>r.t==='house');return !!(b.roads&&b.roads.length)&&hs.length===ph.length&&hs.filter((h,i)=>Math.hypot(h.x-ph[i].x,h.y-ph[i].y)>.05).length>=hs.length*.6&&b.blocks.filter(r=>['field','yard','props'].includes(r.t)).every(r=>r.open)}"))
-      pg.evaluate("()=>{slice.battle.setup=0}")
+      pg.evaluate("()=>{slice.battle.setup=0;slice.Squads.setMode(slice.battle,'you','free')}")   # this test steers the siege by hand: the new default 'engage' stance would attack on its own (see tests/battle-stance.py)
       f0=pg.evaluate("()=>slice.battle.squads.filter(q=>q.side==='foe').map(q=>[q.x,q.y])");adv(pg,6);f1=pg.evaluate("()=>slice.battle.squads.filter(q=>q.side==='foe').map(q=>[q.x,q.y])")
       check(label+': the garrison holds behind a sealed wall',all(abs(a[0]-b[0])<.3 and abs(a[1]-b[1])<.3 for a,b in zip(f0,f1)))
       pg.wait_for_timeout(300);pg.screenshot(path=OUT+'/1_sealed_%s.png'%tag)
