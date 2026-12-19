@@ -114,7 +114,17 @@ function generate(seed=7,N=96){
      if(m/t>=.75)hi.push(k)}
    for(let t=0;t<60&&volcanoes.length<6&&hi.length;t++){const k=hi[Math.floor(SR()*hi.length)],x=k%N,y=(k/N)|0;
      if(volcanoes.some(v=>Math.hypot(v.x-x-.5,v.y-y-.5)<12))continue;volcanoes.push({x:x+.5,y:y+.5,r:5.5+SR()*1.5})}}
-  return {N,seed,elev,biome,river,ford,sea,ridge,lakes,stream,fall,ponds,icePonds,volcanoes,links,riverChains,streamChains,
+  // canyon candidates (scenery, 7z-6): winding gorges walked through the dry country (badlands and desert), as float points one cell
+  // apart. Like the volcano they only change the DRAWN height; the game drops any stretch that comes near a place.
+  const canyons=[];
+  {const dry=[];for(let y=8;y<N-8;y++)for(let x=8;x<N-8;x++){const b=biome[y*N+x];if(b===BIOME.badlands)dry.push(y*N+x)}
+   for(let t=0;t<40&&canyons.length<3&&dry.length;t++){const k=dry[Math.floor(SR()*dry.length)];let x=k%N+.5,y=((k/N)|0)+.5,a=SR()*6.283,turn=(SR()-.5)*.2;const pts=[[x,y]];
+     if(canyons.some(c=>c.pts.some(p=>Math.hypot(p[0]-x,p[1]-y)<16)))continue;
+     for(let i=0;i<46;i++){turn=turn*.8+(SR()-.5)*.22;a+=turn;x+=Math.cos(a);y+=Math.sin(a);const cx=Math.floor(x),cy=Math.floor(y);
+       if(cx<6||cy<6||cx>=N-6||cy>=N-6)break;const b=biome[cy*N+cx];if((b!==BIOME.badlands&&b!==BIOME.desert)||river[cy*N+cx])break;
+       if(canyons.some(c=>c.pts.some(p=>Math.hypot(p[0]-x,p[1]-y)<10)))break;pts.push([x,y])}
+     if(pts.length>=18)canyons.push({pts,w:1.4+SR()*.5})}}
+  return {N,seed,elev,biome,river,ford,sea,ridge,lakes,stream,fall,ponds,icePonds,volcanoes,canyons,links,riverChains,streamChains,
     biomeAt:(x,y)=>NAMES[biome[y*N+x]],
     inside:(x,y)=>x>=0&&y>=0&&x<N&&y<N};
 }
