@@ -4,7 +4,7 @@
 // line of sight: hills and mountains see further, valleys less). Numbers marked GUESS are first guesses to tune in play.
 (function(root){
 'use strict';
-const SIGHT={castle:13,town:10,village:9,hub:9,camp:5,army:7};   // GUESS: radius in map cells
+const SIGHT={castle:15,town:13,village:12,hub:12,camp:7,army:10};  // GUESS: radius in map cells (raised 2026-12-19 at the owner's request: see further into the mist)
 const HIGH_BONUS=.9,HIGH_FROM=.65;                                // GUESS: +90% radius per 1.0 of elevation above 0.65 (elev runs 0..1.2, plains about 0.58, hills 0.87, mountains 1.06)
 const MIN_SIGHT=4;
 
