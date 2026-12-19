@@ -51,6 +51,18 @@ try:
         a2=E("()=>Array.from(document.getElementById('c').getContext('2d').getImageData(0,0,document.getElementById('c').width,document.getElementById('c').height).data)")
         ch=sum(1 for i in range(0,len(a1),16) if abs(a1[i]-a2[i])+abs(a1[i+1]-a2[i+1])>40)
         check(label+': the waterfall animates (%d sampled pixels changed)'%ch,ch>=10)
+      pr=E("()=>{const c={};for(const d of slice.deco)c[d.t]=(c[d.t]||0)+1;const pl=slice.S.places.concat(slice.S.sites||[]);const near=slice.RINGS.filter(r=>pl.some(p=>Math.hypot(p.x-r.x,p.y-r.y)<9)).length;const wet=slice.deco.filter(d=>['shroom','pebbles','boulder','log','menhir'].includes(d.t)&&slice.w.river[Math.min(slice.w.N-1,Math.floor(d.y))*slice.w.N+Math.min(slice.w.N-1,Math.floor(d.x))]).length;return{c,rings:slice.RINGS.length,near,wet}}")
+      check(label+': ground props placed (shroom %d, pebbles %d, boulder %d, log %d, menhir %d; %d stone rings, %d near a place, %d on a river)'%(pr['c'].get('shroom',0),pr['c'].get('pebbles',0),pr['c'].get('boulder',0),pr['c'].get('log',0),pr['c'].get('menhir',0),pr['rings'],pr['near'],pr['wet']),all(pr['c'].get(k,0)>20 for k in['shroom','pebbles','boulder','log'])and pr['rings']>=3 and pr['c'].get('menhir',0)>=18 and pr['near']==0 and pr['wet']==0)
+      rg=E("()=>slice.RINGS[0]")
+      E("([x,y])=>{const c=document.getElementById('c'),m=slice.cam;m.s=40*devicePixelRatio;m.x=x-c.width/m.s/2;m.y=y*.66-c.height/m.s/2}",[rg['x'],rg['y']]);pg.wait_for_timeout(400);sh('ring')
+      # fog is off by default (owner request); the menu button turns it on and remembers; ?fog=0 / ?fog=1 override
+      def fresh(q=''):
+        q2=ctx.new_page();q2.goto('http://localhost:8798/game/index.html'+q);q2.wait_for_function('()=>window.slice');q2.wait_for_timeout(600);return q2
+      q2=fresh();check(label+': fog of war is off by default',q2.evaluate("()=>slice.fogOn")is False)
+      q2.evaluate("()=>{window.__noSave=true}");q2.click('#gbtn');q2.click('text=Fog of war')
+      check(label+': the menu button turns the mist on and saves the choice',q2.evaluate("()=>slice.fogOn")is True and q2.evaluate("()=>localStorage.getItem('ascension-fog')")=='1');q2.close()
+      q3=fresh();check(label+': the choice is remembered on the next visit',q3.evaluate("()=>slice.fogOn")is True);q3.close()
+      q4=fresh('?fog=0');check(label+': ?fog=0 overrides the saved choice',q4.evaluate("()=>slice.fogOn")is False);q4.evaluate("()=>localStorage.removeItem('ascension-fog')");q4.close()
       check(label+': no console errors',not errs)
       if errs:print(errs[:3])
       ctx.close()
