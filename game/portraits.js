@@ -58,10 +58,10 @@
         line('M'+(x-7)+' 57q7 -5 14 0',ink,1.35)+
         line('M'+(x+sign*7)+' '+(y-1)+'l'+(-sign*13)+' '+(f.stern?4:-1),ink,2.7);
     }
-    const expression=eye(48,-1)+eye(72,1)+
+    const expression='<g class="gaze">'+eye(48,-1)+eye(72,1)+'</g>'+
       path('M59 56l-'+f.nose+' 15 7 2 5 -2Z','#793e2d',0.68)+line('M60 59L57 69','#ffdbaf',1.15)+
       (f.beard?path('M35 62L47 77 60 73 73 77 85 62 82 83 61 '+(chin+10)+' 38 83Z',paint('locks')):'')+
-      line('M51 79Q60 '+(f.smile?87:f.stern?75:80)+' 69 79',f.beard?'#ca9271':'#622e25',2)+
+      '<g class="mouth">'+line('M51 79Q60 '+(f.smile?87:f.stern?75:80)+' 69 79',f.beard?'#ca9271':'#622e25',2)+'</g>'+
       (f.scar?line('M77 45L80 55M81 61L83 69','#e3a287',1.7):'')+
       (f.age>=48?line('M46 46q10 2 20 0M41 62l7 2M73 64l6 -2M51 72l-5 8','#764631',1):'');
     const hats={
@@ -76,7 +76,7 @@
     return '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+sitters.get(id).name+
       '" width="'+size+'" height="'+size*7/6+'" viewBox="0 0 120 140"><defs>'+defs+
       '</defs><rect width="120" height="140" fill="'+paint('bg')+'"/>'+oval(60,64,51,55,'#ffffff10')+bust+
-      '<g transform="rotate('+f.tilt+' 60 65)">'+back+face+expression+locks+hats[hat]+'</g>'+
+      '<g class="sitter"><g transform="rotate('+f.tilt+' 60 65)">'+back+face+expression+locks+hats[hat]+'</g></g>'+
       '<rect x="3" y="3" width="114" height="134" fill="none" stroke="'+(f.head?gold:'#ffffff50')+'"/></svg>';
   }
   const api={features,portraitSVG};
