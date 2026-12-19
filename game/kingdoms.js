@@ -20,6 +20,8 @@ const INCOME_PER_PLACE=.5,ARMY_COST=1.6,ARMY_MIN=60,ARMY_MAX=150,REARM=90;      
 const WALLED={castle:1.3,city:1.3,town:1.25,hub:1.1,village:1.05};                   // defenders behind walls hit harder
 
 
+// bigger worlds give each realm more land: 2 villages on 128, 3 on 160, 4 on 192 (GUESS, tune in play)
+const villagesFor=N=>VILLAGES+Math.max(0,Math.floor((N-128)/32));
 const styleOf=id=>STYLES[id%4],alignOf=id=>ALIGN[id%3];
 const nameOf=id=>NAMES[id%NAMES.length]+' '+TITLES[Math.floor(id/NAMES.length)%TITLES.length];
 const mixOf=style=>Object.assign({},MIX[style]||MIX.Aggressive);
@@ -34,7 +36,7 @@ const defenceOf=(place,extra)=>(Math.max(0,place.garrison)+Math.max(0,extra||0))
 // Where the rivals live. taken: [{x,y}] everything already on the map. Returns {kingdoms, places} (places already have owner = kingdom id).
 function generate(w,T,castle,taken,seed,count){const N=w.N,R=T.rng((seed==null?w.seed:seed)*104729+7),n=count==null?Math.round(KINGDOMS*Math.max(1,w.N/128*.9)):count,   /* 3 rivals on a 128 map, 4 on a 192 map */all=taken.map(p=>({x:p.x,y:p.y})),
   kingdoms=[],places=[];
-  const walk=(x,y)=>x>=4&&y>=4&&x<N-4&&y<N-4&&T.cellSpeed(w,x,y)>0&&!['ocean','river'].includes(T.NAMES[w.biome[y*N+x]]);
+  const VIL=villagesFor(N),walk=(x,y)=>x>=4&&y>=4&&x<N-4&&y<N-4&&T.cellSpeed(w,x,y)>0&&!['ocean','river'].includes(T.NAMES[w.biome[y*N+x]]);
   const far=(x,y,d)=>all.every(o=>Math.hypot(o.x-x,o.y-y)>=d);
   for(let i=0;i<n;i++){let cap=null;
     for(let t=0;t<6000&&!cap;t++){const x=4+Math.floor(R()*(N-8)),y=4+Math.floor(R()*(N-8));
@@ -45,7 +47,7 @@ function generate(w,T,castle,taken,seed,count){const N=w.N,R=T.rng((seed==null?w
     const k={id,num,name:nameOf(i),style:styleOf(i),alignment:alignOf(i),color:COLORS[i%COLORS.length],gold:60,power:20+i%17,relation:0,armyId:null,rearmAt:0,nextThink:3+i*2,fallen:false,capital:cap};
     kingdoms.push(k);
     places.push({id:id+'-capital',kind:'town',x:cap.x,y:cap.y,owner:id,kingdom:id,name:k.name+' capital',capitalOf:id});
-    let v=0;for(let t=0;t<4000&&v<VILLAGES;t++){const ang=R()*Math.PI*2,d=12+R()*6,x=Math.round(cap.x+Math.cos(ang)*d),y=Math.round(cap.y+Math.sin(ang)*d);
+    let v=0;for(let t=0;t<4000&&v<VIL;t++){const ang=R()*Math.PI*2,d=12+R()*(6+(VIL-VILLAGES)*3),x=Math.round(cap.x+Math.cos(ang)*d),y=Math.round(cap.y+Math.sin(ang)*d);
       if(!walk(x,y)||!far(x,y,12)||!T.findPath(w,{x:cap.x,y:cap.y},{x,y}))continue;all.push({x,y});v++;
       places.push({id:id+'-village'+v,kind:'village',x,y,owner:id,kingdom:id,name:k.name+' village '+v})}}
   return{kingdoms,places}}
@@ -130,6 +132,6 @@ function tick(env,L,dt,fight){
     if(env.time>=k.nextThink)k.nextThink=env.time+THINK}
 }
 
-const Kingdoms={ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
+const Kingdoms={ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
 if(typeof module!=='undefined'&&module.exports)module.exports=Kingdoms;else root.Kingdoms=Kingdoms;
 })(typeof globalThis!=='undefined'?globalThis:this);
