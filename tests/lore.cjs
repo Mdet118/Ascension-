@@ -43,3 +43,10 @@ for(const l of people){
 }
 assert(has(lords,'aveline-merrow'));
 assert.equal(places.find(p=>p.id==='kald-tower').holder,'the-great-pack');
+for(const p of people) for(const b of p.bonds){
+  const target=people.find(q=>q.id===b.lord);
+  if(!b.source) assert(target.mentionedBy.includes(p.id));
+  if(b.kind==='family') assert(target.bonds.some(r=>r.lord===p.id&&r.kind==='family'));
+}
+assert.match(lords.find(p=>p.name==='Lord Cassius Ashbourne').ties,/Father of Livia Ashbourne; brother of Marek and Petra/);
+assert.match(lords.find(p=>p.name==='Gorm the Elder').ties,/nine more sons/);

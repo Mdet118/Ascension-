@@ -13,13 +13,13 @@ At the start you pick a lord: any of the 192 lords of the 48 empire clans. Your 
 - **Lords:** each clan has 4 named lords: a head, an heir or second, and two more (commanders, stewards, envoys). Each leads a party on the map. Traits written here become AI behaviour: a reckless lord attacks early, a cautious one waits for odds, a greedy one raids, a loyal one answers musters.
 - **Ruler styles:** each clan’s style (Aggressive, Defensive, Expansionist, Economic) is the AI style the game already has.
 - **Numbers are first guesses.** Every clan attribute is a small bonus (about 10–20%) to tune in play. Clans differ in flavour and strength, not in raw power.
-- **Scale:** 8 empires × 6 clans = 48 clans, 192 lords, plus 8 free clans with 16 leaders. Each empire has 3 towns, 4 castles and about 12 villages, so about 150 settlements in all, on a 512 × 512 map (the full target; the first build uses 6 empires on a 384 map).
+- **Scale:** 8 empires × 6 clans = 48 clans, 192 lords, plus 8 free clans with 16 leaders plus the Ravenhost’s bandit leader. Each empire has 3 towns, 4 castles and about 12 villages, so about 150 settlements in all, on a 512 × 512 map (the full target; the first build uses 6 empires on a 384 map).
 
 **Picking a lord who is not the clan head (confirmed by the owner, 2026-12-19).** You start with your own party, one place of the clan’s to govern and a say in clan decisions. The clan head (AI or another player) still leads the clan and casts its council votes. You rise by renown: win battles and places, and you can become head when the head dies, steps down or loses a clan vote, or break away to found your own clan. Picking a clan head starts you in charge of the clan and its seat.
 
 ## The world
 
-The continent is called Varethia. Eight empires ring the old heartland of Aldmere, each in its own country of the map. Years are counted from the crowning at Aldmere (YC, Year of the Crown). The game begins in the spring of 616 YC.
+The continent is called Varethia. Seven other empires ring the old heartland of Aldmere, each in its own country of the map. Years are counted from the crowning at Aldmere (YC, Year of the Crown). The game begins in the spring of 616 YC.
 
 **Where the empires lie** (north at the top)
 
