@@ -80,4 +80,11 @@ function sim(seconds,opts={}){const places=base().concat(JSON.parse(JSON.stringi
   ok(between.every(e=>K.relBetween(e.kingdom,s.L.kingdoms.find(k=>k.id===e.from))<=-30),'only between kingdoms at war')}
 // save shape survives JSON
 {const s=sim(900);const r=JSON.parse(JSON.stringify({L:s.L,armies:s.armies,places:s.places}));ok(r.L.kingdoms.length===3&&r.armies.every(x=>x.kid),'state round-trips through JSON')}
+// bigger map = more land per realm (7z-13): the real 192 map gives each rival a capital + 4 villages, 128 stays 2
+{ok(K.villagesFor(128)===2&&K.villagesFor(160)===3&&K.villagesFor(192)===4,'villages per realm scale with the map');
+  for(const seed of [7,11,23]){const W=T.generate(seed,192),c=T.nearestWalkable(W,{x:96,y:96}),g=K.generate(W,T,c,[{x:c.x,y:c.y}],seed),again=K.generate(W,T,c,[{x:c.x,y:c.y}],seed);
+    ok(JSON.stringify(g)===JSON.stringify(again),'192 map is deterministic ('+seed+')');ok(g.kingdoms.length===4,'4 rivals on 192 ('+seed+')');
+    for(const k of g.kingdoms){const mine=g.places.filter(p=>p.owner===k.id);ok(mine.length===5,k.id+' holds capital + 4 villages on seed '+seed+' (got '+mine.length+')');
+      for(const p of mine.slice(1)){ok(Math.hypot(p.x-k.capital.x,p.y-k.capital.y)<=26,p.id+' stays near its capital');ok(!!T.findPath(W,k.capital,{x:p.x,y:p.y}),p.id+' reachable')}}
+    for(const p of g.places)for(const q of g.places)if(p!==q)ok(Math.hypot(p.x-q.x,p.y-q.y)>=11,'places keep apart')}}
 console.log('game-kingdoms: '+n+' checks passed');
