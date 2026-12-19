@@ -71,6 +71,10 @@ assert(T.travelTime(w,path,base,road).seconds<=est.seconds,'roads never slow a m
  {const a=T.generate(7,128),b=T.generate(7,128);assert(a.volcanoes.length>=2,'volcano candidates exist');assert.equal(JSON.stringify(a.volcanoes),JSON.stringify(b.volcanoes),'volcanoes are deterministic');
   for(const v of a.volcanoes){const k=Math.floor(v.y)*a.N+Math.floor(v.x);assert.equal(T.NAMES[a.biome[k]],'mountain','volcano on a mountain');assert(v.x>9&&v.y>9&&v.x<a.N-9&&v.y<a.N-9,'inside the map');
     for(const o of a.volcanoes)if(o!==v)assert(Math.hypot(o.x-v.x,o.y-v.y)>=12,'candidates apart')}}
+ // canyon candidates (7z-6): deterministic, walk only through dry country (badlands/desert), steps one cell apart, at least 18 points
+ {const a=T.generate(7,128),b=T.generate(7,128);assert(a.canyons.length>=1,'canyon candidates exist');assert.equal(JSON.stringify(a.canyons),JSON.stringify(b.canyons),'canyons are deterministic');
+  for(const c of a.canyons){assert(c.pts.length>=18,'long enough');for(let i=0;i<c.pts.length;i++){const p=c.pts[i],k=Math.floor(p[1])*a.N+Math.floor(p[0]),nm=T.NAMES[a.biome[k]];assert(nm==='badlands'||nm==='desert','canyon in dry country, got '+nm);assert(!a.river[k],'not on a river');
+    if(i)assert(Math.abs(Math.hypot(p[0]-c.pts[i-1][0],p[1]-c.pts[i-1][1])-1)<1e-9,'one cell steps')}}}
  assert(w.ponds.some(p=>p.kind==='oasis'),'an oasis in the desert');
  assert(T.SPEED.swamp<T.SPEED.plains&&T.SPEED.badlands<T.SPEED.plains,'swamp and badlands slow armies')}
 console.log('slice terrain tests passed');
