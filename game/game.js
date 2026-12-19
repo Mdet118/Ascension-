@@ -127,6 +127,12 @@ const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;
 const vnoise=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
   return(hash(x0,y0)*(1-sx)+hash(x0+1,y0)*sx)*(1-sy)+(hash(x0,y0+1)*(1-sx)+hash(x0+1,y0+1)*sx)*sy};
 const HF=new Float32Array(GW*GW),WM=new Uint8Array(GW*GW); // WM: 1 where the ground is water
+// volcano (7z-5, scenery): of the candidates from terrain.js, the one that can be biggest while its foot keeps 3 cells clear of every
+// place, site and ruin and its blend zone stays off rivers (radius 4.5 at least). Its cone is added to the drawn height only (HF), so movement and the world stay exactly as they were.
+const VOLC=(()=>{const all=S.places.concat(S.nodes||[],S.sites||[]);let best=null;
+  for(const v of(w.volcanoes||[])){const cl=Math.min(...all.map(p=>Math.hypot(p.x+.5-v.x,p.y+.5-v.y))),rd=Math.min(...(w.riverChains||[]).flat().map(k=>Math.hypot(k%N+.5-v.x,(k/N|0)+.5-v.y))),r=Math.min(v.r,cl-3,rd/1.3-.5);if(r>=4.5&&(!best||r>best.r))best={x:v.x,y:v.y,r}}
+  return best})();
+const volcAt=(x,y)=>VOLC?Math.hypot(x-VOLC.x,(y-VOLC.y)*1.08)/VOLC.r:9;   // 0 at the crater, 1 at the foot
  // height above sea level per ground pixel, for the 2.5D projection
 const seaD=new Float32Array(N*N).fill(99);{const q=[];for(let i=0;i<N*N;i++)if(T.NAMES[w.biome[i]]!=='ocean'){seaD[i]=0;q.push(i)}
   for(let h=0;h<q.length;h++){const i=q[h],x=i%N,y=(i/N)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&seaD[ny*N+nx]>seaD[i]+1){seaD[ny*N+nx]=seaD[i]+1;q.push(ny*N+nx)}}}}
@@ -144,6 +150,14 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const wave=isSea?((hash(px*7+3,py*13+5)>.988?.15:0)+(hash(px,py)-.5)*.05+Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
   let lakeT=1;for(const L of w.lakes){const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1)lakeT=Math.min(lakeT,d*d*(3-2*d))}
   if(isSea)col=COL.ocean.slice();
+  if(VOLC&&!isSea){const vt=volcAt(u0+.5+(vnoise(u0*1.3,v0*1.3)-.5)*.8,v0+.5+(vnoise(u0*1.3+9,v0*1.3)-.5)*.8);
+    if(vt<1.25){const wg=vt<.85?1:Math.max(0,(1.25-vt)/.4),dx=u0+.5-VOLC.x,dy=v0+.5-VOLC.y,dd=Math.hypot(dx,dy)||1,lit=-(dx+dy)/(dd*1.414);   // light from the north-west
+      const ash=vt>.7?(vt-.7)/.55:0,base=[74+ash*40,64+ash*36,60+ash*24],an0=Math.atan2(dy,dx),gul=vt>.22&&vt<1?Math.pow(Math.abs(Math.sin(an0*11+(vnoise(dd*1.4,an0*3)-.5)*2.2)),.6)*Math.min(1,(vt-.22)*5)*Math.min(1,(1-vt)*4):0,sl=1+lit*.42*Math.min(1,vt*3)+(vnoise(u0*5,v0*5)-.5)*.18-gul*.22;   // radial gullies on the slopes
+      let c=[base[0]*sl,base[1]*sl,base[2]*sl];
+      const an=Math.atan2(dy,dx),chan=Math.pow(Math.max(0,Math.cos(an*3+1.3+(vnoise(dd*.9,an*2)-.5)*1.6)),26)*Math.max(0,1-vt/.8);   // three winding lava channels
+      const lava=Math.max(vt<.17?1:0,chan);if(lava>0){const hot=[255,150+90*(1-vt),60*(1-vt)];c=c.map((v,i)=>v*(1-lava)+hot[i]*lava)}
+      if(vt>=.17&&vt<.24)c=c.map(v=>v*.6);                                                                                    // the crater lip
+      col=col.map((v,i)=>v*(1-wg)+c[i]*wg)}}
   if(isSea){const dp=Math.max(0,w.sea-ec),t=Math.pow(1-Math.min(1,dp/.09),1.3)*.85;col=[col[0]+(112-col[0])*t,col[1]+(190-col[1])*t,col[2]+(196-col[2])*t]} // shallow, clear water along the shore (smooth: from elevation)
   const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:(sh+Math.max(-.12,Math.min(.14,ao*1.1)))*lakeT+Math.max(0,ec-.55)*.25)+n+wave,k=(py*GW+px)*4;
   {let hh=isSea?0:Math.max(0,ec-w.sea);
@@ -160,6 +174,14 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
     HF[py*GW+px]=hh}
   im.data[k]=Math.min(255,col[0]*f);im.data[k+1]=Math.min(255,col[1]*f);im.data[k+2]=Math.min(255,col[2]*f);im.data[k+3]=255}
 gc.putImageData(im,0,0);
+// the volcano cone, raised on the drawn height after the ground pass: it stands on the mean height of its own foot (so it towers over
+// high mountains too), steep sides, a dished crater. VW marks it so the snow tint of high ground skips the hot cone.
+const VW=new Float32Array(GW*GW);
+if(VOLC){let foot=0;for(let a=0;a<24;a++){const x=Math.round((VOLC.x+Math.cos(a*.2618)*VOLC.r*1.2)*RES),y=Math.round((VOLC.y+Math.sin(a*.2618)*VOLC.r*1.2/1.08)*RES);foot+=HF[Math.max(0,Math.min(GW-1,y))*GW+Math.max(0,Math.min(GW-1,x))]}foot/=24;
+  const R2=Math.ceil(VOLC.r*1.35*RES);for(let py=Math.max(0,Math.round(VOLC.y*RES)-R2);py<Math.min(GW,Math.round(VOLC.y*RES)+R2);py++)for(let px=Math.max(0,Math.round(VOLC.x*RES)-R2);px<Math.min(GW,Math.round(VOLC.x*RES)+R2);px++){
+    const vt=volcAt((px+.5)/RES,(py+.5)/RES);if(vt>=1.3||WM[py*GW+px])continue;const wg=vt<.9?1:(1.3-vt)/.4,sm=wg*wg*(3-2*wg);
+    let cone=foot+.85*Math.pow(Math.max(0,1-vt),1.2)+.04;if(vt<.17)cone-=(.17-vt)/.17*.2;
+    const i=py*GW+px;HF[i]=HF[i]*(1-sm)+cone*sm;VW[i]=sm}}
 // rivers: bright turquoise ribbons with a darker bank and pale foam, drawn as ONE path per pass on a layer, then blurred once
 // (blurring every little stroke separately made the first draw take many seconds)
 gc.lineCap='round';gc.lineJoin='round';
@@ -176,12 +198,14 @@ for(const pass of[[RES*2.1,'rgba(30,72,84,.42)',5],[RES*1.5,'rgba(64,160,182,.9)
   lc.strokeStyle=pass[1];lc.fillStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
   drawChains(w.riverChains,.35);
   lc.stroke();stamp(pass[2])}
+// creeks never run over the volcano's cone: each chain is cut where it enters the cone and resumes below it
+const STREAMS=[];for(const ch of w.streamChains){let run=[];for(const k of ch){if(volcAt(k%N+.5,(k/N|0)+.5)<1.15){if(run.length>1)STREAMS.push(run);run=[]}else run.push(k)}if(run.length>1)STREAMS.push(run)}
 // streams: thin creeks off the mountains, waterfalls where they drop, little ponds, and dirt trails between places
 for(const pass of[[RES*.55,'rgba(34,84,96,.45)',1.2],[RES*.32,'rgb(112,204,222)',.8],[RES*.1,'rgba(240,252,255,.7)',.5]]){
   lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
-  drawChains(w.streamChains,.6);
+  drawChains(STREAMS,.6);
   lc.stroke();stamp(pass[2])}
-lc.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<N*N;i++)if(w.fall[i]){const[x,y]=rj(i);lc.beginPath();lc.ellipse(x,y,RES*.22,RES*.42,0,0,7);lc.fill()}
+lc.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<N*N;i++)if(w.fall[i]&&volcAt(i%N+.5,(i/N|0)+.5)>=1.15){const[x,y]=rj(i);lc.beginPath();lc.ellipse(x,y,RES*.22,RES*.42,0,0,7);lc.fill()}
 stamp(1.2);
 for(const[col,sc,dx,dy,blur]of[['rgba(30,70,80,.5)',1.22,0,0,4],['rgba(70,168,192,.95)',1,0,0,3.5],['rgba(190,238,245,.4)',.55,-.2,-.2,4]]){
   lc.fillStyle=col;lc.beginPath();for(const pd of w.ponds){const x=(pd.x+dx*pd.r)*RES,y=(pd.y+dy*pd.r)*RES,r=pd.r*RES*sc;lc.moveTo(x+r,y);lc.ellipse(x,y,r,r*.8,0,0,7)}lc.fill();stamp(blur)}
@@ -256,7 +280,7 @@ function rebake(){computeTerritory();const src=FLAT,out=g2c.createImageData(GW,G
     const y0=py*TILT-hAtPx(px,py)*HGT*RES+off,y1=(py+1<GW?(py+1)*TILT-hAtPx(px,py+1)*HGT*RES+off:y0+TILT);
     const k=(py*GW+px)*4;let r=src[k],gg=src[k+1],b=src[k+2];
     {const hh=hAtPx(px,py);if(hh>.02){const sl=(hAtPx(Math.max(0,px-2),Math.max(0,py-2))-hAtPx(Math.min(GW-1,px+2),Math.min(GW-1,py+2)))*4.2,f=Math.max(.5,Math.min(1.28,1+sl));
-      const sn=Math.max(0,Math.min(1,(hh-.92)/.2)),sm=sn*sn*(3-2*sn)*Math.max(.25,Math.min(1,1.2-Math.abs(sl)*1.6));
+      const sn=Math.max(0,Math.min(1,(hh-.92)/.2))*(1-VW[py*GW+px]),sm=sn*sn*(3-2*sn)*Math.max(.25,Math.min(1,1.2-Math.abs(sl)*1.6));
       r=r*f;gg=gg*f;b=b*f;r+=(240-r)*sm;gg+=(244-gg)*sm;b+=(248-b)*sm}}
     if(!WM[py*GW+px]){const gx=Math.max(0,Math.min(TGN-1.001,(px/RES+.5)/N*TGN-.5)),gy=Math.max(0,Math.min(TGN-1.001,(py/RES+.5)/N*TGN-.5)),x0=gx|0,y0=gy|0,fx=gx-x0,fy=gy-y0,i0=y0*TGN+x0,
       w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy,ta=TAl[i0]*w00+TAl[i0+1]*w10+TAl[i0+TGN]*w01+TAl[i0+TGN+1]*w11; // soft territory colour
@@ -288,6 +312,8 @@ for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]],x=i%N,y=(i/N)|0;
   if(nm==='mountain'&&R()<.05)deco.push({t:'rock',x:x+R(),y:y+R(),s:1+R()*.6});
   if(nm==='snow'&&R()<.06)deco.push({t:'tree',x:x+R(),y:y+R(),snow:1})}
 for(const pd of w.ponds)if(pd.kind==='oasis')for(let k=0;k<5;k++){const a=k*1.26+.4;deco.push({t:'palm',x:pd.x+Math.cos(a)*(pd.r+.5),y:pd.y+Math.sin(a)*(pd.r*.8+.4),v:k/5})}
+if(VOLC){for(let i=deco.length-1;i>=0;i--)if(volcAt(deco[i].x,deco[i].y)<.95)deco.splice(i,1);                       // nothing grows on the cone...
+  const VR=T.rng(w.seed*31+5);for(let k=0;k<14;k++){const a=VR()*6.28,r=VOLC.r*(.95+VR()*.35);deco.push({t:VR()<.6?'dead':'rock',x:VOLC.x+Math.cos(a)*r,y:VOLC.y+Math.sin(a)*r/1.08,s:.5+VR()*.4})}} // ...only charred trees and boulders at its foot
 deco.sort((a,b)=>a.y-b.y);
 
 // ---- camera
@@ -373,6 +399,11 @@ function draw(){
       ctx.fillStyle='#f3f6f8';ctx.beginPath();ctx.moveTo(x-wd*.28,y-h*.7);ctx.lineTo(x,y-h);ctx.lineTo(x+wd*.28,y-h*.7);ctx.lineTo(x+wd*.1,y-h*.62);ctx.lineTo(x-wd*.05,y-h*.74);ctx.fill()}
     else{ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x+u*.12,y+u*.05,u*.4*(d.s||1),u*.12,0,0,7);ctx.fill();ctx.fillStyle='#8c8478';ctx.beginPath();ctx.ellipse(x,y-u*.1,u*.36*(d.s||1),u*.24*(d.s||1),0,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.ellipse(x-u*.1,y-u*.18,u*.16*(d.s||1),u*.09*(d.s||1),0,0,7);ctx.fill()}}
   for(const r of S.ruins||[]){if(!Fog.explored(FG,r.x,r.y))continue;const[x,y]=toScreen(r.x+.5,r.y+.5);ctx.fillStyle='rgba(60,45,35,.55)';for(const[dx,dy,s2]of[[-.5,0,.5],[.3,.2,.4],[.0,-.3,.35]]){ctx.beginPath();ctx.ellipse(x+dx*u,y+dy*u,u*s2,u*s2*.5,0,0,7);ctx.fill()}}
+  if(VOLC){const[vx,vy]=toScreen(VOLC.x,VOLC.y);if(vx>-u*8&&vy>-u*12&&vx<cv.width+u*8&&vy<cv.height+u*6){const tm=performance.now()/1000,pl=.75+.25*Math.sin(tm*2.1)+.08*Math.sin(tm*7.3);
+    const g=ctx.createRadialGradient(vx,vy,0,vx,vy,u*2.4);g.addColorStop(0,'rgba(255,170,70,'+(.55*pl).toFixed(3)+')');g.addColorStop(.5,'rgba(255,90,30,'+(.22*pl).toFixed(3)+')');g.addColorStop(1,'rgba(255,60,20,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(vx,vy,u*2.4,u*1.6,0,0,7);ctx.fill();                                         // the crater glows and flickers
+    for(let i=0;i<9;i++){const p=(tm*.07+i/9)%1,x=vx+p*u*1.8+Math.sin(tm*.6+i*2.3)*u*.25*p,y=vy-u*.3-p*u*5.5,r=u*(.35+p*1.3);   // smoke rises and drifts east
+      ctx.fillStyle='rgba('+(46+p*120|0)+','+(40+p*116|0)+','+(40+p*112|0)+','+((1-p)*Math.min(1,p*6)*.62).toFixed(3)+')';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}}}
   {const q=ctx.imageSmoothingQuality,k=cam.s/FS,sx=Math.max(0,Math.floor(cam.x*FS)),sy=Math.max(0,Math.floor((HMAX+cam.y)*FS)),sw=Math.min(FW-sx,Math.ceil(cv.width/k)+2),sh=Math.min(FH-sy,Math.ceil(cv.height/k)+2);
    ctx.imageSmoothingQuality='low';if(fogOn&&sw>0&&sh>0)ctx.drawImage(fgC,sx,sy,sw,sh,sx*k-cam.x*cam.s,sy*k-(HMAX+cam.y)*cam.s,sw*k,sh*k);ctx.imageSmoothingQuality=q}   // the mist (only the part on screen)
   for(const p of S.places){if(!seePlace(p))continue;const[x,y]=toScreen(p.x+.5,p.y+.5);drawPlace(p,x,y,u)}
@@ -1296,6 +1327,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={VOLC,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();

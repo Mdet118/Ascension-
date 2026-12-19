@@ -67,6 +67,10 @@ assert(T.travelTime(w,path,base,road).seconds<=est.seconds,'roads never slow a m
  // frozen ponds (7z-3): deterministic, in the cold north on flat dry ground, away from rivers, streams and mountains, and `ponds` is unchanged
  {const w3=T.generate(7,128),w4=T.generate(7,128);assert(w3.icePonds.length>=3,'frozen ponds exist');assert.equal(JSON.stringify(w3.icePonds),JSON.stringify(w4.icePonds),'frozen ponds are deterministic');
   for(const p of w3.icePonds){const k=Math.floor(p.y)*w3.N+Math.floor(p.x),nm=T.NAMES[w3.biome[k]];assert(nm==='snow'||nm==='tundra','ice pond sits in snow or tundra, got '+nm);assert(!w3.river[k]&&!w3.stream[k],'not on a river');assert(w3.elev[k]>w3.sea,'on land')}}
+ // volcano candidates (7z-5): deterministic, on high mountain cells inside the map, 12+ cells apart, and the world arrays are not touched by them
+ {const a=T.generate(7,128),b=T.generate(7,128);assert(a.volcanoes.length>=2,'volcano candidates exist');assert.equal(JSON.stringify(a.volcanoes),JSON.stringify(b.volcanoes),'volcanoes are deterministic');
+  for(const v of a.volcanoes){const k=Math.floor(v.y)*a.N+Math.floor(v.x);assert.equal(T.NAMES[a.biome[k]],'mountain','volcano on a mountain');assert(v.x>9&&v.y>9&&v.x<a.N-9&&v.y<a.N-9,'inside the map');
+    for(const o of a.volcanoes)if(o!==v)assert(Math.hypot(o.x-v.x,o.y-v.y)>=12,'candidates apart')}}
  assert(w.ponds.some(p=>p.kind==='oasis'),'an oasis in the desert');
  assert(T.SPEED.swamp<T.SPEED.plains&&T.SPEED.badlands<T.SPEED.plains,'swamp and badlands slow armies')}
 console.log('slice terrain tests passed');
