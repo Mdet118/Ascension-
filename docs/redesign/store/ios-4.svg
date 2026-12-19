@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2868" height="1320" viewBox="0 0 2868 1320">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#204747"/><stop offset="1" stop-color="#081d26"/></linearGradient><linearGradient id="leaf" x2="0.6" y2="1"><stop stop-color="#fff0bb"/><stop offset="1" stop-color="#bf762c"/></linearGradient></defs>
+<rect width="2868" height="1320" fill="url(#sky)"/><g transform="translate(50 12) scale(.22)"><circle cx="512" cy="500" r="381" fill="#102731" stroke="#9f804d" stroke-width="12"/>
+<circle cx="512" cy="500" r="355" fill="none" stroke="#9f804d" stroke-width="3"/>
+<path d="M512 154L588 296L512 268L436 296Z M186 702L430 318L512 286L594 318L838 702L698 668L512 391L326 668Z M363 670L512 468L661 670L512 592Z M512 631L575 695 512 809 449 695Z" fill="url(#leaf)"/>
+<path fill="#ffd991" d="M215 377L396 470L365 516L240 464Z M809 377L628 470L659 516L784 464Z"/></g><text x="1434" y="170" text-anchor="middle" font-family="Georgia, serif" font-size="145" fill="#ffe9b3">Command the field</text><rect x="64" y="260" width="2740" height="996" fill="#11292e" stroke="#c69852" stroke-width="6"/><text x="1434" y="810" text-anchor="middle" font-family="Georgia, serif" font-size="54" fill="#ffe9b3">MOCK-UP · INSERT REAL GAME CAPTURE</text></svg>
