@@ -27,12 +27,13 @@ function generate(w,T,castle,taken,seed){const N=w.N,R=T.rng((seed==null?w.seed:
   const biomeAt=(x,y)=>T.NAMES[w.biome[y*N+x]];
   const okCell=(x,y,gap)=>{if(x<3||y<3||x>N-4||y>N-4)return false;if(T.cellSpeed(w,x,y)<=0)return false;const b=biomeAt(x,y);if(b==='ocean'||b==='river')return false;
     for(const o of all)if(Math.hypot(o.x-x,o.y-y)<Math.max(gap,o.gap))return false;return true};
-  const reach=new Map(),reachable=(x,y)=>{const k=y*N+x;if(!reach.has(k))reach.set(k,!!T.findPath(w,{x:castle.x,y:castle.y},{x,y}));return reach.get(k)};
+  const lab=T.regions(w),home=lab[castle.y*N+castle.x],reachable=(x,y)=>T.cellSpeed(w,x,y)>0&&lab[y*N+x]===home;   // same land region as the castle = a path exists (cheaper than a search per cell)
   const place=(list,count,gap,make)=>{let tries=0;while(list.length<count&&tries++<4000){const x=3+Math.floor(R()*(N-6)),y=3+Math.floor(R()*(N-6)),d=Math.hypot(x-castle.x,y-castle.y);
       if(d<MIN_FROM_CASTLE||!okCell(x,y,gap)||!reachable(x,y))continue;list.push(make(x,y,d));all.push({x,y,gap})}};
-  place(dens,DEN_COUNT,DEN_GAP,(x,y,d)=>{const tier=tierAt(d),b=biomeAt(x,y),max=Math.round(strengthOf(tier)*(.92+R()*.16));
+  const AREA=(N/128)*(N/128);   // counts were set for a 128 x 128 map
+  place(dens,Math.round(DEN_COUNT*AREA),DEN_GAP,(x,y,d)=>{const tier=tierAt(d),b=biomeAt(x,y),max=Math.round(strengthOf(tier)*(.92+R()*.16));
     return{id:'den-'+(dens.length+1),kind:'den',x,y,owner:'neutral',name:NAMES[b]||'Beast lair',tier,max,garrison:max,loot:lootOf('den',tier,R),cleared:0,clearedAt:null,unrest:0}});
-  place(ruins,RUIN_COUNT,RUIN_GAP,(x,y,d)=>{const tier=tierAt(d);
+  place(ruins,Math.round(RUIN_COUNT*AREA),RUIN_GAP,(x,y,d)=>{const tier=tierAt(d);
     return{id:'ruin-'+(ruins.length+1),kind:'ruin',x,y,tier,name:FIRST[Math.floor(R()*FIRST.length)]+' '+LAST.ruin[Math.floor(R()*LAST.ruin.length)],loot:lootOf('ruin',tier,R),searched:false}});
   return{dens,ruins}}
 

@@ -54,7 +54,7 @@ function tick(env,L,dt,fight){
   const seed=env.seed==null?env.w.seed:env.seed;
   // new caravans
   const cs=caravans(env.armies);
-  if(env.time>=L.nextCaravan&&cs.length<CARAVAN_MAX){if(spawnCaravan(env,L,seed))L.nextCaravan=env.time+CARAVAN_EVERY;else L.nextCaravan=env.time+20}
+  if(env.time>=L.nextCaravan&&cs.length<Math.round(CARAVAN_MAX*Math.max(1,env.w.N/128))){if(spawnCaravan(env,L,seed))L.nextCaravan=env.time+CARAVAN_EVERY;else L.nextCaravan=env.time+20}
   else if(env.time>=L.nextCaravan)L.nextCaravan=env.time+20;
   // new patrols: each living bandit camp refills toward PATROL_MAX
   const camps=env.places.filter(p=>p.kind==='camp'&&p.owner==='bandit');

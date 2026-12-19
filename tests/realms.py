@@ -22,7 +22,7 @@ try:
       check(label+': the Realms button is on screen and big enough to tap',bb[0]>=0 and bb[2]<=vw and bb[3]-bb[1]>=38 and bb[2]-bb[0]>=40)
       pg.click('#rbtn');pg.wait_for_timeout(300)
       txt=E("()=>document.getElementById('panel')?document.getElementById('panel').textContent:''") or E("()=>[...document.querySelectorAll('div')].find(d=>d.querySelector&&d.querySelector('[data-realm]')).textContent")
-      check(label+': the panel opens and lists kingdoms you have not met as unknown',txt.count('An unknown kingdom')==3)
+      check(label+': the panel opens and lists kingdoms you have not met as unknown',txt.count('An unknown kingdom')==E("()=>slice.S.kingdoms.kingdoms.length"))
       E("()=>{slice.Fog.revealAll(slice.FG);slice.fogSnap=true;for(const k of slice.S.kingdoms.kingdoms)slice.metKingdom(k);slice.realmPanel()}")
       txt=E("()=>document.querySelector('[data-realm]').parentElement.parentElement.textContent")
       check(label+': met kingdoms show name, style, alignment and relations','Ash League' in txt and 'Aggressive ruler' in txt and 'Relations 0' in txt)

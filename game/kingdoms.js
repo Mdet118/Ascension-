@@ -32,7 +32,7 @@ function resolve(att,def){const a=Math.max(0,att),d=Math.max(0,def);if(a<=0)retu
 const defenceOf=(place,extra)=>(Math.max(0,place.garrison)+Math.max(0,extra||0))*(WALLED[place.kind]||1);
 
 // Where the rivals live. taken: [{x,y}] everything already on the map. Returns {kingdoms, places} (places already have owner = kingdom id).
-function generate(w,T,castle,taken,seed,count){const N=w.N,R=T.rng((seed==null?w.seed:seed)*104729+7),n=count==null?KINGDOMS:count,all=taken.map(p=>({x:p.x,y:p.y})),
+function generate(w,T,castle,taken,seed,count){const N=w.N,R=T.rng((seed==null?w.seed:seed)*104729+7),n=count==null?Math.round(KINGDOMS*Math.max(1,w.N/128*.9)):count,   /* 3 rivals on a 128 map, 4 on a 192 map */all=taken.map(p=>({x:p.x,y:p.y})),
   kingdoms=[],places=[];
   const walk=(x,y)=>x>=4&&y>=4&&x<N-4&&y<N-4&&T.cellSpeed(w,x,y)>0&&!['ocean','river'].includes(T.NAMES[w.biome[y*N+x]]);
   const far=(x,y,d)=>all.every(o=>Math.hypot(o.x-x,o.y-y)>=d);

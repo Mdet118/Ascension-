@@ -138,7 +138,10 @@ function cellSpeed(w,x,y,road){
 }
 
 // Connected-region labels (walking only), so an order to an unreachable place is refused at once.
+// Connected land regions. Without roads the answer is cached on the world (findPath asks for it on every call, which on a
+// 192 x 192 map cost seconds at start-up); connect() clears the cache because it carves passes and fords.
 function regions(w,road){
+  if(!road&&w._lab)return w._lab;
   const N=w.N,lab=new Int32Array(N*N).fill(-1);let id=0;
   for(let s=0;s<N*N;s++){
     if(lab[s]>=0||cellSpeed(w,s%N,(s/N)|0,road)<=0)continue;
@@ -147,6 +150,7 @@ function regions(w,road){
       for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;
         if(cellSpeed(w,nx,ny,road)>0&&lab[ny*N+nx]<0){lab[ny*N+nx]=id;q.push(ny*N+nx)}}}
     id++}
+  if(!road)w._lab=lab;
   return lab;
 }
 
@@ -156,6 +160,7 @@ function connect(w,a,b){
   let x=a.x,y=a.y;
   while(x!==b.x||y!==b.y){
     x+=Math.sign(b.x-x);y+=Math.sign(b.y-y);const k=y*w.N+x,name=NAMES[w.biome[k]];
+    w._lab=null;
     if(name==='river')w.ford[k]=1;
     else if(name==='ocean'||name==='mountain'){w.biome[k]=BIOME.hills;w.elev[k]=Math.min(w.elev[k],.8)}}
   return true;
