@@ -39,7 +39,7 @@ const kingOf=id=>S.kingdoms.kingdoms.find(k=>k.id===id)||null;
 S.armies=[{id:ids.make('army'),owner:'you',x:castle.x+4,y:castle.y+3,count:200,troops:{infantry:84,archers:66,cavalry:50},path:null,prog:null},
   {id:ids.make('army'),owner:'foe',x:camp.x,y:camp.y,count:160,path:null,prog:null,home:camp}];
 const BASE=.9;
-S.life=Life.state();
+S.life=Life.state();S.scouts=Scouts.state();
 let rebakeSoon=false;
 function kingEnv(){return{kingdoms:S.kingdoms.kingdoms,T,w,places:S.places,armies:S.armies,makeId:k=>ids.make(k),time:S.time,isHeld:p=>p.owner==='you',
   capture(p,o){Places.capture(p,o);p.kingdom=o;rebakeSoon=true},
@@ -378,7 +378,10 @@ function fogBuild(){if(!FRUN)fogRuns();
     const t=R.tone[i],r=20+t*30,g=29+t*34,b=42+t*38,al=Math.round(a*255),px=R.col[i];
     for(let row=R.r0[i];row<R.r1[i];row++){const o=(row*FW+px)*4;d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=al}}
   fgx.putImageData(fgI,0,0)}
+// who may kill a scout (or start a fight): the same rule as contact, an enemy army that is not a caravan and not an ally
+const hostileArmy=f=>f.owner==='foe'&&f.role!=='caravan'&&!(f.role==='kingdom'&&kingOf(f.kid)&&Kingdoms.statusOf(kingOf(f.kid))==='Ally');
 function fogSources(){const out=[];
+  for(const sc of Scouts.sight(S.scouts))out.push({x:sc.x,y:sc.y,r:Fog.radiusOf(sc.base,elevCell(sc.x,sc.y))});
   for(const p of S.places)if(p.owner==='you')out.push({x:p.x,y:p.y,r:Fog.radiusOf(Fog.SIGHT[p.kind]||8,elevCell(p.x,p.y))});
   for(const a of S.armies)if(a.owner==='you'){const cm=typeof commanderOf==='function'?commanderOf(a):null;out.push({x:a.x,y:a.y,r:Fog.radiusOf(Fog.SIGHT.army,elevCell(a.x,a.y),cm?Commanders.mods(cm).sight:1)})}
   return out}
@@ -440,6 +443,13 @@ function draw(){
   for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
   if(S.sel&&S.sel.pts)arrowPts(S.sel.pts);
   for(const a of S.armies){if(a.owner==='foe'&&!seeFoe(a))continue;const[x,y]=toScreen(a.x+.5,a.y+.5);squad(a,x,y,u)}
+  for(const sc of S.scouts.list){const[x,y]=toScreen(sc.x+.5,sc.y+.5),r=Math.max(7,u*.55);           // scouts: a small rider disc with a spyglass flag and the way they are heading
+    if(sc.path&&sc.prog&&!sc.prog.done){const e=sc.phase==='out'?sc.to:(S.armies.find(a=>a.id===sc.army)||sc);const[ex,ey]=toScreen(e.x+.5,e.y+.5);ctx.save();ctx.setLineDash([u*.3,u*.3]);ctx.strokeStyle='rgba(255,236,170,.7)';ctx.lineWidth=Math.max(1.5,u*.08);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();ctx.restore()}
+    ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(x+r*.4,y+r*.5,r*1.1,r*.4,0,0,7);ctx.fill();
+    ctx.fillStyle='#3a73d6';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-r*.3,r,0,7);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#4a3420';ctx.lineWidth=Math.max(1.5,r*.15);ctx.beginPath();ctx.moveTo(x+r*.6,y-r*.3);ctx.lineTo(x+r*.6,y-r*2.2);ctx.stroke();
+    ctx.fillStyle='#ffd978';ctx.beginPath();ctx.moveTo(x+r*.6,y-r*2.2);ctx.lineTo(x+r*1.6,y-r*1.9);ctx.lineTo(x+r*.6,y-r*1.6);ctx.fill();
+    ctx.font='bold '+Math.round(r*1.1)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('\u{1F52D}',x,y-r*.25)}
 }
 
 // a monster den: a rock mound with a dark mouth, bones and (while a pack lives there) glowing eyes
@@ -575,7 +585,12 @@ function poiText(o){const L=Object.entries(o.loot||{}).map(([k,v])=>LOOT_IC[k]+'
   if(o.kind==='iron'||o.kind==='harbor'){const pay=Landmarks.pays(o),t=Object.entries(pay).map(([r,v])=>LOOT_IC[r]+' '+v+'/h').join('  '),who=o.owner==='you'?'You hold it':o.owner==='neutral'?'Nobody holds it':(kingOf(o.owner)?kingOf(o.owner).name:'A rival')+' holds it';
     return o.name+' (tier '+o.tier+' of '+Landmarks.MAX_TIER+', richer the farther from your castle). '+who+'. Held, it pays '+t+'. '+(o.owner==='you'?'A rival army that stands beside it for '+Landmarks.RAID_SECONDS+' seconds takes it.':'Send an army and let it stand beside it to '+(o.owner==='neutral'?'claim it; nobody guards it.':'take it; it falls after '+Landmarks.RAID_SECONDS+' seconds.'))}
   return o.name+(o.searched?': already searched.':': unsearched. Send an army and let it stand beside the ruin to search it once.')}
-function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x,wp.y-a.y)<2.4);
+let scoutMode=false;
+function sendScout(a,wp){scoutMode=false;scoutSync();const r=Scouts.launch(S.scouts,a,wp,{T,w,makeId:k=>ids.make(k)});
+  if(!r.ok){info('Cannot send scouts: '+r.reason+'.');return false}
+  info(Scouts.SIZE+' riders gallop out. They see far through the mist, turn round at the spot and ride back to the army. An enemy army that catches them kills them.');return true}
+function tap(wp){if(scoutMode){const a=army();if(a){sendScout(a,wp);return}scoutMode=false;scoutSync()}
+const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x,wp.y-a.y)<2.4);
   if(hit){S.selected=hit.id;info('Army selected: '+hit.count+' soldiers'+(commanderOf(hit)?' led by '+commanderOf(hit).name+' (level '+commanderOf(hit).level+', '+commanderOf(hit).rarity+')':' with NO commander: hire one at a Tavern')+'. Tap the map to send it, tap an enemy army to attack it, or drag from it to draw a route.');return}
   const ph=S.places.find(pl=>pl.owner==='you'&&Math.hypot(wp.x-pl.x,wp.y-pl.y)<2.4);if(ph){enterPlace(ph);return}
   const poi=poiAt(wp);if(poi&&!army()){info(poiText(poi));return}
@@ -601,8 +616,13 @@ function info(t){$('info').textContent=t}
 
 // ---- time, movement, the foe, and contact options with a 10-second window
 let contact=null,last=performance.now();
-function frame(now){clamp();syncFit();miniSync(now);const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
+function frame(now){clamp();syncFit();miniSync(now);scoutSync();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   if(!battle)Places.tick(S.places,dt);
+  if(!(contact||offer||battle)&&S.scouts.list.length)for(const e of Scouts.tick(S.scouts,{T,w,armies:S.armies,hostile:hostileArmy,base:BASE},dt)){
+    if(e.type==='turned')info('Your scouts reached the spot and are riding back.');
+    else if(e.type==='back')toast('Scouts are back with their army','\u{1F52D}');
+    else if(e.type==='killed')toast('Your scouts were caught and killed ('+Scouts.SIZE+' riders lost)','\u{1F480}');
+    else if(e.type==='lost')toast('Your scouts lost their army and scattered','\u{1F52D}')}
   if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count*(commanderOf(a)?Commanders.mods(commanderOf(a)).upkeep:1),0);econTick(dt);K.res.gold+=Kingdoms.allyIncome(S.kingdoms)*dt;nodeTick(dt);
     for(const pl of S.places)syncPool(pl);K.soldiers=S.places.filter(pl=>pl.owner==='you'&&!isCastle(pl)&&pl.kind!=='camp').reduce((n,pl)=>n+poolSum(poolOf(pl)),0); // troops at held places are soldiers too (upkeep)
     for(const cm of K.commanders||[])if(cm.army&&!S.armies.some(z=>z.id===cm.army))cm.army=null;   // a commander whose army was destroyed is free again
@@ -1265,7 +1285,7 @@ function econTick(dt){const b=econSnap();Economy.tick(K,dt);for(const e of econE
 const SAVE_KEY='ascension-redesign-save',SAVE_V=1,AUTOSAVE_S=15;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function saveData(){const cities={};for(const id in S.cities)cities[id]=S.cities[id];
-  return{v:SAVE_V,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],sites:S.sites||[],nodes:S.nodes||[],coolUntil:S.coolUntil||0,life:S.life,kingdoms:S.kingdoms},fog:Fog.encode(FG),K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
+  return{v:SAVE_V,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],sites:S.sites||[],nodes:S.nodes||[],coolUntil:S.coolUntil||0,life:S.life,kingdoms:S.kingdoms,scouts:S.scouts},fog:Fog.encode(FG),K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
 let lastSave=0;
 function saveGame(why){if(battle||offer||contact||window.__noSave)return false;/* __noSave: tests that edit the stored save by hand */try{const ok=store.set(SAVE_KEY,JSON.stringify(saveData()));if(ok)lastSave=Date.now();return ok}catch(e){return false}}
 // a destroyed camp leaves the list shorter, and a save from before dens/ruins has none: both are fine
@@ -1273,7 +1293,7 @@ function validSave(d){return!!(d&&d.v===SAVE_V&&d.S&&Array.isArray(d.S.places)&&
 function loadGame(){const raw=store.get(SAVE_KEY);if(!raw)return null;let d;try{d=JSON.parse(raw)}catch(e){d=null}
   if(!validSave(d)){store.set(SAVE_KEY+'-unreadable',raw);store.del(SAVE_KEY);return{bad:true}}
   // restore (in place: other code holds S, K and the city objects)
-  S.time=d.S.time||0;S.speed=d.S.speed||1;S.places=d.S.places;S.armies=d.S.armies;S.cities=d.S.cities||{};S.ruins=d.S.ruins||[];{const D=freshDiscoveries();for(const den of D.dens)if(!S.places.some(p=>p.id===den.id)){Places.init(den);S.places.push(den)}S.sites=Array.isArray(d.S.sites)?d.S.sites:D.ruins}if(Array.isArray(d.S.nodes))S.nodes=d.S.nodes;else{const G=freshLandmarks();S.nodes=G.nodes;for(const p of G.places)if(!S.places.some(q=>q.id===p.id)){Places.init(p);S.places.push(p)}}S.coolUntil=d.S.coolUntil||0;S.life=d.S.life&&d.S.life.nextPatrol?d.S.life:Life.state();
+  S.time=d.S.time||0;S.speed=d.S.speed||1;S.places=d.S.places;S.armies=d.S.armies;S.cities=d.S.cities||{};S.ruins=d.S.ruins||[];{const D=freshDiscoveries();for(const den of D.dens)if(!S.places.some(p=>p.id===den.id)){Places.init(den);S.places.push(den)}S.sites=Array.isArray(d.S.sites)?d.S.sites:D.ruins}if(Array.isArray(d.S.nodes))S.nodes=d.S.nodes;else{const G=freshLandmarks();S.nodes=G.nodes;for(const p of G.places)if(!S.places.some(q=>q.id===p.id)){Places.init(p);S.places.push(p)}}S.coolUntil=d.S.coolUntil||0;S.life=d.S.life&&d.S.life.nextPatrol?d.S.life:Life.state();S.scouts=Scouts.restore(d.S.scouts);
   if(d.S.kingdoms&&Array.isArray(d.S.kingdoms.kingdoms))S.kingdoms=d.S.kingdoms;else{S.kingdoms=Kingdoms.state();const G=freshKingdoms();S.kingdoms.kingdoms=G.kingdoms;for(const p of G.places)if(!S.places.some(q=>q.id===p.id)){Places.init(p);S.places.push(p)}}
   for(const a of S.armies)if(a.held){a.target=a.held;a.held=null}   // a defence left open when the page closed: the rival comes again
   ownerColors();S.selected=null;if(!Fog.decode(FG,d.fog)){FG.seen.fill(0);FG.rev++}fogSnap=true;
@@ -1312,6 +1332,15 @@ Sprites.init(()=>{});
 const miniBox=document.createElement('div');miniBox.id='mini';
 miniBox.style.cssText='position:fixed;right:8px;z-index:6;display:none;border:2px solid #c9a24a;border-radius:10px;background:#12100b;box-shadow:0 2px 8px rgba(0,0,0,.5);overflow:hidden;touch-action:none;user-select:none';
 const miniCv=document.createElement('canvas');miniCv.style.cssText='display:block;width:100%;height:100%;image-rendering:auto;touch-action:none';miniBox.append(miniCv);
+// 🔭 Scout: shown while one of your armies is selected on the map; tap it, then tap where the scouts should ride
+const scoutBtn=document.createElement('button');scoutBtn.id='scoutBtn';scoutBtn.setAttribute('aria-label','Send scouts');
+scoutBtn.style.cssText='position:fixed;z-index:8;right:10px;display:none;min-height:44px;padding:6px 12px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font:600 15px system-ui';
+document.body.append(scoutBtn);
+scoutBtn.addEventListener('click',e=>{e.stopPropagation();const a=army();if(!a)return;if(scoutMode){scoutMode=false;scoutSync();info('Scouting cancelled.');return}
+  const why=Scouts.cannot(S.scouts,a);if(why){info('Cannot send scouts: '+why+'.');return}scoutMode=true;scoutSync();info('Tap the map where the scouts should ride.')});
+function scoutSync(){const a=army(),show=!!a&&!inside&&!battle&&!offer&&!contact;scoutBtn.style.display=show?'':'none';if(!show){scoutMode=false;return}
+  const out=Scouts.outOf(S.scouts,a.id);scoutBtn.textContent=scoutMode?'\u2715 Cancel scout':out?'\u{1F52D} Scouts out':'\u{1F52D} Scout';scoutBtn.disabled=!!out&&!scoutMode;scoutBtn.style.opacity=out&&!scoutMode?'.6':'1';
+  scoutBtn.style.bottom=($('info').getBoundingClientRect().height+18)+'px'}
 const miniBtn=document.createElement('button');miniBtn.id='miniBtn';miniBtn.textContent='\u{1F5FA}';miniBtn.setAttribute('aria-label','Toggle minimap');
 miniBtn.style.cssText='position:fixed;right:8px;z-index:6;display:none;width:40px;height:40px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:20px;padding:0';
 document.body.append(miniBox,miniBtn);
@@ -1354,6 +1383,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
