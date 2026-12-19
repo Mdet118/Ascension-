@@ -159,6 +159,7 @@ function site(ctx,px,py,w,h,u,label){ctx.fillStyle='rgba(140,112,72,.55)';rr(ctx
   ctx.beginPath();ctx.moveTo(px+w*.12,py-h*.2-H);ctx.lineTo(px+w*.88,py-h*.2-H);ctx.moveTo(px+w*.12,py-h*.2-H*.5);ctx.lineTo(px+w*.88,py-h*.2-H*.5);ctx.moveTo(px+w*.12,py-h*.2);ctx.lineTo(px+w*.88,py-h*.2-H);ctx.stroke();
   for(let i=0;i<3;i++){ctx.fillStyle=i%2?'#c9a274':'#b48a5c';ctx.fillRect(px+w*.2,py-u*.12-i*u*.1,w*.5,u*.09)}
   if(label){ctx.font='bold '+Math.max(10,u*.5)+'px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,20,10,.85)';ctx.strokeText(label,px+w/2,py-h*.2-H-u*.15);ctx.fillStyle='#ffe9a8';ctx.fillText(label,px+w/2,py-h*.2-H-u*.15)}}
+function siteLabel(ctx,px,py,w,h,u,label){if(!label)return;ctx.font='bold '+Math.max(10,u*.5)+'px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(30,20,10,.85)';ctx.strokeText(label,px+w/2,py-h*.75);ctx.fillStyle='#ffe9a8';ctx.fillText(label,px+w/2,py-h*.75)}
 // ---- the painted ground, baked once per layout and size: muted teal-green fields, a packed-earth town inside the walls, roads from the gates to the keep
 function ground(cv0,W,H,sx,sy,blocks,roads,stone){const c=cv0||document.createElement('canvas');c.width=Math.max(1,Math.round(W*sx));c.height=Math.max(1,Math.round(H*sy));const g=c.getContext('2d');
   const bg=g.createLinearGradient(0,0,c.width,c.height);bg.addColorStop(0,'#5e7f57');bg.addColorStop(1,'#4f7056');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);
@@ -212,6 +213,6 @@ function walker(ctx,x,y,u,hue,t,moving){const s=u*.42,bob=moving?Math.abs(Math.s
 // a soft glow under a selected building or spot (no squares)
 function glow(ctx,cx,cy,rx,ry,t){const a=.55+.25*Math.sin(t*4);ctx.save();ctx.strokeStyle='rgba(255,226,138,'+a+')';ctx.lineWidth=Math.max(2,rx*.08);ctx.shadowColor='rgba(255,226,138,.9)';ctx.shadowBlur=rx*.35;
   ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,7);ctx.stroke();ctx.fillStyle='rgba(255,226,138,.12)';ctx.fill();ctx.restore()}
-const CityArt={yard,props,deer,rabbit,walker,glow,collect:null,live:null,TIER,pal,shadow,face,gable,house,keep,wall,tower,gate,work,farm,garden,well,tree,rock,site,ground,banner,smoke};
+const CityArt={yard,props,deer,rabbit,walker,glow,collect:null,live:null,TIER,pal,shadow,face,gable,house,keep,wall,tower,gate,work,farm,garden,well,tree,rock,site,siteLabel,ground,banner,smoke};
 if(typeof module!=='undefined'&&module.exports)module.exports=CityArt;else root.CityArt=CityArt;
 })(typeof globalThis!=='undefined'?globalThis:this);

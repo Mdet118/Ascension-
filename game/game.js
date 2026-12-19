@@ -510,6 +510,9 @@ function sprItem(items,b,r,px,py,w,h,sx,sy,stoneTown,B,fb){
   else if(kind==='hall')k=Math.min(w,h*1.5)/BSprite.NOM.hall*.9;
   else if(kind==='farm'||kind==='garden'||kind==='well')k=tile*.95/BSprite.NOM[kind]*(kind==='well'?.55:1);
   const gk=kind==='gate'||kind==='gatev',o=Object.assign({smoke:sm},ext);items.push({y:py+(gk?2:0),draw:()=>{if(!BSprite.draw(ctx,kind,lvl,state(),cx,cy,k,o))fb(0);else if(gk&&r.max>0)dust(b,r,px,py,w,sx*1.65,now())}});return true}
+// fields and yards: a flat sprite stretched over its plot (anchor = centre of the footprint)
+function flatSprite(kind,lvl,state,px,py,w,h){if(!window.BSprite)return false;const sp=BSprite.sprite(kind,lvl,state)||BSprite.sprite(kind,lvl,'ok');if(!sp)return false;
+  const k=w/BSprite.NOM[kind];return BSprite.draw(ctx,kind,lvl,state,px+w/2,py+h/2,k,{ys:h/(w*(BSprite.RATIO[kind]||.5))})}
 function siteItems(b,P,sx,sy,items){
   const W=b.size.w,H=b.size.h,site=b.site||'village',B=b.blocks||[];
   // the ground is the dark mossy ground of the city view; plots, farms and roads are flat patches on it
@@ -521,9 +524,9 @@ function siteItems(b,P,sx,sy,items){
     if(r.t==='plot')rect('rgba(150,165,135,.3)',1,sx*1.2);
     else if(r.t==='road')rect('rgba(150,128,96,.85)',2,sy*.4);
     else if(r.t==='farm'){const[px,py]=P(r.x,r.y+r.h);if(!sprItem(items,b,r,px,py,r.w*sx,r.h*sy,sx,sy,stoneTown,B,()=>{const[qx,qy]=P(r.x,r.y);CityArt.farm(ctx,qx+sx*.06,qy+sy*.06,r.w*sx-sx*.12,r.h*sy-sy*.12,sx,r.lvl||1)}))items.push({y:-1e9+3,draw:()=>{const[qx,qy]=P(r.x,r.y);CityArt.farm(ctx,qx+sx*.06,qy+sy*.06,r.w*sx-sx*.12,r.h*sy-sy*.12,sx,r.lvl||1)}})}
-    else if(r.t==='field')items.push({y:-1e9+3,draw:()=>{const[px,py]=P(r.x,r.y);CityArt.farm(ctx,px,py,r.w*sx,r.h*sy,sx,r.lvl||1)}});
-    else if(r.t==='yard')items.push({y:-1e9+4,draw:()=>{const[px,py]=P(r.x,r.y);CityArt.yard(ctx,px,py,r.w*sx,r.h*sy,sx,r.seed||1)}});
-    else if(r.t==='props'){const[px,py]=P(r.x+r.w/2,r.y+r.h);items.push({y:py,draw:()=>CityArt.props(ctx,r.kind,px,py,sx,r.seed||1)})}
+    else if(r.t==='field')items.push({y:-1e9+3,draw:()=>{const[px,py]=P(r.x,r.y);if(!flatSprite('field',r.lvl||1,BSprite.stateOf(r),px,py,r.w*sx,r.h*sy))CityArt.farm(ctx,px,py,r.w*sx,r.h*sy,sx,r.lvl||1)}});
+    else if(r.t==='yard')items.push({y:-1e9+4,draw:()=>{const[px,py]=P(r.x,r.y);if(!flatSprite('yard',r.lvl||1+(r.seed||0)%3,'ok',px,py,r.w*sx,r.h*sy))CityArt.yard(ctx,px,py,r.w*sx,r.h*sy,sx,r.seed||1)}});
+    else if(r.t==='props'){const[px,py]=P(r.x+r.w/2,r.y+r.h);items.push({y:py,draw:()=>{if(!(window.BSprite&&BSprite.draw(ctx,'prop_'+r.kind,1,'ok',px,py-sy*.1,sx*3/BSprite.NOM['prop_'+r.kind])))CityArt.props(ctx,r.kind,px,py,sx,r.seed||1)}})}
     else if(r.t==='well'){const[px,py]=P(r.x,r.y+r.h);if(!sprItem(items,b,r,px,py,r.w*sx,r.h*sy,sx,sy,stoneTown,B,()=>CityArt.well(ctx,px,py,sx,r.lvl||1)))items.push({y:py,draw:()=>CityArt.well(ctx,px,py,sx,r.lvl||1)})}}
   for(const r of B){const t=r.t;if(['plot','road','farm','well','field','yard','props'].includes(t))continue;const[px,py]=P(r.x,r.y+r.h),w=r.w*sx,h=r.h*sy;
     {const FB={wall:()=>{if(r.broken)rubble(px,py,w,h,t);else{const stone=t==='wall',WH=sx*(stone?1.25:1.1);CityArt.wall(ctx,px,py,w,h,sx,stone);if(r.max>0){cracks(r,px,py-h-WH,w,h+WH,sx)}}},
@@ -540,7 +543,10 @@ function siteItems(b,P,sx,sy,items){
     if(t==='house'){items.push({y:py,draw:()=>CityArt.house(ctx,px,py,w,h,sx,r.lvl||1,r.ti||Math.round(r.x*7+r.y),now())});continue}
     if(t==='keep'){items.push({y:py,draw:()=>CityArt.keep(ctx,px,py,w,h,sx,r.lvl||1,now())});continue}
     if(t==='work'||t==='barracks'||t==='warehouse'){const nm=t==='barracks'?'Barracks':t==='warehouse'?'Warehouse':r.name;items.push({y:py,draw:()=>CityArt.work(ctx,nm,px,py,w,h,sx,r.lvl||1,now())});continue}
-    if(t==='site'){items.push({y:py,draw:()=>CityArt.site(ctx,px,py,w,h,sx,fmtTime(r.left))});continue}
+    if(t==='site'){items.push({y:py,draw:()=>{
+      const tgt=Math.max(1,Math.min(5,r.tgt||1)),tot=Economy.TIER_TIME_H[tgt-1]*3600,prog=tot>0?Math.max(0,Math.min(.999,1-r.left/tot)):0,st=prog<.34?1:prog<.67?2:3;
+      if(window.BSprite&&BSprite.draw(ctx,'site'+st,tgt,'ok',px+w/2,py-h*.5,Math.min(w,h*1.3)/BSprite.NOM['site'+st]*1.1)){CityArt.siteLabel(ctx,px,py,w,h,sx,fmtTime(r.left))}
+      else CityArt.site(ctx,px,py,w,h,sx,fmtTime(r.left))}});continue}
     if(t==='rock'){items.push({y:py,draw:()=>CityArt.rock(ctx,px,py,w,h,sx)});continue}
     if(t==='tree'){const sd=Math.round(r.x*13+r.y*7);items.push({y:py,draw:()=>CityArt.tree(ctx,px+w/2,py-h*.2,sx,.95+hash(sd,5)*.3,sd,hash(sd,3)<.55?'pine':'round')});continue}
     if(t==='garden'){items.push({y:-1e9+4,draw:()=>CityArt.garden(ctx,px,py-h,w,h,sx)});continue}
