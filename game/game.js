@@ -158,6 +158,7 @@ const seaAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i
 const AOG=new Float32Array((N+1)*(N+1));for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)AOG[j*(N+1)+i]=(elevAt(i-1.6,j)+elevAt(i+1.6,j)+elevAt(i,j-1.6)+elevAt(i,j+1.6))/4;
 const aoAt=(x,y)=>{const fx=Math.max(0,Math.min(N-1e-6,x)),fy=Math.max(0,Math.min(N-1e-6,y)),x0=fx|0,y0=fy|0,tx=fx-x0,ty=fy-y0,i=y0*(N+1)+x0;return(AOG[i]*(1-tx)+AOG[i+1]*tx)*(1-ty)+(AOG[i+N+1]*(1-tx)+AOG[i+N+2]*tx)*ty};
 const IMD=im.data;
+const PH=new Float32Array(GW*GW);  // plateau height, kept apart so it can be blurred far less than the land (steep rock walls)
 const GRASSW=new Float32Array(N*N);{const gwn={plains:1,forest:.8,hills:.7,swamp:.45,tundra:.3};for(let i=0;i<N*N;i++)GRASSW[i]=gwn[T.NAMES[w.biome[i]]]||0}  // how grassy each cell is (7z-8 grain)
 for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
@@ -194,18 +195,18 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
       col=col.map((v,i)=>v*(1-wg)+c[i]*wg)}}
   if(isSea){const dp=Math.max(0,w.sea-ec),t=Math.pow(1-Math.min(1,dp/.09),1.3)*.85;col=[col[0]+(112-col[0])*t,col[1]+(190-col[1])*t,col[2]+(196-col[2])*t]} // shallow, clear water along the shore (smooth: from elevation)
   const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:(sh+Math.max(-.12,Math.min(.14,ao*1.1)))*lakeT+Math.max(0,ec-.55)*.25)+n+wave+grn,k=(py*GW+px)*4;
-  {let hh=isSea?0:Math.max(0,ec-w.sea);
+  {let hh=isSea?0:Math.max(0,ec-w.sea),pl=0;
     if(!isSea){const t=Math.max(0,Math.min(1,(ec-.62)/.4)),m=t*t*(3-2*t);
       if(m>0){const r1=1-Math.abs(2*vnoise(u0*.9+5,v0*.9+9)-1),r2=1-Math.abs(2*vnoise(u0*2.3+17,v0*2.3+3)-1);
         hh+=m*(Math.pow(r1,1.5)*.6+Math.pow(r2,1.7)*.22)}}
     if(!isSea){const bn=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]];
       if(bn==='desert'){const d1=vnoise(u0*.7+40,v0*2.6),d2=vnoise(u0*1.5+8,v0*5.5+3);hh+=(Math.sin((d1*5+d2*2)*3.14)*.5+.5)*.14}                    // rolling dunes
       else if((bn==='plains'||bn==='forest'||bn==='hills'||bn==='tundra')&&!w.river[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]){
-        const pp=vnoise(u0*.2+60,v0*.2+30),m=Math.max(0,Math.min(1,(pp-.64)/.025));hh+=m*m*(3-2*m)*.24}                                 // grassy plateaus with rock walls
+        const pp=vnoise(u0*.2+60,v0*.2+30),m=Math.max(0,Math.min(1,(pp-.64)/.025));pl=m*m*(3-2*m)*.24}                                 // grassy plateaus with rock walls
       else if(bn==='badlands'){const t=vnoise(u0*.32+2,v0*.32+9),m=Math.max(0,Math.min(1,(t-.56)/.03)),t2=vnoise(u0*.9+5,v0*.9+1),m2=Math.max(0,Math.min(1,(t2-.6)/.03));
         hh+=m*m*(3-2*m)*.17+m2*m2*(3-2*m2)*m*.1+(vnoise(u0*3,v0*3)-.5)*.015}}                                                                 // flat-topped mesas with sheer sides
-    if(hh>0)for(const L of w.lakes){const lr=L.r*2.8;if(Math.abs(u0+.5-L.x)>lr||Math.abs(v0+.5-L.y)>lr)continue;const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1){const t=d*d*(3-2*d);hh*=t}} // land around a lake lies flat, so the lake is not a pit
-    HF[py*GW+px]=hh}
+    if(hh>0)for(const L of w.lakes){const lr=L.r*2.8;if(Math.abs(u0+.5-L.x)>lr||Math.abs(v0+.5-L.y)>lr)continue;const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1){const t=d*d*(3-2*d);hh*=t;pl*=t}} // land around a lake lies flat, so the lake is not a pit
+    HF[py*GW+px]=hh;PH[py*GW+px]=pl}
   IMD[k]=col[0]*f;IMD[k+1]=col[1]*f;IMD[k+2]=col[2]*f;IMD[k+3]=255}   // a clamped array: no Math.min needed
 gc.putImageData(im,0,0);
 // the volcano cone, raised on the drawn height after the ground pass: it stands on the mean height of its own foot (so it towers over
@@ -304,6 +305,9 @@ const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.
 (function smoothHF(){const T2=new Float32Array(HF.length),R2=5;
   for(let y=0;y<GW;y++){let acc=0;const row=y*GW;for(let x=-R2;x<=R2;x++)acc+=HF[row+Math.max(0,Math.min(GW-1,x))];for(let x=0;x<GW;x++){T2[row+x]=acc/(2*R2+1);acc+=HF[row+Math.min(GW-1,x+R2+1)]-HF[row+Math.max(0,x-R2)]}}
   for(let x=0;x<GW;x++){let acc=0;for(let y=-R2;y<=R2;y++)acc+=T2[Math.max(0,Math.min(GW-1,y))*GW+x];for(let y=0;y<GW;y++){HF[y*GW+x]=acc/(2*R2+1);acc+=T2[Math.min(GW-1,y+R2+1)*GW+x]-T2[Math.max(0,y-R2)*GW+x]}}})();
+{const T3=new Float32Array(PH.length),R3=1;   // plateau tops get only a light blur, then ride on the smoothed land: sheer walls instead of soft slopes
+  for(let y=0;y<GW;y++){const row=y*GW;for(let x=0;x<GW;x++){let a=0;for(let k=-R3;k<=R3;k++)a+=PH[row+Math.max(0,Math.min(GW-1,x+k))];T3[row+x]=a/(2*R3+1)}}
+  for(let x=0;x<GW;x++)for(let y=0;y<GW;y++){let a=0;for(let k=-R3;k<=R3;k++)a+=T3[Math.max(0,Math.min(GW-1,y+k))*GW+x];HF[y*GW+x]+=a/(2*R3+1)}}
 // ---- territory: a soft colour wash from each owned place's pull (Places.influence), recomputed when a place changes hands
 const TGN=N;   // one territory sample per cell (two per cell cost a second at start-up on the 192 map; the border is bilinear-smoothed anyway)
 const _tgn=0,TR=new Float32Array(TGN*TGN),TGc=new Float32Array(TGN*TGN),TB=new Float32Array(TGN*TGN),TAl=new Float32Array(TGN*TGN);
@@ -331,12 +335,12 @@ function rebake(){computeTerritory();const src=FLAT,out=g2c.createImageData(GW,G
     const gap=y1-y0,dropTop=gap>TILT+1.1?Math.max(0,hAtPx(px,Math.max(0,py-9))-hAtPx(px,py)):0; // positive and large: the ground drops toward the viewer, so we see a cliff face
     for(let y=a;y<=z;y++){
       const o=(y*GW+px)*4;let rr=r,g3=gg,bb=b;
-      const t=Math.max(0,Math.min(1,(gap-TILT)/(RES*.9)));
+      const t=Math.max(Math.max(0,Math.min(1,(gap-TILT)/(RES*.9))),Math.max(0,Math.min(1,(gap-TILT-.9)/2.4)));
       if(t>0){const d=Math.max(0,Math.min(1,(y-y0)/Math.max(1,gap))),m=.88*t;   // (no per-pixel gate: a 1 px on/off made a comb of dashes on steep faces) // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
         if(CW[py*GW+px]){const B=[[170,86,58],[196,118,78],[142,70,50],[184,104,70]][Math.max(0,Math.floor((y-y0)/2.2))%4];rr=r*(1-m)+B[0]*m;g3=gg*(1-m)+B[1]*m;bb=b*(1-m)+B[2]*m;const sh=1-(.08+.26*d)*t;od[(y*GW+px)*4]=rr*sh;od[(y*GW+px)*4+1]=g3*sh;od[(y*GW+px)*4+2]=bb*sh;od[(y*GW+px)*4+3]=255;continue}  // canyon wall: banded red strata
-        {const yy=dropTop*HGT*RES*3,wv=y+(hash(px>>2,7)-.5)*4+(hash(px>>4,3)-.5)*7,bi=Math.floor(wv/5.2),bf=wv/5.2-bi,bt=hash(bi*7+1,px>>5),warm=hash(bi*3+1,px>>6)>.55?1:0,tn=bt-.5,  // layered rock: each course has its own tone, warm or cool
-          lg=bf<.16?.8:bf>.9?1.1:1,ck=hash(px>>1,bi+40)>.952?.7:hash((px+bi*5)>>1,bi+90)>.975?1.14:1,gn=1+(hash(px,y)-.5)*.16;  // shadowed under each ledge, lit on top, cracks and chips, grain
-          let cr=122+tn*36+warm*14,cg=110+tn*30+warm*2,cb=100+tn*24-warm*8;const k2=lg*ck*gn;cr*=k2;cg*=k2;cb*=k2;
+        {const yy=dropTop*HGT*RES*3,wv=y+(vnoise(px*.12,7.3)-.5)*5+(vnoise(px*.03,3.1)-.5)*9,bi=Math.floor(wv/5.2),bf=wv/5.2-bi,bt=vnoise(px*.05+bi*13.7,bi*2.9+.5),warm=vnoise(px*.02+bi*5.1,bi+9.3)>.55?1:0,tn=bt-.5,  // layered rock: each course has its own tone, warm or cool, varying smoothly along the wall
+          lg=bf<.16?.82:bf>.88?1.08:1,ck=hash(px>>1,bi+40)>.962?.78:hash((px+bi*5)>>1,bi+90)>.978?1.12:1,gn=1+(hash(px,y)-.5)*.1;  // shadowed under each ledge, lit on top, cracks and chips, grain
+          let cr=146+tn*40+warm*12,cg=140+tn*36+warm*2,cb=130+tn*30-warm*8;const k2=lg*ck*gn;cr*=k2;cg*=k2;cb*=k2;
           const mo=Math.max(0,1-yy/(RES*.9+hash(px>>1,5)*RES*1.1))*(hash(px>>2,21)>.3?1:.25)*(vnoise(px*.07,bi*.9+3)>.4?1:.3);   // moss hangs from the lip in patches (the plateau's grass colour)
           rr=r*(1-m)+cr*m;g3=gg*(1-m)+cg*m;bb=b*(1-m)+cb*m;
           if(mo>0){const mm=Math.min(.85,mo)*m;rr=rr*(1-mm)+(r*.78)*mm;g3=g3*(1-mm)+(gg*.9+8)*mm;bb=bb*(1-mm)+(b*.7)*mm}
