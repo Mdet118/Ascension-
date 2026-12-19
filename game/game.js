@@ -186,10 +186,20 @@ stamp(1.2);
 for(const[col,sc,dx,dy,blur]of[['rgba(30,70,80,.5)',1.22,0,0,4],['rgba(70,168,192,.95)',1,0,0,3.5],['rgba(190,238,245,.4)',.55,-.2,-.2,4]]){
   lc.fillStyle=col;lc.beginPath();for(const pd of w.ponds){const x=(pd.x+dx*pd.r)*RES,y=(pd.y+dy*pd.r)*RES,r=pd.r*RES*sc;lc.moveTo(x+r,y);lc.ellipse(x,y,r,r*.8,0,0,7)}lc.fill();stamp(blur)}
 
-{const trail=(a,b)=>{const pth=T.findPath(w,{x:a.x,y:a.y},{x:b.x,y:b.y},false,{snapTo:true});if(!pth||pth.length<2)return;
-   for(const pass of[[RES*.7,'rgba(116,86,52,.55)',2],[RES*.45,'rgba(176,142,92,.9)',1.5],[RES*.2,'rgba(214,186,134,.7)',1]]){
-     lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();pth.forEach((q,i)=>{const px=(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,py=(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12;i?lc.lineTo(px,py):lc.moveTo(px,py)});lc.stroke();stamp(pass[2])}};
-   for(const[a,b]of[[castle,village],[castle,hub]])trail(a,b)} // no trails lead to bandit camps
+{// dirt trails: every peaceful place links to its two nearest peaceful neighbours (within 42 cells) along the walkable route, curved with
+ // corner cutting so they wind like cart tracks instead of running in straight segments. Camps and dens get none (nobody travels there).
+ const smoothTrail=(pth)=>{if(!pth||pth.length<2)return null;
+   let P=pth.map((q,i)=>[(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12]);
+   for(let r=0;r<3;r++){const Q=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}Q.push(P[P.length-1]);P=Q}
+   return P};
+ const peace=S.places.filter(p=>p.kind!=='camp'&&p.kind!=='den'&&p.owner!=='bandit'),seen=new Set(),links=[];
+ for(const a of peace){const near=peace.filter(b=>b!==a).map(b=>({b,d:Math.hypot(a.x-b.x,a.y-b.y)})).filter(o=>o.d<=42).sort((u,v)=>u.d-v.d).slice(0,2);
+   for(const o of near){const key=[a.id,o.b.id].sort().join('|');if(seen.has(key))continue;seen.add(key);links.push([a,o.b])}}
+ const tr=links.map(([a,b])=>smoothTrail(T.findPath(w,{x:a.x,y:a.y},{x:b.x,y:b.y},false,{snapTo:true}))).filter(Boolean);
+ for(const pass of[[RES*.7,'rgba(116,86,52,.5)',2],[RES*.45,'rgba(176,142,92,.88)',1.5],[RES*.2,'rgba(214,186,134,.7)',1]]){   // one path and one blur per pass for ALL trails (a blur per trail made start-up 2 s slower)
+   lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();for(const P of tr){P.forEach((q,i)=>i?lc.lineTo(q[0],q[1]):lc.moveTo(q[0],q[1]))}lc.stroke();stamp(pass[2])}
+ lc.fillStyle='rgba(96,70,44,.55)';for(const P of tr)for(let i=0;i<P.length;i+=2){const q=P[i];lc.beginPath();lc.arc(q[0]+(hash(i,P.length)-.5)*RES*.5,q[1]+(hash(P.length,i)-.5)*RES*.5,.6+hash(i,7)*.5,0,7);lc.fill()}stamp(0); // pebbles on the track
+ w.trailCount=tr.length}
 // frozen ponds (cold north): a snow bank, pale blue ice with a glassy sheen, cracks and a few glints. Skipped where a place stands.
 for(const pd of (w.icePonds||[])){if(S.places.some(q=>Math.hypot(q.x+.5-pd.x,q.y+.5-pd.y)<pd.r+2))continue;
   const cx=pd.x*RES,cy=pd.y*RES,rx=pd.r*RES,ry=pd.r*RES*.8,hr=n=>hash(Math.floor(pd.x*7)+n*13,Math.floor(pd.y*5)+n*31);
