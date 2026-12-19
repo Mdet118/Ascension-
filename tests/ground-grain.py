@@ -1,0 +1,47 @@
+# 7z-8 ground grain and rock faces: grass carries visible grain (blade strokes, flecks, patches), steep mountain faces no longer show a 1 px
+# comb of dashes (alternating dark/bright rows), and every screen size loads without console errors. Screenshots to $GG_SHOTS.
+import time,subprocess,os,sys
+from playwright.sync_api import sync_playwright
+CHROME=next((c for c in ['/usr/bin/chromium','/usr/bin/google-chrome'] if os.path.exists(c)),None)
+srv=subprocess.Popen([sys.executable,'-m','http.server','8798'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+fails=[]
+def check(n,ok):
+  print(('PASS ' if ok else 'FAIL ')+n)
+  if not ok:fails.append(n)
+SHOTS=os.environ.get('GG_SHOTS')
+# luminance stats of a canvas block: grain = mean abs difference to the right/lower neighbour; comb = share of rows where brightness flips up/down every row
+STAT="""([x,y,w,h])=>{const c=document.getElementById('c'),d=c.getContext('2d').getImageData(x,y,w,h).data,L=(i)=>d[i]*.3+d[i+1]*.59+d[i+2]*.11;let g=0,n=0,flip=0,fl=0;
+ for(let j=0;j<h-2;j++)for(let i=0;i<w-1;i++){const k=(j*w+i)*4,a=L(k),b=L(k+w*4),c2=L(k+8*w);g+=Math.abs(a-L(k+4));n++;const u=b-a,v=L(k+w*8)-b;if(Math.abs(u)>9&&Math.abs(v)>9){fl++;if(u*v<0)flip++}}
+ let vg=0,vn=0;for(let j=0;j<h-1;j++)for(let i=0;i<w;i++){vg+=Math.abs(L((j*w+i)*4)-L(((j+1)*w+i)*4));vn++}return{grain:g/n,comb:fl?flip/fl:0,flips:flip,vert:vg/vn}}"""
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(**({'executable_path':CHROME} if CHROME else {}))
+    for vw,vh,label in [(1000,640,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
+      ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=1);pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
+      pg.goto('http://localhost:8798/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1500)
+      E=lambda js,a=None:pg.evaluate(js,a) if a is not None else pg.evaluate(js)
+      E("()=>{window.__noSave=true;slice.fogOn=false;slice.miniOpen=false}")
+      sh=lambda name:pg.screenshot(path=os.path.join(SHOTS,'gg-%s-%s.png'%(name,label.replace(' ','-')))) if SHOTS else None
+      # open plains: a meadow cell far from trees, castle and water
+      m=E("""()=>{const w=slice.w,N=w.N,T=Terrain;let best=null;for(let y=8;y<N-8;y+=2)for(let x=8;x<N-8;x+=2){let ok=1;for(let j=-4;j<=4&&ok;j++)for(let i=-4;i<=4;i++)if(T.NAMES[w.biome[(y+j)*N+x+i]]!=='plains'||w.river[(y+j)*N+x+i]){ok=0;break}if(ok){const d=Math.hypot(x-slice.S.places[0].x,y-slice.S.places[0].y);if(!best||d<best.d)best={x,y,d}}}return best}""")
+      check(label+': found an open meadow',m is not None)
+      if m:
+        E("([x,y,s])=>{const c=document.getElementById('c'),q=slice.cam;q.s=s*devicePixelRatio;q.x=x-c.width/q.s/2;q.y=y*.66-c.height/q.s/2}",[m['x'],m['y'],34])
+        pg.wait_for_timeout(500);sh('meadow')
+        st=E(STAT,[int(vw*.3),int(vh*.4),int(vw*.4),int(vh*.3)])
+        check(label+': meadow grass has grain (mean neighbour difference %.2f)'%st['grain'],st['grain']>1.2)
+      mt=E("""()=>{const w=slice.w,N=w.N,T=Terrain;for(let y=4;y<N-4;y++)for(let x=4;x<N-4;x++){if(T.NAMES[w.biome[y*N+x]]==='mountain'){let c=0;for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++)if(T.NAMES[w.biome[(y+j)*N+x+i]]==='mountain')c++;if(c>40&&x>20)return{x,y}}}return null}""")
+      check(label+': found mountains',mt is not None)
+      if mt:
+        E("([x,y,s])=>{const c=document.getElementById('c'),q=slice.cam;q.s=s*devicePixelRatio;q.x=x-c.width/q.s/2;q.y=y*.66-c.height/q.s/2}",[mt['x'],mt['y'],30])
+        pg.wait_for_timeout(500);sh('mountain')
+        st=E(STAT,[int(vw*.2),int(vh*.3),int(vw*.6),int(vh*.4)])
+        print('   mountain vertical contrast %.2f'%st['vert'])
+        check(label+': mountain faces show no 1 px comb (%.1f%% of steep rows flip, vertical contrast %.2f)'%(st['comb']*100,st['vert']),st['comb']<.33)
+      check(label+': no console errors',not errs)
+      if errs:print(errs[:3])
+      ctx.close()
+    b.close()
+finally:
+  srv.terminate()
+print('FAILS:',fails);sys.exit(1 if fails else 0)
