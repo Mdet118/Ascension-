@@ -158,6 +158,7 @@ const seaAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i
 const AOG=new Float32Array((N+1)*(N+1));for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)AOG[j*(N+1)+i]=(elevAt(i-1.6,j)+elevAt(i+1.6,j)+elevAt(i,j-1.6)+elevAt(i,j+1.6))/4;
 const aoAt=(x,y)=>{const fx=Math.max(0,Math.min(N-1e-6,x)),fy=Math.max(0,Math.min(N-1e-6,y)),x0=fx|0,y0=fy|0,tx=fx-x0,ty=fy-y0,i=y0*(N+1)+x0;return(AOG[i]*(1-tx)+AOG[i+1]*tx)*(1-ty)+(AOG[i+N+1]*(1-tx)+AOG[i+N+2]*tx)*ty};
 const IMD=im.data;
+const PH=new Float32Array(GW*GW);  // plateau height, kept apart so it can be blurred far less than the land (steep rock walls)
 const GRASSW=new Float32Array(N*N);{const gwn={plains:1,forest:.8,hills:.7,swamp:.45,tundra:.3};for(let i=0;i<N*N;i++)GRASSW[i]=gwn[T.NAMES[w.biome[i]]]||0}  // how grassy each cell is (7z-8 grain)
 for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
@@ -194,18 +195,18 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
       col=col.map((v,i)=>v*(1-wg)+c[i]*wg)}}
   if(isSea){const dp=Math.max(0,w.sea-ec),t=Math.pow(1-Math.min(1,dp/.09),1.3)*.85;col=[col[0]+(112-col[0])*t,col[1]+(190-col[1])*t,col[2]+(196-col[2])*t]} // shallow, clear water along the shore (smooth: from elevation)
   const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:(sh+Math.max(-.12,Math.min(.14,ao*1.1)))*lakeT+Math.max(0,ec-.55)*.25)+n+wave+grn,k=(py*GW+px)*4;
-  {let hh=isSea?0:Math.max(0,ec-w.sea);
+  {let hh=isSea?0:Math.max(0,ec-w.sea),pl=0;
     if(!isSea){const t=Math.max(0,Math.min(1,(ec-.62)/.4)),m=t*t*(3-2*t);
       if(m>0){const r1=1-Math.abs(2*vnoise(u0*.9+5,v0*.9+9)-1),r2=1-Math.abs(2*vnoise(u0*2.3+17,v0*2.3+3)-1);
         hh+=m*(Math.pow(r1,1.5)*.6+Math.pow(r2,1.7)*.22)}}
     if(!isSea){const bn=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]];
       if(bn==='desert'){const d1=vnoise(u0*.7+40,v0*2.6),d2=vnoise(u0*1.5+8,v0*5.5+3);hh+=(Math.sin((d1*5+d2*2)*3.14)*.5+.5)*.14}                    // rolling dunes
       else if((bn==='plains'||bn==='forest'||bn==='hills'||bn==='tundra')&&!w.river[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]){
-        const pp=vnoise(u0*.2+60,v0*.2+30),m=Math.max(0,Math.min(1,(pp-.64)/.025));hh+=m*m*(3-2*m)*.24}                                 // grassy plateaus with rock walls
+        const pp=vnoise(u0*.2+60,v0*.2+30),m=Math.max(0,Math.min(1,(pp-.64)/.025));pl=m*m*(3-2*m)*.24}                                 // grassy plateaus with rock walls
       else if(bn==='badlands'){const t=vnoise(u0*.32+2,v0*.32+9),m=Math.max(0,Math.min(1,(t-.56)/.03)),t2=vnoise(u0*.9+5,v0*.9+1),m2=Math.max(0,Math.min(1,(t2-.6)/.03));
         hh+=m*m*(3-2*m)*.17+m2*m2*(3-2*m2)*m*.1+(vnoise(u0*3,v0*3)-.5)*.015}}                                                                 // flat-topped mesas with sheer sides
-    if(hh>0)for(const L of w.lakes){const lr=L.r*2.8;if(Math.abs(u0+.5-L.x)>lr||Math.abs(v0+.5-L.y)>lr)continue;const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1){const t=d*d*(3-2*d);hh*=t}} // land around a lake lies flat, so the lake is not a pit
-    HF[py*GW+px]=hh}
+    if(hh>0)for(const L of w.lakes){const lr=L.r*2.8;if(Math.abs(u0+.5-L.x)>lr||Math.abs(v0+.5-L.y)>lr)continue;const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1){const t=d*d*(3-2*d);hh*=t;pl*=t}} // land around a lake lies flat, so the lake is not a pit
+    HF[py*GW+px]=hh;PH[py*GW+px]=pl}
   IMD[k]=col[0]*f;IMD[k+1]=col[1]*f;IMD[k+2]=col[2]*f;IMD[k+3]=255}   // a clamped array: no Math.min needed
 gc.putImageData(im,0,0);
 // the volcano cone, raised on the drawn height after the ground pass: it stands on the mean height of its own foot (so it towers over
@@ -304,6 +305,9 @@ const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.
 (function smoothHF(){const T2=new Float32Array(HF.length),R2=5;
   for(let y=0;y<GW;y++){let acc=0;const row=y*GW;for(let x=-R2;x<=R2;x++)acc+=HF[row+Math.max(0,Math.min(GW-1,x))];for(let x=0;x<GW;x++){T2[row+x]=acc/(2*R2+1);acc+=HF[row+Math.min(GW-1,x+R2+1)]-HF[row+Math.max(0,x-R2)]}}
   for(let x=0;x<GW;x++){let acc=0;for(let y=-R2;y<=R2;y++)acc+=T2[Math.max(0,Math.min(GW-1,y))*GW+x];for(let y=0;y<GW;y++){HF[y*GW+x]=acc/(2*R2+1);acc+=T2[Math.min(GW-1,y+R2+1)*GW+x]-T2[Math.max(0,y-R2)*GW+x]}}})();
+{const T3=new Float32Array(PH.length),R3=1;   // plateau tops get only a light blur, then ride on the smoothed land: sheer walls instead of soft slopes
+  for(let y=0;y<GW;y++){const row=y*GW;for(let x=0;x<GW;x++){let a=0;for(let k=-R3;k<=R3;k++)a+=PH[row+Math.max(0,Math.min(GW-1,x+k))];T3[row+x]=a/(2*R3+1)}}
+  for(let x=0;x<GW;x++)for(let y=0;y<GW;y++){let a=0;for(let k=-R3;k<=R3;k++)a+=T3[Math.max(0,Math.min(GW-1,y+k))*GW+x];HF[y*GW+x]+=a/(2*R3+1)}}
 // ---- territory: a soft colour wash from each owned place's pull (Places.influence), recomputed when a place changes hands
 const TGN=N;   // one territory sample per cell (two per cell cost a second at start-up on the 192 map; the border is bilinear-smoothed anyway)
 const _tgn=0,TR=new Float32Array(TGN*TGN),TGc=new Float32Array(TGN*TGN),TB=new Float32Array(TGN*TGN),TAl=new Float32Array(TGN*TGN);
@@ -331,12 +335,12 @@ function rebake(){computeTerritory();const src=FLAT,out=g2c.createImageData(GW,G
     const gap=y1-y0,dropTop=gap>TILT+1.1?Math.max(0,hAtPx(px,Math.max(0,py-9))-hAtPx(px,py)):0; // positive and large: the ground drops toward the viewer, so we see a cliff face
     for(let y=a;y<=z;y++){
       const o=(y*GW+px)*4;let rr=r,g3=gg,bb=b;
-      const t=Math.max(0,Math.min(1,(gap-TILT)/(RES*.9)));
+      const t=Math.max(Math.max(0,Math.min(1,(gap-TILT)/(RES*.9))),Math.max(0,Math.min(1,(gap-TILT-.9)/2.4)));
       if(t>0){const d=Math.max(0,Math.min(1,(y-y0)/Math.max(1,gap))),m=.88*t;   // (no per-pixel gate: a 1 px on/off made a comb of dashes on steep faces) // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
         if(CW[py*GW+px]){const B=[[170,86,58],[196,118,78],[142,70,50],[184,104,70]][Math.max(0,Math.floor((y-y0)/2.2))%4];rr=r*(1-m)+B[0]*m;g3=gg*(1-m)+B[1]*m;bb=b*(1-m)+B[2]*m;const sh=1-(.08+.26*d)*t;od[(y*GW+px)*4]=rr*sh;od[(y*GW+px)*4+1]=g3*sh;od[(y*GW+px)*4+2]=bb*sh;od[(y*GW+px)*4+3]=255;continue}  // canyon wall: banded red strata
-        {const yy=dropTop*HGT*RES*3,wv=y+(hash(px>>2,7)-.5)*4+(hash(px>>4,3)-.5)*7,bi=Math.floor(wv/5.2),bf=wv/5.2-bi,bt=hash(bi*7+1,px>>5),warm=hash(bi*3+1,px>>6)>.55?1:0,tn=bt-.5,  // layered rock: each course has its own tone, warm or cool
-          lg=bf<.16?.8:bf>.9?1.1:1,ck=hash(px>>1,bi+40)>.952?.7:hash((px+bi*5)>>1,bi+90)>.975?1.14:1,gn=1+(hash(px,y)-.5)*.16;  // shadowed under each ledge, lit on top, cracks and chips, grain
-          let cr=122+tn*36+warm*14,cg=110+tn*30+warm*2,cb=100+tn*24-warm*8;const k2=lg*ck*gn;cr*=k2;cg*=k2;cb*=k2;
+        {const yy=dropTop*HGT*RES*3,wv=y+(vnoise(px*.12,7.3)-.5)*5+(vnoise(px*.03,3.1)-.5)*9,bi=Math.floor(wv/5.2),bf=wv/5.2-bi,bt=vnoise(px*.05+bi*13.7,bi*2.9+.5),warm=vnoise(px*.02+bi*5.1,bi+9.3)>.55?1:0,tn=bt-.5,  // layered rock: each course has its own tone, warm or cool, varying smoothly along the wall
+          lg=bf<.16?.82:bf>.88?1.08:1,ck=hash(px>>1,bi+40)>.962?.78:hash((px+bi*5)>>1,bi+90)>.978?1.12:1,gn=1+(hash(px,y)-.5)*.1;  // shadowed under each ledge, lit on top, cracks and chips, grain
+          let cr=146+tn*40+warm*12,cg=140+tn*36+warm*2,cb=130+tn*30-warm*8;const k2=lg*ck*gn;cr*=k2;cg*=k2;cb*=k2;
           const mo=Math.max(0,1-yy/(RES*.9+hash(px>>1,5)*RES*1.1))*(hash(px>>2,21)>.3?1:.25)*(vnoise(px*.07,bi*.9+3)>.4?1:.3);   // moss hangs from the lip in patches (the plateau's grass colour)
           rr=r*(1-m)+cr*m;g3=gg*(1-m)+cg*m;bb=b*(1-m)+cb*m;
           if(mo>0){const mm=Math.min(.85,mo)*m;rr=rr*(1-mm)+(r*.78)*mm;g3=g3*(1-mm)+(gg*.9+8)*mm;bb=bb*(1-mm)+(b*.7)*mm}
@@ -418,6 +422,97 @@ function fogTick(rdt,force){fogClock+=rdt;
   const now=performance.now();if(moving||fogSnap||fogDirty){if(fogSnap||now-fogBuilt>80){fogBuild();fogBuilt=now;fogDirty=moving}}
   fogSnap=false}
 const seeFoe=a=>Fog.visible(FG,a.x,a.y),seePlace=p=>p.owner==='you'||Fog.explored(FG,p.x,p.y);
+// ---- world atlas (owner, 2026-12-19: "how the map zooms out to the world view in the live game... I like that and want to keep it").
+// Zoom out past the whole map and the tilted painted map turns into a flat political chart, as in the live game's political.js:
+// paper relief, each realm's land as a tinted province with a dashed border, a banner and name for every realm seat you know,
+// your armies and seen foes as dots, the unexplored world dark. A legend lists the realms (Locate zooms back in on one),
+// Fit World shows the whole chart, Capital zooms in on your castle. Zoom in past the chart and you are back on the map.
+let atlas=null,atlasKey='',atlasSel=null;
+const AU=4,atlasCv=document.createElement('canvas');atlasCv.width=atlasCv.height=N*AU;const atx=atlasCv.getContext('2d');
+const mapMinS=()=>Math.max(cv.width/N,cv.height/(N*TILT+HMAX));                                    // the smallest zoom of the painted map (it fills the screen)
+function atlasArea(){const top=barY()*devicePixelRatio,bot=($('info').getBoundingClientRect().height+16)*devicePixelRatio,wide=cv.width>cv.height*1.2&&cv.width>=700*devicePixelRatio,side=wide?Math.min(300*devicePixelRatio,cv.width*.3):0;
+  return{x:8*devicePixelRatio,y:top+8*devicePixelRatio,w:cv.width-side-16*devicePixelRatio,h:Math.max(60,cv.height-top-bot-(wide?16:(atlasUI.getBoundingClientRect().height||104)+14)*devicePixelRatio)}}
+const atlasMinK=()=>{const A=atlasArea();return Math.min(A.w,A.h)/N*.96};
+function atlasFit(){const A=atlasArea();atlas.k=atlasMinK();atlas.x=N/2-(A.x+A.w/2-cv.width/2)/atlas.k;atlas.y=N/2-(A.y+A.h/2-cv.height/2)/atlas.k}
+function atlasClamp(){if(!atlas)return;atlas.k=Math.max(atlasMinK(),Math.min(mapMinS()*1.02,atlas.k));atlas.x=Math.max(-N*.1,Math.min(N*1.1,atlas.x));atlas.y=Math.max(-N*.1,Math.min(N*1.1,atlas.y))}
+const atlasToScreen=(x,y)=>[(x-atlas.x)*atlas.k+cv.width/2,(y-atlas.y)*atlas.k+cv.height/2];
+const atlasToWorld=(px,py)=>({x:atlas.x+(px*devicePixelRatio-cv.width/2)/atlas.k,y:atlas.y+(py*devicePixelRatio-cv.height/2)/atlas.k});
+function enterAtlas(x,y,k){atlas={x,y,k};atlasClamp();atlasKey='';S.sel=null;if(scoutMode){scoutMode=false}
+  info('The world atlas: every realm you know, its lands and banners. Tap a banner or a realm. Zoom in, or use Locate, to go back to the map.')}
+function leaveAtlas(x,y,s){atlas=null;atlasSync();cam.s=s?Math.min(40,Math.max(mapMinS(),s)):Math.max(cv.width,cv.height)/(N*.5);clamp();
+  cam.x=x-cv.width/cam.s/2;cam.y=y*TILT-hAt(Math.max(0,Math.min(N-1,x)),Math.max(0,Math.min(N-1,y)))*HGT-cv.height/cam.s/2;clamp()}
+// who holds each cell, for the province fill and the dashed borders (the same soft-territory pull as the map, argmax per cell)
+function atlasOwners(){const own=new Array(N*N).fill(null);for(let y=0;y<N;y++)for(let x=0;x<N;x++)own[y*N+x]=Places.ownerAt(S.places,x,y);return own}
+const realmOf=o=>o==='you'?{name:'Your realm',color:OWNER_RGB.you}:kingOf(o)?{name:kingOf(o).name,color:kingOf(o).color}:o==='bandit'||o==='foe'?{name:'Outlaws',color:[120,70,60]}:{name:o,color:[160,160,160]};
+function atlasBuild(){const own=atlasOwners(),img=atx.createImageData(N*AU,N*AU),D=img.data,ex=(x,y)=>!fogOn||Fog.explored(FG,x,y),pc=[216,201,160],W=N*AU;
+  // per chart pixel: sea from the smooth height (round coasts, not cell steps), land tinted from its biome on paper, hill shade,
+  // the realm colour from the same soft territory field as the map (stronger here), unexplored land a blank dim sheet
+  for(let py=0;py<W;py++)for(let px=0;px<W;px++){const u=(px+.5)/AU-.5,v=(py+.5)/AU-.5,uw=u+(vnoise(u*1.7+11,v*1.7)-.5)*.9,vw=v+(vnoise(u*1.7,v*1.7+37)-.5)*.9,   // the same edge warp as the painted map, so biome edges are not cell steps
+      cx=Math.min(N-1,Math.max(0,Math.round(uw))),cy=Math.min(N-1,Math.max(0,Math.round(vw))),k=cy*N+cx,
+      e=elevAt(u,v),sea=e<w.sea,b=T.NAMES[w.biome[k]],bc=COL[b]||COL.plains,shade=1+Math.max(-.3,Math.min(.3,(elevAt(u-.7,v-.7)-e)*3)),seen=ex(cx,cy);
+    let r,g,bl;
+    if(sea){const d=Math.min(1,(w.sea-e)/.12);r=seen?52-d*16:30;g=seen?104-d*30:62;bl=seen?112-d*26:72}
+    else if(!seen){r=pc[0]*.42*shade+20;g=pc[1]*.42*shade+20;bl=pc[2]*.42*shade+20}
+    else{r=(pc[0]*.55+bc[0]*.45)*shade;g=(pc[1]*.55+bc[1]*.45)*shade;bl=(pc[2]*.55+bc[2]*.45)*shade;
+      const tx=Math.max(0,Math.min(TGN-1.001,u)),ty=Math.max(0,Math.min(TGN-1.001,v)),x0=tx|0,y0=ty|0,fx=tx-x0,fy=ty-y0,i0=y0*TGN+x0,w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy,
+        ta=(TAl[i0]*w00+TAl[i0+1]*w10+TAl[i0+TGN]*w01+TAl[i0+TGN+1]*w11)/.3*.55;
+      if(ta>.01){r+=((TR[i0]*w00+TR[i0+1]*w10+TR[i0+TGN]*w01+TR[i0+TGN+1]*w11)-r)*ta;g+=((TGc[i0]*w00+TGc[i0+1]*w10+TGc[i0+TGN]*w01+TGc[i0+TGN+1]*w11)-g)*ta;bl+=((TB[i0]*w00+TB[i0+1]*w10+TB[i0+TGN]*w01+TB[i0+TGN+1]*w11)-bl)*ta}}
+    const q=(py*W+px)*4,n=((px*7+py*13)%9)/9*8-4;D[q]=r+n;D[q+1]=g+n;D[q+2]=bl+n;D[q+3]=255}
+  atx.putImageData(img,0,0);
+  // rivers as fine blue lines, then dashed borders where the holder changes (only on explored land)
+  atx.strokeStyle='rgba(60,120,150,.9)';atx.lineWidth=AU*.5;atx.lineCap='round';atx.lineJoin='round';atx.beginPath();   // rivers you have seen, on their smoothed course
+  for(const ch of w.riverChains){const P=chainPts(ch,.35);let on=false;for(const q of P){const cx=q[0]/RES,cy=q[1]/RES,X=cx*AU,Y=cy*AU;if(ex(Math.floor(cx),Math.floor(cy))){on?atx.lineTo(X,Y):atx.moveTo(X,Y);on=true}else on=false}}atx.stroke();
+  atx.filter='blur(0.7px)';atx.strokeStyle='rgba(40,28,16,.85)';atx.lineWidth=Math.max(1,AU*.35);atx.setLineDash([AU*1.2,AU*.8]);atx.beginPath();   // soft dashed borders
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const o=own[y*N+x];if(!ex(x,y))continue;
+    if(x+1<N&&own[y*N+x+1]!==o&&ex(x+1,y)&&(o||own[y*N+x+1])){atx.moveTo((x+1)*AU,y*AU);atx.lineTo((x+1)*AU,(y+1)*AU)}
+    if(y+1<N&&own[(y+1)*N+x]!==o&&ex(x,y+1)&&(o||own[(y+1)*N+x])){atx.moveTo(x*AU,(y+1)*AU);atx.lineTo((x+1)*AU,(y+1)*AU)}}
+  atx.stroke();atx.setLineDash([]);atx.filter='none'}
+function atlasMarks(){const out=[];
+  for(const p of S.places){if(!seePlace(p)||p.kind==='den')continue;const seat=p.kind==='castle'&&p.owner==='you'&&p===S.places[0]||(p.kingdom&&kingOf(p.kingdom)&&kingOf(p.kingdom).capital&&kingOf(p.kingdom).capital.x===p.x&&kingOf(p.kingdom).capital.y===p.y);
+    out.push({p,seat,label:seat?realmOf(p.owner==='you'?'you':p.kingdom).name:p.kind==='town'||p.kind==='hub'?p.name:''})}
+  return out}
+function drawAtlas(){atlasClamp();const k=atlas.k,dpr=devicePixelRatio;
+  const g=ctx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.7);g.addColorStop(0,'#294f56');g.addColorStop(1,'#0c202a');ctx.fillStyle=g;ctx.fillRect(0,0,cv.width,cv.height);
+  const key=FG.rev+':'+fogOn+':'+S.places.map(p=>p.owner).join('');if(key!==atlasKey){atlasKey=key;atlasBuild()}
+  const[x0,y0]=atlasToScreen(0,0);ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=18*dpr;ctx.fillStyle='#000';ctx.fillRect(x0,y0,N*k,N*k);ctx.restore();
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(atlasCv,x0,y0,N*k,N*k);
+  ctx.strokeStyle='#c9a24a';ctx.lineWidth=2*dpr;ctx.strokeRect(x0,y0,N*k,N*k);
+  // armies: yours always, foes only in sight
+  for(const a of S.armies){if(a.owner!=='you'&&!seeFoe(a))continue;const[x,y]=atlasToScreen(a.x+.5,a.y+.5);ctx.fillStyle=a.owner==='you'?'#4f8cff':a.role==='caravan'?'#d8a640':'#d24a3a';ctx.strokeStyle='#fff';ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.arc(x,y,4*dpr,0,7);ctx.fill();ctx.stroke()}
+  // places: a small keep or hut in the holder's colour; realm seats get a banner and a name plate
+  const fs=Math.round(Math.max(11,Math.min(15,k/dpr*2.4))*dpr);ctx.font='600 '+fs+'px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const m of atlasMarks()){const p=m.p,[x,y]=atlasToScreen(p.x+.5,p.y+.5),m0x=x,R=realmOf(p.owner==='you'?'you':p.kingdom||p.owner),col=p.owner==='neutral'?'#b8b0a0':'rgb('+R.color.join(',')+')',sz=(m.seat?9:p.kind==='village'?4:6)*dpr;
+    ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x+sz*.3,y+sz*.6,sz*1.1,sz*.4,0,0,7);ctx.fill();
+    ctx.fillStyle=col;ctx.strokeStyle='#2a2013';ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.rect(x-sz*.7,y-sz*.9,sz*1.4,sz*1.3);ctx.fill();ctx.stroke();
+    if(m.seat){ctx.beginPath();ctx.moveTo(x,y-sz*.9);ctx.lineTo(x,y-sz*2.4);ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y-sz*2.4);ctx.lineTo(x+sz*1.2,y-sz*2.05);ctx.lineTo(x,y-sz*1.7);ctx.fill();ctx.stroke()}
+    if(m.label){const tw=ctx.measureText(m.label).width+10*dpr,ly=y+sz*1.4+fs*.7,x=Math.max(tw/2+2*dpr,Math.min(cv.width-tw/2-2*dpr,m0x));ctx.fillStyle=atlasSel===p.id?'rgba(90,62,20,.95)':'rgba(24,18,10,.82)';ctx.fillRect(x-tw/2,ly-fs*.65,tw,fs*1.3);ctx.strokeStyle=atlasSel===p.id?'#ffd978':'rgba(201,162,74,.8)';ctx.lineWidth=1*dpr;ctx.strokeRect(x-tw/2,ly-fs*.65,tw,fs*1.3);ctx.fillStyle='#f1e6c8';ctx.fillText(m.label,x,ly)}
+    m.sx=x;m.sy=y}
+  // title above the chart when there is room
+  const top=atlasArea().y;if(y0-top>fs*2.2){ctx.fillStyle='#e4c889';ctx.font='bold '+Math.round(fs*1.3)+'px Georgia, serif';ctx.fillText('The Realms',cv.width/2,y0-fs*1.2)}}
+function atlasTap(px,py){const sx=px*devicePixelRatio,sy=py*devicePixelRatio;let best=null,bd=26*devicePixelRatio;
+  for(const m of atlasMarks()){const[x,y]=atlasToScreen(m.p.x+.5,m.p.y+.5),d=Math.hypot(x-sx,y-sy);if(d<bd){bd=d;best=m.p}}
+  if(best){atlasSel=best.id;const o=best.owner==='you'?'you':best.kingdom||best.owner,R=realmOf(o),held=S.places.filter(q=>(q.owner==='you'?'you':q.kingdom||q.owner)===o).length;
+    info(best.name+(best.owner==='neutral'?' (free, nobody holds it)':' ('+R.name+(o==='you'||o==='bandit'||o==='foe'?'':', holds '+held+' places')+')')+'. Tap Locate to zoom in on it.');atlasPanelSync();return}
+  const wp=atlasToWorld(px,py);if(wp.x<0||wp.y<0||wp.x>=N||wp.y>=N){info('The sea. Zoom in, or tap Fit World to see every realm.');return}
+  if(fogOn&&!Fog.explored(FG,wp.x,wp.y)){info('Unexplored land. Send an army or scouts to see it.');return}
+  const o=Places.ownerAt(S.places,wp.x,wp.y);info(o?'Land of '+realmOf(o).name+'.':'Free land: no realm holds it.')}
+// the legend and buttons (only in the atlas): realm picker + Locate, Fit World, Capital
+const atlasUI=document.createElement('div');atlasUI.id='atlasUI';atlasUI.style.cssText='position:fixed;z-index:8;display:none;right:10px;padding:8px;border-radius:12px;background:rgba(32,24,14,.92);border:2px solid #c9a24a;color:#f1e6c8;font:14px system-ui;max-width:min(300px,calc(100vw - 20px));box-sizing:border-box';
+atlasUI.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select id="atlasRealm" aria-label="Realms and places" style="flex:1 1 140px;min-height:40px;border-radius:8px;background:#2a2013;color:#f1e6c8;border:1px solid #c9a24a;font:14px system-ui"></select><button id="atlasLocate" style="min-height:40px;padding:6px 12px;border-radius:8px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font:600 14px system-ui">Locate</button></div><div style="display:flex;gap:6px;margin-top:6px"><button id="atlasFit" style="flex:1;min-height:40px;border-radius:8px;border:2px solid #c9a24a;background:#3a2a18;color:#fff;font:600 14px system-ui">Fit World</button><button id="atlasCap" style="flex:1;min-height:40px;border-radius:8px;border:2px solid #c9a24a;background:#3a2a18;color:#fff;font:600 14px system-ui">Capital</button></div>';
+document.body.append(atlasUI);
+function atlasPanelSync(){const sel=$('atlasRealm'),opts=[];
+  for(const m of atlasMarks())if(m.seat||m.p.kind==='town'||m.p.kind==='hub')opts.push([m.p.id,(m.seat?'\u2691 ':'')+(m.label||m.p.name)]);
+  for(const k of S.kingdoms.kingdoms)if(!k.met)opts.push(['',k.fallen?'A fallen kingdom':'An unknown kingdom']);
+  const html=opts.map(([v,t])=>'<option value="'+v+'"'+(v===''?' disabled':'')+(v&&v===atlasSel?' selected':'')+'>'+t.replace(/</g,'&lt;')+'</option>').join('');if(sel.innerHTML!==html)sel.innerHTML=html;if(!atlasSel&&opts[0])atlasSel=opts[0][0]}
+$('atlasRealm').addEventListener('change',e=>{atlasSel=e.target.value;const p=S.places.find(q=>q.id===atlasSel);if(p){atlas.x=p.x+.5;atlas.y=p.y+.5;atlasClamp()}});
+$('atlasLocate').addEventListener('click',()=>{const p=S.places.find(q=>q.id===atlasSel)||S.places[0];leaveAtlas(p.x+.5,p.y+.5,null);info(p.name+'.')});
+$('atlasFit').addEventListener('click',()=>{if(atlas)atlasFit()});
+$('atlasCap').addEventListener('click',()=>{const c=S.places[0];leaveAtlas(c.x+.5,c.y+.5,null);info('Your castle.')});
+function atlasSync(){const on=!!atlas;atlasUI.style.display=on?'block':'none';if(!on)return;
+  const wide=innerWidth>innerHeight*1.2&&innerWidth>=700;   // wide screens: legend top right beside the chart; phones: a strip above the info bar
+  if(wide){atlasUI.style.top=(barY()+8)+'px';atlasUI.style.bottom='';atlasUI.style.left='';atlasUI.style.width=''}else{atlasUI.style.top='';atlasUI.style.bottom=($('info').getBoundingClientRect().height+18)+'px';atlasUI.style.left='10px';atlasUI.style.width='calc(100vw - 20px)';atlasUI.style.maxWidth='none'}
+  atlasPanelSync()}
+
 // water glints (7z-7): little star sparkles that twinkle on the sea, lakes and rivers. Sampled once from the baked water mask and
 // the smoothed river courses; each one flashes briefly on its own rhythm (a sharp power of a sine), so the water never twinkles in step.
 let GLINTS=null;
@@ -431,6 +526,7 @@ function drawGlints(u){if(!GLINTS)GLINTS=buildGlints();const tm=performance.now(
     const r=sz*g.s*(.6+.4*a);ctx.strokeStyle='rgba(255,255,250,'+(a*.9).toFixed(3)+')';ctx.lineWidth=Math.max(1,r*.28);ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r*.7);ctx.lineTo(x,y+r*.7);ctx.stroke()}
   ctx.restore()}
 function draw(){
+  if(atlas){drawAtlas();return}
   ctx.fillStyle='#1b1a14';ctx.fillRect(0,0,cv.width,cv.height);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(g2,0,0,GW,GH,-cam.x*cam.s,(-HMAX-cam.y)*cam.s,N*cam.s,GH/RES*cam.s);
@@ -598,21 +694,26 @@ function arrowPts(pts){if(pts.length<2)return;ctx.save();ctx.lineCap='round';ctx
 const ptrs=new Map();let drag=null,pinch=null;
 const army=()=>S.armies.find(a=>a.id===S.selected);
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(ptrs.size===2){drag=null;const[p,q]=[...ptrs.values()];pinch={d:Math.hypot(p.x-q.x,p.y-q.y),s:cam.s};return}
+  if(ptrs.size===2){drag=null;const[p,q]=[...ptrs.values()];pinch={d:Math.hypot(p.x-q.x,p.y-q.y),s:atlas?atlas.k:cam.s};return}
+  if(atlas){drag={mode:'pan',x:e.clientX,y:e.clientY,moved:0,start:null,sx:e.clientX,sy:e.clientY};return}
   const wp=toWorld(e.clientX,e.clientY),a=army();
   if(a&&Math.hypot(wp.x-a.x,wp.y-a.y)<Math.max(2.2,40/cam.s*devicePixelRatio))drag={mode:'draw',pts:[{x:a.x,y:a.y}],moved:0};
   else drag={mode:'pan',x:e.clientX,y:e.clientY,moved:0,start:wp}});
 cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
   if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);zoom(pinch.s*d/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2);return}
   if(!drag)return;
+  if(drag.mode==='pan'&&atlas){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);atlas.x-=dx*devicePixelRatio/atlas.k;atlas.y-=dy*devicePixelRatio/atlas.k;atlasClamp();drag.x=e.clientX;drag.y=e.clientY;return}
   if(drag.mode==='pan'){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);cam.x-=dx*devicePixelRatio/cam.s;cam.y-=dy*devicePixelRatio/cam.s;clamp();drag.x=e.clientX;drag.y=e.clientY}
   else{const wp=toWorld(e.clientX,e.clientY),l=drag.pts[drag.pts.length-1];if(Math.hypot(wp.x-l.x,wp.y-l.y)>.5){drag.pts.push({x:wp.x,y:wp.y});drag.moved+=1;S.sel={pts:drag.pts}}}});
 cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!drag)return;const d=drag;drag=null;
   if(d.mode==='draw'&&d.moved>3){S.sel=null;drawnPath(d.pts);return}
-  S.sel=null;if(d.mode==='pan'&&d.moved<8)tap(d.start)});
+  S.sel=null;if(d.mode==='pan'&&d.moved<8){if(atlas)atlasTap(d.sx,d.sy);else if(d.start)tap(d.start)}});
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch=null});
-cv.addEventListener('wheel',e=>{e.preventDefault();zoom(cam.s*(e.deltaY<0?1.12:.89),e.clientX,e.clientY)},{passive:false});
-function zoom(s,px,py){const before=toWorld(px,py);cam.s=Math.min(40,s);const after=toWorld(px,py);cam.x+=before.x-after.x;cam.y+=(before.y-after.y)*TILT;clamp()}
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom((atlas?atlas.k:cam.s)*(e.deltaY<0?1.12:.89),e.clientX,e.clientY)},{passive:false});
+function zoom(s,px,py){
+  if(atlas){const b=atlasToWorld(px,py);if(s>mapMinS()*1.02){leaveAtlas(atlas.x,atlas.y,s);return}atlas.k=Math.max(atlasMinK(),s);const a2=atlasToWorld(px,py);atlas.x+=b.x-a2.x;atlas.y+=b.y-a2.y;atlasClamp();return}
+  if(s<mapMinS()*.98&&!inside&&!battle&&!offer&&!contact){const c=toWorld(cv.width/2/devicePixelRatio,cv.height/2/devicePixelRatio);enterAtlas(c.x,c.y,mapMinS());return}   // zoomed out past the whole map: the world atlas
+  const before=toWorld(px,py);cam.s=Math.min(40,s);const after=toWorld(px,py);cam.x+=before.x-after.x;cam.y+=(before.y-after.y)*TILT;clamp()}
 // dens and ruins that have been seen: what the player may tap to read about
 function poiAt(wp){const hit=(o,r)=>Math.hypot(wp.x-o.x,wp.y-o.y)<r&&Fog.explored(FG,o.x,o.y);return S.places.find(pl=>pl.kind==='den'&&hit(pl,2.6))||(S.sites||[]).find(r=>hit(r,2.4))||(S.nodes||[]).find(r=>hit(r,2.6))||null}
 function rivalText(p){const k=kingOf(p.kingdom||p.owner);if(!k)return p.name;const held=Kingdoms.heldBy(S.places,k).length,ar=Kingdoms.myArmies(S.armies,k),sty={Aggressive:'raids your places once it is strong enough',Defensive:'keeps its army at home',Expansionist:'grabs neutral villages and towns',Economic:'builds gold, fortifies and rarely fights'}[k.style];
@@ -653,7 +754,7 @@ function info(t){$('info').textContent=t}
 
 // ---- time, movement, the foe, and contact options with a 10-second window
 let contact=null,last=performance.now();
-function frame(now){clamp();syncFit();miniSync(now);scoutSync();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
+function frame(now){if(atlas&&(battle||inside||offer||contact))leaveAtlas(atlas.x,atlas.y,null);clamp();syncFit();miniSync(now);scoutSync();atlasSync();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   if(!battle)Places.tick(S.places,dt);
   if(!(contact||offer||battle)&&S.scouts.list.length)for(const e of Scouts.tick(S.scouts,{T,w,armies:S.armies,hostile:hostileArmy,base:BASE},dt)){
     if(e.type==='turned')info('Your scouts reached the spot and are riding back.');
@@ -1376,7 +1477,7 @@ scoutBtn.style.cssText='position:fixed;z-index:8;right:10px;display:none;min-hei
 document.body.append(scoutBtn);
 scoutBtn.addEventListener('click',e=>{e.stopPropagation();const a=army();if(!a)return;if(scoutMode){scoutMode=false;scoutSync();info('Scouting cancelled.');return}
   const why=Scouts.cannot(S.scouts,a);if(why){info('Cannot send scouts: '+why+'.');return}scoutMode=true;scoutSync();info('Tap the map where the scouts should ride.')});
-function scoutSync(){const a=army(),show=!!a&&!inside&&!battle&&!offer&&!contact;scoutBtn.style.display=show?'':'none';if(!show){scoutMode=false;return}
+function scoutSync(){const a=army(),show=!!a&&!inside&&!battle&&!offer&&!contact&&!atlas;scoutBtn.style.display=show?'':'none';if(!show){scoutMode=false;return}
   const out=Scouts.outOf(S.scouts,a.id);scoutBtn.textContent=scoutMode?'\u2715 Cancel scout':out?'\u{1F52D} Scouts out':'\u{1F52D} Scout';scoutBtn.disabled=!!out&&!scoutMode;scoutBtn.style.opacity=out&&!scoutMode?'.6':'1';
   scoutBtn.style.bottom=($('info').getBoundingClientRect().height+18)+'px'}
 const miniBtn=document.createElement('button');miniBtn.id='miniBtn';miniBtn.textContent='\u{1F5FA}';miniBtn.setAttribute('aria-label','Toggle minimap');
@@ -1411,7 +1512,7 @@ function miniDraw(){const c=miniCv.getContext('2d'),S0=miniCv.width,k=S0/N;c.ima
   const x0=cam.x,x1=cam.x+cv.width/cam.s,y0=cam.y/TILT,y1=(cam.y+cv.height/cam.s)/TILT;
   c.lineWidth=1.8*devicePixelRatio;c.strokeStyle='#ffe9a0';c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=2*devicePixelRatio;c.strokeRect(Math.max(0,x0)*k,Math.max(0,y0)*k,(Math.min(N,x1)-Math.max(0,x0))*k,(Math.min(N,y1)-Math.max(0,y0))*k);c.shadowBlur=0}
 let miniLast=0,miniBuilt=0;
-function miniSync(now){const on=!battle&&!inside&&!offer;miniBtn.style.display=on&&!miniOpen?'block':'none';miniBox.style.display=on&&miniOpen?'block':'none';if(!on)return;
+function miniSync(now){const on=!battle&&!inside&&!offer&&!atlas;miniBtn.style.display=on&&!miniOpen?'block':'none';miniBox.style.display=on&&miniOpen?'block':'none';if(!on)return;
   miniLayout();if(!miniOpen)return;
   const army=S.armies.reduce((s,a)=>s+((a.owner==='you'||seeFoe(a))?1:0),0);
   const key=FG.rev+':'+FG.visRev+':'+fogOn+':'+S.places.map(p=>p.owner).join('')+':'+miniSize;if(key!==miniKey&&now-miniBuilt>250){miniKey=key;miniBuilt=now;miniRebuild();miniLast=0}
@@ -1422,6 +1523,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={miniBase,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
