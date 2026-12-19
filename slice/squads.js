@@ -69,8 +69,17 @@ function create(player,foe,size={w:40,h:24},blocks,opts){
   const lay=(list,side,x0)=>list.forEach((q,i)=>b.squads.push(squad(side+'-'+(i+1),side,q.type,q.count,x0,yAt(i,list.length))));
   lay(player,'you',opts.youX??size.w*.15);lay(foe,'foe',opts.foeX??size.w*.85);
   if(opts.siege)initSiege(b,opts);
+  if(opts.mode)setMode(b,'you',opts.mode);
   return b;
 }
+// Battle stance for a whole side. 'engage': every squad of that side with no order of its own attacks the nearest foe (starting the moment the
+// setup timer ends, and again whenever it has nothing to do). 'hold': nobody advances, they stand and shoot what is in range, and orders in
+// progress are dropped. 'free' is the old behaviour (squads move only on orders, or when a foe comes within 9). Explicit orders always win.
+function setMode(b,side,mode){b.engage=b.engage||new Set();b.hold=b.hold||new Set();b.engage.delete(side);b.hold.delete(side);
+  if(mode==='engage'){b.engage.add(side);for(const q of b.squads)if(q.side===side)q.autoAt=null}
+  else if(mode==='hold'){b.hold.add(side);for(const q of b.squads)if(q.side===side&&!q.dead&&!q.routed){q.attack=null;q.path=null;q.seg=0;q.chase=null;q.struct=null;q.forced=false}}
+  return true}
+const modeOf=(b,side)=>b.engage&&b.engage.has(side)?'engage':b.hold&&b.hold.has(side)?'hold':'free';
 const moraleOf=q=>Math.max(q.moraleFloor||0,q.count/q.start); // a commander can hold morale up (Aurelian: never below half)
 const shaken=q=>moraleOf(q)<SHAKEN;
 // Walking away from a fight that has begun slows the squad for a few seconds (the DISENGAGE debuff).
@@ -96,15 +105,15 @@ function step(b,dt){
     const base=TYPES[q.type],rm=(q.rangeMul||1)*(q.onWall?WALL_RANGE*(q.wallMul||1):1),def=rm!==1?Object.assign({},base,{range:base.range*rm}):base,foes=live.filter(o=>o.side!==q.side);
     let tgt=null,td=1e9;for(const o of foes){const d=Math.hypot(o.x-q.x,o.y-q.y);if(d<td){td=d;tgt=o}}
     // an attacking side the engine commands (nobody at the screen): go for the foe if there is a way, else break the gate
-    if(b.siege&&q.side===b.attacker&&b.auto.has(q.side)&&b.setup<=0&&!q.path&&!q.attack&&q.struct==null&&(q.autoAt==null||b.t-q.autoAt>1)){q.autoAt=b.t;
-      if(tgt){if(def.range>2||clearLine(b,q.x,q.y,tgt.x,tgt.y)||route(b,q.x,q.y,tgt.x,tgt.y))q.attack=tgt.id;else{const i=pickStruct(b,q);if(i>=0)q.struct=i}}}
+    if(((b.siege&&q.side===b.attacker&&b.auto&&b.auto.has(q.side))||(b.engage&&b.engage.has(q.side)))&&b.setup<=0&&!q.onWall&&!q.path&&!q.attack&&q.struct==null&&(q.autoAt==null||b.t-q.autoAt>1)){q.autoAt=b.t;
+      if(tgt){if(def.range>2||clearLine(b,q.x,q.y,tgt.x,tgt.y)||route(b,q.x,q.y,tgt.x,tgt.y))q.attack=tgt.id;else if(b.siege&&q.side===b.attacker){const i=pickStruct(b,q);if(i>=0)q.struct=i}}}
     let sr=null,batter=false;if(q.struct!=null){sr=b.blocks[q.struct];if(!sr||sr.broken){q.struct=null;sr=null}}
     if(sr)batter=distRect(sr,q.x,q.y)<=(def.range>2?6:REACH);
     const seen=o=>o&&(def.range>2||clearLine(b,q.x,q.y,o.x,o.y));
     q.target=tgt&&td<=def.range+.5&&seen(tgt)?tgt.id:null;
     let move=q.path&&q.seg<q.path.length;
     if(q.attack){const a=live.find(o=>o.id===q.attack);if(!a)q.attack=null;else{tgt=a;td=Math.hypot(a.x-q.x,a.y-q.y);q.target=td<=def.range+.5&&seen(a)?a.id:null}}
-    if(!(q.path&&q.seg<q.path.length)&&tgt&&!q.target&&!sr&&!q.onWall&&(q.attack||q.side==='foe'||td<9))q.chase={x:tgt.x,y:tgt.y}; else q.chase=null;
+    if(!(q.path&&q.seg<q.path.length)&&tgt&&!q.target&&!sr&&!q.onWall&&(q.attack||q.side==='foe'||(td<9&&!(b.hold&&b.hold.has(q.side)))))q.chase={x:tgt.x,y:tgt.y}; else q.chase=null;
     let dest=null;
     if(q.path&&q.seg<q.path.length)dest=q.path[q.seg];else if(q.chase)dest=q.chase;
     else if(sr&&!batter){const e=1;dest={x:Math.max(sr.x-e,Math.min(q.x,sr.x+sr.w+e)),y:Math.max(sr.y-e,Math.min(q.y,sr.y+sr.h+e))}}
@@ -144,6 +153,6 @@ function step(b,dt){
 function lastStand(b,q){if(q.side!==b.defender)return false;if(!b.keepAt){const k=b.blocks.find(r=>r.t==='keep');b.keepAt=k?{x:k.x+k.w/2,y:k.y+k.h/2}:false}return b.keepAt&&Math.hypot(q.x-b.keepAt.x,q.y-b.keepAt.y)<5}
 const total=(b,side)=>Math.round(b.squads.filter(q=>q.side===side&&!q.dead).reduce((n,q)=>n+q.count,0));
 function openNear(b,x,y){const[cx,cy]=nearestOpen(b,Math.floor(x),Math.floor(y));return{x:cx+.5,y:cy+.5}}
-const Squads={GATE_ARMOR,ORDINARY_VS_WALL,setStruct,breach,pickStruct,isStruct,distRect,lastStand,SIEGE_DPS,HP,REACH,WALL_RANGE,openNear,blocked,freeSpot:(b,x,y)=>{const p=nearestOpen(b,x,y);return{x:p[0],y:p[1]}},clearLine,TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,create,step,setPath,place,setTarget,engaged,total,moraleOf};
+const Squads={GATE_ARMOR,ORDINARY_VS_WALL,setStruct,breach,pickStruct,isStruct,distRect,lastStand,SIEGE_DPS,HP,REACH,WALL_RANGE,openNear,blocked,freeSpot:(b,x,y)=>{const p=nearestOpen(b,x,y);return{x:p[0],y:p[1]}},clearLine,TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,setMode,modeOf,create,step,setPath,place,setTarget,engaged,total,moraleOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=Squads;else root.Squads=Squads;
 })(typeof globalThis!=='undefined'?globalThis:this);
