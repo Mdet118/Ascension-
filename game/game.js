@@ -111,9 +111,9 @@ function lifeEnv(){return{T,w,places:S.places,armies:S.armies,makeId:k=>ids.make
   onArrive(a,pl,fee){if(fee>0){const got=grantLoot({gold:fee});toast('A merchant caravan reached '+pl.name+': trade fee '+got,'🪙')}}}}
 cmds.register('move',{
   check:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);if(!a)return 'No such army';
-    const p=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,undefined,{snapTo:!!c.chase});return p?null:'Cannot reach that place'},
+    const p=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});return p?null:'Cannot reach that place'},
   apply:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);
-    a.path=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,undefined,{snapTo:!!c.chase});a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
+    a.path=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
 cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
 // ---- painted ground: elevation shading, soft biome colours, drawn once to a small canvas
@@ -249,6 +249,7 @@ stamp(1.2);
 for(const[col,sc,dx,dy,blur]of[['rgba(30,70,80,.5)',1.22,0,0,4],['rgba(70,168,192,.95)',1,0,0,3.5],['rgba(190,238,245,.4)',.55,-.2,-.2,4]]){
   lc.fillStyle=col;lc.beginPath();for(const pd of w.ponds){const x=(pd.x+dx*pd.r)*RES,y=(pd.y+dy*pd.r)*RES,r=pd.r*RES*sc;lc.moveTo(x+r,y);lc.ellipse(x,y,r,r*.8,0,0,7)}lc.fill();stamp(blur)}
 
+const ROAD=new Uint8Array(N*N);   // cells a trail runs over: armies walk them at road speed (SPEED 1.25, the design doc's modest road bonus)
 {// dirt trails: every peaceful place links to its two nearest peaceful neighbours (within 42 cells) along the walkable route, curved with
  // corner cutting so they wind like cart tracks instead of running in straight segments. Camps and dens get none (nobody travels there).
  const smoothTrail=(pth)=>{if(!pth||pth.length<2)return null;
@@ -262,6 +263,7 @@ for(const[col,sc,dx,dy,blur]of[['rgba(30,70,80,.5)',1.22,0,0,4],['rgba(70,168,19
  for(const pass of[[RES*.7,'rgba(116,86,52,.5)',2],[RES*.45,'rgba(176,142,92,.88)',1.5],[RES*.2,'rgba(214,186,134,.7)',1]]){   // one path and one blur per pass for ALL trails (a blur per trail made start-up 2 s slower)
    lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();for(const P of tr){P.forEach((q,i)=>i?lc.lineTo(q[0],q[1]):lc.moveTo(q[0],q[1]))}lc.stroke();stamp(pass[2])}
  lc.fillStyle='rgba(96,70,44,.55)';for(const P of tr)for(let i=0;i<P.length;i+=2){const q=P[i];lc.beginPath();lc.arc(q[0]+(hash(i,P.length)-.5)*RES*.5,q[1]+(hash(P.length,i)-.5)*RES*.5,.6+hash(i,7)*.5,0,7);lc.fill()}stamp(0); // pebbles on the track
+ for(const P of tr)for(let i=0;i<P.length;i++){const q=P[i],cx=Math.round(q[0]/RES-.5),cy=Math.round(q[1]/RES-.5);if(cx>=0&&cy>=0&&cx<N&&cy<N&&!w.river[cy*N+cx]&&T.cellSpeed(w,cx,cy)>0)ROAD[cy*N+cx]=1}
  w.trailCount=tr.length}
 // frozen ponds (cold north): a snow bank, pale blue ice with a glassy sheen, cracks and a few glints. Skipped where a place stands.
 // The banks and rims of all ponds share one blurred stamp each (a blur per pond cost a full-canvas blur ten times).
@@ -794,8 +796,10 @@ function drawnPath(pts){const a=army();if(!a)return;if(nearFoe(a,3.5))a.slow=5;a
   const cells=[];for(const p of pts){const c={x:Math.round(p.x),y:Math.round(p.y)};if(T.cellSpeed(w,c.x,c.y)<=0){order(a,{x:c.x,y:c.y});return}cells.push(p)}
   const path=[{x:a.x,y:a.y},...cells.filter((_,i)=>i%2===0),pts[pts.length-1]];
   const r=cmds.dispatch({type:'move',army:a.id,path},{tick:Math.floor(S.time)});if(!r.ok){info('Order refused: '+r.reason+'.');return}report(a)}
-function report(a){const t=T.travelTime(w,a.path,BASE),parts=Object.entries(t.byTerrain).sort((x,y)=>y[1]-x[1]).map(([k,v])=>k+' '+Math.round(v/t.seconds*100)+'%').join(', ');
-  info('Marching. About '+Math.round(t.seconds)+' s. Time by terrain: '+parts+'.')}
+function report(a){const sp=a.owner==='you'&&commanderOf(a)?Commanders.mods(commanderOf(a)).speed:1,t=T.travelTime(w,a.path,BASE*sp,ROAD),parts=Object.entries(t.byTerrain).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([k,v])=>k+' '+Math.round(v/t.seconds*100)+'%').join(', '),sec=Math.max(1,Math.round(t.seconds)),on=roadShare(a.path);
+  info('Marching. Arrives in about '+(sec>=60?Math.floor(sec/60)+' min '+String(sec%60).padStart(2,'0')+' s':sec+' s')+'. Time by terrain: '+parts+'.'+(on>.1?' '+Math.round(on*100)+'% of the way is on a trail (faster).':''))}
+// the share of a route that runs over trail cells
+function roadShare(path){let n=0,r=0;for(let i=1;i<path.length;i++){const A=path[i-1],B=path[i],st=Math.max(1,Math.ceil(Math.hypot(B.x-A.x,B.y-A.y)*4));for(let k=0;k<st;k++){const f=(k+.5)/st,x=Math.round(A.x+(B.x-A.x)*f),y=Math.round(A.y+(B.y-A.y)*f);n++;if(ROAD[y*N+x])r++}}return n?r/n:0}
 function info(t){$('info').textContent=t}
 
 // ---- time, movement, the foe, and contact options with a 10-second window
@@ -823,7 +827,7 @@ function frame(now){if(atlas&&(battle||inside||offer||contact))leaveAtlas(atlas.
   if(S.time>2){Kingdoms.tick(kingEnv(),S.kingdoms,dt,!!(contact||offer||battle));if(rebakeSoon&&!battle&&!inside){rebakeSoon=false;rebake()}}
   for(const a of S.armies){if(a.owner==='foe'&&!a.role&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:{x:S.places[1].x,y:S.places[1].y};
       const p=T.findPath(w,{x:a.x,y:a.y},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
-    if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?(a.speed||.8):1)*(a.slow>0?.55:1)*(a.rush?2.2:1)*(a.owner==='you'&&typeof commanderOf==='function'&&commanderOf(a)?Commanders.mods(commanderOf(a)).speed:1));a.prog=r;if(r.done)a.rush=false;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
+    if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?(a.speed||.8):1)*(a.slow>0?.55:1)*(a.rush?2.2:1)*(a.owner==='you'&&typeof commanderOf==='function'&&commanderOf(a)?Commanders.mods(commanderOf(a)).speed:1),ROAD);a.prog=r;if(r.done)a.rush=false;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
     if(a.slow>0)a.slow=Math.max(0,a.slow-dt)}
   // an attack order: keep heading for the enemy (it moves too), and fight on contact without asking
   // an army never rests inside water: if its position rounds into a river or the sea, step it to dry land
@@ -1577,6 +1581,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
