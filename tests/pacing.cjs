@@ -1,6 +1,6 @@
 // The pacing promises: five soldiers a minute, and an endgame (all research) of about two weeks.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8'),training=fs.readFileSync('training.js','utf8');
+const html=fs.readFileSync('classic.html','utf8'),training=fs.readFileSync('training.js','utf8');
 const line=(src,start)=>{const i=src.indexOf(start);assert(i>=0,start);return src.slice(i,src.indexOf('\n',i))};
 const ctx={};vm.createContext(ctx);
 vm.runInContext([

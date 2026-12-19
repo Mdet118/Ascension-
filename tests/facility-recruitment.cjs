@@ -1,6 +1,6 @@
 // Facility recruitment and actual save decoder; isolated UI adapters, no browser.
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('classic.html','utf8');
 const section=(a,b)=>{const p=html.indexOf(a),q=html.indexOf(b,p);assert(p>=0&&q>p);return html.slice(p,q)};
 const adapters="let s,TEST_RECRUIT=false;const document={addEventListener(){}},classes=['Guard','Archer','Cavalry','Mage'],realm=()=>s.realm,people=()=>{},stats=()=>{},note=()=>{},say=()=>false,frontier=()=>s.frontier,capitalIndex=()=>0,worldPassable=()=>true;const civilians=()=>s.pop-s.people.filter(p=>p.service).length;const count=n=>s.tiles.filter(t=>t.building===n&&!t.remaining).length,levels=n=>s.tiles.filter(t=>t.building===n&&!t.remaining).reduce((a,t)=>a+(t.level||1),0);const spend=cost=>{if(Object.entries(cost).some(([k,n])=>s.r[k]<n))return false;for(const [k,n] of Object.entries(cost))s.r[k]-=n;return true};const defs={Barracks:{},Stable:{},'Archery Range':{},'Mage Tower':{}};const price=()=>'';";
 const game=["city-art.js","districts.js","factions.js","march.js","conquest.js","training.js","civilization.js","building-interiors.js"].map(p=>fs.readFileSync(p,'utf8')).join('\n');

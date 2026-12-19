@@ -1,7 +1,7 @@
 // Rules of the group battle: fair, slow, deterministic, and never inventing or losing soldiers.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const GB=require('../group-battle.js');
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('classic.html','utf8');
 const a=html.indexOf('const unitStats=Object.freeze({'),stats=vm.runInNewContext(html.slice(a,html.indexOf('});',a)+2).replace('const unitStats=','(')+')');
 const W=12;
 // A flat city: every tile is open and routes are plain steps along the row, then the column.

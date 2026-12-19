@@ -11,7 +11,7 @@ with sync_playwright() as w:
         p.on('dialog',lambda d:d.accept())
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
-        serve(p,lambda:Path('index.html').read_text())
+        serve(p,lambda:Path('classic.html').read_text())
         p.goto('http://localhost/Ascension-/')
         ev=p.evaluate
         # This test counts single construction steps, so it runs one work tick per hour.

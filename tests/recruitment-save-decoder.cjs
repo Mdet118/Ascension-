@@ -1,6 +1,6 @@
 // Isolated game decoder integration: UI/storage adapters, not a browser or full load.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('classic.html','utf8');
 function section(a,b){const p=html.indexOf(a),q=html.indexOf(b,p);assert(p>=0&&q>p);return html.slice(p,q)}
 const env=vm.createContext({assert,console});
 const adapters=`

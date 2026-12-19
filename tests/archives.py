@@ -12,7 +12,7 @@ with sync_playwright() as w:
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-        serve(page,lambda:Path('index.html').read_text())
+        serve(page,lambda:Path('classic.html').read_text())
         page.clock.install()
         page.goto('http://localhost/')
         enter_classic(page)

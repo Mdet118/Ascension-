@@ -66,7 +66,7 @@ eq(attackAlertState(both({key:1,from,id:capital,eta:90,duration:12,def:0},raid),
 eq(attackAlertState(both({key:1,from,id:capital,eta:130,duration:12},raid),geo()).kind,'raid');
 
 // Wiring in the real game: the module is loaded, styled and called from the refresh hub.
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('classic.html','utf8');
 assert(html.includes('href="./attack-alert.css'));checks++;
 assert(html.includes('src="./attack-alert.js'));checks++;
 assert(/function stats\(\)\{[^\n]*updateAttackAlert\(\)/.test(html));checks++;
