@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Faces of Varethia · Ascension</title>
+<style>
+body{max-width:1080px;margin:auto;background:#142526;color:#f4e8ce;padding:20px 14px;font:17px Georgia}
+small{font:12px system-ui;color:#ebc27c;letter-spacing:.15em}h1,h2{font-weight:400}
+h2{border-top:1px solid #8a7147;padding-top:18px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+figure{margin:0;background:#203639;padding:8px;text-align:center;border-radius:6px}
+svg{width:100%;height:auto;margin-bottom:8px}span{display:block;color:#c2cfc2;font:13px/1.5 system-ui;margin:5px 0}
+</style>
+<small>ASCENSION · 616 YC</small><h1>Faces of Varethia</h1>
+<main></main>
+<script src="lore.js"></script><script src="portraits.js"></script>
+<script>
+const main=document.querySelector('main');
+for(const group of [...Lore.empires,{name:'Free clans and the Ravenhost'}]){
+  const title=document.createElement('h2'),grid=document.createElement('section');
+  title.textContent=group.name;
+  main.append(title,grid);
+  const people=group.id?Lore.lords.filter(p=>Lore.clans.some(c=>c.id===p.clan&&c.empire===group.id)):Lore.freeLeaders;
+  for(const l of people){
+    const card=document.createElement('figure'),caption=document.createElement('figcaption'),role=document.createElement('span');
+    card.innerHTML=Portraits.portraitSVG(l.id);
+    caption.textContent=l.name;
+    role.textContent=l.role+' · '+l.age;
+    caption.append(role);
+    card.append(caption);
+    grid.append(card);
+  }
+}
+</script></html>
