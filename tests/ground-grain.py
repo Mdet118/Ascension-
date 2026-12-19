@@ -38,6 +38,10 @@ try:
         st=E(STAT,[int(vw*.2),int(vh*.3),int(vw*.6),int(vh*.4)])
         print('   mountain vertical contrast %.2f'%st['vert'])
         check(label+': mountain faces show no 1 px comb (%.1f%% of steep rows flip, vertical contrast %.2f)'%(st['comb']*100,st['vert']),st['comb']<.33)
+      # plateau walls: grey layered rock (low colour spread, mid brightness) must appear on the grassland around the castle
+      E("()=>{const c=document.getElementById('c'),m=slice.cam,p=slice.S.places[0];m.s=14*devicePixelRatio;m.x=p.x+30-c.width/m.s/2;m.y=(p.y+10)*.66-c.height/m.s/2}");pg.wait_for_timeout(500);sh('plateau')
+      gp=E("()=>{const c=document.getElementById('c'),d=c.getContext('2d').getImageData(0,Math.round(c.height*.12),c.width,Math.round(c.height*.78)).data;let n=0,t=0;for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],l=(r+g+b)/3;t++;if(Math.max(r,g,b)-Math.min(r,g,b)<30&&l>85&&l<185&&r>=b-4)n++}return n/t}")
+      print('   grey rock share %.2f%%'%(gp*100));check(label+': plateau walls show grey rock (%.2f%% of the view; was 2-4%% before the walls)'%(gp*100),gp>.055)
       check(label+': no console errors',not errs)
       if errs:print(errs[:3])
       ctx.close()
