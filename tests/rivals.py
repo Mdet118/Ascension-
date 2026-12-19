@@ -19,10 +19,10 @@ try:
       E=lambda js,a=None:pg.evaluate(js,a) if a is not None else pg.evaluate(js)
       E("()=>{window.__noSave=true;window.__autoRaids=true}")
       ks=E("()=>slice.S.kingdoms.kingdoms.map(k=>({id:k.id,name:k.name,style:k.style}))")
-      check(label+': three rival kingdoms exist ('+', '.join(k['name']+'/'+k['style'] for k in ks)+')',len(ks)==3)
+      check(label+': four rival kingdoms exist on the 192 x 192 map ('+', '.join(k['name']+'/'+k['style'] for k in ks)+')',len(ks)==4)
       check(label+': each holds a capital and two villages',E("()=>slice.S.kingdoms.kingdoms.every(k=>slice.S.places.filter(p=>p.owner===k.id).length===3&&slice.S.places.some(p=>p.id===k.id+'-capital'))"))
       check(label+': rivals are far from your castle and hidden in the fog',E("()=>{const c=slice.S.places[0];return slice.S.places.filter(p=>p.capitalOf).every(p=>Math.hypot(p.x-c.x,p.y-c.y)>=42)&&slice.S.places.filter(p=>p.kingdom).every(p=>Math.hypot(p.x-c.x,p.y-c.y)>=20&&!slice.seePlace(p))}"))
-      check(label+': each kingdom has its own territory colour',E("()=>new Set(slice.S.kingdoms.kingdoms.map(k=>k.color.join())).size===3"))
+      check(label+': each kingdom has its own territory colour',E("()=>new Set(slice.S.kingdoms.kingdoms.map(k=>k.color.join())).size===4"))
       # tap a rival capital once explored
       txt=E("""()=>{const p=slice.S.places.find(p=>p.id==='k1-capital');slice.Fog.revealAll(slice.FG);slice.fogSnap=true;slice.S.selected=null;slice.tap({x:p.x,y:p.y});return document.getElementById('info').textContent}""")
       check(label+': tapping a rival place explains its ruler, style and garrison','Aggressive' in txt and 'belongs to' in txt and 'Garrison' in txt)
@@ -61,12 +61,12 @@ try:
       # saves
       E("()=>{window.__noSave=false;slice.S.coolUntil=0}")
       d=E("()=>{const k=slice.saveData();localStorage.setItem(slice.SAVE_KEY,JSON.stringify(k));return {rivals:k.S.kingdoms.kingdoms.length,lost:k.S.places.filter(p=>p.kingdom).length}}")
-      check(label+': saves include the kingdoms and rival places',d['rivals']==3 and d['lost']>=9)
+      check(label+': saves include the kingdoms and rival places',d['rivals']==4 and d['lost']>=12)
       pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(900)
-      check(label+': a reload restores kingdoms (gold and armies kept)',E("()=>slice.S.kingdoms.kingdoms.length===3&&slice.S.kingdoms.kingdoms.every(k=>k.gold>=0)&&slice.S.armies.some(a=>a.role==='kingdom')"))
+      check(label+': a reload restores kingdoms (gold and armies kept)',E("()=>slice.S.kingdoms.kingdoms.length===4&&slice.S.kingdoms.kingdoms.every(k=>k.gold>=0)&&slice.S.armies.some(a=>a.role==='kingdom')"))
       E("()=>{const d=JSON.parse(localStorage.getItem(slice.SAVE_KEY));delete d.S.kingdoms;d.S.places=d.S.places.filter(p=>!p.kingdom);d.S.armies=d.S.armies.filter(a=>a.role!=='kingdom');localStorage.setItem(slice.SAVE_KEY,JSON.stringify(d))}")
       pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(900)
-      check(label+': an older save without kingdoms gets them added',E("()=>slice.S.kingdoms.kingdoms.length===3&&slice.S.places.filter(p=>p.kingdom).length===9"))
+      check(label+': an older save without kingdoms gets them added',E("()=>slice.S.kingdoms.kingdoms.length===4&&slice.S.places.filter(p=>p.kingdom).length===12"))
       if SHOTS:
         os.makedirs(SHOTS,exist_ok=True)
         E("()=>{window.__noSave=true;slice.Fog.revealAll(slice.FG);slice.fogSnap=true;slice.cam.s=Math.max(slice.cam.s,20);const p=slice.S.places.find(p=>p.id==='k1-capital');slice.centerOn({x:p.x+4,y:p.y})}");pg.wait_for_timeout(900)

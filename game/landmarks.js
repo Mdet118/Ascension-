@@ -20,19 +20,20 @@ const tierAt=d=>Math.max(1,Math.min(MAX_TIER,1+Math.floor((d-MIN_FROM_CASTLE)/TI
 // w: the world, T: Terrain, castle: {x,y}, taken: [{x,y}] everything placed already (places, dens, ruins). Returns {places, nodes}.
 function generate(w,T,castle,taken,seed){const N=w.N,R=T.rng((seed==null?w.seed:seed)*104729+29),places=[],nodes=[],all=taken.map(p=>({x:p.x,y:p.y,gap:PLACE_GAP}));
   const B=(x,y)=>T.NAMES[w.biome[y*N+x]];
-  const reach=new Map(),reachable=(x,y)=>{const k=y*N+x;if(!reach.has(k))reach.set(k,!!T.findPath(w,{x:castle.x,y:castle.y},{x,y}));return reach.get(k)};
+  const lab=T.regions(w),home=lab[castle.y*N+castle.x],reachable=(x,y)=>T.cellSpeed(w,x,y)>0&&lab[y*N+x]===home;   // same land region as the castle = a path exists (cheaper than a search per cell)
   const free=(x,y,gap)=>{if(x<3||y<3||x>N-4||y>N-4||T.cellSpeed(w,x,y)<=0)return false;for(const o of all)if(Math.hypot(o.x-x,o.y-y)<Math.max(gap,o.gap))return false;return true};
   const nearOcean=(x,y)=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const a=x+i,b=y+j;if(a>=0&&b>=0&&a<N&&b<N&&B(a,b)==='ocean')return true}return false};
   const spot=(okB,gap,extra)=>{for(let t=0;t<5000;t++){const x=3+Math.floor(R()*(N-6)),y=3+Math.floor(R()*(N-6)),d=Math.hypot(x-castle.x,y-castle.y);
       if(d<MIN_FROM_CASTLE||!okB(B(x,y))||!free(x,y,gap)||(extra&&!extra(x,y))||!reachable(x,y))continue;all.push({x,y,gap});return{x,y,d}}return null};
   const kinds=[['hub',HNAMES],['town',TNAMES],['village',VNAMES],['camp',CNAMES]],used={};
-  for(const[kind,names]of kinds){for(let i=0;i<EXTRA[kind];i++){const gap=kind==='camp'?CAMP_GAP:PLACE_GAP,s=spot(kind==='camp'?(b=>b==='forest'||b==='hills'):(b=>b==='plains'),gap);if(!s)continue;
+  const AREA=(N/128)*(N/128),cnt=k=>Math.round(k*AREA);   // counts were set for a 128 x 128 map; a bigger map gets proportionally more
+  for(const[kind,names]of kinds){for(let i=0;i<cnt(EXTRA[kind]);i++){const gap=kind==='camp'?CAMP_GAP:PLACE_GAP,s=spot(kind==='camp'?(b=>b==='forest'||b==='hills'):(b=>b==='plains'),gap);if(!s)continue;
     used[kind]=(used[kind]||0)+1;
     places.push({id:'extra-'+kind+'-'+used[kind],kind,x:s.x,y:s.y,owner:kind==='camp'?'bandit':'neutral',name:names[(used[kind]-1)%names.length]})}}
-  for(let i=0;i<IRON_COUNT;i++){const s=spot(b=>IRON_BIOMES[b],SITE_GAP);if(!s)break;const tier=tierAt(s.d);
+  const nIron=cnt(IRON_COUNT);for(let i=0;i<nIron;i++){const s=spot(b=>IRON_BIOMES[b],SITE_GAP);if(!s)break;const tier=tierAt(s.d);
     nodes.push({id:'iron-'+(nodes.length+1),kind:'iron',x:s.x,y:s.y,tier,name:NAMES.iron[i%NAMES.iron.length]+' deposit',owner:'neutral',claimT:0})}
-  for(let i=0;i<HARBOR_COUNT;i++){const s=spot(b=>b==='coast',SITE_GAP,nearOcean);if(!s)break;const tier=tierAt(s.d);
-    nodes.push({id:'harbor-'+(nodes.length-IRON_COUNT+1),kind:'harbor',x:s.x,y:s.y,tier,name:NAMES.harbor[i%NAMES.harbor.length]+' harbor',owner:'neutral',claimT:0})}
+  for(let i=0;i<cnt(HARBOR_COUNT);i++){const s=spot(b=>b==='coast',SITE_GAP,nearOcean);if(!s)break;const tier=tierAt(s.d);
+    nodes.push({id:'harbor-'+(nodes.filter(n=>n.kind==='harbor').length+1),kind:'harbor',x:s.x,y:s.y,tier,name:NAMES.harbor[i%NAMES.harbor.length]+' harbor',owner:'neutral',claimT:0})}
   return{places,nodes}}
 
 // income per real hour of one site (a neutral or rival-held site pays nothing)
