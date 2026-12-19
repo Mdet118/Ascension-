@@ -5,7 +5,7 @@ CHROME=next(p for p in ['/usr/bin/chromium','/usr/bin/google-chrome'] if Path(p)
 with sync_playwright() as w:
     b=w.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
     p=b.new_page(viewport={'width':390,'height':780});errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
-    serve(p,lambda:Path('index.html').read_text());p.goto('http://localhost/');enter_classic(p)
+    serve(p,lambda:Path('classic.html').read_text());p.goto('http://localhost/');enter_classic(p)
     ev=p.evaluate
     ev("()=>{s=fresh('Morale');TEST_UNLIMITED=true;speed=0;s.tick=24*15;createCommander();const a=fieldArmies()[0];for(const k of classes)enlist(k,10,null,a);startDrill('heavy')}")
     assert ev("()=>{const g=realm().battle.fight.groups.find(x=>x.side==='ally');pickGroup(g.id);return !document.querySelector('#battleHud .bh-orders:not(.bh-all) [data-order=\"form:shield\"]').hidden}"), 'formation buttons show for a picked group'

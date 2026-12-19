@@ -23,7 +23,7 @@ with sync_playwright() as w:
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('dialog', lambda d: d.accept())
-        serve(p, lambda: Path('index.html').read_text())
+        serve(p, lambda: Path('classic.html').read_text())
         p.goto('http://localhost/')
         enter_classic(p)
         ev = p.evaluate

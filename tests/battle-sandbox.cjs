@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('classic.html','utf8');
 const source=fs.readFileSync('battle-test.js','utf8');
 const stats=html.match(/const unitStats=Object\.freeze\(\{[\s\S]*?\n\}\);/)[0];
 const result=new Function('assert',stats+'\n'+source+`

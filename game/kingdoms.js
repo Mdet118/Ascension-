@@ -1,0 +1,137 @@
+// Rival AI kingdoms (stage 7c-2). Pure code: no screen, no clock of its own.
+// Names, alignments and the four ruler styles come from the live game's AI (factions.js: rulerStyle = id % 4; ai-armies.js: the
+// unit mix each style fields). Each rival holds a capital town and a few villages, earns gold, raises ONE mixed army (two once it
+// holds 4+ places) and acts by style:
+//   Aggressive   raids the nearest place you hold (after a grace period), else a neutral one
+//   Expansionist grabs neutral villages, towns and hubs
+//   Defensive    keeps its army home and only meets armies that come into its land
+//   Economic     builds gold fast, sends its own caravans, attacks rarely and only neutral places
+// A rival army is a normal army in S.armies: owner 'foe', role 'kingdom', kid = kingdom id. Contact, attack orders, battles
+// and fog all work unchanged. A rival place has owner = the kingdom id ('k1'...), so each kingdom gets its own territory colour.
+// Every number marked GUESS is a first guess to tune in play.
+(function(root){
+'use strict';
+const NAMES=['Ash','Silver','Iron','Dawn','Storm','Jade','Ember','Frost','Moon','Thorn'],TITLES=['League','Crown','Order','Clans','Dominion','Pact','Circle','Host','Houses','Empire'];
+const STYLES=['Aggressive','Defensive','Expansionist','Economic'],ALIGN=['Good','Neutral','Evil'];
+const COLORS=[[218,72,62],[196,120,40],[150,70,190],[40,160,150],[200,60,130]];   // territory/flag colour per kingdom
+const MIX={Aggressive:{infantry:.38,archers:.18,cavalry:.44},Defensive:{infantry:.5,archers:.5,cavalry:0},Expansionist:{infantry:.47,archers:.23,cavalry:.3},Economic:{infantry:.33,archers:.67,cavalry:0}}; // from ai-armies.js (rams, mages folded in)
+const KINGDOMS=3,MIN_FROM_CASTLE=42,MIN_APART=34,VILLAGES=2,THINK=6,GRACE=900;   // GUESS: 3 rivals, 15 minutes before an aggressive ruler raids you
+const INCOME_PER_PLACE=.5,ARMY_COST=1.6,ARMY_MIN=60,ARMY_MAX=150,REARM=90;           // GUESS: gold per second per place; gold per soldier; army size; seconds before a lost army is replaced
+const WALLED={castle:1.3,city:1.3,town:1.25,hub:1.1,village:1.05};                   // defenders behind walls hit harder
+
+
+// bigger worlds give each realm more land: 2 villages on 128, 3 on 160, 4 on 192 (GUESS, tune in play)
+const villagesFor=N=>VILLAGES+Math.max(0,Math.floor((N-128)/32));
+const styleOf=id=>STYLES[id%4],alignOf=id=>ALIGN[id%3];
+const nameOf=id=>NAMES[id%NAMES.length]+' '+TITLES[Math.floor(id/NAMES.length)%TITLES.length];
+const mixOf=style=>Object.assign({},MIX[style]||MIX.Aggressive);
+function troopsFor(count,style){const m=mixOf(style),t={infantry:Math.round(count*m.infantry),archers:0,cavalry:0};t.archers=Math.min(Math.round(count*m.archers),count-t.infantry);t.cavalry=count-t.infantry-t.archers;return t}
+
+// Lanchester square law: the bigger side wins and keeps sqrt(W^2 - L^2). Returns {attWins, attLeft, defLeft}.
+function resolve(att,def){const a=Math.max(0,att),d=Math.max(0,def);if(a<=0)return{attWins:false,attLeft:0,defLeft:d};if(d<=0)return{attWins:true,attLeft:a,defLeft:0};
+  if(a>d)return{attWins:true,attLeft:Math.round(Math.sqrt(a*a-d*d)),defLeft:0};
+  return{attWins:false,attLeft:0,defLeft:Math.round(Math.sqrt(d*d-a*a))}}
+const defenceOf=(place,extra)=>(Math.max(0,place.garrison)+Math.max(0,extra||0))*(WALLED[place.kind]||1);
+
+// Where the rivals live. taken: [{x,y}] everything already on the map. Returns {kingdoms, places} (places already have owner = kingdom id).
+function generate(w,T,castle,taken,seed,count){const N=w.N,R=T.rng((seed==null?w.seed:seed)*104729+7),n=count==null?Math.round(KINGDOMS*Math.max(1,w.N/128*.9)):count,   /* 3 rivals on a 128 map, 4 on a 192 map */all=taken.map(p=>({x:p.x,y:p.y})),
+  kingdoms=[],places=[];
+  const VIL=villagesFor(N),walk=(x,y)=>x>=4&&y>=4&&x<N-4&&y<N-4&&T.cellSpeed(w,x,y)>0&&!['ocean','river'].includes(T.NAMES[w.biome[y*N+x]]);
+  const far=(x,y,d)=>all.every(o=>Math.hypot(o.x-x,o.y-y)>=d);
+  for(let i=0;i<n;i++){let cap=null;
+    for(let t=0;t<6000&&!cap;t++){const x=4+Math.floor(R()*(N-8)),y=4+Math.floor(R()*(N-8));
+      if(!walk(x,y)||Math.hypot(x-castle.x,y-castle.y)<MIN_FROM_CASTLE||!far(x,y,13))continue;
+      if(kingdoms.some(k=>Math.hypot(k.capital.x-x,k.capital.y-y)<MIN_APART))continue;
+      if(!T.findPath(w,{x:castle.x,y:castle.y},{x,y}))continue;cap={x,y}}
+    if(!cap)break;all.push(cap);const id='k'+(i+1),num=i+1;
+    const k={id,num,name:nameOf(i),style:styleOf(i),alignment:alignOf(i),color:COLORS[i%COLORS.length],gold:60,power:20+i%17,relation:0,armyId:null,rearmAt:0,nextThink:3+i*2,fallen:false,capital:cap};
+    kingdoms.push(k);
+    places.push({id:id+'-capital',kind:'town',x:cap.x,y:cap.y,owner:id,kingdom:id,name:k.name+' capital',capitalOf:id});
+    let v=0;for(let t=0;t<4000&&v<VIL;t++){const ang=R()*Math.PI*2,d=12+R()*(6+(VIL-VILLAGES)*3),x=Math.round(cap.x+Math.cos(ang)*d),y=Math.round(cap.y+Math.sin(ang)*d);
+      if(!walk(x,y)||!far(x,y,12)||!T.findPath(w,{x:cap.x,y:cap.y},{x,y}))continue;all.push({x,y});v++;
+      places.push({id:id+'-village'+v,kind:'village',x,y,owner:id,kingdom:id,name:k.name+' village '+v})}}
+  return{kingdoms,places}}
+
+const state=()=>({kingdoms:[],log:[]});
+
+// ---- diplomacy (rules from the live game's factions.js: relations 0..100, an envoy +10, trade needs 20, 60 or more is an ally who
+// never attacks you and trades with you every day). Here relations run -100..100 so war has a place: -30 or lower is war.
+const ALLY_AT=60,WAR_AT=-30,TRADE_AT=20,ENVOY_GOLD=40,ENVOY_GAIN=10,TRADE_FOOD=60,TRADE_GOLD=40,ALLY_GOLD_PER_MIN=3; // GUESS costs scaled to this economy
+const RAID_HIT=10,ATTACK_HIT=30,TAKE_HIT=25,DRIFT_EVERY=60;                         // a raid on you, your attack on them, a place taken between rivals; drift 1 point a minute
+const BASE_REL={Good:15,Neutral:0,Evil:-15};                                         // where a ruler's feelings drift back to
+const clampRel=v=>Math.max(-100,Math.min(100,Math.round(v)));
+function statusOf(k){const r=k.relation||0;return r>=ALLY_AT?'Ally':r<=WAR_AT?'War':'Neutral'}
+function relBetween(a,b){return(a.rel&&a.rel[b.id])||0}
+// rivals' feelings for each other at the start: the same alignment get along, good and evil are at war (like the live game's backing rule)
+function initRelations(L){for(const a of L.kingdoms){a.relation=a.relation||0;a.rel=a.rel||{};for(const b of L.kingdoms)if(a!==b&&a.rel[b.id]==null)a.rel[b.id]=a.alignment===b.alignment?20:(a.alignment==='Good'&&b.alignment==='Evil')||(a.alignment==='Evil'&&b.alignment==='Good')?-40:0}}
+function sendEnvoy(k){k.relation=clampRel((k.relation||0)+ENVOY_GAIN);return k.relation}
+function canTrade(k){return statusOf(k)!=='War'&&(k.relation||0)>=TRADE_AT&&k.gold>=TRADE_GOLD&&!k.fallen}
+function trade(k){if(!canTrade(k))return false;k.gold-=TRADE_GOLD;return true}
+function declareWar(k){k.relation=clampRel(Math.min(k.relation||0,-50));return k.relation}
+function hostile(k,amount){k.relation=clampRel((k.relation||0)-amount);return k.relation}
+function rivalsHostile(a,b,amount){if(a.rel)a.rel[b.id]=clampRel(relBetween(a,b)-amount);if(b.rel)b.rel[a.id]=clampRel(relBetween(b,a)-amount)}
+// gold per second your allies pay you in trade
+function allyIncome(L){return L.kingdoms.filter(k=>!k.fallen&&statusOf(k)==='Ally').length*ALLY_GOLD_PER_MIN/60}
+const heldBy=(places,k)=>places.filter(p=>p.owner===k.id);
+const isCapital=(k,places)=>{const c=places.find(p=>p.id===k.id+'-capital');return !!c&&c.owner===k.id};
+const myArmies=(armies,k)=>armies.filter(a=>a.role==='kingdom'&&a.kid===k.id);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+// choose a target for an army of this kingdom; returns a place or null
+function pickTarget(k,env,army){const mine=heldBy(env.places,k),home=mine.find(p=>p.capitalOf===k.id)||mine[0];if(!home)return null;
+  const live=p=>p.kind!=='den'&&p.kind!=='camp'&&p.owner!==k.id,neutral=env.places.filter(p=>live(p)&&p.owner==='neutral'&&['village','town','hub'].includes(p.kind)),
+    yours=env.places.filter(p=>live(p)&&env.isHeld(p)),near=(list,max)=>list.filter(p=>dist(p,home)<=max).sort((a,b)=>dist(a,army)-dist(b,army));
+  const weak=list=>list.filter(p=>army.count>defenceOf(p)*1.15);                      // never march on something it cannot beat (GUESS margin 15%)
+  const st=statusOf(k),atWar=st==='War',mayHitYou=st!=='Ally'&&(atWar||(k.style==='Aggressive'&&env.time>=GRACE));
+  const foes=(env.kingdoms||[]).filter(o=>o!==k&&!o.fallen&&relBetween(k,o)<=WAR_AT).map(o=>o.id),rivalPlaces=env.places.filter(p=>live(p)&&foes.includes(p.owner));
+  const hitYou=max=>mayHitYou?(weak(near(yours.filter(p=>p.kind!=='castle'),max))[0]||weak(near(yours,max))[0]):null;
+  if(k.style==='Aggressive')return hitYou(75)||weak(near(rivalPlaces,70))[0]||weak(near(neutral,60))[0]||null;
+  if(k.style==='Expansionist')return (atWar?hitYou(60):null)||weak(near(neutral,70))[0]||weak(near(rivalPlaces,60))[0]||null;
+  if(k.style==='Economic')return (atWar?hitYou(40):null)||(env.time>1200?weak(near(neutral,35))[0]||null:null);
+  return null}                                                                          // Defensive: stays home
+
+function setPath(env,a,to){const p=env.T.findPath(env.w,{x:a.x,y:a.y},{x:to.x,y:to.y},undefined,{snapTo:true});if(!p)return false;p[0]={x:a.x,y:a.y};a.path=p;a.prog={seg:0,f:0};return true}
+
+function spawnArmy(k,env,home){const size=Math.max(ARMY_MIN,Math.min(ARMY_MAX,Math.round(k.gold/ARMY_COST)));k.gold-=size*ARMY_COST;
+  const a={id:env.makeId('army'),owner:'foe',role:'kingdom',kid:k.id,x:home.x,y:home.y,count:size,troops:troopsFor(size,k.style),path:null,prog:null,home:{x:home.x,y:home.y,id:home.id},speed:.85,target:null,wait:4};
+  env.armies.push(a);k.armyId=a.id;return a}
+
+// One step. env: {T,w,places,armies,makeId,time,isHeld(place),attackYou(army,place)->result (or null: a playable defence battle was started; the game then clears army.held and sets its fate), onEvent(ev)}. fight: a battle or offer is open (no new orders).
+function tick(env,L,dt,fight){
+  if(!env.kingdoms)env.kingdoms=L.kingdoms;initRelations(L);
+  L.drift=(L.drift||0)+dt;if(L.drift>=DRIFT_EVERY){L.drift-=DRIFT_EVERY;for(const k of L.kingdoms){const b=BASE_REL[k.alignment]||0,r=k.relation||0;if(r!==b)k.relation=r+(b>r?1:-1)}}   // feelings cool off toward the ruler's nature
+  for(const k of L.kingdoms){
+    k.fallen=!isCapital(k,env.places)&&!heldBy(env.places,k).length;
+    const mine=heldBy(env.places,k);if(!mine.length){k.fallen=true}
+    if(k.fallen){for(let i=env.armies.length-1;i>=0;i--)if(env.armies[i].role==='kingdom'&&env.armies[i].kid===k.id)env.armies.splice(i,1);continue}
+    k.gold+=mine.length*INCOME_PER_PLACE*dt*(k.style==='Economic'?1.5:1);k.power=Math.round(mine.reduce((n,p)=>n+Math.max(0,p.garrison),0));
+    if(k.gold>500&&(k.fort||0)<5){k.fort=(k.fort||0)+1;k.gold-=250;for(const p of mine){if(p.baseMax==null)p.baseMax=p.max;p.max=Math.round(p.baseMax*(1+.12*k.fort))}}   // GUESS: spare gold fortifies every place, +12% garrison cap per step, five steps
+    const armies=myArmies(env.armies,k);if(k.armyId&&!armies.some(a=>a.id===k.armyId)){k.armyId=null;k.rearmAt=env.time+REARM}
+    const cap=mine.length>=4?2:1;
+    if(armies.length<cap&&k.gold>=ARMY_MIN*ARMY_COST&&env.time>=k.rearmAt&&isCapital(k,env.places)){const home=mine.find(p=>p.capitalOf===k.id);if(home)spawnArmy(k,env,home)}
+    if(fight)continue;
+    for(const a of myArmies(env.armies,k)){
+      const idle=!a.path||!a.prog||a.prog.done;if(!idle)continue;
+      if(a.held)continue;                                                          // waiting outside your place while you fight the defence (the game releases it)
+      if(a.wait>0){a.wait-=dt;continue}
+      const tgt=a.target?env.places.find(p=>p.id===a.target):null;
+      if(tgt&&dist(a,tgt)<2.8){                                                  // arrived: fight it
+        a.target=null;
+        if(tgt.owner===k.id){a.wait=10;continue}
+        if(env.isHeld(tgt)){hostile(k,RAID_HIT);const r=env.attackYou(a,tgt);if(r===null){a.held=tgt.id;continue}           // null: the game turned it into a playable defence; it will release the army
+          if(r&&r.attWins){a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style)}else if(r){env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM}
+          if(a.count>0&&env.armies.includes(a)){a.target='home';a.wait=6}continue}
+        const r=resolve(a.count,defenceOf(tgt));
+        if(r.attWins){const was=tgt.owner,victim=(env.kingdoms||[]).find(o=>o.id===was);if(victim)rivalsHostile(k,victim,TAKE_HIT);env.capture(tgt,k.id);tgt.kingdom=k.id;a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style);a.wait=8;env.onEvent&&env.onEvent({type:'taken',kingdom:k,place:tgt,from:was})}
+        else{tgt.garrison=Math.max(1,r.defLeft/(WALLED[tgt.kind]||1));env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM;env.onEvent&&env.onEvent({type:'repelled',kingdom:k,place:tgt})}
+        continue}
+      if(a.target==='home'){const h=mine.find(p=>p.capitalOf===k.id)||mine[0];if(dist(a,h)<2.5){a.target=null;a.wait=12;{const add=Math.max(0,Math.min(ARMY_MAX-a.count,Math.floor(k.gold/ARMY_COST)));a.count+=add;k.gold-=add*ARMY_COST;a.troops=troopsFor(a.count,k.style)}}else if(!setPath(env,a,h))a.wait=8;continue}
+      if(env.time<k.nextThink){continue}
+      const t=pickTarget(k,env,a);if(t&&setPath(env,a,t)){a.target=t.id;if(env.isHeld(t)&&env.onEvent){let len=0;const pp=a.path;for(let i=1;i<pp.length;i++)len+=Math.hypot(pp[i].x-pp[i-1].x,pp[i].y-pp[i-1].y);env.onEvent({type:'incoming',kingdom:k,army:a,place:t,eta:len/(.9*(a.speed||.85))})}}
+      else a.wait=THINK+k.num}
+    if(env.time>=k.nextThink)k.nextThink=env.time+THINK}
+}
+
+const Kingdoms={ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
+if(typeof module!=='undefined'&&module.exports)module.exports=Kingdoms;else root.Kingdoms=Kingdoms;
+})(typeof globalThis!=='undefined'?globalThis:this);

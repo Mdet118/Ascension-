@@ -11,7 +11,7 @@ with sync_playwright() as pw:
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-        serve(p,lambda:Path('index.html').read_text())
+        serve(p,lambda:Path('classic.html').read_text())
         p.on('dialog', lambda d: d.accept())
         p.goto('http://localhost/')
         enter_classic(p)

@@ -1,6 +1,6 @@
 // step() is a fixed sequence of named phases; later clock work depends on this order.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('classic.html','utf8');
 const start=html.indexOf('function clockStep('),body=html.slice(start,html.indexOf('\n}',start));
 const order=['s.tick++','advanceJobs(n)','realmTick();livingTick()','accrueEconomy(n)','advanceConstruction(n)','districtGrowthTick();dailyEvents()','stats()'];
 let at=-1;

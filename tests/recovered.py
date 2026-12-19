@@ -8,7 +8,7 @@ with sync_playwright() as w:
     for touch in (True,False):
         p=b.new_page(has_touch=touch,is_mobile=touch,viewport=dict(width=390 if touch else 1200,height=740))
         p.set_default_timeout(5000)
-        serve(p,lambda:Path('index.html').read_text())
+        serve(p,lambda:Path('classic.html').read_text())
         p.goto('http://localhost/')
         tap=p.tap if touch else p.click
         ev=p.evaluate

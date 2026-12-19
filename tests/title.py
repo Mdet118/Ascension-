@@ -9,7 +9,7 @@ def launch(browser,width,height,touch,difficulty):
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
-    serve(p,lambda:Path('index.html').read_text())
+    serve(p,lambda:Path('classic.html').read_text())
     p.goto('http://localhost/Ascension-/')
     tap=p.tap if touch else p.click
     ev=p.evaluate

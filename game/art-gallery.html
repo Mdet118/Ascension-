@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ascension: building gallery (stage 8a)</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;background:#1b1a14;color:#f1e6c8;font-family:system-ui,sans-serif}
+header{position:sticky;top:0;z-index:3;padding:8px 12px;background:#2a2013;border-bottom:2px solid #c9a24a}
+header b{color:#ffd978}
+.btns{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+button{padding:9px 14px;font-size:15px;border-radius:9px;border:2px solid #c9a24a;background:#4a3218;color:#fff}
+button.on{background:#c9a24a;color:#2a2013;font-weight:700}
+.kind{padding:6px 8px}
+.kind h2{font-size:14px;margin:6px 2px;color:#ffd978;text-transform:capitalize}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.cell{position:relative;background:#6b8f62;border-radius:6px;overflow:hidden;aspect-ratio:1/1}
+.cell canvas{width:100%;height:100%;display:block}
+.cell i{position:absolute;left:5px;top:3px;font:700 11px system-ui;color:#fff;text-shadow:0 1px 2px #000;font-style:normal}
+</style></head><body>
+<header><b>Building gallery</b> · 15 building types, tiers 1 to 5, three states<div class="btns" id="btns"></div></header>
+<div id="list"></div>
+<script src="art/b-atlas.js"></script>
+<script>
+(function(){
+const A=window.B_ATLAS,KINDS=['house','hall','farm','lumbermill','quarry','mine','warehouse','well','garden','barracks','academy','tavern','watchtower','wall','wallv','gate','gatev','field','yard','site1','site2','site3','prop_hay','prop_logs','prop_stone','prop_cart','prop_barrels','prop_dummies'];
+const STATES=[['ok','Intact'],['dmg','Damaged'],['ruin','Ruin']];let state='ok';const imgs={},cells=[];
+function load(k){return imgs[k]||(imgs[k]=new Promise(function(res,rej){const i=new Image();i.onload=function(){res(i)};i.onerror=rej;i.src='art/'+A[k].image}))}
+function smokeAt(ctx,x,y,u,t){for(let i=0;i<4;i++){const f=((t*.35+i*.25)%1),r=u*(.07+f*.18);ctx.fillStyle='rgba(228,228,222,'+(.5*(1-f))+')';ctx.beginPath();ctx.arc(x+Math.sin(t*1.3+i)*u*.07+f*u*.2,y-f*u*.9,r,0,7);ctx.fill()}}
+function draw(c,t){const cv=c.cv,ctx=cv.getContext('2d'),w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
+  const at=A[state],s=at.sprites[c.name];ctx.fillStyle='rgba(60,50,30,.18)';
+  if(!s||!c.img){return}
+  // fit by the tallest piece in the kind so tiers keep their relative size
+  const u=c.unit*w/300;ctx.imageSmoothingQuality='high';const k=u/s.ppu;
+  ctx.drawImage(c.img,s.x,s.y,s.w,s.h,w*.5-s.ox*k,h*.64-s.oy*k,s.w*k,s.h*k);
+  if(state!=='ruin'||s.smoke.length)for(const p of s.smoke)smokeAt(ctx,w*.5+p[0]*k*(s.ppu/s.ppu),h*.64+p[1]*k,u,t+c.seed)}
+async function setState(st){state=st;document.querySelectorAll('#btns button').forEach(function(b){b.classList.toggle('on',b.dataset.s===st)});const img=await load(st);cells.forEach(function(c){c.img=img;draw(c,0)});window.GALLERY_STATE=st;window.GALLERY_READY=true}
+STATES.forEach(function(s){const b=document.createElement('button');b.textContent=s[1];b.dataset.s=s[0];b.onclick=function(){setState(s[0])};document.getElementById('btns').appendChild(b)});
+const list=document.getElementById('list');
+KINDS.forEach(function(k){const sec=document.createElement('div');sec.className='kind';sec.innerHTML='<h2>'+k.replace('wallv','wall (side)')+'</h2>';const row=document.createElement('div');row.className='row';
+  // unit px per tile: smaller pieces zoom in a bit so detail is visible
+  const unit={well:120,garden:92,house:92,wall:100,wallv:100,gate:80,hall:70,watchtower:78}[k]||82;
+  for(let t=1;t<=5;t++){const d=document.createElement('div');d.className='cell';const cv=document.createElement('canvas');cv.width=300;cv.height=300;d.appendChild(cv);d.insertAdjacentHTML('beforeend','<i>T'+t+'</i>');row.appendChild(d);cells.push({cv:cv,name:k+'_t'+t,unit:unit,seed:cells.length*.37})}
+  sec.appendChild(row);list.appendChild(sec)});
+let last=0;function loop(ts){requestAnimationFrame(loop);if(ts-last<66)return;last=ts;const t=ts/1000;cells.forEach(function(c){if(c.img&&A[state].sprites[c.name]&&A[state].sprites[c.name].smoke.length)draw(c,t)})}
+setState('ok').then(function(){requestAnimationFrame(loop)});window.GALLERY_SET=setState;
+})();
+</script></body></html>

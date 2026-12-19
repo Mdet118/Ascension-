@@ -21,7 +21,7 @@ def check(browser, base, width, height, touch, testing):
                 errors.append(f'HTML returned for {response.url}')
 
     page.on('response', check_response)
-    serve(page, lambda: Path('index.html').read_text())
+    serve(page, lambda: Path('classic.html').read_text())
     page.goto(base)
     assert not errors, errors
     assert page.evaluate("typeof fixedWorld === 'function' && typeof civilizationNeeds === 'function'")

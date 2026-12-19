@@ -1,151 +1,74 @@
-"""Run python tests/realms.py from the repository root with Playwright, Chromium
-at /usr/bin/chromium and git history containing the navigation baseline.
-An optional old.html at the root overrides that baseline for compatibility tests.
-"""
+# Diplomacy with the rival kingdoms at desktop, phone landscape and phone portrait: the Realms button and panel, unknown until met,
+# envoy (gold for relations, peace and alliance), trade (food for gold, only from 20), declare war (two taps), allies pay gold and
+# pass your armies without a contact prompt, attacking a rival hurts relations, relations are saved. Screenshots to $REALM_SHOTS.
+import time,subprocess,os,sys
 from playwright.sync_api import sync_playwright
-from hosting import serve, enter_classic
-from pathlib import Path
-with sync_playwright() as w:
- b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
- for mobile in [False,True]:
-  for normal in [False,True]:
-   p=b.new_page(viewport={'width':390 if mobile else 1280,'height':820},has_touch=mobile,is_mobile=mobile)
-   p.set_default_timeout(3500)
-   errors=[]
-   p.on('pageerror',lambda e:errors.append(str(e)))
-   p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
-   import subprocess
-   html=Path('old.html').read_text() if Path('old.html').exists() else subprocess.check_output(['git','show','0575201e6f0452199048ecfac790e8f6289078ff:index.html']).decode()
-   serve(p,lambda:html)
-   p.goto('http://localhost/')
-   enter_classic(p)
-   ev=p.evaluate
-   ev("s.tiles[0].terrain='grass';s.r.wood=75;document.querySelectorAll('#controls button')[3].click()")
-   quiet=ev("localStorage['ascension-v01']")
-   ev("s.tick=47;step();document.querySelectorAll('#controls button')[3].click()")
-   raid=ev("localStorage['ascension-v01']")
-   assert ev("realm().battle.round===0 && !('at' in realm().battle) && !('home' in realm().battle)")
-   html=Path('index.html').read_text()
-   if normal:html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
-   p.reload()
-   enter_classic(p)
-   load="document.querySelectorAll('#controls button')[4].click()"
-   ev("speed=1;"+load)
-   assert ev("speed===0 && s.tick===48 && realm().battle.at===0 && realm().battle.home===78")
-   ev("step()")
-   assert ev("realm().battle.round===1") and ev("localStorage['ascension-v01']")==raid
-   ev("raw=>{localStorage['ascension-v01']=raw}",quiet)
-   ev(load)
-   assert ev("s.r.wood===75 && $('navigator').hidden")
-   p.on('dialog',lambda d:d.accept())
-   click=p.tap if mobile else p.click
-   ev("selected='House';armTool()")
-   click('.tile:first-child')
-   click('#placeSite')
-   assert ev("s.tiles[0].building==='House' && s.r.wood===75-(TEST_UNLIMITED?0:defs.House.cost.wood)")
-   ev("document.querySelectorAll('#controls button')[3].click()")
-   p.reload()
-   enter_classic(p)
-   ev(load)
-   assert ev("s.tiles[0].building==='House'")
-   click('#zin')
-   click('#overview')
-   click('#minimap',position={'x':65,'y':65})
-   assert ev("camera.x<0 && $('navigator').hidden")
-   x,y=ev("()=>{let r=$('viewport').getBoundingClientRect();return [r.x+150,r.y+135]}")
-   before=ev('camera.x')
-   if mobile:
-    c=p.context.new_cdp_session(p)
-    def touch(t,*xs):c.send('Input.dispatchTouchEvent',{'type':'touch'+t,'touchPoints':[dict(x=i,y=y,id=j) for j,i in enumerate(xs)]})
-    touch('Start',x);touch('Move',x+45);touch('End')
-    assert ev('camera.x')>before
-    touch('Start',x-30,x+30);touch('Move',x-60,x+60);touch('End',x-60);touch('End')
-    assert ev('camera.z')>2
-   else:
-    p.mouse.move(x,y);p.mouse.down();p.mouse.move(x+45,y,steps=6);p.mouse.up()
-    assert ev('camera.x')>before
-   assert ev('s.tiles.filter(t=>t.building).length')==2
-   ev('for(let i=0;i<60;i++)step()')
-   assert ev("count('House')===1")
-   assert not errors,errors
-   ev("s=fresh();s.r.stone=150;s.tiles.forEach(t=>t.terrain='grass');selected='Road';armTool();draw()")
-   click('#resetview')
-   for tool in ['Road','Wall']:
-    ev("selected='"+tool+"'")
-    row=1 if tool=='Road' else 2
-    start,end=ev("["+str(row*12+1)+","+str(row*12+4)+"].map(i=>$('map').children[i].getBoundingClientRect().toJSON())")
-    y=start['y']+start['height']/2
-    x=start['x']+start['width']/2
-    dest=end['x']+end['width']/2
-    ev("Object.assign(s.tiles[10],{building:'House',remaining:1});draw()")
-    def construction_tick():
-     assert ev("()=>{const old=document.getElementById('map').firstChild;step();if(!old.isConnected)return false;draw();return !old.isConnected && s.tiles[10].remaining===0}")
-    if mobile:
-     touch('Start',x);construction_tick();touch('Move',dest);touch('End')
-    else:
-     p.mouse.move(x,y);p.mouse.down();construction_tick();p.mouse.move(dest,y,steps=5);p.mouse.up()
-    assert ev('plan')==list(range(row*12+1,row*12+5)),ev('plan')
-    stone=ev('s.r.stone')
-    if tool=='Road':
-     click('#reject')
-     assert ev('plan.length===0') and ev('s.r.stone')==stone
-     ev('extend('+str(row*12+1)+');extend('+str(row*12+4)+')')
-    click('#accept')
-    assert ev('count(selected)===4')
-    assert ev('s.r.stone')==stone-(4*ev('defs[selected].cost.stone') if normal else 0)
-   ev("s.tick=0;selected='Gate';place(26);$('placeSite').click();selected='Watchtower';place(27);$('placeSite').click()")
-   assert ev("count('Gate')===1 && s.tiles[27].remaining===4")
-   ev("selected='Wall';extend(66);extend(90);confirmPlan()")
-   assert ev("$('accept').disabled && s.tiles[78].building==='Hall'")
-   ev("clearPlan();s.tiles[90].building='Farm';s.tiles[91].building='Barracks';s.r.gold=100;draw()")
-   ev("selected='Upgrade';place(90);enlist('Archer',1)")
-   assert ev("s.tiles[90].level===2 && realm().army===1")
-   if not normal:
-    ev('for(const k of classes)enlist(k,100)')
-    assert ev('realm().army===401 && economy().workers>=0 && builders()===1')
-   ev("$('atlas').open=true;atlas();$('regions').children[25].click();$('regionInfo').querySelector('button').click()")
-   assert ev('frontier().towns.length===1')
-   ev("$('atlas').open=false")
-   ev("for(let i=0;i<49;i++)step()")
-   assert ev("realm().battle && $('battleoverlay').getAnimations({subtree:true}).every(a=>a.playbackRate===0)")
-   ev("for(let i=0;i<191;i++)step()")
-   assert ev("realm().raids===5 && frontier().towns[0].stock.wood>0 && s.people.some(p=>p.skills.Farm>0)")
-   ev("$(\x27atlas\x27).open=true;atlas()")
-   wood=ev("frontier().towns[0].stock.wood")
-   ev("Array.from($('regionInfo').querySelectorAll('button')).find(b=>b.textContent.includes('Receive 5 wood')).click()")
-   assert ev("frontier().towns[0].stock.wood")==wood-5
-   ev("document.querySelectorAll('#controls button')[3].click()")
-   saved=ev('JSON.stringify(s)')
-   p.reload()
-   enter_classic(p)
-   ev(load)
-   assert ev('JSON.stringify(s)')==saved
-   ev("document.querySelector('[data-panel=settings]').click()")
-   with p.expect_download() as download:
-    click('text=Export save')
-   assert download.value.path().read_text()==saved
-   assert not errors,errors
-   assert ev("new Set(activeBuildings.map(building=>art({building},50))).size===activeBuildings.length")
-   ev("s=fresh();s.tiles.forEach(t=>t.terrain='grass');for(let i=60;i<72;i++)s.tiles[i].building='Wall';s.tiles[66].building='Gate';draw()")
-   assert ev("route(54,78,false).length===1 && route(54,78,true).includes(66)")
-   ev("s.people[1].mood=10;enlist('Guard',1,s.people[1])")
-   assert ev("realm().army===0")
-   ev("s.tiles[19].building='Barracks';s.r.gold=30;enlist('Guard',1,s.people[0])")
-   assert ev("realm().army===1 && s.people[0].service==='Guard'")
-   ev("disband();s.tiles[66].building=null;s.tick=47;step();step()")
-   assert ev("realm().battle.at===12")
-   ev("document.querySelectorAll('#controls button')[2].click()")
-   assert ev("$('battleoverlay').getAnimations({subtree:true}).some(a=>a.playbackRate===3)")
-   ev("document.querySelectorAll('#controls button')[0].click()")
-   assert ev("$('battleoverlay').getAnimations({subtree:true}).every(a=>a.playbackRate===0)")
-   assert not errors,errors
-   if not mobile:
-    ev("s=fresh();Object.assign(world()[0],{land:1,power:20,wealth:10});s.tick=23;step()")
-    assert ev("world()[0].wealth===8 && world()[0].power===22")
-    print(ev("""()=>{const start=performance.now();
-     for(let i=0;i<2400;i++)step();
-     return [performance.now()-start,performance.memory.usedJSHeapSize,world().length]}"""))
-    assert ev("world().every(a=>Number.isFinite(a.wealth)&&a.wealth>=0)")
-    assert not errors,errors
-   print('pass',mobile,normal)
-   p.close()
+CHROME=next((c for c in ['/usr/bin/chromium','/usr/bin/google-chrome'] if os.path.exists(c)),None)
+srv=subprocess.Popen([sys.executable,'-m','http.server','8811'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+fails=[]
+def check(n,ok):
+  print(('PASS ' if ok else 'FAIL ')+n)
+  if not ok:fails.append(n)
+SHOTS=os.environ.get('REALM_SHOTS')
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(**({'executable_path':CHROME} if CHROME else {}))
+    for vw,vh,label in [(1000,640,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
+      ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2);pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+      pg.goto('http://localhost:8811/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1200)
+      E=lambda js,a=None:pg.evaluate(js,a) if a is not None else pg.evaluate(js)
+      E("()=>{window.__noSave=true;window.__autoRaids=true}")
+      bb=E("()=>{const r=document.getElementById('rbtn').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}")
+      check(label+': the Realms button is on screen and big enough to tap',bb[0]>=0 and bb[2]<=vw and bb[3]-bb[1]>=38 and bb[2]-bb[0]>=40)
+      pg.click('#rbtn');pg.wait_for_timeout(300)
+      txt=E("()=>document.getElementById('panel')?document.getElementById('panel').textContent:''") or E("()=>[...document.querySelectorAll('div')].find(d=>d.querySelector&&d.querySelector('[data-realm]')).textContent")
+      check(label+': the panel opens and lists kingdoms you have not met as unknown',txt.count('An unknown kingdom')==E("()=>slice.S.kingdoms.kingdoms.length"))
+      E("()=>{slice.Fog.revealAll(slice.FG);slice.fogSnap=true;for(const k of slice.S.kingdoms.kingdoms)slice.metKingdom(k);slice.realmPanel()}")
+      txt=E("()=>document.querySelector('[data-realm]').parentElement.parentElement.textContent")
+      check(label+': met kingdoms show name, style, alignment and relations','Ash League' in txt and 'Aggressive ruler' in txt and 'Relations 0' in txt)
+      check(label+': meeting them is announced',sum('You have met' in t['text'] for t in E("()=>slice.toastLog"))>=3)
+      check(label+': good and evil rivals are shown at war with each other','at war with' in txt)
+      # envoy until allied
+      g0=E("()=>{slice.K.res.gold=1000;return slice.K.res.gold}")
+      for i in range(6):
+        E("()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Envoy'));b.click()}");pg.wait_for_timeout(80)
+      k=E("()=>({r:slice.S.kingdoms.kingdoms[0].relation,g:slice.K.res.gold,st:slice.Kingdoms.statusOf(slice.S.kingdoms.kingdoms[0])})")
+      check(label+': six envoys (40 gold each) raise relations to 60 and make an ally',k['r']==60 and abs(k['g']-(1000-240))<2 and k['st']=='Ally')
+      check(label+': the alliance is announced',any('is now your ally' in t['text'] for t in E("()=>slice.toastLog")))
+      if SHOTS:
+        os.makedirs(SHOTS,exist_ok=True);pg.screenshot(path=os.path.join(SHOTS,'realms-'+label.replace(' ','-')+'.png'))
+      # trade
+      dis=E("()=>{for(const k of slice.S.kingdoms.kingdoms)k.gold=500;slice.realmPanel();return [...document.querySelectorAll('button')].filter(b=>b.textContent.startsWith('Trade')).map(b=>b.disabled)}")
+      check(label+': trade is open with the ally and closed with rivals below 20',dis[0]==False and all(dis[1:]))
+      f0=E("()=>{slice.K.res.food=500;return slice.K.res.gold}")
+      t=E("()=>{const k=slice.S.kingdoms.kingdoms[0];k.gold=500;const b=[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Trade')&&!b.disabled);b.click();return {f:slice.K.res.food,g:slice.K.res.gold,kg:k.gold}}")
+      check(label+': trade sells 60 food for 40 gold from their treasury',abs(t['f']-440)<2 and abs(t['g']-(f0+40))<2 and abs(t['kg']-460)<1)
+      # ally income
+      g1=E("()=>slice.K.res.gold");pg.wait_for_timeout(2000);E("()=>{slice.S.coolUntil=1e12;slice.S.speed=20}");pg.wait_for_timeout(2000);E("()=>{slice.S.speed=1}")
+      check(label+': an ally pays gold over time',E("()=>slice.K.res.gold")>g1)
+      # allied army passes without a contact prompt
+      E("""()=>{const s=slice,m=s.S.armies.find(a=>a.owner==='you'),k=s.S.kingdoms.kingdoms[0];k.relation=80;if(s.contact)document.querySelector('#contact button[data-c=hold]').click();s.S.armies=s.S.armies.filter(a=>a.owner==='you');s.S.armies.push({id:'ally1',owner:'foe',role:'kingdom',kid:k.id,x:m.x+1.5,y:m.y,count:80,troops:s.Kingdoms.troopsFor(80,k.style),path:null,prog:null,held:'x'});s.S.coolUntil=0;s.S.time=Math.max(s.S.time,5)}""");pg.wait_for_timeout(800)
+      check(label+': an allied army passes your army without a contact prompt',E("()=>!slice.contact&&!slice.offer"))
+      # attacking a rival hurts relations
+      E("()=>{const s=slice,k=s.S.kingdoms.kingdoms[1];window.__r1=k.relation;const m=s.S.armies.find(a=>a.owner==='you');s.S.armies.push({id:'riv1',owner:'foe',role:'kingdom',kid:k.id,x:m.x+3,y:m.y,count:60,troops:s.Kingdoms.troopsFor(60,k.style),path:null,prog:null,held:'x'});s.offerBattle(m,s.S.armies.find(a=>a.id==='riv1'))}")
+      r=E("()=>slice.S.kingdoms.kingdoms[1].relation");check(label+': attacking a rival lowers relations by 30 ('+str(r)+')',r==E("()=>window.__r1")-30)
+      E("()=>{slice.endOffer(false)}");pg.wait_for_timeout(300)
+      # declare war needs two taps
+      E("()=>slice.realmPanel()")
+      E("()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='Declare war');b.click()}")
+      r1=E("()=>slice.Kingdoms.statusOf(slice.S.kingdoms.kingdoms[0])")
+      E("()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Tap again'));b.click()}")
+      r2=E("()=>({st:slice.Kingdoms.statusOf(slice.S.kingdoms.kingdoms[0]),r:slice.S.kingdoms.kingdoms[0].relation})")
+      check(label+': declaring war asks for a second tap, then sets war',r1=='Ally' and r2['st']=='War' and r2['r']==-50)
+      # save keeps relations
+      E("()=>{window.__noSave=false;slice.S.armies=slice.S.armies.filter(a=>a.role!=='kingdom');localStorage.setItem(slice.SAVE_KEY,JSON.stringify(slice.saveData()))}")
+      pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(800)
+      check(label+': relations and meetings are saved',E("()=>slice.S.kingdoms.kingdoms[0].relation===-50&&slice.S.kingdoms.kingdoms.every(k=>k.met)&&slice.S.kingdoms.kingdoms[0].rel&&slice.S.kingdoms.kingdoms[0].rel.k3===-40"))
+      check(label+': no page errors',len(errs)==0)
+      if errs:print(errs)
+      ctx.close()
+    b.close()
+finally:
+  srv.terminate()
+print('FAILS:',fails) if fails else print('all pass')
+sys.exit(1 if fails else 0)

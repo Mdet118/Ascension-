@@ -57,7 +57,8 @@ function syncSpeedButtons(){
     if(rate>1)b.hidden=!allowed;
   }
 }
-function setSpeed(value){
+function setSpeed(value){simCommands.dispatch({type:'setSpeed',value},{tick:s.tick})}
+function applySpeed(value){
   if(value>1&&!speedsAllowed())value=1;
   speed=value;
   updateGuide();crewSpeed();syncHud();
