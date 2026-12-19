@@ -45,7 +45,11 @@ try:
       check(label+': the repulse is told to the player',any('beat back' in t['text'] for t in E("()=>slice.toastLog")))
       g0=E("()=>slice.K.res.gold");E("()=>{window.__arm.count=900;const c=slice.S.places[0];c.garrison=50;window.__arm.x=c.x;window.__arm.y=c.y}")
       r=E("()=>{const s=slice,c=s.S.places[0],r=s.kingEnv().attackYou(window.__arm,c);return {w:r.attWins,owner:c.owner,g:c.garrison,gold:s.K.res.gold}}")
-      check(label+': a huge raid on the castle plunders gold but never takes it',r['w'] and r['owner']=='you' and r['gold']<g0)
+      lost=E("()=>{const s=slice,c=s.S.places[0],city=s.S.cities[c.id];return {name:c.name,inEcon:s.K.cities.includes(city),reserve:s.K.reserve.infantry+s.K.reserve.archers+s.K.reserve.cavalry}}")
+      check(label+': a won raid on the castle takes it (owner '+r['owner']+', '+lost['name']+')',r['w'] and r['owner'].startswith('k') and lost['name']=='Fallen castle')
+      check(label+': the fallen castle leaves your economy and its keep soldiers are lost',not lost['inEcon'] and lost['reserve']==0)
+      check(label+': the loss of the castle is told',any('castle has fallen' in t['text'] for t in E("()=>slice.toastLog")))
+      E("()=>{const s=slice,c=s.S.places[0];c.owner='you';c.kingdom=undefined;c.name='Your castle';c.garrison=c.max;s.K.cities.unshift(s.cityOf(c))}")
       # incoming warning
       n0=len(E("()=>slice.toastLog"))
       E("""()=>{const s=slice,k=s.S.kingdoms.kingdoms[0],v=s.S.places.find(p=>p.id===window.__v);s.kingEnv().onEvent({type:'incoming',kingdom:k,army:window.__arm,place:v,eta:200})}""")
