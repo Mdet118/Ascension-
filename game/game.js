@@ -82,15 +82,26 @@ function finishDefence(b){const pl=b.defend,army=b.foe,won=b.over&&b.over.winner
   army.held=null;
   if(won){S.armies=S.armies.filter(a=>a!==army);info('Victory! '+pl.name+' held. '+(k?k.name:'The rival')+'\'s army is broken.');toast(pl.name+' held against '+(k?k.name:'the rival'),'\u{1F6E1}')}
   else{army.count=Math.max(1,Squads.total(b,'foe'));army.troops=Kingdoms.troopsFor(army.count,k?k.style:'Aggressive');army.target='home';army.wait=6;
-    if(isCastle(pl)){const lost=Math.min(K.res.gold,Math.round(K.res.gold*.12));K.res.gold-=lost;pl.garrison=Math.max(1,Math.round(pl.max*.1));info('The enemy broke into your castle, plundered '+lost+' gold and withdrew. The keep still stands.');toast((k?k.name:'The rival')+' plundered '+lost+' gold from your castle','\u{1F525}')}
-    else{Places.capture(pl,army.kid);pl.kingdom=army.kid;pl.troops=null;rebakeSoon=true;info('Defeat. '+pl.name+' falls to '+(k?k.name:'the rival')+'. Retake it with an army.');toast('Lost '+pl.name+' to '+(k?k.name:'the rival'),'\u{1F525}')}}
+    lostPlace(pl,army.kid)}
   hud();battle=null;S.selected=null}
+// A place you held falls to a rival. Its city leaves your economy (buildings stop working for you; they stay on the tile and come
+// back if you retake it). Losing the castle also loses the soldiers waiting in its keep and the Barracks queue there.
+function lostPlace(pl,kid){const k=kingOf(kid),c=S.cities[pl.id],kn=k?k.name:'the rival';Places.capture(pl,kid);pl.kingdom=kid;pl.troops=null;rebakeSoon=true;
+  if(c)K.cities=K.cities.filter(x=>x!==c);
+  if(isCastle(pl)){K.reserve={infantry:0,archers:0,cavalry:0};K.training=[];pl.name='Fallen castle';
+    for(const a of S.armies)if(a.owner==='you'&&!a.path&&Math.hypot(a.x-pl.x,a.y-pl.y)<5){const h=homeBase();if(h)order(a,{x:h.x+3,y:h.y+2})}
+    const left=S.places.filter(p=>p.owner==='you').length,arms=S.armies.filter(a=>a.owner==='you').length;
+    info('Your castle has fallen to '+kn+'! The soldiers in its keep are lost and its buildings no longer work for you. '+(left?'Fall back to your other places and retake it with an army.':arms?'You hold no place now: retake the castle with your army.':'Your kingdom has fallen. Start a new game from the \u2699 menu.'));
+    toast('Your castle has fallen to '+kn+'!','\u{1F525}')}
+  else{info('You lost '+pl.name+' to '+kn+'. Retake it with an army.');toast('Lost '+pl.name+' to '+kn,'\u{1F525}')}
+  hud()}
+// where a beaten or withdrawing army of yours goes: the castle if you hold it, else the nearest place you hold
+function homeBase(from){const c=S.places[0];if(c.owner==='you')return c;const f=from||c;let best=null,bd=1e9;for(const p of S.places)if(p.owner==='you'&&p.kind!=='camp'){const d=Math.hypot(p.x-f.x,p.y-f.y);if(d<bd){bd=d;best=p}}return best}
 function resolveRaid(army,pl){const near=S.armies.filter(a=>a.owner==='you'&&Math.hypot(a.x-pl.x,a.y-pl.y)<3.2),extra=near.reduce((n,a)=>n+a.count,0),def=Kingdoms.defenceOf(pl,extra),r=Kingdoms.resolve(army.count,def),k=kingOf(army.kid);
   const keepShare=r.attWins?0:Math.max(0,r.defLeft/def);
   for(const a of near){a.count=r.attWins?Math.max(0,Math.floor(a.count*.25)):Math.max(1,Math.round(a.count*keepShare));if(a.troops)for(const t in a.troops)a.troops[t]=Math.round(a.troops[t]*(r.attWins?.25:keepShare));if(!a.count)S.armies=S.armies.filter(z=>z!==a)}
   if(r.attWins){
-    if(pl.kind==='castle'){const lost=Math.min(K.res.gold,Math.round(K.res.gold*.12));K.res.gold-=lost;pl.garrison=Math.max(1,Math.round(pl.garrison*.35));info('Your castle held, barely: '+k.name+' plundered '+lost+' gold and withdrew.');toast(k.name+' raided your castle and took '+lost+' gold','\u{1F525}')}
-    else{Places.capture(pl,k.id);pl.kingdom=k.id;rebakeSoon=true;info('You lost '+pl.name+' to '+k.name+'. Retake it with an army.');toast('Lost '+pl.name+' to '+k.name,'\u{1F525}')}}
+    lostPlace(pl,k.id)}
   else{pl.garrison=Math.max(1,Math.round(pl.garrison*keepShare));toast('Your forces beat back '+k.name+' at '+pl.name,'\u{1F6E1}');info(k.name+' attacked '+pl.name+' and was driven off.')}
   hud();return r}
 function lifeEnv(){return{T,w,places:S.places,armies:S.armies,makeId:k=>ids.make(k),seed:w.seed,time:S.time,isHeld:p=>p.owner==='you',
@@ -360,7 +371,7 @@ function drawPlace(p,x,y,u){
     for(const dx of[-1.25,1.25]){const tx=x+dx*s;ctx.fillStyle='#8b8576';ctx.beginPath();ctx.arc(tx,y,s*.38,0,7);ctx.fill();ctx.fillRect(tx-s*.38,y-s*.9,s*.76,s*.9);ctx.fillStyle='#b13a2a';ctx.beginPath();ctx.moveTo(tx-s*.5,y-s*.9);ctx.lineTo(tx,y-s*1.55);ctx.lineTo(tx+s*.5,y-s*.9);ctx.fill()}
     ctx.fillStyle='#a8a190';ctx.fillRect(x-s*.5,y-s*1.25,s,s*1.2);ctx.fillStyle='#c9c3b1';for(let i=0;i<4;i++)ctx.fillRect(x-s*.5+i*s*.27,y-s*1.4,s*.16,s*.18);
     ctx.fillStyle='#3a2a18';ctx.beginPath();ctx.moveTo(x-s*.22,y+s*.5);ctx.lineTo(x-s*.22,y-s*.05);ctx.arc(x,y-s*.05,s*.22,Math.PI,0);ctx.lineTo(x+s*.22,y+s*.5);ctx.fill();
-    ctx.fillStyle='#3a73d6';ctx.fillRect(x-s*.02,y-s*2,s*.06,s*.75);ctx.beginPath();ctx.moveTo(x+s*.04,y-s*2);ctx.lineTo(x+s*.62,y-s*1.82);ctx.lineTo(x+s*.04,y-s*1.62);ctx.fill()}
+    ctx.fillStyle=p.owner==='you'?'#3a73d6':OWNER_RGB[p.owner]?'rgb('+OWNER_RGB[p.owner].join(',')+')':'#c63a34';ctx.fillRect(x-s*.02,y-s*2,s*.06,s*.75);/* the flag shows who holds it */ctx.beginPath();ctx.moveTo(x+s*.04,y-s*2);ctx.lineTo(x+s*.62,y-s*1.82);ctx.lineTo(x+s*.04,y-s*1.62);ctx.fill()}
   else if(p.kind==='village'){shadow(u*1.8,u*.6);
     for(const[dx,dy,sc]of[[-1.1,.1,1],[.1,.5,1.1],[1.1,-.1,.9],[-.2,-.7,.85]]){const hx=x+dx*u,hy=y+dy*u,w=u*1.1*sc,h=u*.7*sc;
       ctx.fillStyle='#d8c7a0';ctx.fillRect(hx-w/2,hy-h,w,h);ctx.fillStyle='#5a4028';ctx.fillRect(hx-w*.1,hy-h*.5,w*.2,h*.5);
@@ -500,7 +511,7 @@ function describeFoe(f){if(f.role==='kingdom'){const k=kingOf(f.kid);return(k?k.
 function startContact(me,foe){contact={left:10,me,foe,cool:0};$('cmsg').textContent=''+describeFoe(foe)+' is in reach. What do you do?';$('contact').style.display='block'}
 function resolveContact(choice){const c=contact;$('contact').style.display='none';
   if(choice==='attack')offerBattle(c.me,c.foe);
-  else if(choice==='withdraw'){info('You pull back toward the castle.');order(c.me,{x:castle.x+4,y:castle.y+3})}
+  else if(choice==='withdraw'){const h=homeBase(c.me);if(h){info('You pull back toward '+(isCastle(h)?'the castle':h.name)+'.');order(c.me,{x:h.x+4,y:h.y+3})}else{info('You have no place to fall back to. You hold position.');c.me.path=null}}
   else if(choice==='hold'){info('You hold position.');c.me.path=null}
   else info('No decision made. The armies move past each other.');
   contact=null;S.coolUntil=S.time+8;
@@ -864,15 +875,15 @@ function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}save
   winner.count=Math.max(1,Squads.total(b,won?'you':'foe'));winner.rush=false;
   {const o={infantry:0,archers:0,cavalry:0};for(const q of b.squads)if(q.side==='you'&&!q.dead)o[q.type]+=Math.round(q.count);if(b.me&&b.me.owner==='you')b.me.troops=o}
   {const cm=b.me&&commanderOf(b.me);if(cm){const foeLost=b.squads.filter(q=>q.side==='foe').reduce((n,q)=>n+(q.start-q.count),0),lv=cm.level;Commanders.addXp(cm,Math.round(foeLost*(won?3:1.2)+(won?40:10)));if(cm.level>lv)setTimeout(()=>info(cm.name+' reached level '+cm.level+'! The army can hold '+Commanders.mods(cm).size+' soldiers now.'),1600)}} // your army keeps the soldiers that survived, by type
-  const left=Math.round(b.squads.filter(q=>q.side===sideKey&&!q.dead).reduce((n,q)=>n+q.count,0)),home=lost.home||(lost.owner==='you'?castle:null);
+  const left=Math.round(b.squads.filter(q=>q.side===sideKey&&!q.dead).reduce((n,q)=>n+q.count,0)),home=lost.home||(lost.owner==='you'?homeBase(lost):null);
   const pl=b.foe.place;
   if(pl){ // a garrison fight: win and the place is yours, lose and the garrison keeps what it has left
     if(won&&pl.kind==='den'){const r=Discoveries.clearDen(pl,S.time),got=grantLoot(r.pay);info('Victory! The '+pl.name+' is cleared'+(got?'. Loot: '+got+(r.share<.99?' ('+Math.round(r.share*100)+'% of its strength had returned)':'')+'.':'. It had not recovered enough to hold any loot.')+' It will fill up again slowly.');if(got)toast('Loot from the '+pl.name+': '+got,'🏆')}
     else if(won&&pl.kind==='camp'){S.places=S.places.filter(z=>z!==pl);S.ruins=(S.ruins||[]).concat([{x:pl.x,y:pl.y}]);info('Victory! The '+pl.name+' is destroyed. Bandits will not rebuild it.');setTimeout(rebake,60)}
-    else if(won){const was=pl.owner;Places.capture(pl,'you');addCity(pl);info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
+    else if(won){const was=pl.owner;Places.capture(pl,'you');pl.kingdom=undefined;if(isCastle(pl)){pl.name='Your castle';toast('You retook your castle!','\u{1F451}')}addCity(pl);info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
     else{pl.garrison=Math.max(1,Math.round(b.squads.filter(q=>q.side==='foe'&&!q.dead).reduce((n,q)=>n+q.count,0)));
-      if(left>=1){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:castle.x+4,y:castle.y+3},chase:true},{tick:Math.floor(S.time)});lost.slow=0}else S.armies=S.armies.filter(a=>a!==lost);
-      info('Defeat at '+pl.name+'. '+(left?'Your survivors ('+left+') fall back to the castle.':'Your army was broken.'))}
+      const hb=homeBase(lost)||{x:lost.x,y:lost.y};if(left>=1){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:hb.x+4,y:hb.y+3},chase:true},{tick:Math.floor(S.time)});lost.slow=0}else S.armies=S.armies.filter(a=>a!==lost);
+      info('Defeat at '+pl.name+'. '+(left?'Your survivors ('+left+') fall back.':'Your army was broken.'))}
     battle=null;S.selected=null;return}
   if(won&&(lost.role==='caravan'||lost.role==='patrol')){const loot=Life.lootOf(lost),got=loot?grantLoot(loot):'';S.armies=S.armies.filter(a=>a!==lost);
     info(lost.role==='caravan'?'Victory! The caravan guards fall and you take the cargo'+(got?': '+got:'')+'.':'Victory! The bandit patrol is scattered'+(got?'. Loot: '+got:'')+'.');if(got)toast((lost.role==='caravan'?'Caravan cargo: ':'Patrol loot: ')+got,lost.role==='caravan'?'🛒':'🏴');
@@ -880,7 +891,7 @@ function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}save
   if(lost.role==='kingdom'){lost.target='home';lost.wait=0}
   if(left>=1&&home){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:home.x+(lost.owner==='you'?4:0),y:home.y+(lost.owner==='you'?3:0)},chase:true},{tick:Math.floor(S.time)});lost.slow=0}
   else S.armies=S.armies.filter(a=>a!==lost);
-  info(won?'Victory! '+(left?'The enemy falls back to its camp with '+left+'.':'The enemy army is destroyed.'):'Defeat. '+(left?'Your survivors ('+left+') fall back to the castle.':'Your army was broken.'));
+  info(won?'Victory! '+(left?'The enemy falls back to its camp with '+left+'.':'The enemy army is destroyed.'):'Defeat. '+(left?'Your survivors ('+left+') fall back.':'Your army was broken.'));
   battle=null;S.selected=null}
 // the gate or wall section under a tap (a little forgiving; the gate wins over a wall next to it)
 function structAt(b,p,tol=1.4){let best=-1,bd=tol;(b.blocks||[]).forEach((r,i)=>{if(!(r.max>0)||r.broken)return;const d=Squads.distRect(r,p.x,p.y)-(r.t==='gate'?.5:0);if(d<bd){bd=d;best=i}});return best}
