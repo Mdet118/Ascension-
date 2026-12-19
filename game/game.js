@@ -520,6 +520,34 @@ function buildGlints(){const G=[],R=T.rng(w.seed*53+11);
   for(let n=0;n<40000&&G.length<4000;n++){const px=Math.floor(R()*GW),py=Math.floor(R()*GW);if(WM[py*GW+px])G.push({x:(px+.5)/RES,y:(py+.5)/RES,h:0,ph:R(),sp:.35+R()*.5,s:.7+R()*.6})}
   for(const ch of w.riverChains){const P=chainPts(ch,.35);for(let i=0;i<P.length;i+=4){const x=P[i][0]/RES+(R()-.5)*.6,y=P[i][1]/RES+(R()-.5)*.6;G.push({x,y,h:hAt(x,y),ph:R(),sp:.5+R()*.6,s:.55+R()*.4})}}
   return G}
+// ---- 7z-10 waterfalls and rock stairs on the sheer plateau walls (live-drawn, few, hidden by the mist like the glints)
+let FALLS=null;
+function buildFalls(){const F=[],ST=[],R=T.rng(w.seed*61+17),ph=(x,y)=>PH[Math.min(GW-1,Math.max(0,Math.floor(y*RES)))*GW+Math.min(GW-1,Math.max(0,Math.floor(x*RES)))];
+  const avoid=S.places.concat(S.sites||[],S.nodes||[]);
+  const clear=(x,y,d)=>!avoid.some(p=>Math.hypot(p.x-x,p.y-y)<d)&&!(VOLC&&volcAt(x,y)<1.6)&&!(CANY.length&&CD[Math.min(GW-1,Math.floor(y*RES))*GW+Math.min(GW-1,Math.floor(x*RES))]<1.6);
+  const C=[];   // sheer south-facing walls: a high top, a dry foot two cells lower, wall at least 3 cells wide
+  for(let y=3;y<N-5;y++)for(let x=3;x<N-3;x++){const cx=x+.5,cy=y+.5;if(ph(cx,cy)<.2||ph(cx-1,cy)<.2||ph(cx+1,cy)<.2||ph(cx,cy+1.8)>.03||ph(cx-1,cy+1.8)>.03||ph(cx+1,cy+1.8)>.03)continue;
+    let ry=cy;while(ry<cy+2&&ph(cx,ry)>.2)ry+=.05;let fy=ry;while(fy<cy+3&&ph(cx,fy)>.01)fy+=.05;if(fy-ry>1.6||fy-ry<.1)continue;
+    if(w.river[Math.min(N-1,Math.floor(fy+.5))*N+x]||WM[Math.min(GW-1,Math.floor((fy+.4)*RES))*GW+Math.floor(cx*RES)])continue;
+    let wd=99,wx=0,wy=0;for(let j=-10;j<=10;j++)for(let i=-10;i<=10;i++){const X=x+i,Y=y+j;if(X<0||Y<0||X>=N||Y>=N)continue;if(w.river[Y*N+X]||T.NAMES[w.biome[Y*N+X]]==='ocean'){const d=Math.hypot(i,j);if(d<wd){wd=d;wx=X+.5;wy=Y+.5}}}
+    C.push({x:cx,rim:ry,foot:fy,wd,wx,wy,hh:hAt(cx,ry)-hAt(cx,fy)})}
+  C.sort((a,b)=>a.wd-b.wd+R()*3);const take=(list,max,gap,fn)=>{for(const c of C){if(list.length>=max)break;if(!fn(c))continue;if(list.some(f=>Math.hypot(f.x-c.x,f.rim-c.rim)<gap))continue;if(F.some(f=>Math.hypot(f.x-c.x,f.rim-c.rim)<5)||ST.some(f=>Math.hypot(f.x-c.x,f.rim-c.rim)<5))continue;list.push(c)}};
+  take(F,7,14,c=>c.wd<10&&c.hh>.05&&clear(c.x,c.foot,4));                      // falls need water within 10 cells to feed them
+  take(ST,7,12,c=>clear(c.x,c.foot,2.2)&&avoid.some(p=>p.kind&&Math.hypot(p.x-c.x,p.y-c.foot)<16));   // stairs where people live
+  return{F,ST,C}}
+function drawFalls(u){if(!FALLS)FALLS=buildFalls();const tm=performance.now()/1000,P=(x,y)=>[(x-cam.x)*cam.s,(y*TILT-hAt(x,y)*HGT-cam.y)*cam.s];ctx.save();ctx.lineCap='round';
+  for(const f of FALLS.F){const[tx,ty]=P(f.x,f.rim+.05),[bx,by]=P(f.x,f.foot+.12),[sx,sy]=P(f.wx,f.wy);if(Math.max(tx,bx,sx)<-40||Math.min(tx,bx,sx)>cv.width+40||Math.max(ty,by)<-40||Math.min(ty,sy)>cv.height+40)continue;
+    const wd=u*.8,len=by-ty;if(len<3)continue;
+    {const sg=f.wx>f.x?1:-1,[fx0,fy0]=P(f.x-sg*1.5,f.rim-.9),[fx1,fy1]=P(f.x-sg*.6,f.rim-.35);ctx.strokeStyle='rgba(110,186,214,.8)';ctx.lineWidth=Math.max(1.5,u*.22);ctx.beginPath();ctx.moveTo(fx0,fy0);ctx.quadraticCurveTo(fx1,fy1+u*.1,tx,ty);ctx.stroke()}   // a short brook runs to the rim
+    const g=ctx.createLinearGradient(0,ty,0,by);g.addColorStop(0,'rgba(120,196,222,.9)');g.addColorStop(.5,'rgba(176,226,240,.88)');g.addColorStop(1,'rgba(236,250,254,.9)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(tx-wd*.4,ty);ctx.lineTo(tx+wd*.4,ty);ctx.lineTo(tx+wd*.55,by);ctx.lineTo(tx-wd*.55,by);ctx.closePath();ctx.fill();   // the sheet widens as it falls
+    ctx.lineWidth=Math.max(1,u*.05);for(let k=0;k<6;k++){const xx=tx-wd*.4+wd*.8*(k+.5)/6,ph0=(tm*(.9+k%3*.25)+k*.37)%1;ctx.strokeStyle='rgba(255,255,255,'+(.55+.3*Math.sin(k*2+tm*3)).toFixed(2)+')';ctx.beginPath();const y1=ty+len*ph0,y2=Math.min(by,y1+len*.35);ctx.moveTo(xx,y1);ctx.lineTo(xx+Math.sin(k)*u*.02,y2);ctx.stroke()}   // streaks fall
+    ctx.fillStyle='rgba(80,160,190,.55)';ctx.beginPath();ctx.ellipse(bx,by+u*.05,wd*1.05,u*.2,0,0,7);ctx.fill();                                              // plunge pool
+    for(let k=0;k<5;k++){const a=(tm*.7+k/5)%1;ctx.fillStyle='rgba(255,255,255,'+(.5*(1-a)).toFixed(2)+')';ctx.beginPath();ctx.arc(bx+(k-2)*wd*.22,by-a*u*.5,u*(.1+.16*a),0,7);ctx.fill()}}   // mist rises
+  for(const f of FALLS.ST){const[tx,ty]=P(f.x,f.rim),[bx,by]=P(f.x,f.foot+.1),h=by-ty;if(tx<-60||tx>cv.width+60||by<-20||ty>cv.height+20||h<4)continue;
+    const n=Math.max(4,Math.round(h/(u*.11))),sw=u*.62,dx=u*.5;for(let i=0;i<n;i++){const t=i/n,x=tx-dx/2+dx*t-sw/2,y=ty+h*t,sh=h/n;
+      ctx.fillStyle='#7a7467';ctx.fillRect(x,y+sh*.45,sw,sh*.6);ctx.fillStyle='#c4bdac';ctx.fillRect(x,y,sw,sh*.5);ctx.fillStyle='rgba(255,255,240,.35)';ctx.fillRect(x,y,sw,Math.max(1,sh*.1));ctx.fillStyle='rgba(40,36,28,.35)';ctx.fillRect(x,y+sh*.9,sw,Math.max(1,sh*.12))}   // tread, riser, lit edge, shadow
+    ctx.fillStyle='rgba(176,138,84,.7)';ctx.beginPath();ctx.ellipse(tx-dx/2,ty-u*.04,sw*.7,u*.1,0,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(tx+dx/2,by+u*.03,sw*.7,u*.1,0,0,7);ctx.fill()}   // trodden dirt at both ends
+  ctx.restore()}
 function drawGlints(u){if(!GLINTS)GLINTS=buildGlints();const tm=performance.now()/1000,sz=Math.max(1.5,u*.16);ctx.save();ctx.lineCap='round';
   for(const g of GLINTS){const a=Math.pow(Math.max(0,Math.sin(tm*g.sp*2+g.ph*6.283)),10);if(a<.06)continue;
     const x=(g.x-cam.x)*cam.s,y=(g.y*TILT-g.h*HGT-cam.y)*cam.s;if(x<-8||y<-8||x>cv.width+8||y>cv.height+8)continue;
@@ -532,7 +560,7 @@ function draw(){
   ctx.drawImage(g2,0,0,GW,GH,-cam.x*cam.s,(-HMAX-cam.y)*cam.s,N*cam.s,GH/RES*cam.s);
   const u=cam.s;
   {const gr=ctx.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*.35,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,14,20,.38)');ctx.fillStyle=gr;ctx.fillRect(0,0,cv.width,cv.height)}
-  drawGlints(u);
+  drawGlints(u);drawFalls(u);
   for(const d of deco){const[x,y]=toScreen(d.x,d.y);if(x<-30||y<-30||x>cv.width+30||y>cv.height+30)continue;
     if(d.t==='reed'){ctx.strokeStyle=d.v<.5?'#6b7a3a':'#8a8f4c';ctx.lineWidth=Math.max(1,u*.04);ctx.beginPath();for(let i=-2;i<=2;i++){ctx.moveTo(x+i*u*.06,y);ctx.lineTo(x+i*u*.1,y-u*(.3+(i&1)*.12))}ctx.stroke();ctx.fillStyle='#5a3f26';ctx.fillRect(x+u*.08,y-u*.34,u*.04,u*.1)}
     else if(d.t==='dead'){ctx.strokeStyle='#4a3d33';ctx.lineWidth=Math.max(1.5,u*.07);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-u*.8);ctx.moveTo(x,y-u*.5);ctx.lineTo(x-u*.28,y-u*.75);ctx.moveTo(x,y-u*.6);ctx.lineTo(x+u*.22,y-u*.88);ctx.stroke()}
@@ -1523,6 +1551,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
