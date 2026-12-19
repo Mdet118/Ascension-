@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict');
+const {lords,clans}=require('../game/lore');
+const {cue,bind}=require('../game/lord-cues');
+const Commanders=require('../game/commanders');
+const phrases=new Set(),moves=new Set();
+for(const lord of lords){
+  const c=cue(lord);
+  assert.deepEqual(c,cue(lord));
+  assert(lord.says.includes(c.line));
+  phrases.add(c.line);
+  moves.add(JSON.stringify([c.prop,c.bow,c.turn,c.reach,c.speed]));
+  assert(Commanders.SKILLS[c.skill]);
+  const K={commanders:[{name:'starter',army:'army1'}],hired:['starter']};
+  bind({K,Commanders},lord);
+  assert.equal(K.playerLordId,lord.id);
+  assert.equal(K.playerEmpireId,clans.find(x=>x.id===lord.clan).empire);
+  assert.equal(K.commanders[0].army,'army1');
+  assert.deepEqual(K.hired,[lord.name]);
+  assert.deepEqual(K.commanders[0].skills,[c.skill]);
+}
+assert.equal(moves.size,192);
+assert.equal(phrases.size,192);
+const veteran={commanders:[{army:'field',xp:42}],hired:['original']};
+const before=JSON.stringify(veteran);
+bind({K:veteran},lords[1],true);
+bind({K:veteran},lords[2],true);
+assert.equal(veteran.playerLordId,lords[2].id);
+assert.deepEqual(veteran.commanders,JSON.parse(before).commanders);
+assert.deepEqual(veteran.hired,['original']);
+console.log('192 deterministic performances and starter assignments, veteran preservation OK');
