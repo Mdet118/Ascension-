@@ -1,3 +1,5 @@
+> **Historical reference.** This earlier build is preserved for comparison. Use the [current master plan](../../README.md#current-master-plan) for development decisions.
+
 # Reborn · City and interface review
 
 [#59](https://github.com/Mdet118/Ascension-/issues/59) · Phase A and the first playable village from Phase B. This build is for review. The capital uses the new artwork. Campaign terrain and outlying town boards retain their existing renderers.

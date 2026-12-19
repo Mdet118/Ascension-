@@ -1,4 +1,23 @@
-# Ascension-
+# Ascension
+
+## Current master plan
+
+Start with the [development handoff](https://github.com/Mdet118/Ascension-/blob/redesign/docs/redesign/HANDOFF.md) on `redesign` for the current stage, priorities, decisions and known gaps. Claude leads design and prepares briefs. Matt reviews the game and decides direction.
+
+- [Game design](https://github.com/Mdet118/Ascension-/blob/redesign/docs/design/design-doc.md) describes intended mechanics and mobile goals. Check the handoff and tests before treating a feature as shipped.
+- [ChatGPT assignments](https://github.com/Mdet118/Ascension-/blob/redesign/docs/redesign/CHATGPT.md) define implementation scope. Check [issue #1](https://github.com/Mdet118/Ascension-/issues/1) for claims, results and the month log. A listed brief alone does not establish current status.
+- [World and character lore](https://github.com/Mdet118/Ascension-/tree/redesign/docs/lore) holds the canonical stories, clans and lord profiles.
+
+Use `redesign` for development and `main` for the published build. Check older issues and proposals against the current handoff before scheduling work.
+
+[Play Ascension](https://mdet118.github.io/Ascension-/game/) · [Browse lore](https://mdet118.github.io/Ascension-/game/lore.html) · [View portraits](https://mdet118.github.io/Ascension-/game/portrait-gallery.html)
+
+---
+
+## Historical reference · Classic game
+
+The remaining sections document earlier builds and experiments. They are preserved for the [classic game](classic.html) and do not set current priorities.
+
 ## Reborn · village and interface preview
 
 [Compare the city artwork, try the review village and see the test results](docs/hud/README.md).

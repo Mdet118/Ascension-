@@ -1,3 +1,5 @@
+> **Historical reference.** This earlier build is preserved for comparison. Use the [current master plan](../../README.md#current-master-plan) for development decisions.
+
 # Crownlands campaign overview
 
 Open World and pinch out or choose Fit World. Tap a colored area to select its nearest holding, then Locate to return to terrain. Tap striped contested ground to inspect it directly. Unexplored positions still require scouting. An active friendly march shows a gold marker and a dotted path. A red diamond marks bandits in current sight.
