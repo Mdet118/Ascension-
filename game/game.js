@@ -394,12 +394,25 @@ function fogTick(rdt,force){fogClock+=rdt;
   const now=performance.now();if(moving||fogSnap||fogDirty){if(fogSnap||now-fogBuilt>80){fogBuild();fogBuilt=now;fogDirty=moving}}
   fogSnap=false}
 const seeFoe=a=>Fog.visible(FG,a.x,a.y),seePlace=p=>p.owner==='you'||Fog.explored(FG,p.x,p.y);
+// water glints (7z-7): little star sparkles that twinkle on the sea, lakes and rivers. Sampled once from the baked water mask and
+// the smoothed river courses; each one flashes briefly on its own rhythm (a sharp power of a sine), so the water never twinkles in step.
+let GLINTS=null;
+function buildGlints(){const G=[],R=T.rng(w.seed*53+11);
+  for(let n=0;n<40000&&G.length<4000;n++){const px=Math.floor(R()*GW),py=Math.floor(R()*GW);if(WM[py*GW+px])G.push({x:(px+.5)/RES,y:(py+.5)/RES,h:0,ph:R(),sp:.35+R()*.5,s:.7+R()*.6})}
+  for(const ch of w.riverChains){const P=chainPts(ch,.35);for(let i=0;i<P.length;i+=4){const x=P[i][0]/RES+(R()-.5)*.6,y=P[i][1]/RES+(R()-.5)*.6;G.push({x,y,h:hAt(x,y),ph:R(),sp:.5+R()*.6,s:.55+R()*.4})}}
+  return G}
+function drawGlints(u){if(!GLINTS)GLINTS=buildGlints();const tm=performance.now()/1000,sz=Math.max(1.5,u*.16);ctx.save();ctx.lineCap='round';
+  for(const g of GLINTS){const a=Math.pow(Math.max(0,Math.sin(tm*g.sp*2+g.ph*6.283)),10);if(a<.06)continue;
+    const x=(g.x-cam.x)*cam.s,y=(g.y*TILT-g.h*HGT-cam.y)*cam.s;if(x<-8||y<-8||x>cv.width+8||y>cv.height+8)continue;
+    const r=sz*g.s*(.6+.4*a);ctx.strokeStyle='rgba(255,255,250,'+(a*.9).toFixed(3)+')';ctx.lineWidth=Math.max(1,r*.28);ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r*.7);ctx.lineTo(x,y+r*.7);ctx.stroke()}
+  ctx.restore()}
 function draw(){
   ctx.fillStyle='#1b1a14';ctx.fillRect(0,0,cv.width,cv.height);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(g2,0,0,GW,GH,-cam.x*cam.s,(-HMAX-cam.y)*cam.s,N*cam.s,GH/RES*cam.s);
   const u=cam.s;
   {const gr=ctx.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*.35,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,14,20,.38)');ctx.fillStyle=gr;ctx.fillRect(0,0,cv.width,cv.height)}
+  drawGlints(u);
   for(const d of deco){const[x,y]=toScreen(d.x,d.y);if(x<-30||y<-30||x>cv.width+30||y>cv.height+30)continue;
     if(d.t==='reed'){ctx.strokeStyle=d.v<.5?'#6b7a3a':'#8a8f4c';ctx.lineWidth=Math.max(1,u*.04);ctx.beginPath();for(let i=-2;i<=2;i++){ctx.moveTo(x+i*u*.06,y);ctx.lineTo(x+i*u*.1,y-u*(.3+(i&1)*.12))}ctx.stroke();ctx.fillStyle='#5a3f26';ctx.fillRect(x+u*.08,y-u*.34,u*.04,u*.1)}
     else if(d.t==='dead'){ctx.strokeStyle='#4a3d33';ctx.lineWidth=Math.max(1.5,u*.07);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-u*.8);ctx.moveTo(x,y-u*.5);ctx.lineTo(x-u*.28,y-u*.75);ctx.moveTo(x,y-u*.6);ctx.lineTo(x+u*.22,y-u*.88);ctx.stroke()}
@@ -412,7 +425,7 @@ function draw(){
     else if(d.t==='dune'){ctx.strokeStyle='rgba(150,110,60,.35)';ctx.lineWidth=Math.max(1,u*.05);ctx.beginPath();ctx.moveTo(x-u*.5,y);ctx.quadraticCurveTo(x,y-u*.28,x+u*.5,y);ctx.stroke();ctx.strokeStyle='rgba(255,240,200,.35)';ctx.beginPath();ctx.moveTo(x-u*.45,y-u*.05);ctx.quadraticCurveTo(x,y-u*.33,x+u*.45,y-u*.05);ctx.stroke()}
     else if(d.t==='palm'){ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x+u*.25,y+u*.04,u*.4,u*.1,0,0,7);ctx.fill();ctx.strokeStyle='#7a5a36';ctx.lineWidth=Math.max(2,u*.08);ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+u*.1,y-u*.5,x+u*.05,y-u*.9);ctx.stroke();
       ctx.strokeStyle='#4f9a4a';ctx.lineWidth=Math.max(2,u*.07);for(let i=0;i<6;i++){const a=i*1.05;ctx.beginPath();ctx.moveTo(x+u*.05,y-u*.9);ctx.quadraticCurveTo(x+u*.05+Math.cos(a)*u*.3,y-u*1.12,x+u*.05+Math.cos(a)*u*.5,y-u*.85+Math.sin(a)*u*.1);ctx.stroke()}}
-    else if(d.t==='bush'){const h=u*.9,pal=d.v<.02?['#8a3f3a','#b4574a','#d27a62']:d.v<.4?['#2f6a4a','#3d7f55','#5a9b66']:['#376e3c','#4a8745','#6aa655'];
+    else if(d.t==='bush'){const h=u*.9,pal=d.v<.03?['#8a3f3a','#b4574a','#d27a62']:d.v<.055?['#9a5226','#c46f34','#e29a50']:d.v<.07?['#94445c','#b8627a','#d88ca0']:d.v<.4?['#2f6a4a','#3d7f55','#5a9b66']:['#376e3c','#4a8745','#6aa655'];
       ctx.fillStyle='rgba(0,0,0,.26)';ctx.beginPath();ctx.ellipse(x+u*.3,y+u*.05,u*.5,u*.15,0,0,7);ctx.fill();
       ctx.fillStyle='#4a3622';ctx.fillRect(x-u*.04,y-u*.2,u*.08,u*.24);
       for(const[ox,oy,rr,c]of[[-.16,-.5,.3,0],[.17,-.5,.28,0],[0,-.74,.34,1],[-.08,-.86,.2,2]]){ctx.fillStyle=pal[c];ctx.beginPath();ctx.arc(x+ox*u,y+oy*u*(h/u),rr*u,0,7);ctx.fill()}}
@@ -1383,6 +1396,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
