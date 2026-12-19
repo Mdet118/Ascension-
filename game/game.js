@@ -153,6 +153,7 @@ const seaD=new Float32Array(N*N).fill(99);{const q=[];for(let i=0;i<N*N;i++)if(T
   for(let h=0;h<q.length;h++){const i=q[h],x=i%N,y=(i/N)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&seaD[ny*N+nx]>seaD[i]+1){seaD[ny*N+nx]=seaD[i]+1;q.push(ny*N+nx)}}}}
 const seaAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>seaD[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
   return e(x0,y0)*(1-fx)*(1-fy)+e(x0+1,y0)*fx*(1-fy)+e(x0,y0+1)*(1-fx)*fy+e(x0+1,y0+1)*fx*fy};
+const GRASSW=new Float32Array(N*N);{const gwn={plains:1,forest:.8,hills:.7,swamp:.45,tundra:.3};for(let i=0;i<N*N;i++)GRASSW[i]=gwn[T.NAMES[w.biome[i]]]||0}  // how grassy each cell is (7z-8 grain)
 for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
   // blend the four nearest cells' colours so biome edges are soft, not blocky
@@ -165,6 +166,14 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const wave=isSea?((hash(px*7+3,py*13+5)>.988?.15:0)+(hash(px,py)-.5)*.05+Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
   let lakeT=1;for(const L of w.lakes){const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1)lakeT=Math.min(lakeT,d*d*(3-2*d))}
   if(isSea)col=COL.ocean.slice();
+  let grn=0;
+  if(!isSea){const xa=Math.max(0,Math.min(N-1,x0)),ya=Math.max(0,Math.min(N-1,y0)),xb=Math.min(N-1,xa+1),yb=Math.min(N-1,ya+1),
+      gw8=(GRASSW[ya*N+xa]*(1-sx)+GRASSW[ya*N+xb]*sx)*(1-sy)+(GRASSW[yb*N+xa]*(1-sx)+GRASSW[yb*N+xb]*sx)*sy;
+    if(gw8>.02){ // painted grass: broad olive / golden / fresh-green patches, darker moist clumps, short upright blade strokes and bright flecks
+      const pa=vnoise(u0*.55+31,v0*.55+7)-.5,pb=vnoise(u0*1.5+3,v0*1.5+19)-.5,cl=Math.max(0,Math.min(1,(vnoise(u0*6.5+9,v0*3.8+2)-.55)*5)),
+        bl=vnoise(u0*44+5,v0*8.5)-.5,fl=hash(px*3+1,py*5+2);
+      col=[col[0]+(pa*36+pb*12)*gw8,col[1]+(pa*14-pb*10+pb*pb*0)*gw8,col[2]-(pa*20)*gw8];
+      grn=gw8*(bl*.26-cl*.07+(fl>.982?.13:0)+(fl<.018?-.09:0)+pb*.05)}}
   {const cd=CD[py*GW+px];if(cd<1.35&&!isSea){let c;                                                               // canyon: sandy floor, dry bed, banded red walls, pale rim
     if(cd<.45){const g=(vnoise(u0*7,v0*7)-.5)*24,bed=Math.abs(cd-.04*Math.sin(u0*1.7+v0))<.09;c=bed?[150,118,88]:[196,160,114].map(v=>v+g)}
     else if(cd<1){const band=Math.floor((cd-.45)/.55*5+vnoise(u0*2,v0*2)*.8)%3,B=[[176,92,62],[198,122,80],[150,74,52]][band];c=B}
@@ -179,7 +188,7 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
       if(vt>=.17&&vt<.24)c=c.map(v=>v*.6);                                                                                    // the crater lip
       col=col.map((v,i)=>v*(1-wg)+c[i]*wg)}}
   if(isSea){const dp=Math.max(0,w.sea-ec),t=Math.pow(1-Math.min(1,dp/.09),1.3)*.85;col=[col[0]+(112-col[0])*t,col[1]+(190-col[1])*t,col[2]+(196-col[2])*t]} // shallow, clear water along the shore (smooth: from elevation)
-  const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:(sh+Math.max(-.12,Math.min(.14,ao*1.1)))*lakeT+Math.max(0,ec-.55)*.25)+n+wave,k=(py*GW+px)*4;
+  const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:(sh+Math.max(-.12,Math.min(.14,ao*1.1)))*lakeT+Math.max(0,ec-.55)*.25)+n+wave+grn,k=(py*GW+px)*4;
   {let hh=isSea?0:Math.max(0,ec-w.sea);
     if(!isSea){const t=Math.max(0,Math.min(1,(ec-.62)/.4)),m=t*t*(3-2*t);
       if(m>0){const r1=1-Math.abs(2*vnoise(u0*.9+5,v0*.9+9)-1),r2=1-Math.abs(2*vnoise(u0*2.3+17,v0*2.3+3)-1),r3=1-Math.abs(2*vnoise(u0*5.1,v0*5.1+21)-1);
@@ -311,13 +320,20 @@ function rebake(){computeTerritory();const src=FLAT,out=g2c.createImageData(GW,G
       if(ta>.004){const tr=TR[i0]*w00+TR[i0+1]*w10+TR[i0+TGN]*w01+TR[i0+TGN+1]*w11,tg=TGc[i0]*w00+TGc[i0+1]*w10+TGc[i0+TGN]*w01+TGc[i0+TGN+1]*w11,tb=TB[i0]*w00+TB[i0+1]*w10+TB[i0+TGN]*w01+TB[i0+TGN+1]*w11;
         r+=(tr-r)*ta;gg+=(tg-gg)*ta;b+=(tb-b)*ta}}
     const a=Math.max(0,Math.floor(y0)),z=Math.min(GH-1,Math.ceil(Math.max(y0+TILT,y1)));
-    const gap=y1-y0; // positive and large: the ground drops toward the viewer, so we see a cliff face
+    const gap=y1-y0,dropTop=gap>TILT+1.1?Math.max(0,hAtPx(px,Math.max(0,py-9))-hAtPx(px,py)):0; // positive and large: the ground drops toward the viewer, so we see a cliff face
     for(let y=a;y<=z;y++){
       const o=(y*GW+px)*4;let rr=r,g3=gg,bb=b;
       const t=Math.max(0,Math.min(1,(gap-TILT)/(RES*.9)));
-      if(y>y0+TILT&&t>0){const d=(y-y0)/Math.max(1,gap),m=.88*t; // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
-        if(CW[py*GW+px]){const B=[[170,86,58],[196,118,78],[142,70,50],[184,104,70]][Math.floor((y-y0)/2.2)%4];rr=r*(1-m)+B[0]*m;g3=gg*(1-m)+B[1]*m;bb=b*(1-m)+B[2]*m;const sh=1-(.08+.26*d)*t;od[(y*GW+px)*4]=rr*sh;od[(y*GW+px)*4+1]=g3*sh;od[(y*GW+px)*4+2]=bb*sh;od[(y*GW+px)*4+3]=255;continue}  // canyon wall: banded red strata
-        rr=r*(1-m)+122*m;g3=gg*(1-m)+108*m;bb=b*(1-m)+96*m;const sh=1-(.1+.22*d)*t;rr*=sh;g3*=sh;bb*=sh}
+      if(t>0){const d=Math.max(0,Math.min(1,(y-y0)/Math.max(1,gap))),m=.88*t;   // (no per-pixel gate: a 1 px on/off made a comb of dashes on steep faces) // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
+        if(CW[py*GW+px]){const B=[[170,86,58],[196,118,78],[142,70,50],[184,104,70]][Math.max(0,Math.floor((y-y0)/2.2))%4];rr=r*(1-m)+B[0]*m;g3=gg*(1-m)+B[1]*m;bb=b*(1-m)+B[2]*m;const sh=1-(.08+.26*d)*t;od[(y*GW+px)*4]=rr*sh;od[(y*GW+px)*4+1]=g3*sh;od[(y*GW+px)*4+2]=bb*sh;od[(y*GW+px)*4+3]=255;continue}  // canyon wall: banded red strata
+        {const yy=dropTop*HGT*RES*3,wv=y+(hash(px>>2,7)-.5)*4+(hash(px>>4,3)-.5)*7,bi=Math.floor(wv/5.2),bf=wv/5.2-bi,bt=hash(bi*7+1,px>>5),warm=hash(bi*3+1,px>>6)>.55?1:0,tn=bt-.5,  // layered rock: each course has its own tone, warm or cool
+          lg=bf<.16?.8:bf>.9?1.1:1,ck=hash(px>>1,bi+40)>.952?.7:hash((px+bi*5)>>1,bi+90)>.975?1.14:1,gn=1+(hash(px,y)-.5)*.16;  // shadowed under each ledge, lit on top, cracks and chips, grain
+          let cr=122+tn*36+warm*14,cg=110+tn*30+warm*2,cb=100+tn*24-warm*8;const k2=lg*ck*gn;cr*=k2;cg*=k2;cb*=k2;
+          const mo=Math.max(0,1-yy/(RES*.9+hash(px>>1,5)*RES*1.1))*(hash(px>>2,21)>.3?1:.25)*(vnoise(px*.07,bi*.9+3)>.4?1:.3);   // moss hangs from the lip in patches (the plateau's grass colour)
+          rr=r*(1-m)+cr*m;g3=gg*(1-m)+cg*m;bb=b*(1-m)+cb*m;
+          if(mo>0){const mm=Math.min(.85,mo)*m;rr=rr*(1-mm)+(r*.78)*mm;g3=g3*(1-mm)+(gg*.9+8)*mm;bb=bb*(1-mm)+(b*.7)*mm}
+          if(yy<1.2){rr=rr*.55+r*.5;g3=g3*.55+gg*.5;bb=bb*.55+b*.5}}                                                          // grass lip right at the edge
+        const sh=1-(.1+.22*d)*t;rr*=sh;g3*=sh;bb*=sh}
       od[o]=rr;od[o+1]=g3;od[o+2]=bb;od[o+3]=255}}}
  out.data.set(od);g2c.putImageData(out,0,0)}
 
