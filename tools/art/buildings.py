@@ -13,7 +13,7 @@ from mathutils import Quaternion
 from bpy_extras.object_utils import world_to_camera_view
 
 R.S = 384; R.SCALE = 3.7
-KSCALE = {'house': 2.8, 'well': 2.2, 'garden': 2.8, 'tavern': 3.1, 'barracks': 3.1, 'academy': 3.4, 'warehouse': 3.1, 'lumbermill': 3.1, 'mine': 3.2, 'quarry': 3.3, 'farm': 3.4, 'hall': 3.9, 'watchtower': 3.5, 'wall': 2.4, 'wallv': 2.4, 'gate': 3.2, 'gatev': 3.2}
+KSCALE = {'house': 2.8, 'well': 2.2, 'garden': 2.8, 'tavern': 3.1, 'barracks': 3.1, 'academy': 3.4, 'warehouse': 3.1, 'lumbermill': 3.1, 'mine': 3.2, 'quarry': 3.3, 'farm': 3.4, 'hall': 3.9, 'watchtower': 3.5, 'wall': 2.4, 'wallv': 2.4, 'gate': 3.2, 'gatev': 3.2, 'field': 2.9, 'yard': 2.6, 'site1': 2.6, 'site2': 2.6, 'site3': 2.8, 'prop_hay': 2.0, 'prop_logs': 2.2, 'prop_stone': 2.0, 'prop_cart': 2.4, 'prop_barrels': 1.8, 'prop_dummies': 2.2}
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'
 FILTER = sys.argv[2:]
 os.makedirs(OUT, exist_ok=True)
@@ -345,20 +345,71 @@ def b_garden(t):
     INFO['w'] = 1.0; INFO['d'] = .9; INFO['wallmat'] = 'leaf'; INFO['tall'] = .4; INFO['stump'] = .08
 
 def b_barracks(t):
-    w, d = 1.15 + .04 * t, .72 + .02 * t
-    z = body(t, w, d, sh=.36 + .02 * t, rh=.4 + .04 * t, door_x=0, nwin=0, over=.13, tim=(t <= 3))
-    for sx in (-1, 1): window(sx * w * .33, -d / 2, .2, .11)
-    for k in range(5): CY(-w * .4 + k * w * .2, -d / 2 - .02, .17 + (.0), .06, .02, 'red' if k % 2 else 'iron', 14).rotation_euler = (math.radians(90), 0, 0)   # shields on the front
-    B(0, -d / 2 - .03, .05, .5, .02, .03, 'woodD', 'bar')
-    # shield rack and training dummy in front
-    B(w / 2 - .12, -d / 2 - .1, 0, .24, .03, .16, 'woodD', 'rack')
-    for k in range(3): CY(w / 2 - .2 + k * .08, -d / 2 - .12, .08, .05, .02, 'red' if k % 2 else 'iron', 12).rotation_euler = (math.radians(90), 0, 0)
-    BM(-w / 2 - .05, -d / 2 - .12, 0, -w / 2 - .05, -d / 2 - .12, .3, .045, 'wood'); BM(-w / 2 - .14, -d / 2 - .12, .22, -w / 2 + .04, -d / 2 - .12, .22, .03, 'wood'); CY(-w / 2 - .05, -d / 2 - .12, .3, .04, .05, 'hay', 8)
-    banner(-w * .38, -d / 2 - .03, z + .4, .42 + .02 * t, 'cloth');
-    if t >= 3: flue(w * .33, 0, z + .22, t, .34);
-    if t >= 4: banner(w * .38, -d / 2 - .03, z + .4, .42, 'cloth')
-    if t == 5: roof(0, -d / 2 - .06, .05 + .38, .5, .12, .16, .04, 'blueroof', t, False, 'porch')
-    INFO['w'] = w; INFO['d'] = d
+    """fortified drill hall: flat crenellated roof, shields on the front, a fenced training yard with dummies, spear rack, archery butt and banners"""
+    s = ST[t]; W, D = 1.3, .55; wm = {1: 'plaster', 2: 'plaster', 3: 'stone', 4: 'ashlar', 5: 'white'}[t]; cap = 'stoneL' if t < 5 else 'white'
+    H = .38 + .03 * t; y0 = .22
+    B(0, .05, 0, 1.5, 1.1, .02, 'dirt', 'yard')
+    B(0, y0, 0, W + .08, D + .08, .05, 'woodD' if t < 3 else cap, 'plinth')
+    o = B(0, y0, .05, W, D, H, wm, 'wall'); INFO['walls'].append(o); INFO['wallmat'] = wm
+    if t <= 2: front_timber(0, y0 - D / 2, .06, W * .98, H - .03, .035, cross=(t == 2))
+    B(0, y0, .05 + H, W + .1, D + .1, .05, cap if t > 1 else 'woodD', 'roof slab')
+    n = 8
+    for i in range(n):
+        xx = -W / 2 + .08 + i * (W - .16) / (n - 1)
+        B(xx, y0 - D / 2 - .03, .1 + H, .09, .06, .1, cap if t > 1 else 'wood', 'merlon'); B(xx, y0 + D / 2 + .03, .1 + H, .09, .06, .1, cap if t > 1 else 'wood', 'merlon')
+    for sx in (-1, 1):
+        for i in range(3): B(sx * (W / 2 + .03), y0 - .15 + i * .15, .1 + H, .06, .09, .1, cap if t > 1 else 'wood', 'merlon')
+    # a small hip-roofed command cabin on the roof (shows the tier colours)
+    roof(0, y0 + .08, .1 + H, .46, .3, .26 + .02 * t, .06, s['roof'], t, True, 'cabin'); B(0, y0 + .08, .1 + H, .4, .28, .12, wm, 'cabin wall')
+    door(0, y0 - D / 2, .05, .24, .26, arch=True)
+    for k in range(5): CY(-W * .4 + k * W * .2, y0 - D / 2 - .02, .24 + .02, .06, .02, 'red' if k % 2 else 'iron', 14).rotation_euler = (math.radians(90), 0, 0)
+    for sx in (-1, 1): window(sx * W * .3, y0 - D / 2, .12, .1)
+    if t >= 3:
+        for sx in (-1, 1): CY(sx * (W / 2), y0 - D / 2, .05, .1, H + .22, wm, 16); CY(sx * (W / 2), y0 - D / 2, .05 + H + .22, .13, .26, 'tile' if t == 3 else 'slate' if t == 4 else 'blueroof', 16, r2=.0)
+    # training yard: fence, dummies, spear rack, archery butt, banners
+    for i in range(9):
+        xx = -.7 + i * .175
+        if abs(xx) < .13: continue
+        B(xx, -.45, .02, .03, .03, .14 + .02 * (t >= 3), 'wood' if t < 4 else 'stone', 'fencepost')
+    B(-.4, -.45, .1, .55, .018, .018, 'wood', 'rail'); B(.4, -.45, .1, .55, .018, .018, 'wood', 'rail')
+    for dx in (-.38, -.1):
+        BM(dx, -.2, .02, dx, -.2, .32, .04, 'wood'); BM(dx - .12, -.2, .22, dx + .12, -.2, .22, .03, 'wood'); CY(dx, -.2, .32, .045, .05, 'hay', 8); B(dx, -.21, .12, .16, .02, .16, 'canvas', 'padding')
+    B(.45, -.15, .02, .3, .05, .02, 'woodD', 'base'); 
+    for k in range(5): BM(.34 + k * .055, -.15, .03, .34 + k * .055 + .03, -.15, .34, .015, 'woodD'); 
+    CY(.6, -.3, .02, .02, .22, 'wood', 8); CY(.6, -.3, .12, .13, .03, 'hay', 18).rotation_euler = (math.radians(90), 0, 0)
+    for sx in (-.62, .62): banner(sx, -.38, .02, .5 + .03 * t, 'cloth' if t < 5 else 'blueroof')
+    if t >= 3: flue(W * .36, y0 + .1, .1 + H + .1, t, .3)
+    INFO['w'] = 1.4; INFO['d'] = 1.1; INFO['tall'] = .9; INFO['stump'] = .22
+    INFO['fronts'].append((0, y0 - D / 2, H * .5, W, H))
+
+def b_warehouse(t):
+    """storehouse: front-facing gable with a loading door and hoist, an open lean-to full of crates and barrels, stacks of sacks and a cart in the yard"""
+    s = ST[t]; w, d = .9 + .03 * t, .75; wm = s['wall'] if t <= 3 else s['base']; sh = .38 + .03 * t; x0 = -.15
+    B(0, .05, 0, 1.5, 1.15, .02, 'dirt', 'yard')
+    B(x0, .12, 0, w + .08, d + .08, .05, 'woodD' if t < 3 else 'stoneL' if t < 5 else 'white', 'plinth')
+    o = B(x0, .12, .05, w, d, sh, wm, 'wall'); INFO['walls'].append(o); INFO['wallmat'] = wm
+    if t <= 3: front_timber(x0, .12 - d / 2, .06, w * .98, sh - .03, .035)
+    B(x0, .12 - d / 2 - .01, .05, .5, .035, .32, 'woodD', 'bigdoor'); CY(x0, .12 - d / 2 - .012, .37, .25, .035, 'woodD', 20).rotation_euler = (math.radians(90), 0, 0)
+    B(x0, .12 - d / 2 - .035, .05, .012, .02, .5, 'iron')
+    for z in (.2, .4): B(x0, .12 - d / 2 - .04, z, .5, .02, .025, 'iron')
+    roof(x0, .12, .05 + sh, w, d, .42 + .03 * t, .12, s['roof'], t, False)       # ridge along y: the gable end faces the viewer
+    if t >= 2: B(x0, .12 - d / 2 - .02, .05 + sh + .1, .2, .03, .14, 'woodD', 'loft door')
+    # hoist beam out of the gable with a rope and a crate
+    BM(x0, .12 - d / 2 - .02, .05 + sh + .3, x0, .12 - d / 2 - .3, .05 + sh + .3, .045, 'wood'); BM(x0, .12 - d / 2 - .3, .05 + sh + .3, x0, .12 - d / 2 - .3, .05 + sh + .08, .01, 'rope'); crate(x0, .12 - d / 2 - .3, .05 + sh - .02, .1)
+    # lean-to on the right: posts, sloped roof, crates and barrels inside
+    lx = x0 + w / 2 + .3
+    for sy in (-1, 1): B(lx + .26, .12 + sy * .3, .02, .05, .05, .32, 'woodD', 'post')
+    gable(lx, .12, .24, .55, .7, .16, .03, MT(s['roof']), 'lean roof', True).rotation_euler = (0, math.radians(-10), 0) if False else (0, 0, 0)
+    for i in range(6): crate(lx - .05 + (i % 3) * .12, .12 - .15 + (i // 3) * .2, .02 + (i // 4) * .1, .11)
+    # in the yard: sack stacks, barrels, a pallet of crates and a cart
+    for i in range(4 + t // 2): B(-.62 + (i % 4) * .11, -.38 - (i // 4) * .1, .02 + (i // 4) * .08, .1, .08, .08, 'hay', 'sack')
+    for i in range(3): barrel(.35 + i * .1, -.4 - (i % 2) * .08)
+    for i in range(4 + t // 2): crate(-.05 + (i % 3) * .13, -.45 - (i // 3) * .12, .02 + (i // 5) * .12, .12)
+    B(.55, -.18, .08, .26, .15, .07, 'wood', 'cart'); CY(.45, -.18, .0, .06, .03, 'woodD', 12).rotation_euler = (0, math.radians(90), 0); CY(.65, -.18, .0, .06, .03, 'woodD', 12).rotation_euler = (0, math.radians(90), 0)
+    if t >= 3: flue(x0 - w * .3, .2, .05 + sh + .22, t, .3)
+    if t == 5: banner(x0 + w / 2 + .02, .12 - d / 2 - .03, .05 + sh + .2, .4, 'blueroof')
+    INFO['w'] = 1.5; INFO['d'] = 1.1; INFO['tall'] = 1.0; INFO['stump'] = .2
+    INFO['fronts'].append((x0, .12 - d / 2, sh * .5, w, sh))
 
 def b_academy(t):
     w, d = .85 + .04 * t, .65 + .02 * t
@@ -376,17 +427,38 @@ def b_academy(t):
     INFO['w'] = w + .4; INFO['d'] = d
 
 def b_tavern(t):
-    w, d = 1.0 + .03 * t, .8 + .02 * t
-    z = body(t, w, d, sh=.3 + .02 * t, rh=.46 + .04 * t, door_x=-.18, nwin=1, over=.14, storeys=2)
-    # hanging sign, porch, barrels, chimney
-    BM(w / 2 + .02, -d / 2 - .05, .3, w / 2 + .2, -d / 2 - .05, .3, .025, 'woodD'); B(w / 2 + .17, -d / 2 - .06, .17, .13, .02, .13, 'cloth' if t < 3 else 'gold', 'sign')
-    roof(-.2, -d / 2 - .09, .05 + .3 * .75, .4, .18, .13, .03, ST[t]['roof'], t, True, 'porch');
-    for sx in (-.38, -.02): B(sx, -d / 2 - .17, .05, .03, .03, .3 * .75, 'woodD', 'post')
-    barrel(-w / 2 - .12, -d / 2 + .04); barrel(-w / 2 - .12, -d / 2 - .08); B(-.02, -d / 2 - .17, .02, .22, .1, .12, 'wood', 'bench')
-    flue(-w * .32, d * .12, z + .22, t, .4)
-    if t >= 4: flue(w * .32, d * .12, z + .22, t, .4)
-    if t == 5: banner(0, -d / 2 - .04, z + .5, .4, 'cloth')
-    INFO['w'] = w; INFO['d'] = d
+    """inn: jettied upper floor, steep roof with dormers, a big hanging sign, a porch, and tables with stools in the yard"""
+    s = ST[t]; w, d = 1.0 + .03 * t, .8; wm = s['wall'] if t <= 3 else s['base']; h1 = .3 + .02 * t; h2 = .28 + .02 * t
+    B(0, .1, 0, 1.5, 1.15, .02, 'dirt', 'yard')
+    B(0, .2, 0, w + .08, d + .08, .05, 'woodD' if t < 3 else 'stoneL' if t < 5 else 'white', 'plinth')
+    o = B(0, .2, .05, w, d, h1, wm, 'ground floor'); INFO['walls'].append(o); INFO['wallmat'] = wm
+    if t <= 3: front_timber(0, .2 - d / 2, .06, w * .98, h1 - .03, .035)
+    B(0, .2 - .04, .05 + h1, w + .14, d + .1, h2, s['wall'] if t < 4 else 'ashlar', 'upper floor')     # jettied: wider than the floor below
+    front_timber(0, .2 - .04 - (d + .1) / 2, .05 + h1 + .01, (w + .14) * .98, h2 - .02, .035, cross=True)
+    for k in range(3): B(-w * .32 + k * w * .32, .2 - d / 2 - .06, .05 + h1 - .04, .05, .08, .05, 'woodD', 'bracket')
+    door(-.2, .2 - d / 2, .05, .22, .27, arch=True)
+    for k in range(2): window(.2 + k * .22, .2 - d / 2, .12, .11)
+    for k in range(3): window(-.3 + k * .3, .2 - .04 - (d + .1) / 2 - .005, .05 + h1 + .08, .1)
+    z = .05 + h1 + h2
+    roof(0, .18, z, w + .14, d + .1, .62 + .04 * t, .15, s['roof'], t, True)
+    for k, dx in enumerate((-.3, .3)):
+        roof(dx, .2 - d / 2 - .1, z - .06, .26, .14, .22, .03, s['roof'], t, False, 'dormer%d' % k); B(dx, .2 - d / 2 - .06, z - .02, .15, .05, .13, wm, 'dormer wall'); window(dx, .2 - d / 2 - .09, z - .01, .07)
+    flue(w * .34, .3, z + .32, t, .45); flue(-w * .34, .3, z + .32, t, .4) if t >= 4 else None
+    # sign on a bracket
+    BM(w / 2 + .07, .2 - d / 2 - .08, .05 + h1 + .02, w / 2 + .3, .2 - d / 2 - .08, .05 + h1 + .02, .03, 'woodD'); BM(w / 2 + .26, .2 - d / 2 - .08, .05 + h1 + .02, w / 2 + .26, .2 - d / 2 - .08, .05 + h1 - .05, .01, 'rope')
+    B(w / 2 + .26, .2 - d / 2 - .09, .05 + h1 - .2, .2, .025, .16, 'gold' if t >= 4 else 'cloth', 'sign'); CY(w / 2 + .26, .2 - d / 2 - .11, .05 + h1 - .13, .045, .015, 'iron', 10).rotation_euler = (math.radians(90), 0, 0)
+    # porch with posts
+    roof(-.2, .2 - d / 2 - .13, .05 + h1 * .75, .5, .2, .12, .03, s['roof'], t, True, 'porch')
+    for sx in (-.42, .02): B(sx, .2 - d / 2 - .22, .02, .03, .03, h1 * .75 + .03, 'woodD', 'post')
+    # yard: round tables with stools, barrels, lantern posts
+    for (tx, ty) in ((-.55, -.38), (.0, -.5), (.55, -.4)):
+        CY(tx, ty, .16, .09, .02, 'wood', 14); CY(tx, ty, .02, .015, .14, 'woodD', 8)
+        for a in (0, 2.1, 4.2): CY(tx + math.cos(a) * .16, ty + math.sin(a) * .16, .02, .035, .08, 'wood', 8)
+    barrel(-w / 2 - .12, .0); barrel(-w / 2 - .12, .1); barrel(-w / 2 - .06, .06)
+    for sx in (-.75, .75): BM(sx, -.2, .02, sx, -.2, .34, .025, 'woodD'); CY(sx, -.2, .34, .035, .06, 'glass', 8)
+    if t == 5: banner(w / 2, .2 + d * .35, z + .45, .4, 'blueroof')
+    INFO['w'] = w + .2; INFO['d'] = 1.1; INFO['tall'] = z + .7; INFO['stump'] = .22
+    INFO['fronts'].append((0, .2 - d / 2, h1 * .5, w, h1 + h2))
 
 def b_watch(t):
     r = .2 + .015 * t
@@ -500,9 +572,133 @@ def b_gatev(t):
     banner(0, -d / 2 - .03, h + .3, .36, 'cloth' if t < 5 else 'blueroof')
     INFO['w'] = w; INFO['d'] = d; INFO['tall'] = h + .5; INFO['stump'] = .3
 
+
+# ------------------------------------------------------------------ construction sites, fields, yards, props
+def scaffold(x, y, w, h, z0=.02, sides=('front',), planks=True):
+    """timber scaffolding frame along the front (or sides) of a building under construction"""
+    n = max(2, int(w / .3) + 1)
+    for i in range(n):
+        xx = x - w / 2 + i * w / (n - 1)
+        BM(xx, y, z0, xx, y, z0 + h, .03, 'wood')
+    for z in (z0 + h * .45, z0 + h * .9):
+        B(x, y, z, w + .06, .03, .03, 'wood', 'ledger')
+        if planks: B(x, y - .08, z - .01, w + .06, .16, .025, 'woodD', 'plank')
+    BM(x - w / 2, y, z0, x, y, z0 + h * .9, .02, 'woodD'); BM(x + w / 2, y, z0, x, y, z0 + h * .9, .02, 'woodD')
+
+def b_site(stage, t):
+    """stage 1 foundation and material piles, 2 walls half up inside scaffolding, 3 walls done with bare rafters; size grows with the tier it is being built to"""
+    f = .78 + .07 * t; rnd = random.Random(40 + t * 7 + stage)
+    B(0, 0, 0, f + .5, f + .45, .02, 'dirt', 'yard')
+    wm = {1: 'plaster', 2: 'plaster', 3: 'stone', 4: 'ashlar', 5: 'white'}[t]
+    B(0, 0, .02, f + .06, f * .8 + .06, .06, 'stone', 'foundation')
+    wallh = {1: 0.0, 2: .24, 3: .42}[stage]
+    if stage >= 2:
+        for sx in (-1, 1): B(sx * (f / 2 - .03), 0, .08, .06, f * .8, wallh, wm, 'side wall')
+        B(0, f * .4 - .03, .08, f, .06, wallh, wm, 'back wall')
+        for xx in (-f * .3, 0, f * .3): B(xx, -f * .4 + .03, .08, .06, .06, wallh + .04, 'timber', 'post')       # front wall still a bare frame
+        B(0, -f * .4 + .03, .08 + wallh * .6, f, .04, .04, 'timber', 'tie')
+    if stage == 3:
+        H = .08 + wallh
+        B(0, -f * .4 + .03, .08, f, .06, wallh * .55, wm, 'front wall low')
+        for i in range(5):
+            xx = -f / 2 + .05 + i * (f - .1) / 4
+            BM(xx, -f * .38, H, xx * .1, 0, H + .3 + .02 * t, .035, 'wood'); BM(xx, f * .38, H, xx * .1, 0, H + .3 + .02 * t, .035, 'wood')
+        BM(-f / 2, 0, H + .28 + .02 * t, f / 2, 0, H + .28 + .02 * t, .04, 'wood')
+        for k in range(3): B(f * .3 - k * .18, f * .1, H + .08 + k * .05, .16, .05, .02, s_roof_mat(t), 'tiles')
+    if stage >= 2: scaffold(0, -f * .4 - .1, f + .1, .1 + wallh + (.25 if stage == 3 else .1))
+    if stage >= 2: scaffold(f / 2 + .12, 0, f * .6, .1 + wallh + .1, sides=('side',))
+    # material piles: timber, stone blocks, sand and a wheelbarrow; a hand crane for stone buildings
+    for i in range(4): CY(-f / 2 - .22 + (i % 2) * .08, -.2 + (i // 2) * .0, .02 + (i // 2) * .09, .045, .5, 'wood', 8).rotation_euler = (0, math.radians(90), 0)
+    for i in range(3 + stage): B(f / 2 + .12 + (i % 3) * .1, -f * .55 - (i // 3) * .1, .02 + (i // 3) * .07, .09, .08, .07, 'stoneL' if t >= 3 else 'wood', 'material')
+    CY(-.1, -f * .55 - .12, .02, .13, .07, 'hay', 14, r2=.05)
+    B(.2, -f * .55 - .12, .06, .12, .08, .04, 'wood', 'barrow'); BM(.2, -f * .55 - .12, .06, .34, -f * .55 - .12, .12, .02, 'woodD'); CY(.2, -f * .55 - .12, .0, .035, .02, 'woodD', 8).rotation_euler = (0, math.radians(90), 0)
+    if t >= 3 and stage >= 2:
+        BM(-f / 2 - .15, f * .3, .02, -f / 2 - .15, f * .3, .85, .04, 'wood'); BM(-f / 2 - .15, f * .3, .85, -f / 2 + .15, f * .3, .8, .03, 'wood'); BM(-f / 2 + .1, f * .3, .8, -f / 2 + .1, f * .3, .45, .01, 'rope'); B(-f / 2 + .1, f * .3, .38, .09, .07, .07, 'stoneL', 'hung')
+    BM(f / 2 + .3, f * .2, .02, f / 2 + .3, f * .2, .5, .02, 'woodD'); B(f / 2 + .38, f * .2, .35, .16, .015, .12, 'cloth', 'flag')
+    if stage >= 2: smoke_at(-f / 2 - .1, -.2, .12)       # a builders' cooking fire
+    INFO['w'] = f + .3; INFO['d'] = f; INFO['tall'] = .9; INFO['wallmat'] = wm; INFO['stump'] = .08
+
+def s_roof_mat(t): return {1: 'thatchM', 2: 'shingle', 3: 'tile', 4: 'slate', 5: 'blueroof'}[t]
+
+def b_field(t):
+    """a farm field about one tile big; the tier is the farm's: sparse and weedy at 1, lush with a fence and scarecrow at 5. damaged = trampled, ruin = burnt"""
+    rnd = random.Random(70 + t); W = 1.0; D = 1.0
+    B(0, 0, 0, W + .1, D + .1, .02, 'soil', 'field')
+    rows = 8 if t == 1 else 9
+    for i in range(rows):
+        y = -D / 2 + .06 + i * (D - .12) / (rows - 1)
+        B(0, y + .035, .02, W, .03, .015, 'soil', 'furrow')
+        if DMG and i % 3 == 1:
+            B(0, y, .02, W * .9, .05, .012, 'char', 'trampled'); continue
+        n = 16
+        for j in range(n):
+            x = -W / 2 + .06 + j * (W - .12) / (n - 1)
+            if t == 1 and rnd.random() < .35: continue        # bare patches, weedy
+            if DMG and rnd.random() < .3: continue
+            h = .05 + .02 * t + rnd.uniform(0, .03) * (1 if not DMG else .4)
+            B(x + rnd.uniform(-.012, .012), y, .02, .03, .045, h, 'wheat' if t > 1 else 'moss', 'crop')
+    if t >= 2:
+        for i in range(8): B(-W / 2 + i * W / 7, -D / 2 - .04, .02, .03, .03, .1 + .01 * t, 'wood' if t < 4 else 'stone', 'fencepost')
+        B(0, -D / 2 - .04, .08, W + .05, .015, .015, 'wood', 'rail')
+        if DMG:
+            for k in range(2): rnd_rot(B(rnd.uniform(-.3, .3), -D / 2 - .12, .0, .18, .02, .02, 'wood', 'brokenrail'), rnd)
+    if t >= 3:
+        BM(.38, .3, .02, .38, .3, .34, .025, 'woodD'); BM(.28, .3, .26, .48, .3, .26, .02, 'woodD'); CY(.38, .3, .34, .04, .05, 'hay', 8); B(.38, .29, .17, .1, .02, .1, 'cloth' if not DMG else 'char', 'shirt')
+    if t >= 4:
+        for (hx, hy) in ((-.4, .38), (.42, -.25)): CY(hx, hy, .02, .07, .1, 'hay', 12, r2=.065); CY(hx, hy, .12, .065, .06, 'hay', 12, r2=.01)
+    if t == 5:
+        for k in range(3): CY(-.3 + k * .2, .5, .02, .02, .1, 'woodD', 6); CY(-.3 + k * .2, .5, .1, .07, .07, 'leaf', 8, r2=.02)
+    INFO['w'] = W; INFO['d'] = D; INFO['tall'] = .3; INFO['wallmat'] = 'char'; INFO['stump'] = .03
+
+def b_yard(t):
+    """kitchen garden behind a house: cabbage and bean rows, bean poles, a low fence; the tier is the house's"""
+    rnd = random.Random(90 + t); W, D = .9, .7
+    B(0, 0, 0, W + .06, D + .06, .02, 'soil', 'plot')
+    for i in range(4):
+        y = -D / 2 + .1 + i * .16
+        B(0, y, .02, W - .1, .1, .03, 'soil', 'bed')
+        for j in range(7):
+            x = -W / 2 + .1 + j * (W - .2) / 6
+            if i % 2 == 0: CY(x, y, .04, .04, .05, 'leaf', 8, r2=.03)
+            else: BM(x, y, .03, x + .02, y, .22, .014, 'woodD'); CY(x + .02, y, .12, .03, .08, 'leaf', 6, r2=.02)
+    for i in range(7): B(-W / 2 + i * W / 6, -D / 2 - .03, .02, .025, .025, .09, 'wood', 'fencepost')
+    B(0, -D / 2 - .03, .07, W, .012, .012, 'wood', 'rail')
+    if t >= 3: CY(.35, .2, .02, .06, .08, 'hay', 10, r2=.05); CY(.35, .2, .1, .06, .05, 'hay', 10, r2=.01)
+    if t >= 4: B(-.4, .22, .02, .12, .08, .1, 'wood', 'cold frame'); B(-.4, .22, .12, .13, .09, .015, 'glass', 'glass')
+    INFO['w'] = W; INFO['d'] = D; INFO['tall'] = .25; INFO['wallmat'] = 'soil'
+
+def b_prop(kind, t):
+    if kind == 'hay':
+        for (dx, dy, r) in ((-.14, 0, .14), (.15, .04, .11), (.0, -.14, .09)): CY(dx, dy, .0, r, r * 1.1, 'hay', 14, r2=r * .95); CY(dx, dy, r * 1.1, r * .95, r * .55, 'hay', 14, r2=.01)
+    elif kind == 'logs':
+        for i in range(10):
+            CY(-.22 + (i % 4) * .13, -.05 + (i // 4) * .0 + (i // 4) * .0, .0 + (i // 4) * .1, .05, .6, 'wood', 10).rotation_euler = (0, math.radians(90), 0)
+        for i in range(4): B(.3, .22 - i * .02, .02 + i * .03, .3, .12, .03, 'woodD' if i % 2 else 'wood', 'plank')
+    elif kind == 'stone':
+        rr = random.Random(3)
+        for i in range(7): rnd_rot(B(-.24 + (i % 4) * .15, -.1 + (i // 4) * .17, (i // 5) * .1, .13, .1, .09, 'stoneL' if i % 2 else 'rock', 'block'), rr)
+        B(.3, .15, .02, .22, .14, .04, 'rock', 'slab')
+    elif kind == 'cart':
+        B(0, 0, .1, .5, .28, .07, 'wood', 'bed'); B(0, .14, .1, .5, .02, .1, 'wood', 'side'); B(0, -.14, .1, .5, .02, .1, 'wood', 'side')
+        for sx in (-.2, .2): CY(sx, .17, .1, .1, .03, 'woodD', 14).rotation_euler = (math.radians(90), 0, 0); CY(sx, -.17, .1, .1, .03, 'woodD', 14).rotation_euler = (math.radians(90), 0, 0)
+        BM(.25, 0, .12, .62, 0, .08, .025, 'woodD')
+        for k in range(4): B(-.12 + k * .08, 0, .17, .07, .1, .07, 'hay', 'sack')
+    elif kind == 'barrels':
+        for (dx, dy) in ((-.14, 0), (.1, .02), (-.02, -.14), (.22, -.12)): barrel(dx, dy)
+        crate(-.25, -.15, 0, .13)
+    elif kind == 'dummies':
+        for dx in (-.25, .0, .25):
+            BM(dx, 0, 0, dx, 0, .34, .045, 'wood'); BM(dx - .14, 0, .24, dx + .14, 0, .24, .03, 'wood'); CY(dx, 0, .34, .05, .06, 'hay', 8); B(dx, -.01, .12, .17, .03, .17, 'canvas', 'padding')
+    INFO['w'] = .7; INFO['d'] = .5; INFO['tall'] = .4; INFO['wallmat'] = 'wood'; INFO['stump'] = .05
+
+OK_ONLY = ('site1', 'site2', 'site3', 'yard', 'prop_hay', 'prop_logs', 'prop_stone', 'prop_cart', 'prop_barrels', 'prop_dummies')
+TIERS_OF = {'prop_hay': (1,), 'prop_logs': (1,), 'prop_stone': (1,), 'prop_cart': (1,), 'prop_barrels': (1,), 'prop_dummies': (1,)}
+
 KINDS = [('house', b_house), ('hall', b_hall), ('farm', b_farm), ('lumbermill', b_lumber), ('quarry', b_quarry), ('mine', b_mine), ('warehouse', b_warehouse),
          ('well', b_well), ('garden', b_garden), ('barracks', b_barracks), ('academy', b_academy), ('tavern', b_tavern), ('watchtower', b_watch),
-         ('wall', b_wall), ('wallv', b_wall), ('gate', b_gate), ('gatev', b_gatev)]
+         ('wall', b_wall), ('wallv', b_wall), ('gate', b_gate), ('gatev', b_gatev), ('field', b_field), ('yard', b_yard),
+         ('site1', lambda t: b_site(1, t)), ('site2', lambda t: b_site(2, t)), ('site3', lambda t: b_site(3, t)),
+         ('prop_hay', lambda t: b_prop('hay', t)), ('prop_logs', lambda t: b_prop('logs', t)), ('prop_stone', lambda t: b_prop('stone', t)), ('prop_cart', lambda t: b_prop('cart', t)), ('prop_barrels', lambda t: b_prop('barrels', t)), ('prop_dummies', lambda t: b_prop('dummies', t))]
 
 # ------------------------------------------------------------------ damage and ruin
 def cut(o, x, y, z, w, d, h):
@@ -572,6 +768,12 @@ def ruin(kind, t):
         bpy.data.objects.remove(o)
     CREATED.clear()
     w, d, st = INFO['w'], INFO['d'], INFO['stump']; wm = INFO['wallmat']; rm = INFO['roofmat']
+    if kind == 'field':     # burnt field: black earth, charred stubble, a few broken fence posts
+        B(0, 0, 0, w + .1, d + .1, .02, 'ash', 'burnt')
+        for i in range(70): B(rnd.uniform(-w / 2, w / 2), rnd.uniform(-d / 2, d / 2), .02, .02, .03, rnd.uniform(.02, .07), 'char', 'stubble')
+        for i in range(5): B(-w / 2 + i * w / 4, -d / 2 - .04, .02, .03, .03, rnd.uniform(.03, .1), 'char', 'post')
+        for k in range(3): B(rnd.uniform(-.35, .35), rnd.uniform(-.35, .35), .02, rnd.uniform(.2, .3), rnd.uniform(.1, .18), .01, 'char', 'scorch')
+        INFO['smoke'] = [(rnd.uniform(-.15, .15), rnd.uniform(-.1, .1), .05)]; return
     horiz = kind != 'wallv'
     B(0, 0, 0, w + .2, d + .2, .015, 'ash', 'scorched ground')
     B(0, 0, .0, w * .96, d * .96, .02, 'dirt', 'floor')
@@ -607,7 +809,7 @@ def rotate90():
 # ------------------------------------------------------------------ main
 if __name__ == '__main__':
     global_meta = json.load(open(os.path.join(OUT, 'meta.json'))) if os.path.exists(os.path.join(OUT, 'meta.json')) else {}
-    jobs = [(k, fn, t, st) for (k, fn) in KINDS for t in range(1, 6) for st in ('', '_dmg', '_ruin')]
+    jobs = [(k, fn, t, st) for (k, fn) in KINDS for t in TIERS_OF.get(k, range(1, 6)) for st in (('',) if k in OK_ONLY else ('', '_dmg', '_ruin'))]
     for k, fn, t, st in jobs:
         name = '%s_t%d%s' % (k, t, st)
         if FILTER and not any(f == name or name.startswith(f + '_') or f == k for f in FILTER): continue

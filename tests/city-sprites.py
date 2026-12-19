@@ -23,6 +23,11 @@ try:
         slice.enterPlace(pl);slice.skipIntro()}""");pg.wait_for_timeout(900)
       s0=pg.evaluate("()=>Object.assign({},BSprite.stats)");check(label+': the town view draws sprites %s'%s0,(s0.get('ok') or 0)>20)
       pg.screenshot(path=OUT+'/town_%s.png'%tag)
+      # construction sites at three stages, fields, yards and props use the new pictures
+      pg.evaluate("""()=>{const T=slice.cityOf(slice.S.places[0]).tiles;const hs=T.filter(t=>t.building==='House');
+        [[0,.1,1],[1,.5,3],[2,.85,4]].forEach(([i,f,tg])=>{const t=hs[i];if(t){t.pending=tg;t.remaining=Economy.TIER_TIME_H[tg-1]*3600*(1-f)}})}"""); pg.wait_for_timeout(700)
+      s1=pg.evaluate("()=>Object.assign({},BSprite.stats)");pg.screenshot(path=OUT+'/sites_%s.png'%tag)
+      nk=pg.evaluate("()=>['site1','site2','site3','field','yard','prop_hay'].filter(k=>BSprite.sprite(k,1,'ok')).length");check(label+': site/field/yard/prop sprites exist in the atlas',nk==6)
       # smoke is drawn live on top of the baked town: two frames differ in the sky above a chimney
       f1=pg.evaluate("()=>document.querySelector('canvas').toDataURL()");pg.wait_for_timeout(450);f2=pg.evaluate("()=>document.querySelector('canvas').toDataURL()")
       check(label+': the town is alive (smoke, people move between frames)',f1!=f2)
