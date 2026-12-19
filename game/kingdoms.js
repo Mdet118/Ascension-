@@ -72,7 +72,7 @@ function spawnArmy(k,env,home){const size=Math.max(ARMY_MIN,Math.min(ARMY_MAX,Ma
   const a={id:env.makeId('army'),owner:'foe',role:'kingdom',kid:k.id,x:home.x,y:home.y,count:size,troops:troopsFor(size,k.style),path:null,prog:null,home:{x:home.x,y:home.y,id:home.id},speed:.85,target:null,wait:4};
   env.armies.push(a);k.armyId=a.id;return a}
 
-// One step. env: {T,w,places,armies,makeId,time,isHeld(place),attackYou(army,place)->result, onEvent(ev)}. fight: a battle or offer is open (no new orders).
+// One step. env: {T,w,places,armies,makeId,time,isHeld(place),attackYou(army,place)->result (or null: a playable defence battle was started; the game then clears army.held and sets its fate), onEvent(ev)}. fight: a battle or offer is open (no new orders).
 function tick(env,L,dt,fight){
   for(const k of L.kingdoms){
     k.fallen=!isCapital(k,env.places)&&!heldBy(env.places,k).length;
@@ -86,12 +86,14 @@ function tick(env,L,dt,fight){
     if(fight)continue;
     for(const a of myArmies(env.armies,k)){
       const idle=!a.path||!a.prog||a.prog.done;if(!idle)continue;
+      if(a.held)continue;                                                          // waiting outside your place while you fight the defence (the game releases it)
       if(a.wait>0){a.wait-=dt;continue}
       const tgt=a.target?env.places.find(p=>p.id===a.target):null;
       if(tgt&&dist(a,tgt)<2.8){                                                  // arrived: fight it
         a.target=null;
         if(tgt.owner===k.id){a.wait=10;continue}
-        if(env.isHeld(tgt)){const r=env.attackYou(a,tgt);if(r&&r.attWins){a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style)}else if(r){env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM}
+        if(env.isHeld(tgt)){const r=env.attackYou(a,tgt);if(r===null){a.held=tgt.id;continue}           // null: the game turned it into a playable defence; it will release the army
+          if(r&&r.attWins){a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style)}else if(r){env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM}
           if(a.count>0&&env.armies.includes(a)){a.target='home';a.wait=6}continue}
         const r=resolve(a.count,defenceOf(tgt));
         if(r.attWins){const was=tgt.owner;env.capture(tgt,k.id);tgt.kingdom=k.id;a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style);a.wait=8;env.onEvent&&env.onEvent({type:'taken',kingdom:k,place:tgt,from:was})}

@@ -144,6 +144,6 @@ function step(b,dt){
 function lastStand(b,q){if(q.side!==b.defender)return false;if(!b.keepAt){const k=b.blocks.find(r=>r.t==='keep');b.keepAt=k?{x:k.x+k.w/2,y:k.y+k.h/2}:false}return b.keepAt&&Math.hypot(q.x-b.keepAt.x,q.y-b.keepAt.y)<5}
 const total=(b,side)=>Math.round(b.squads.filter(q=>q.side===side&&!q.dead).reduce((n,q)=>n+q.count,0));
 function openNear(b,x,y){const[cx,cy]=nearestOpen(b,Math.floor(x),Math.floor(y));return{x:cx+.5,y:cy+.5}}
-const Squads={GATE_ARMOR,ORDINARY_VS_WALL,setStruct,breach,pickStruct,isStruct,distRect,lastStand,SIEGE_DPS,HP,REACH,WALL_RANGE,openNear,blocked,clearLine,TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,create,step,setPath,place,setTarget,engaged,total,moraleOf};
+const Squads={GATE_ARMOR,ORDINARY_VS_WALL,setStruct,breach,pickStruct,isStruct,distRect,lastStand,SIEGE_DPS,HP,REACH,WALL_RANGE,openNear,blocked,freeSpot:(b,x,y)=>{const p=nearestOpen(b,x,y);return{x:p[0],y:p[1]}},clearLine,TYPES,BEATS,COUNTER,SETUP,DISENGAGE_SLOW,DISENGAGE_SPEED,create,step,setPath,place,setTarget,engaged,total,moraleOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=Squads;else root.Squads=Squads;
 })(typeof globalThis!=='undefined'?globalThis:this);
