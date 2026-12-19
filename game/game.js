@@ -190,6 +190,35 @@ for(const[col,sc,dx,dy,blur]of[['rgba(30,70,80,.5)',1.22,0,0,4],['rgba(70,168,19
    for(const pass of[[RES*.7,'rgba(116,86,52,.55)',2],[RES*.45,'rgba(176,142,92,.9)',1.5],[RES*.2,'rgba(214,186,134,.7)',1]]){
      lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();pth.forEach((q,i)=>{const px=(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,py=(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12;i?lc.lineTo(px,py):lc.moveTo(px,py)});lc.stroke();stamp(pass[2])}};
    for(const[a,b]of[[castle,village],[castle,hub]])trail(a,b)} // no trails lead to bandit camps
+// frozen ponds (cold north): a snow bank, pale blue ice with a glassy sheen, cracks and a few glints. Skipped where a place stands.
+for(const pd of (w.icePonds||[])){if(S.places.some(q=>Math.hypot(q.x+.5-pd.x,q.y+.5-pd.y)<pd.r+2))continue;
+  const cx=pd.x*RES,cy=pd.y*RES,rx=pd.r*RES,ry=pd.r*RES*.8,hr=n=>hash(Math.floor(pd.x*7)+n*13,Math.floor(pd.y*5)+n*31);
+  lc.fillStyle='rgba(246,250,252,.95)';lc.beginPath();lc.ellipse(cx,cy,rx*1.22,ry*1.22,0,0,7);lc.fill();stamp(3.5);          // snow bank
+  lc.fillStyle='rgba(88,128,150,.85)';lc.beginPath();lc.ellipse(cx,cy,rx*1.02,ry*1.02,0,0,7);lc.fill();stamp(1.6);          // dark water rim under the ice edge
+  const gr=gc.createRadialGradient(cx-rx*.3,cy-ry*.3,1,cx,cy,rx);gr.addColorStop(0,'rgba(226,244,250,.98)');gr.addColorStop(.7,'rgba(178,214,230,.96)');gr.addColorStop(1,'rgba(140,186,208,.96)');
+  gc.fillStyle=gr;gc.beginPath();gc.ellipse(cx,cy,rx*.9,ry*.9,0,0,7);gc.fill();
+  gc.save();gc.beginPath();gc.ellipse(cx,cy,rx*.9,ry*.9,0,0,7);gc.clip();gc.lineCap='round';
+  for(let k=0;k<7;k++){const a0=hr(k)*6.28,len=.5+hr(k+9)*.9;gc.strokeStyle=k%2?'rgba(255,255,255,.75)':'rgba(96,146,176,.55)';gc.lineWidth=k%2?.9:.7;gc.beginPath();
+    let x=cx+Math.cos(a0)*rx*.1,y=cy+Math.sin(a0)*ry*.1;gc.moveTo(x,y);for(let j=0;j<4;j++){const a1=a0+(hr(k*5+j+20)-.5)*1.2;x+=Math.cos(a1)*rx*len*.3;y+=Math.sin(a1)*ry*len*.3;gc.lineTo(x,y)}gc.stroke()} // cracks
+  gc.fillStyle='rgba(255,255,255,.8)';for(let k=0;k<6;k++){gc.beginPath();gc.arc(cx+(hr(k+40)-.5)*rx*1.3,cy+(hr(k+50)-.5)*ry*1.3,.9,0,7);gc.fill()}
+  gc.restore()}
+// plank bridges where a river can be crossed (the ford cells): drawn across the river's smoothed course, with a soft shadow,
+// dark rails, plank lines and corner posts, so a ford reads as a crossing instead of invisible magic.
+{const chP=w.riverChains.map(ch=>({ch,P:chainPts(ch,.35)})),placed=[];
+ for(let k=0;k<N*N;k++){if(!w.ford[k]||!w.river[k])continue;if(placed.some(q=>Math.hypot(q[0]-k%N,q[1]-(k/N|0))<4))continue;placed.push([k%N,k/N|0]);
+   const cx0=(k%N+.5)*RES,cy0=((k/N|0)+.5)*RES;let best=null,bd=1e9;
+   for(const c of chP)for(let i=1;i<c.P.length-1;i++){const d=Math.hypot(c.P[i][0]-cx0,c.P[i][1]-cy0);if(d<bd){bd=d;best={P:c.P,i}}}
+   if(!best||bd>RES*1.6)continue;
+   const P=best.P,i0=Math.max(0,best.i-4),i1=Math.min(P.length-1,best.i+4),fx=P[i1][0]-P[i0][0],fy=P[i1][1]-P[i0][1],ang=Math.atan2(fy,fx)+Math.PI/2; // across the flow
+   const bx=P[best.i][0],by=P[best.i][1],L=RES*1.55,Wd=RES*.62;
+   gc.save();gc.translate(bx,by);gc.rotate(ang);
+   gc.filter='blur(2px)';gc.fillStyle='rgba(16,40,52,.55)';gc.fillRect(-L/2+1.2,-Wd/2+1.6,L,Wd);gc.filter='none';                  // shadow on the water
+   gc.fillStyle='#8a6238';gc.fillRect(-L/2,-Wd/2,L,Wd);gc.fillStyle='#a77a46';gc.fillRect(-L/2,-Wd/2,L,Wd*.45);                       // deck, lit on its upper half
+   gc.strokeStyle='rgba(60,36,18,.8)';gc.lineWidth=.55;gc.beginPath();for(let x=-L/2+1.3;x<L/2;x+=1.3){gc.moveTo(x,-Wd/2);gc.lineTo(x,Wd/2)}gc.stroke(); // planks
+   gc.strokeStyle='#4a2e18';gc.lineWidth=.9;gc.beginPath();gc.moveTo(-L/2,-Wd/2);gc.lineTo(L/2,-Wd/2);gc.moveTo(-L/2,Wd/2);gc.lineTo(L/2,Wd/2);gc.stroke(); // rails
+   gc.fillStyle='#3a2412';for(const sx of[-1,1])for(const sy of[-1,1]){gc.beginPath();gc.arc(sx*(L/2-.6),sy*Wd/2,.95,0,7);gc.fill()}                 // posts
+   gc.fillStyle='rgba(176,138,84,.7)';for(const sx of[-1,1])gc.fillRect(sx>0?L/2:-L/2-1.6,-Wd*.45,1.6,Wd*.9);                         // trodden approach
+   gc.restore()}}
 // sea edge: a soft pale foam line
 lc.fillStyle='rgba(255,255,255,.34)';
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(T.NAMES[w.biome[y*N+x]]!=='ocean')continue;
