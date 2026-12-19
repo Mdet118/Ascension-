@@ -27,6 +27,9 @@ try:
       px2=E("()=>{const c=slice.miniCv.getContext('2d'),W=c.canvas.width,d=c.getImageData(0,0,W,W).data;let dark=0,col=new Set();for(let i=0;i<d.length;i+=16){if(d[i]+d[i+1]+d[i+2]<90)dark++;col.add((d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4))}return{dark:dark/(d.length/16),colours:col.size}}")
       check(label+': revealing the map lights it up (dark %.0f%%, %d colours)'%(px2['dark']*100,px2['colours']),px2['dark']<px['dark']-.2 and px2['colours']>40)
       E("()=>{slice.Fog.state&&0}")
+      tt=E("()=>{const c=slice.S.places[0],N=slice.w.N,m=slice.miniBase.getContext('2d'),px=(x,y)=>Array.from(m.getImageData(Math.round(x),Math.round(y),1,1).data);const near=px(c.x+3,c.y),far=px(Math.min(N-2,c.x+80),Math.min(N-2,c.y+80));return{near,far,cx:c.x,cy:c.y,N}}")
+      check(label+': the territory tint is on the right cells (blue near your castle: %s)'%tt['near'][:3],tt['near'][2]>tt['near'][0]+15)
+      check(label+': the minimap is one pixel per cell of the %d map'%tt['N'],E("()=>slice.miniBase.width===slice.w.N"))
       if SHOTS:pg.screenshot(path=os.path.join(SHOTS,'mm-revealed-'+label.replace(' ','-')+'.png'))
       # real tap in the NE corner of the minimap centres the view there
       cx=E("()=>{const r=slice.miniBox.getBoundingClientRect();return[r.x,r.y,r.width,r.height]}")
