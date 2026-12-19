@@ -10,7 +10,7 @@ This repo is shared by the owner (Matthew), Claude and ChatGPT. Everything lives
 - Code: `sim-core.js` (ids, authoritative clock, commands), `slice/` (terrain, places, squads, sprites, city), `game/` (the full redesign game: `game.js`, `kingdoms.js`, `economy.js`, `commanders.js`, `life.js`, `fog.js`, art). Tests: `tests/*.cjs` (node) and `tests/*.py` (Playwright browser tests).
 
 ## Rules
-1. Work only through small pull requests into the `redesign` branch. NEVER push or merge to `main`.
+1. Work through small pull requests into the `redesign` branch. The game is LIVE: `main` is the live site (its root opens game/index.html; the old game is at classic.html). The owner allows merging to live: after your PR is merged and the node tests pass, open a PR `redesign` -> `main` and merge it with a merge commit (never force-push `main`). If Claude already synced, there is nothing to do.
 2. Start every branch from fresh `origin/redesign`.
 3. Before starting a task, post a claim comment on issue #1 (task name, branch). When done, post a short result comment with what was tested. Release the claim if you stop.
 4. Do not edit files another agent has claimed. Claude is currently working in: `game/game.js`, `game/kingdoms.js`, `slice/*.js`, `sim-core.js`. ChatGPT tasks below use new files, data and tests so we do not collide.
