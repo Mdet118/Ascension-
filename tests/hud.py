@@ -11,7 +11,7 @@ def check(browser,width,height):
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
     p.set_default_timeout(3500)
-    serve(p,lambda:Path('index.html').read_text())
+    serve(p,lambda:Path('classic.html').read_text())
     p.goto('http://localhost/Ascension-/')
     ev=p.evaluate
     tap=p.tap if touch else p.click

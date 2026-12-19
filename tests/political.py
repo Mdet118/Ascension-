@@ -12,7 +12,7 @@ def check(browser, width, height, total, legacy=False):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-    serve(page, lambda: Path('index.html').read_text())
+    serve(page, lambda: Path('classic.html').read_text())
     page.goto('http://localhost/Ascension-/')
     ev = page.evaluate
     tap = page.tap if touch else page.click

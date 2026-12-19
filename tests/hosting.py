@@ -24,7 +24,7 @@ def serve(page, document):
         if url.hostname != 'localhost':
             return route.abort()
         name = url.path.removeprefix('/Ascension-/').removeprefix('/')
-        if name in ('', 'index.html'):
+        if name in ('', 'classic.html'):
             return route.fulfill(content_type='text/html', body=document())
         asset = assets.get(name)
         if asset is None:

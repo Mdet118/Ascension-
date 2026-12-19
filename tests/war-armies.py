@@ -26,7 +26,7 @@ with sync_playwright() as w:
     p = browser.new_page(viewport={'width': 1100, 'height': 800})
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
-    serve(p, lambda: Path('index.html').read_text())
+    serve(p, lambda: Path('classic.html').read_text())
     p.goto('http://localhost/')
     enter_classic(p)
     won = p.evaluate(RIVAL, True)

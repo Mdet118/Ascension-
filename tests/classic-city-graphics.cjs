@@ -3,9 +3,9 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync('graphics-preview-adapter.js','utf8');
 let checks=0;
 for(const [pathname,search,city,world,fort] of [
- ['/index.html','',false,true,false],['/index.html','?cityArt=1',true,true,true],
+ ['/classic.html','',false,true,false],['/classic.html','?cityArt=1',true,true,true],
  ['/graphics-preview.html','',true,true,true],['/graphics-preview.html','?cityArt=0',false,true,false],
- ['/index.html','?stagedArt=0&cityArt=1',false,false,false],['/index.html','?cityArt=1&stagedFortifications=0',true,true,false]
+ ['/classic.html','?stagedArt=0&cityArt=1',false,false,false],['/classic.html','?cityArt=1&stagedFortifications=0',true,true,false]
 ]){
  const classes=new Set(),noop=()=>{};
  const env=vm.createContext({URLSearchParams,location:{pathname,search},document:{addEventListener:noop,documentElement:{classList:{add:k=>classes.add(k)}}},MutationObserver:class{observe(){}},Image:class{},window:{},assert,city,world,fort,classes});

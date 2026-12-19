@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const section=(src,x,y)=>{const p=src.indexOf(x),q=src.indexOf(y,p);assert(p>=0&&q>p);return src.slice(p,q)};
-const html=fs.readFileSync('index.html','utf8'),districts=fs.readFileSync('districts.js','utf8'),art=fs.readFileSync('city-art.js','utf8');
+const html=fs.readFileSync('classic.html','utf8'),districts=fs.readFileSync('districts.js','utf8'),art=fs.readFileSync('city-art.js','utf8');
 const source=[section(districts,'const cityWidth=','function districtTiles('),section(art,'function districtPlotCells(','function validateDistrictPlot('),section(html,'const fixedStructures=','function connectedLine('),section(html,'function relocationTiles(','function beginRelocation(')].join('\n');
 const checks=new Function('assert',source+`
 const districtNames={House:'Housing district',Farm:'Food district',Barracks:'Military district'};

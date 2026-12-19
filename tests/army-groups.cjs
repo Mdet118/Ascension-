@@ -118,7 +118,7 @@ for(let run=0;run<200;run++){
 }
 
 // Wiring in the game.
-const html=fs.readFileSync('index.html','utf8'),march=fs.readFileSync('march.js','utf8');
+const html=fs.readFileSync('classic.html','utf8'),march=fs.readFileSync('march.js','utf8');
 ok(html.includes('src="./army-groups.js'));
 ok(html.indexOf('army-groups.js')<html.indexOf('src="./march.js'),'loaded before march.js');
 ok(/function ensureCommanders[\s\S]*reconcileGroups/.test(march));

@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const source=fs.readFileSync('battle-test.js','utf8');
-const stats=fs.readFileSync('index.html','utf8').match(/const unitStats=Object\.freeze\(\{[\s\S]*?\n\}\);/)[0];
+const stats=fs.readFileSync('classic.html','utf8').match(/const unitStats=Object\.freeze\(\{[\s\S]*?\n\}\);/)[0];
 const result=new Function('assert',stats+'\n'+source+`
 const b=createBattleTest(unitStats);let checks=0;const ok=v=>{assert(v);checks++};
 const guard=b.units.find(u=>u.type==='Guard'&&!u.commander),archer=b.units.find(u=>u.type==='Archer'),cavalry=b.units.find(u=>u.type==='Cavalry');

@@ -9,7 +9,7 @@ def check(browser,width,height,touch,normal):
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
-    html=Path('index.html').read_text()
+    html=Path('classic.html').read_text()
     if normal:
         html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
     serve(p,lambda:html)

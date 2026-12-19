@@ -8,7 +8,7 @@ baseline='41ddd9a655a28589240f0117203d23da9aef7dab'
 def historical(name):
     return check_output(['git','show',baseline+':'+name]).decode()
 
-previous=historical('index.html')
+previous=historical('classic.html')
 # A historical page must run its own UI, not today's interface against old scripts.
 previous_assets={name:historical(name) for name in ('interface.js','interface.css')}
 with sync_playwright() as w:
@@ -36,7 +36,7 @@ with sync_playwright() as w:
         ev("""s=fresh('Legacy');draw();s.tick=47;step();
               world()[99].wealth=731;world()[98].relation=54;writeSave('ascension-v01')""")
         legacy=ev("localStorage['ascension-v01']")
-        html=Path('index.html').read_text()
+        html=Path('classic.html').read_text()
         if not touch:
             html=html.replace('TEST_UNLIMITED=true','TEST_UNLIMITED=false')
         p.reload()

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const src = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'classic.html'), 'utf8');
 const hit = src.match(/function placementTileAt\(x,y\)\{[^\n]+\}/)[0];
 const rects = {viewport:{left:10,top:10,right:110,bottom:110},map:{left:0,top:0,width:200,height:200}};
 const at = new Function('$','cityWidth','cityRows',hit+';return placementTileAt')(id=>({getBoundingClientRect:()=>rects[id]}),10,()=>10);

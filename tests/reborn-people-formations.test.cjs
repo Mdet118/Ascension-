@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../classic.html'),'utf8');
 const world=fs.readFileSync(path.join(__dirname,'../world-view.js'),'utf8');
 const section=(source,start,end)=>{
  const i=source.indexOf(start),j=source.indexOf(end,i+1);

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-const districts=read('districts.js'),art=read('city-art.js'),html=read('index.html');
+const districts=read('districts.js'),art=read('city-art.js'),html=read('classic.html');
 const section=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i);return s.slice(i,j)};
 const model=new Function('cityWidth',section(districts,'function battlefieldEdge(','function onBoundary(')+art.slice(art.indexOf('let localRoads=new Map();'))+section(html,'function validPlacement(','function connectedLine(')+'return {deriveLocalRoads,battlefieldEdge,battlefieldEntry,placementAllowed,localRoadWidth}')(12);
 let cases=0;

@@ -1,10 +1,10 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),nodeAssert=require('node:assert/strict');
-const files=Object.fromEntries(["index.html","districts.js","city-art.js","conquest.js","orders.js","interface.js"].map(name=>[name,fs.readFileSync(path.join(__dirname,'..',name),'utf8')]));
+const files=Object.fromEntries(["classic.html","districts.js","city-art.js","conquest.js","orders.js","interface.js"].map(name=>[name,fs.readFileSync(path.join(__dirname,'..',name),'utf8')]));
 const assert=(value,message)=>nodeAssert.ok(value,message);
 
 const section=(src,a,b)=>{const start=src.indexOf(a),end=src.indexOf(b,start);if(start<0||end<0)throw Error('Missing source '+a);return src.slice(start,end)};
-const html=files['index.html'],districts=files['districts.js'],art=files['city-art.js'],conquest=files['conquest.js'];
+const html=files['classic.html'],districts=files['districts.js'],art=files['city-art.js'],conquest=files['conquest.js'];
 const source=[
  section(districts,'const cityWidth=','function districtTiles('),
  section(art,'function districtPlotCells(','function validateDistrictPlot('),
