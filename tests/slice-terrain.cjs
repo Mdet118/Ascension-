@@ -64,6 +64,9 @@ assert(T.travelTime(w,path,base,road).seconds<=est.seconds,'roads never slow a m
 {const w=T.generate(7,128);const have=new Set([...w.biome].map(b=>T.NAMES[b]));
  for(const n of['ocean','coast','plains','forest','desert','snow','hills','mountain','river','swamp','badlands','tundra'])assert(have.has(n),'biome present: '+n);
  assert(w.lakes.length>=3,'inland lakes');for(const L of w.lakes)assert.equal(T.NAMES[w.biome[L.y*w.N+L.x]],'ocean','lake centres are water');
+ // frozen ponds (7z-3): deterministic, in the cold north on flat dry ground, away from rivers, streams and mountains, and `ponds` is unchanged
+ {const w3=T.generate(7,128),w4=T.generate(7,128);assert(w3.icePonds.length>=3,'frozen ponds exist');assert.equal(JSON.stringify(w3.icePonds),JSON.stringify(w4.icePonds),'frozen ponds are deterministic');
+  for(const p of w3.icePonds){const k=Math.floor(p.y)*w3.N+Math.floor(p.x),nm=T.NAMES[w3.biome[k]];assert(nm==='snow'||nm==='tundra','ice pond sits in snow or tundra, got '+nm);assert(!w3.river[k]&&!w3.stream[k],'not on a river');assert(w3.elev[k]>w3.sea,'on land')}}
  assert(w.ponds.some(p=>p.kind==='oasis'),'an oasis in the desert');
  assert(T.SPEED.swamp<T.SPEED.plains&&T.SPEED.badlands<T.SPEED.plains,'swamp and badlands slow armies')}
 console.log('slice terrain tests passed');

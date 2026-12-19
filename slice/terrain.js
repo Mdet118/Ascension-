@@ -99,7 +99,14 @@ function generate(seed=7,N=96){
   // oases: a pond and a few palms in the middle of the desert
   {const ds=[];for(let i=0;i<N*N;i++)if(biome[i]===BIOME.desert)ds.push(i);
    for(let n=0;n<3&&ds.length;n++){const k=ds[Math.floor(SR()*ds.length)],x=k%N,y=(k/N)|0;if(ponds.some(p=>p.kind==='oasis'&&Math.hypot(p.x-x,p.y-y)<N*.15))continue;ponds.push({x:x+.5,y:y+.5,r:1.5,kind:'oasis'})}}
-  return {N,seed,elev,biome,river,ford,sea,ridge,lakes,stream,fall,ponds,links,riverChains,streamChains,
+  // frozen ponds: scenery in the cold north (snow and tundra), drawn as pale ice. A separate list so `ponds` stays as it was.
+  const icePonds=[];
+  {const cold=[];for(let i=0;i<N*N;i++){const b=biome[i];if((b===BIOME.snow||b===BIOME.tundra)&&elev[i]>sea+.08&&elev[i]<.75)cold.push(i)}
+   for(let t=0;t<200&&icePonds.length<5&&cold.length;t++){const k=cold[Math.floor(SR()*cold.length)],x=k%N,y=(k/N)|0,r=1.7+SR()*1.1;
+     let ok=x>4&&y>4&&x<N-5&&y<N-5&&!icePonds.some(q=>Math.hypot(q.x-x,q.y-y)<N*.12);
+     for(let j=-3;ok&&j<=3;j++)for(let i=-3;i<=3;i++){const c=(y+j)*N+x+i;if(river[c]||stream[c]||biome[c]===BIOME.ocean||biome[c]===BIOME.mountain||biome[c]===BIOME.hills||Math.abs(elev[c]-elev[k])>.09){ok=false;break}}
+     if(ok)icePonds.push({x:x+.5,y:y+.5,r})}}
+  return {N,seed,elev,biome,river,ford,sea,ridge,lakes,stream,fall,ponds,icePonds,links,riverChains,streamChains,
     biomeAt:(x,y)=>NAMES[biome[y*N+x]],
     inside:(x,y)=>x>=0&&y>=0&&x<N&&y<N};
 }
