@@ -159,6 +159,7 @@ const AOG=new Float32Array((N+1)*(N+1));for(let j=0;j<=N;j++)for(let i=0;i<=N;i+
 const aoAt=(x,y)=>{const fx=Math.max(0,Math.min(N-1e-6,x)),fy=Math.max(0,Math.min(N-1e-6,y)),x0=fx|0,y0=fy|0,tx=fx-x0,ty=fy-y0,i=y0*(N+1)+x0;return(AOG[i]*(1-tx)+AOG[i+1]*tx)*(1-ty)+(AOG[i+N+1]*(1-tx)+AOG[i+N+2]*tx)*ty};
 const IMD=im.data;
 const PH=new Float32Array(GW*GW);  // plateau height, kept apart so it can be blurred far less than the land (steep rock walls)
+const ROCKW=new Float32Array(N*N);{for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]];ROCKW[i]=nm==='mountain'?1:nm==='hills'?.18:0}}  // how rocky each cell is (7z-14 mountain rock)
 const GRASSW=new Float32Array(N*N);{const gwn={plains:1,forest:.8,hills:.7,swamp:.45,tundra:.3};for(let i=0;i<N*N;i++)GRASSW[i]=gwn[T.NAMES[w.biome[i]]]||0}  // how grassy each cell is (7z-8 grain)
 for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
   const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
@@ -180,6 +181,16 @@ for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
         bl=vnoise(u0*44+5,v0*8.5)-.5,fl=hash(px*3+1,py*5+2);
       col=[col[0]+(pa*36+pb*12)*gw8,col[1]+(pa*14-pb*10+pb*pb*0)*gw8,col[2]-(pa*20)*gw8];
       grn=gw8*(bl*.26-cl*.07+(fl>.982?.13:0)+(fl<.018?-.09:0)+pb*.05)}}
+  if(!isSea){const xa=Math.max(0,Math.min(N-1,x0)),ya=Math.max(0,Math.min(N-1,y0)),xb=Math.min(N-1,xa+1),yb=Math.min(N-1,ya+1),
+      rw=(ROCKW[ya*N+xa]*(1-sx)+ROCKW[ya*N+xb]*sx)*(1-sy)+(ROCKW[yb*N+xa]*(1-sx)+ROCKW[yb*N+xb]*sx)*sy;
+    if(rw>.02){ // mountain rock (7z-14): warm and cool brown-grey patches, contour strata, ridged cracks, dark crevice pockets and pale scree flecks
+      const wc=vnoise(u0*.45+71,v0*.45+5),tone=vnoise(u0*1.6+13,v0*1.6+2)-.5,
+        st=Math.sin((ec*26+vnoise(u0*2.4,v0*2.4)*1.6)*6.283)*.5+.5,
+        rd=1-Math.abs(2*vnoise(u0*3.1+21,v0*3.1+33)-1),rd2=1-Math.abs(2*vnoise(u0*7.3+5,v0*7.3+9)-1),
+        crack=rd>.935?-.2:rd2>.95?-.1:0,fl=hash(px*5+7,py*3+1);
+      const mix=Math.max(0,Math.min(1,(wc-.3)*2.2)),tg=[134,124,116],tw=[152,124,96];   // cool grey-brown vs warm sandstone brown
+      const rc=[tg[0]+(tw[0]-tg[0])*mix+tone*34,tg[1]+(tw[1]-tg[1])*mix+tone*30,tg[2]+(tw[2]-tg[2])*mix+tone*24],lg=1+(st-.5)*.13+crack+(fl>.985?.18:fl<.012?-.16:0);
+      col=[col[0]+(rc[0]*lg-col[0])*rw,col[1]+(rc[1]*lg-col[1])*rw,col[2]+(rc[2]*lg-col[2])*rw]}}
   {const cd=CD[py*GW+px];if(cd<1.35&&!isSea){let c;                                                               // canyon: sandy floor, dry bed, banded red walls, pale rim
     if(cd<.45){const g=(vnoise(u0*7,v0*7)-.5)*24,bed=Math.abs(cd-.04*Math.sin(u0*1.7+v0))<.09;c=bed?[150,118,88]:[196,160,114].map(v=>v+g)}
     else if(cd<1){const band=Math.floor((cd-.45)/.55*5+vnoise(u0*2,v0*2)*.8)%3,B=[[176,92,62],[198,122,80],[150,74,52]][band];c=B}
@@ -326,11 +337,17 @@ function rebake(){computeTerritory();const src=FLAT,out=g2c.createImageData(GW,G
   for(let py=0;py<GW;py++){
     const y0=py*TILT-hAtPx(px,py)*HGT*RES+off,y1=(py+1<GW?(py+1)*TILT-hAtPx(px,py+1)*HGT*RES+off:y0+TILT);
     const k=(py*GW+px)*4;let r=src[k],gg=src[k+1],b=src[k+2];
-    {const hh=hAtPx(px,py);if(hh>.02){const sl=(hAtPx(Math.max(0,px-2),Math.max(0,py-2))-hAtPx(Math.min(GW-1,px+2),Math.min(GW-1,py+2)))*4.2,f=Math.max(.5,Math.min(1.28,1+sl));
-      const sn=Math.max(0,Math.min(1,(hh-.92)/.2))*(1-VW[py*GW+px]),sm=sn*sn*(3-2*sn)*Math.max(.25,Math.min(1,1.2-Math.abs(sl)*1.6));
-      r=r*f;gg=gg*f;b=b*f;r+=(240-r)*sm;gg+=(244-gg)*sm;b+=(248-b)*sm}}
+    let hiG=0;   // 0 on low ground, 1 on high rock/snow: the territory wash fades there so caps stay white and rock stays brown
+    {const hh=hAtPx(px,py);if(hh>.02){const sl=(hAtPx(Math.max(0,px-2),Math.max(0,py-2))-hAtPx(Math.min(GW-1,px+2),Math.min(GW-1,py+2)))*(hh>.85&&VW[py*GW+px]<.02?6:4.2),f=VW[py*GW+px]>=.02?Math.max(.5,Math.min(1.28,1+sl)):Math.max(.45,Math.min(1.34,1+sl));
+      r=r*f;gg=gg*f;b=b*f;
+      if(hh>1.02&&VW[py*GW+px]<.02){hiG=Math.min(1,(hh-1.02)/.35);
+        // snow caps (7z-14): a noisy snow line near the top of the range, thinner on steep faces so rock shows through, bluish in the shade
+        const u0=px/RES,v0=py/RES,nz=(vnoise(u0*1.3+3,v0*1.3+8)-.5)*.34+(vnoise(u0*5+1,v0*5+4)-.5)*.1,
+          sn=Math.max(0,Math.min(1,(hh-1.24+nz)/.22))*(1-VW[py*GW+px]),st=Math.max(.3,Math.min(1,1.3-Math.abs(sl)*1.5)),sm=sn*sn*(3-2*sn)*st,
+          lit=Math.max(0,Math.min(1,(sl+.25)/.5)),sr=204+lit*40,sg=216+lit*30,sb=234+lit*16;
+        r+=(sr-r)*sm;gg+=(sg-gg)*sm;b+=(sb-b)*sm}}}
     if(!WM[py*GW+px]){const gx=Math.max(0,Math.min(TGN-1.001,(px/RES+.5)/N*TGN-.5)),gy=Math.max(0,Math.min(TGN-1.001,(py/RES+.5)/N*TGN-.5)),x0=gx|0,y0=gy|0,fx=gx-x0,fy=gy-y0,i0=y0*TGN+x0,
-      w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy,ta=TAl[i0]*w00+TAl[i0+1]*w10+TAl[i0+TGN]*w01+TAl[i0+TGN+1]*w11; // soft territory colour
+      w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy,ta=(TAl[i0]*w00+TAl[i0+1]*w10+TAl[i0+TGN]*w01+TAl[i0+TGN+1]*w11)*(1-.8*hiG); // soft territory colour
       if(ta>.004){const tr=TR[i0]*w00+TR[i0+1]*w10+TR[i0+TGN]*w01+TR[i0+TGN+1]*w11,tg=TGc[i0]*w00+TGc[i0+1]*w10+TGc[i0+TGN]*w01+TGc[i0+TGN+1]*w11,tb=TB[i0]*w00+TB[i0+1]*w10+TB[i0+TGN]*w01+TB[i0+TGN+1]*w11;
         r+=(tr-r)*ta;gg+=(tg-gg)*ta;b+=(tb-b)*ta}}
     const a=Math.max(0,Math.floor(y0)),z=Math.min(GH-1,Math.ceil(Math.max(y0+TILT,y1)));
