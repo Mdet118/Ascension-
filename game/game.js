@@ -32,6 +32,9 @@ function freshDiscoveries(){return Discoveries.generate(w,T,castle,BASE_PLACES,w
 // rival AI kingdoms (game/kingdoms.js): each holds a capital town and two villages far from your castle; placed from the world seed
 function freshKingdoms(){return Kingdoms.generate(w,T,castle,BASE_PLACES.concat(S.places.filter(p=>p.kind==='den'),S.sites||[]).map(p=>({x:p.x,y:p.y})),w.seed)}
 S.kingdoms=Kingdoms.state();{const G=freshKingdoms();S.kingdoms.kingdoms=G.kingdoms;for(const p of G.places){Places.init(p);S.places.push(p)}}
+// more places and resource sites (game/landmarks.js): placed from the world seed after everything else, so nothing else moves
+function freshLandmarks(){return Landmarks.generate(w,T,castle,S.places.map(p=>({x:p.x,y:p.y})).concat((S.sites||[]).map(p=>({x:p.x,y:p.y}))),w.seed)}
+{const G=freshLandmarks();for(const p of G.places){Places.init(p);S.places.push(p)}S.nodes=G.nodes}
 const kingOf=id=>S.kingdoms.kingdoms.find(k=>k.id===id)||null;
 S.armies=[{id:ids.make('army'),owner:'you',x:castle.x+4,y:castle.y+3,count:200,troops:{infantry:84,archers:66,cavalry:50},path:null,prog:null},
   {id:ids.make('army'),owner:'foe',x:camp.x,y:camp.y,count:160,path:null,prog:null,home:camp}];
@@ -335,6 +338,7 @@ function draw(){
    ctx.imageSmoothingQuality='low';if(fogOn&&sw>0&&sh>0)ctx.drawImage(fgC,sx,sy,sw,sh,sx*k-cam.x*cam.s,sy*k-(HMAX+cam.y)*cam.s,sw*k,sh*k);ctx.imageSmoothingQuality=q}   // the mist (only the part on screen)
   for(const p of S.places){if(!seePlace(p))continue;const[x,y]=toScreen(p.x+.5,p.y+.5);drawPlace(p,x,y,u)}
   for(const r of S.sites||[]){if(!Fog.explored(FG,r.x,r.y))continue;const[x,y]=toScreen(r.x+.5,r.y+.5);if(x<-80||y<-80||x>cv.width+80||y>cv.height+80)continue;drawRuin(r,x,y,u)}
+  for(const r of S.nodes||[]){if(!Fog.explored(FG,r.x,r.y))continue;const[x,y]=toScreen(r.x+.5,r.y+.5);if(x<-90||y<-90||x>cv.width+90||y>cv.height+90)continue;drawNode(r,x,y,u)}
   // planned path as a big translucent arrow
   for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
   if(S.sel&&S.sel.pts)arrowPts(S.sel.pts);
@@ -352,6 +356,32 @@ function drawDen(p,x,y,u,shadow){shadow(u*1.8,u*.55);
   ctx.fillStyle='#e6dec9';ctx.beginPath();ctx.arc(x+u*.95,y+u*.5,u*.15,0,7);ctx.fill();ctx.fillRect(x+u*.85,y+u*.58,u*.2,u*.07);ctx.fillStyle='#2a211a';ctx.fillRect(x+u*.88,y+u*.46,u*.05,u*.06);ctx.fillRect(x+u*.98,y+u*.46,u*.05,u*.06);
   ctx.strokeStyle='#e6dec9';ctx.lineWidth=Math.max(1.5,u*.06);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x-u*1.05,y+u*.55);ctx.lineTo(x-u*.7,y+u*.62);ctx.moveTo(x-u*.9,y+u*.5);ctx.lineTo(x-u*.85,y+u*.68);ctx.stroke();
   ctx.fillStyle='#b13030';for(let i=0;i<(p.tier||1);i++){ctx.beginPath();ctx.moveTo(x-u*.45+i*u*.3,y-u*1.55);ctx.lineTo(x-u*.3+i*u*.3,y-u*1.8);ctx.lineTo(x-u*.15+i*u*.3,y-u*1.55);ctx.fill()}}   // one red pennant per tier (danger)
+// resource sites: an iron deposit is a heap of grey rock shot with rust-orange ore, a timber mine frame and an ore cart; a harbor is a plank pier
+// on posts with a moored rowing boat, bollards and a lantern. A small pennant shows who holds it (grey = nobody).
+function nodeFlag(n,x,y,u){const c=n.owner==='you'?'#3a73d6':n.owner==='neutral'?'#a8a8a8':OWNER_RGB[n.owner]?'rgb('+OWNER_RGB[n.owner].join(',')+')':'#c63a34';
+  ctx.strokeStyle='#3b2a1a';ctx.lineWidth=Math.max(1.5,u*.07);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-u*1.5);ctx.stroke();ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x,y-u*1.5);ctx.lineTo(x+u*.6,y-u*1.3);ctx.lineTo(x,y-u*1.08);ctx.fill();
+  ctx.fillStyle='#e8d9a0';for(let i=0;i<(n.tier||1);i++){ctx.beginPath();ctx.arc(x+u*.12+i*u*.17,y-u*1.3,u*.045,0,7);ctx.fill()}}
+function drawNode(n,x,y,U){const u=U*1.6;ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x+u*.25,y+u*.35,u*1.5,u*.42,0,0,7);ctx.fill();
+  if(n.kind==='iron'){
+    for(const[dx,h,wd,c1,c2]of[[-.9,.8,.9,'#8a8478','#6d675c'],[.2,1.15,1.1,'#9b958a','#756f64'],[1.05,.7,.8,'#827c70','#665f55']]){const cx=x+dx*u,hh=h*u,ww=wd*u;
+      ctx.fillStyle=c2;ctx.beginPath();ctx.moveTo(cx-ww/2,y+u*.2);ctx.lineTo(cx-ww*.35,y-hh*.7);ctx.lineTo(cx,y-hh);ctx.lineTo(cx+ww*.4,y-hh*.6);ctx.lineTo(cx+ww/2,y+u*.2);ctx.fill();
+      ctx.fillStyle=c1;ctx.beginPath();ctx.moveTo(cx-ww/2,y+u*.2);ctx.lineTo(cx-ww*.35,y-hh*.7);ctx.lineTo(cx,y-hh);ctx.lineTo(cx+ww*.05,y+u*.2);ctx.fill()}
+    ctx.strokeStyle='#c8662c';ctx.lineWidth=Math.max(1.5,u*.1);ctx.lineCap='round';for(const[a,b,c,d]of[[-.95,-.1,-.6,-.55],[.1,-.2,.35,-.8],[.2,.1,.65,-.25],[1,-.05,1.2,-.4]]){ctx.beginPath();ctx.moveTo(x+a*u,y+b*u);ctx.lineTo(x+c*u,y+d*u);ctx.stroke()}
+    ctx.fillStyle='#e0a35a';for(const[a,b]of[[-.7,-.4],[.3,-.55],[.5,-.05]]){ctx.beginPath();ctx.arc(x+a*u,y+b*u,u*.06,0,7);ctx.fill()}
+    ctx.fillStyle='#4a3420';ctx.fillRect(x-u*.62,y-u*.55,u*.1,u*.8);ctx.fillRect(x-u*.05,y-u*.55,u*.1,u*.8);ctx.fillRect(x-u*.7,y-u*.62,u*.85,u*.1);   // timber mine frame
+    ctx.fillStyle='#17130f';ctx.fillRect(x-u*.52,y-u*.3,u*.47,u*.55);
+    ctx.fillStyle='#5a4326';ctx.fillRect(x+u*.55,y+u*.12,u*.55,u*.22);ctx.fillStyle='#b5622a';ctx.beginPath();ctx.ellipse(x+u*.82,y+u*.1,u*.24,u*.09,0,0,7);ctx.fill();ctx.fillStyle='#222';for(const dx of[.65,1])ctx.beginPath(),ctx.arc(x+dx*u,y+u*.38,u*.08,0,7),ctx.fill()}
+  else{
+    ctx.fillStyle='#6c4e2c';ctx.fillRect(x-u*1.4,y-u*.1,u*2.4,u*.42);ctx.fillStyle='#8a6a3e';ctx.fillRect(x-u*1.4,y-u*.1,u*2.4,u*.16);
+    ctx.strokeStyle='#4a3420';ctx.lineWidth=Math.max(1,u*.04);for(let i=0;i<7;i++){const px=x-u*1.4+i*u*.4;ctx.beginPath();ctx.moveTo(px,y-u*.1);ctx.lineTo(px,y+u*.32);ctx.stroke()}
+    ctx.fillStyle='#3b2a1a';for(const dx of[-1.3,-.4,.5,.95]){ctx.fillRect(x+dx*u,y+u*.3,u*.1,u*.35)}
+    ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(x+u*.2,y+u*.8,u*.85,u*.16,0,0,7);ctx.fill();   // ripple
+    ctx.fillStyle='#7a3a22';ctx.beginPath();ctx.moveTo(x-u*.5,y+u*.5);ctx.quadraticCurveTo(x+u*.2,y+u*.95,x+u*.9,y+u*.5);ctx.lineTo(x+u*.75,y+u*.66);ctx.quadraticCurveTo(x+u*.2,y+u*.98,x-u*.35,y+u*.66);ctx.fill();ctx.fillStyle='#c5683f';ctx.fillRect(x-u*.5,y+u*.44,u*1.4,u*.08);
+    ctx.strokeStyle='#3b2a1a';ctx.lineWidth=Math.max(1,u*.05);ctx.beginPath();ctx.moveTo(x+u*.2,y+u*.5);ctx.lineTo(x+u*.2,y-u*.35);ctx.stroke();ctx.fillStyle='#efe6cf';ctx.beginPath();ctx.moveTo(x+u*.24,y-u*.32);ctx.lineTo(x+u*.8,y+u*.42);ctx.lineTo(x+u*.24,y+u*.42);ctx.fill();
+    ctx.fillStyle='#4a3420';ctx.beginPath();ctx.arc(x-u*1.05,y-u*.15,u*.12,0,7);ctx.fill();ctx.beginPath();ctx.arc(x+u*.85,y-u*.15,u*.12,0,7);ctx.fill();
+    ctx.fillStyle='#ffd978';ctx.beginPath();ctx.arc(x-u*1.3,y-u*.65,u*.1,0,7);ctx.fill();ctx.strokeStyle='#3b2a1a';ctx.beginPath();ctx.moveTo(x-u*1.3,y-u*.1);ctx.lineTo(x-u*1.3,y-u*.55);ctx.stroke();
+    ctx.fillStyle='rgba(255,217,120,.18)';ctx.beginPath();ctx.arc(x-u*1.3,y-u*.65,u*.4,0,7);ctx.fill()}
+  nodeFlag(n,x+u*.1,y,u)}
 // ruins: broken columns, a half arch, fallen stones and ivy; a glint while there is still something to find
 function drawRuin(r,x,y,U){const u=U*1.25;ctx.fillStyle='rgba(0,0,0,.24)';ctx.beginPath();ctx.ellipse(x+u*.3,y+u*.4,u*1.5,u*.45,0,0,7);ctx.fill();
   const stone=r.searched?'#8f8a80':'#a8a296',dark=r.searched?'#6c675f':'#7e786c';
@@ -440,11 +470,13 @@ cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(cam.s*(e.deltaY<0?1.12:.89),e.clientX,e.clientY)},{passive:false});
 function zoom(s,px,py){const before=toWorld(px,py);cam.s=Math.min(40,s);const after=toWorld(px,py);cam.x+=before.x-after.x;cam.y+=(before.y-after.y)*TILT;clamp()}
 // dens and ruins that have been seen: what the player may tap to read about
-function poiAt(wp){const hit=(o,r)=>Math.hypot(wp.x-o.x,wp.y-o.y)<r&&Fog.explored(FG,o.x,o.y);return S.places.find(pl=>pl.kind==='den'&&hit(pl,2.6))||(S.sites||[]).find(r=>hit(r,2.4))||null}
+function poiAt(wp){const hit=(o,r)=>Math.hypot(wp.x-o.x,wp.y-o.y)<r&&Fog.explored(FG,o.x,o.y);return S.places.find(pl=>pl.kind==='den'&&hit(pl,2.6))||(S.sites||[]).find(r=>hit(r,2.4))||(S.nodes||[]).find(r=>hit(r,2.6))||null}
 function rivalText(p){const k=kingOf(p.kingdom||p.owner);if(!k)return p.name;const held=Kingdoms.heldBy(S.places,k).length,ar=Kingdoms.myArmies(S.armies,k),sty={Aggressive:'raids your places once it is strong enough',Defensive:'keeps its army at home',Expansionist:'grabs neutral villages and towns',Economic:'builds gold, fortifies and rarely fights'}[k.style];
   return p.name+' belongs to '+k.name+' ('+k.style+' ruler, '+k.alignment.toLowerCase()+'): it '+sty+'. Garrison '+Math.round(p.garrison)+' of '+p.max+'. The kingdom holds '+held+' place'+(held===1?'':'s')+(k.fallen?' and has fallen':'')+'. Relations: '+(k.relation||0)+' ('+Kingdoms.statusOf(k).toLowerCase()+'). Send an army to its gate to attack, or open \u{1F3F3} Realms to deal with them.'}
 function poiText(o){const L=Object.entries(o.loot||{}).map(([k,v])=>LOOT_IC[k]+' '+v).join('  ');
   if(o.kind==='den'){const g=Math.round(o.garrison),wait=Discoveries.refillSeconds(o);return o.name+' (danger tier '+o.tier+' of '+Discoveries.MAX_TIER+', stronger the farther from your castle). '+(g>=1?'A pack of about '+g+' lives here.':'It is cleared.')+' Beating it pays up to '+L+', in proportion to how much of its strength has come back'+(wait>0?' (back to half strength in about '+fmtTime(wait)+')':'')+'. Send an army to its door to fight; it never leaves.'}
+  if(o.kind==='iron'||o.kind==='harbor'){const pay=Landmarks.pays(o),t=Object.entries(pay).map(([r,v])=>LOOT_IC[r]+' '+v+'/h').join('  '),who=o.owner==='you'?'You hold it':o.owner==='neutral'?'Nobody holds it':(kingOf(o.owner)?kingOf(o.owner).name:'A rival')+' holds it';
+    return o.name+' (tier '+o.tier+' of '+Landmarks.MAX_TIER+', richer the farther from your castle). '+who+'. Held, it pays '+t+'. '+(o.owner==='you'?'A rival army that stands beside it for '+Landmarks.RAID_SECONDS+' seconds takes it.':'Send an army and let it stand beside it to '+(o.owner==='neutral'?'claim it; nobody guards it.':'take it; it falls after '+Landmarks.RAID_SECONDS+' seconds.'))}
   return o.name+(o.searched?': already searched.':': unsearched. Send an army and let it stand beside the ruin to search it once.')}
 function tap(wp){const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x,wp.y-a.y)<2.4);
   if(hit){S.selected=hit.id;info('Army selected: '+hit.count+' soldiers'+(commanderOf(hit)?' led by '+commanderOf(hit).name+' (level '+commanderOf(hit).level+', '+commanderOf(hit).rarity+')':' with NO commander: hire one at a Tavern')+'. Tap the map to send it, tap an enemy army to attack it, or drag from it to draw a route.');return}
@@ -474,7 +506,7 @@ function info(t){$('info').textContent=t}
 let contact=null,last=performance.now();
 function frame(now){clamp();syncFit();const dt=Math.max(0,Math.min(.1,(now-last)/1000))*S.speed;last=now;S.time+=dt;
   if(!battle)Places.tick(S.places,dt);
-  if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count*(commanderOf(a)?Commanders.mods(commanderOf(a)).upkeep:1),0);econTick(dt);K.res.gold+=Kingdoms.allyIncome(S.kingdoms)*dt;
+  if(typeof K!=='undefined'){K.fielded=S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count*(commanderOf(a)?Commanders.mods(commanderOf(a)).upkeep:1),0);econTick(dt);K.res.gold+=Kingdoms.allyIncome(S.kingdoms)*dt;nodeTick(dt);
     for(const pl of S.places)syncPool(pl);K.soldiers=S.places.filter(pl=>pl.owner==='you'&&!isCastle(pl)&&pl.kind!=='camp').reduce((n,pl)=>n+poolSum(poolOf(pl)),0); // troops at held places are soldiers too (upkeep)
     for(const cm of K.commanders||[])if(cm.army&&!S.armies.some(z=>z.id===cm.army))cm.army=null;   // a commander whose army was destroyed is free again
     }
@@ -994,7 +1026,7 @@ addCity(S.places[0]);
 const fmtN=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e4?(v/1e3).toFixed(0)+'k':a>=1e3?(v/1e3).toFixed(1)+'k':String(Math.floor(v))};
 function fmtTime(sec){sec=Math.ceil(sec);if(sec<60)return sec+'s';if(sec<3600)return Math.ceil(sec/60)+'m';const h=sec/3600;return h<48?(Math.round(h*10)/10)+'h':Math.round(h/24*10)/10+'d'}
 const hudEl=$('clock');hudEl.style.cssText='display:flex;gap:10px;flex-wrap:wrap;font-size:13px';
-function hud(){const r=Economy.rates(K),cap=Economy.storage(K),ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'};
+function hud(){const r=Object.assign({},Economy.rates(K)),nr=nodeRates();for(const x in nr)r[x]=(r[x]||0)+nr[x];const cap=Economy.storage(K),ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'};
   hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span title="Soldiers in your armies and at the Barracks">⚔ '+fmtN(Economy.soldierCount(K))+'</span><span title="Armies: one for your castle plus one per place you hold">⚑ '+myArmies().length+'/'+armyCap()+'</span><span>Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
 // the tile panel: tap a tile in a city to build, upgrade, or open the Town Hall and Academy
 let sel=null;const panel=document.createElement('div');panel.id='tilepanel';panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:#20180e;border:2px solid #c9a24a;font-size:14px;display:none;z-index:8';document.body.append(panel);
@@ -1115,6 +1147,15 @@ function econEvents(before){const out=[],L=t=>Economy.TROOPS[t]?Economy.TROOPS[t
   if(Commanders.tavernTier(K)&&Math.floor((K.t||0)/Commanders.SLOT)>before.slot)out.push({icon:'🍺',text:'New commanders at the Tavern'});
   return out}
 let trainAgg=null;
+// resource sites: claimed by parking an army beside them, they pay every hour (game/landmarks.js). Rivals raid them too (not allies).
+const NODE_IC={iron:'⛏',harbor:'⚓'};
+function nodeArmies(){return S.armies.filter(a=>a.owner==='you'||(a.role==='kingdom'&&kingOf(a.kid)&&Kingdoms.statusOf(kingOf(a.kid))!=='Ally'))}
+function nodeRates(){return Landmarks.rates(S.nodes||[],'you')}
+function nodeTick(dt){const nd=S.nodes||[];if(!nd.length)return;
+  for(const ch of Landmarks.tick(nd,nodeArmies().filter(a=>!inFight(a)),dt,a=>a.owner==='you'?'you':a.kid)){
+    if(ch.to==='you'){const pay=Landmarks.pays(ch.node),t=Object.entries(pay).map(([r,v])=>LOOT_IC[r]+' '+v+'/h').join(' ');info('Your army claims the '+ch.node.name+'. It pays '+t+' while you hold it.');toast('Claimed the '+ch.node.name,NODE_IC[ch.node.kind])}
+    else if(ch.from==='you'){const k=kingOf(ch.to);info((k?k.name:'A rival')+' takes the '+ch.node.name+' from you. Park an army beside it to take it back.');toast('Lost the '+ch.node.name,'⚠')}}
+  const r=nodeRates(),cap=Economy.storage(K);for(const x in r){const v=r[x]*dt/3600;K.res[x]=x==='gold'?K.res[x]+v:Math.max(K.res[x],Math.min(cap,K.res[x]+v))}}
 function econTick(dt){const b=econSnap();Economy.tick(K,dt);for(const e of econEvents(b)){
     if(e.icon==='⚔'){const now=Date.now(),got=Object.keys(K.reserve).map(t=>[t,Math.floor((K.reserve[t]||0)-(b.reserve[t]||0))]).filter(x=>x[1]>0);
       if(trainAgg&&now<trainAgg.until&&trainAgg.el.isConnected){for(const[t,n]of got)trainAgg.counts[t]=(trainAgg.counts[t]||0)+n;trainAgg.until=now+3000;
@@ -1127,7 +1168,7 @@ function econTick(dt){const b=econSnap();Economy.tick(K,dt);for(const e of econE
 const SAVE_KEY='ascension-redesign-save',SAVE_V=1,AUTOSAVE_S=15;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function saveData(){const cities={};for(const id in S.cities)cities[id]=S.cities[id];
-  return{v:SAVE_V,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],sites:S.sites||[],coolUntil:S.coolUntil||0,life:S.life,kingdoms:S.kingdoms},fog:Fog.encode(FG),K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
+  return{v:SAVE_V,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],sites:S.sites||[],nodes:S.nodes||[],coolUntil:S.coolUntil||0,life:S.life,kingdoms:S.kingdoms},fog:Fog.encode(FG),K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
 let lastSave=0;
 function saveGame(why){if(battle||offer||contact||window.__noSave)return false;/* __noSave: tests that edit the stored save by hand */try{const ok=store.set(SAVE_KEY,JSON.stringify(saveData()));if(ok)lastSave=Date.now();return ok}catch(e){return false}}
 // a destroyed camp leaves the list shorter, and a save from before dens/ruins has none: both are fine
@@ -1135,7 +1176,7 @@ function validSave(d){return!!(d&&d.v===SAVE_V&&d.S&&Array.isArray(d.S.places)&&
 function loadGame(){const raw=store.get(SAVE_KEY);if(!raw)return null;let d;try{d=JSON.parse(raw)}catch(e){d=null}
   if(!validSave(d)){store.set(SAVE_KEY+'-unreadable',raw);store.del(SAVE_KEY);return{bad:true}}
   // restore (in place: other code holds S, K and the city objects)
-  S.time=d.S.time||0;S.speed=d.S.speed||1;S.places=d.S.places;S.armies=d.S.armies;S.cities=d.S.cities||{};S.ruins=d.S.ruins||[];{const D=freshDiscoveries();for(const den of D.dens)if(!S.places.some(p=>p.id===den.id)){Places.init(den);S.places.push(den)}S.sites=Array.isArray(d.S.sites)?d.S.sites:D.ruins}S.coolUntil=d.S.coolUntil||0;S.life=d.S.life&&d.S.life.nextPatrol?d.S.life:Life.state();
+  S.time=d.S.time||0;S.speed=d.S.speed||1;S.places=d.S.places;S.armies=d.S.armies;S.cities=d.S.cities||{};S.ruins=d.S.ruins||[];{const D=freshDiscoveries();for(const den of D.dens)if(!S.places.some(p=>p.id===den.id)){Places.init(den);S.places.push(den)}S.sites=Array.isArray(d.S.sites)?d.S.sites:D.ruins}if(Array.isArray(d.S.nodes))S.nodes=d.S.nodes;else{const G=freshLandmarks();S.nodes=G.nodes;for(const p of G.places)if(!S.places.some(q=>q.id===p.id)){Places.init(p);S.places.push(p)}}S.coolUntil=d.S.coolUntil||0;S.life=d.S.life&&d.S.life.nextPatrol?d.S.life:Life.state();
   if(d.S.kingdoms&&Array.isArray(d.S.kingdoms.kingdoms))S.kingdoms=d.S.kingdoms;else{S.kingdoms=Kingdoms.state();const G=freshKingdoms();S.kingdoms.kingdoms=G.kingdoms;for(const p of G.places)if(!S.places.some(q=>q.id===p.id)){Places.init(p);S.places.push(p)}}
   for(const a of S.armies)if(a.held){a.target=a.held;a.held=null}   // a defence left open when the page closed: the rival comes again
   ownerColors();S.selected=null;if(!Fog.decode(FG,d.fog)){FG.seen.fill(0);FG.rev++}fogSnap=true;
@@ -1143,7 +1184,7 @@ function loadGame(){const raw=store.get(SAVE_KEY);if(!raw)return null;let d;try{
   for(const kind in d.ids||{})ids.claim(kind+'-'+d.ids[kind]);
   return{d,away:Math.max(0,(Date.now()-d.savedAt)/1000)}}
 function catchUpAway(seconds){seconds=Math.min(seconds,14*24*3600);if(seconds<30)return null;const r0=Object.assign({},K.res),ev=[];let left=seconds;
-  while(left>0){const d=Math.min(60,left),b=econSnap();Economy.tick(K,d);Places.tick(S.places,d);ev.push(...econEvents(b));left-=d}
+  while(left>0){const d=Math.min(60,left),b=econSnap();Economy.tick(K,d);Places.tick(S.places,d);{const r=nodeRates(),cap=Economy.storage(K);for(const x in r){const v=r[x]*d/3600;K.res[x]=x==='gold'?K.res[x]+v:Math.max(K.res[x],Math.min(cap,K.res[x]+v))}}ev.push(...econEvents(b));left-=d}
   const gain=Economy.RES.map(r=>[r,Math.floor(K.res[r]-r0[r])]).filter(x=>x[1]!==0);return{seconds,ev,gain}}
 function awayPanel(sum){const d=document.createElement('div');d.id='away';d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;width:min(90vw,380px);max-height:70vh;overflow:auto;background:#20180e;border:2px solid #c9a24a;border-radius:14px;padding:14px;color:#f1e6c8;font:14px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.5)';
   const ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'},ev=sum.ev.slice(0,10);
@@ -1169,6 +1210,6 @@ addEventListener('pagehide',()=>{if(!newGame)saveGame('leave')});document.addEve
   else if(r){setTimeout(rebake,30);const sum=catchUpAway(r.away);if(sum)awayPanel(sum);hud()}}
 const baseFrame=frame;
 Sprites.init(()=>{});
-window.slice={realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
