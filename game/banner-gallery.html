@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roll of arms · Ascension</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:32px 16px 64px;max-width:1140px;color:#fff1d0;background:#102729;font:17px Georgia,serif}
+header{text-align:center}small{font:600 12px system-ui;letter-spacing:.22em;color:#efc686}
+h1{font-weight:400;font-size:clamp(36px,6vw,60px);margin:12px}h2{font-weight:400;border-bottom:1px solid #806c49;padding-bottom:12px;margin-top:38px}
+section{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+figure{margin:0;padding:18px 8px;text-align:center;background:#193437;border:1px solid #365053;border-radius:6px}
+svg{filter:drop-shadow(0 5px 4px #0005);margin-bottom:10px}
+span{display:block;font:13px/1.4 system-ui;color:#baccbf;margin-top:6px}
+@media(max-width:1099px){section{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:599px){section{grid-template-columns:repeat(2,minmax(0,1fr))}}svg{max-width:100%}
+</style>
+<header><small>ASCENSION · 616 YC</small><h1>Roll of arms</h1>Eight empires · Forty-eight clans · Eight free clans</header>
+<main></main>
+<script src="lore.js"></script><script src="banners.js"></script>
+<script>
+for(const [title,rows] of [['Empires',Lore.empires],['Clans',Lore.clans],['Free clans',Lore.freeClans]]){
+  const heading=document.createElement('h2'),grid=document.createElement('section');
+  heading.textContent=title;
+  for(const row of rows){
+    const card=document.createElement('figure'),caption=document.createElement('figcaption'),desc=document.createElement('span');
+    card.innerHTML=Banners.bannerSVG(row.id,106);
+    caption.textContent=row.name;
+    desc.textContent=row.banner;
+    caption.append(desc);
+    card.append(caption);
+    grid.append(card);
+  }
+  document.querySelector('main').append(heading,grid);
+}
+</script>
+</html>
