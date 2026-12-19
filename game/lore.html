@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chronicles of Varethia · Ascension</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f4cd86;--pale:#f7edd6;--dim:#bdccc4;--rule:#42605c}
+body{margin:0;background:radial-gradient(ellipse at top,#214645,transparent 560px),#0d2123;color:var(--pale);font:17px/1.52 Georgia,serif}
+main,header{max-width:1040px;margin:auto;padding:0 18px}
+header{text-align:center;padding-top:28px}
+a{color:var(--gold);text-underline-offset:4px}
+nav,.controls,summary,.row{display:flex;align-items:center;gap:12px}
+nav{justify-content:space-between;border-bottom:1px solid #ad956e66;padding-bottom:15px;font:14px system-ui}
+.brand,.eyebrow{color:var(--gold);text-transform:uppercase;letter-spacing:.18em;font:600 12px system-ui}
+h1,h2,h3,p{margin:0}
+h1{font:normal clamp(38px,6vw,65px)/1.05 Georgia;margin:28px auto 12px;text-wrap:balance}
+header p{color:var(--dim);font-size:16px}
+.controls{margin:24px auto 10px}
+input,select{font:16px system-ui;color:var(--pale);background:#091d1f;border:1px solid #78948b;border-radius:6px;padding:12px;min-height:48px;min-width:0;width:100%}
+input::placeholder{color:#bbc9bf}
+select{max-width:320px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#count,.meta{font:14px/1.5 system-ui;color:var(--dim)}
+#count{margin-bottom:23px}
+section{margin-bottom:45px}
+.realm{border-top:1px solid #bd9c64;background:linear-gradient(115deg,#224648,#132c2e);padding:22px;border-radius:4px}
+h2{font:normal clamp(25px,4vw,38px)/1.16 Georgia;margin:4px 0}
+em{color:var(--gold)}
+svg{flex:none;filter:drop-shadow(0 4px 3px #0004)}
+.realm>p{margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
+article{background:#172f31;border:1px solid #335052;border-radius:7px;padding:16px;min-width:0}
+h3{font:normal 23px/1.2 Georgia;margin-bottom:4px}
+article>p{font-size:16px;margin:12px 0;color:#e3e4d6}
+summary{cursor:pointer;list-style:none;min-height:52px;justify-content:space-between;padding:8px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';color:var(--gold);font-size:22px}
+details[open]>summary:after{content:'−'}
+details{border-top:1px solid var(--rule)}
+.realm details{margin-top:14px;color:var(--gold)}
+.realm details p,.profile{color:var(--pale);margin:0 0 14px}
+.profile{font-size:16px}
+.profile p,.realm details p{margin-top:10px}
+strong{color:var(--gold);font-weight:normal}
+blockquote{border-left:2px solid #b68c49;padding-left:12px;margin:14px 0;font-style:italic}
+.top{display:inline-block;margin-top:15px;padding:10px 0;font:14px system-ui}
+[hidden]{display:none!important}
+@media(max-width:720px){
+  .controls{flex-direction:column;gap:9px;margin-top:18px}
+  select{max-width:none}
+  .grid{grid-template-columns:1fr}
+  .realm{padding:16px}
+  header{padding-top:18px}
+  h1{margin-top:23px}
+  .realm svg{width:68px;height:78px}
+  main,header{padding-inline:14px}
+}
+</style>
+</head>
+<body id="top">
+<header>
+<nav><span class="brand">Ascension</span><a href="banner-gallery.html">Roll of arms</a></nav>
+<h1>Chronicles of Varethia</h1>
+<p>Spring 616 YC · The first thaw after the Long Winter</p>
+</header>
+<main>
+<div class="controls">
+<input id="search" type="search" aria-label="Search by name or seat" placeholder="Find a lord, clan or seat…" autocomplete="off">
+<select id="empire" aria-label="Choose an empire"><option value="">All empires</option></select>
+</div>
+<p id="count" role="status"></p>
+<div id="realms"></div>
+<noscript>Enable JavaScript to read the chronicles.</noscript>
+</main>
+<script src="lore.js"></script>
+<script src="banners.js"></script>
+<script>
+const root=document.querySelector('#realms'), search=document.querySelector('#search'), filter=document.querySelector('#empire');
+const people=Lore.lords.concat(Lore.freeLeaders);
+const place=id=>Lore.places.find(p=>p.id===id).name;
+function node(parent,tag,text,cls){
+  const el=document.createElement(tag);
+  if(cls) el.className=cls;
+  if(text) el.textContent=text;
+  parent.append(el);
+  return el;
+}
+function badge(parent,item,size){
+  const row=node(parent,'div','','row');
+  row.innerHTML=Banners.bannerSVG(item.id,size);
+  return node(row,'div');
+}
+function paragraph(parent,label,value){
+  const p=node(parent,'p');
+  node(p,'strong',label+' · ');
+  p.append(value);
+}
+function person(parent,l){
+  const d=node(parent,'details','','lord');
+  d.dataset.name=l.name.toLowerCase();
+  const head=node(d,'summary'),label=node(head,'span',l.name);
+  node(label,'span',l.role+' · '+l.trait+' · Age '+l.age,'meta').style.display='block';
+  const body=node(d,'div','','profile');
+  node(body,'p',l.story);
+  paragraph(body,'Goals',l.wants.join(' · '));
+  paragraph(body,'Ties',l.ties);
+  paragraph(body,'Voice',l.voice);
+  for(const line of l.says) node(body,'blockquote','“'+line+'”');
+}
+for(const empire of Lore.empires){
+  filter.add(new Option(empire.name,empire.id));
+  const section=node(root,'section');
+  section.id=empire.id;
+  const panel=node(section,'div','','realm'),title=badge(panel,empire,92);
+  node(title,'span',empire.zone+' · '+Lore.places.find(p=>p.empire===empire.id&&p.capital).name,'eyebrow');
+  node(title,'h2',empire.name);
+  node(title,'em',empire.motto);
+  node(panel,'p',empire.people+' — '+empire.fightingStyle+'.');
+  const history=node(panel,'details');
+  node(history,'summary','History and reunification');
+  paragraph(history,'Government',empire.government);
+  node(history,'p',empire.history);
+  node(history,'p',empire.howItBroke);
+  node(history,'p','Reunited when '+empire.reunitedWhen);
+  const grid=node(section,'div','','grid');
+  for(const c of [...Lore.clans,...Lore.freeClans].filter(c=>c.empire===empire.id)){
+    const card=node(grid,'article'),heading=badge(card,c,60);
+    const seat=c.seat?place(c.seat):c.holds.map(place).join(', ');
+    card.dataset.name=[empire.name,c.name,seat].join(' ').toLowerCase();
+    node(heading,'h3',c.name);
+    node(heading,'span',(c.style||'Free clan')+' · '+seat,'meta');
+    node(card,'p',c.story);
+    paragraph(card,'Strength',c.strength+(c.flaw?' · Flaw · '+c.flaw:''));
+    if(c.recruitment) paragraph(card,'Terms',c.recruitment);
+    for(const l of people.filter(l=>l.clan===c.id)) person(card,l);
+  }
+  for(const b of Lore.bandits.filter(b=>b.where.toLowerCase()===empire.id)){
+    const card=node(grid,'article');
+    card.dataset.name=[empire.name,b.name,b.holds].join(' ').toLowerCase();
+    node(card,'span','Bandit band','eyebrow');
+    node(card,'h3',b.name);
+    node(card,'p',b.holds+' · '+b.leader);
+    for(const l of people.filter(l=>l.clan===b.id)) person(card,l);
+  }
+  const topLink=node(section,'a','Back to search','top');
+  topLink.href='#top';
+}
+function update(){
+  const q=search.value.trim().toLowerCase();
+  let realms=0,profiles=0;
+  for(const section of root.children){
+    let visible=false;
+    const include=!filter.value||filter.value===section.id;
+    for(const card of section.querySelectorAll('article')){
+      const match=include&&card.dataset.name.includes(q);
+      let found=false;
+      for(const d of card.querySelectorAll('.lord')){
+        d.hidden=!(match||include&&d.dataset.name.includes(q));
+        if(!d.hidden){profiles++;found=true;}
+      }
+      card.hidden=!(match||found);
+      if(!card.hidden) visible=true;
+    }
+    section.hidden=!visible;
+    if(visible) realms++;
+  }
+  document.querySelector('#count').textContent=realms?
+    realms+' empire'+(realms===1?'':'s')+' · '+profiles+' profile'+(profiles===1?'':'s'):
+    'No matches. Try a shorter name or choose all empires.';
+}
+search.addEventListener('input',update);
+filter.addEventListener('change',update);
+update();
+</script>
+</body>
+</html>
