@@ -18,7 +18,7 @@ This repo is shared by the owner (Matthew), Claude and ChatGPT. Everything lives
 6. $0 budget: no paid services, no new paid dependencies, no secrets in the repo.
 7. Use only names from `docs/lore/`. Do not invent new lords, clans or places unless a task says so.
 
-## Tasks for ChatGPT (Monday, 2026-12-21)
+## Tasks for ChatGPT (start now; owner, 2026-12-19)
 Do them in order; each is its own PR.
 
 ### 1. Lore data file (`game/lore.js`)
