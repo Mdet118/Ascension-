@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ascension: town art prototype (7y)</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;background:#1b1a14;color:#f1e6c8;font-family:system-ui,sans-serif}
+header{padding:10px 14px;background:#2a2013;border-bottom:2px solid #c9a24a}
+header b{color:#ffd978} header small{display:block;opacity:.8;margin-top:2px}
+section{padding:8px 10px}
+h2{font-size:14px;margin:6px 2px;color:#ffd978}
+canvas{display:block;width:100%;border:2px solid #c9a24a;border-radius:8px;background:#6b8f62}
+</style></head><body>
+<header><b>Town art prototype (chunk 7y)</b><small>Pieces modelled in code, lit and rendered in Blender (Cycles, CPU) from the game's tilt, baked to one webp atlas. Same town at three zoom levels.</small></header>
+<section><h2>Close (tile = 120 px)</h2><canvas id="c1" data-tile="120" data-cols="8" data-rows="6"></canvas></section>
+<section><h2>Mid (tile = 64 px)</h2><canvas id="c2" data-tile="64" data-cols="14" data-rows="8"></canvas></section>
+<section><h2>Far (tile = 34 px)</h2><canvas id="c3" data-tile="34" data-cols="26" data-rows="12"></canvas></section>
+<script src="art/town-atlas.js"></script>
+<script>
+(function(){
+const A=window.TOWN_ATLAS,img=new Image();
+function rnd(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// the town, in tile coordinates: a walled 7x5 yard with a gate, corner towers, houses of three tiers, and an outside camp
+function layout(){
+  const L=[],P=(n,x,y)=>L.push({n,x,y});
+  const x0=1.5,y0=1.5,W=7,H=5;
+  for(let i=0;i<W;i++){P('wall',x0+i+.5,y0);if(i!==3)P('wall',x0+i+.5,y0+H);}
+  P('gate',x0+3.5,y0+H+.05);
+  for(let j=1;j<H;j++){P('wallv',x0,y0+j+.5);P('wallv',x0+W,y0+j+.5);}
+  P('tower',x0,y0);P('tower',x0+W,y0);P('tower',x0,y0+H);P('tower',x0+W,y0+H);
+  P('house1',x0+1.6,y0+1.5);P('house1',x0+3.2,y0+1.4);P('house2',x0+5.2,y0+1.5);
+  P('house2',x0+1.7,y0+3.2);P('house3',x0+5.3,y0+3.3);P('house3',x0+3.6,y0+3.0);
+  P('tent',x0+W+2.0,y0+1.4);P('tentbig',x0+W+3.3,y0+2.4);P('tent',x0+W+2.1,y0+3.4);
+  for(let i=0;i<4;i++)P('palisade',x0+W+1.5+i,y0+4.6);
+  return L;
+}
+function ground(ctx,w,h,tile,seed){
+  const r=rnd(seed);ctx.fillStyle='#6b8f62';ctx.fillRect(0,0,w,h);
+  for(let i=0;i<w*h/900;i++){const x=r()*w,y=r()*h,s=tile*(.4+r()*1.1);
+    ctx.fillStyle=['rgba(120,150,80,.16)','rgba(70,120,100,.16)','rgba(150,160,90,.12)','rgba(50,95,85,.12)'][i%4];
+    ctx.beginPath();ctx.ellipse(x,y,s,s*.55,0,0,7);ctx.fill()}
+  ctx.strokeStyle='rgba(40,80,50,.35)';ctx.lineWidth=Math.max(1,tile/60);
+  for(let i=0;i<w*h/180;i++){const x=r()*w,y=r()*h;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(r()-.5)*tile*.05,y-tile*.07);ctx.stroke()}
+}
+function paint(cv){
+  const tile=+cv.dataset.tile,cols=+cv.dataset.cols,rows=+cv.dataset.rows,dpr=Math.min(2,window.devicePixelRatio||1);
+  const bw=cols*tile,bh=rows*tile;cv.width=Math.round(bw*dpr);cv.height=Math.round(bh*dpr);
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingQuality='high';
+  // far view keeps the town the same size on the page, so scale the layout to the grid size
+  const k=tile/ (cols>14?34:cols>8?64:120);
+  ground(ctx,bw,bh,tile,7);
+  // packed-earth town floor and the road from the gate
+  const x0=1.5,y0=1.5,W=7,H=5;ctx.fillStyle='rgba(150,120,80,.55)';ctx.fillRect((x0)*tile,(y0)*tile,W*tile,H*tile);
+  ctx.strokeStyle='rgba(176,146,98,.9)';ctx.lineCap='round';ctx.lineWidth=tile*.5;ctx.beginPath();ctx.moveTo((x0+3.5)*tile,(y0+H-.2)*tile);ctx.bezierCurveTo((x0+3.5)*tile,(y0+H+1.2)*tile,(x0+4.6)*tile,(y0+H+1.4)*tile,(x0+5.6)*tile,(y0+H+1.9)*tile);ctx.stroke();
+  const L=layout().sort((a,b)=>a.y-b.y);
+  for(const p of L){const s=A.sprites[p.n],sc=tile/s.ppu;
+    ctx.drawImage(img,s.x,s.y,s.w,s.h,p.x*tile-s.ox*sc,p.y*tile-s.oy*sc,s.w*sc,s.h*sc)}
+  cv.dataset.drawn=String(L.length);
+}
+img.onload=function(){document.querySelectorAll('canvas').forEach(paint);window.ARTTOWN_READY=true};
+img.onerror=function(){window.ARTTOWN_ERROR=true};
+img.src='art/'+A.image;
+let rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){document.querySelectorAll('canvas').forEach(paint)},150)});
+})();
+</script></body></html>
