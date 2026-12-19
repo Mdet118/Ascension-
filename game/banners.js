@@ -78,18 +78,25 @@
     gull:path('M14 33Q32 26 50 44Q68 26 86 33Q64 39 50 60Q36 39 14 33Z')
   };
   const entries=new Map([...lore.empires,...lore.clans,...lore.freeClans].map(x=>[x.id,x]));
+  // Preserve the named tinctures while separating low-contrast pairs on phones.
+  const shades={
+    thornwood:'#392218','house-lisle':'#fffdfa','clan-brannagh':'#323d45',
+    'house-ashbourne':'#38424d','house-tahl':'#996100','house-qadim':'#956535',
+    'clan-heron':'#07564d','house-calloway':'#073d48',
+    'the-ashen-company':'#514e50','the-qasir-assembly':'#f9dda0'
+  };
   function bannerSVG(id,size=96){
     const entry=entries.get(id);
     if(!entry||!Number.isFinite(size)||size<=0) throw new RangeError('Invalid banner ID or size');
     const [symbol,field]=entry.banner.toLowerCase().split(' on ');
     const first=symbol.split(' ')[0];
     const charge=inks[first]?symbol.slice(first.length+1):symbol;
-    const ink=inks[first]??({'oak tree':'#285435','running fox':'#ff914b','burning wheel':'#ff933f',
+    const ink=({'house-lisle':'#553322','the-qasir-assembly':'#572a16'})[id]??inks[first]??({'oak tree':'#285435','running fox':'#ff914b','burning wheel':'#ff933f',
       'ring of stones':inks.grey,'nine grey stones':inks.grey,'hammer and tower':inks.black,'crossed hammers':inks.black}[charge]||'#ffe2a4');
     if(!charges[charge]||!palette[field]) throw new Error(entry.banner);
     const outline=['black','brown'].includes(first)?'#ae9670':'#302225';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110" width="'+size+'" height="'+size+'" role="img" aria-label="'+entry.banner+'">'+
-      '<path fill="'+palette[field]+'" stroke="#b79457" stroke-width="2" d="M5 4H95V80L50 106 5 80Z"/>'+
+      '<path fill="'+(shades[id]||palette[field])+'" stroke="#b79457" stroke-width="2" d="M5 4H95V80L50 106 5 80Z"/>'+
       (entry.zone?'<path fill="none" stroke="#f4ce80" stroke-width="2" d="M10 9H90V77L50 100 10 77Z"/>':'')+
       '<g fill="'+ink+'" stroke="'+outline+'" stroke-width="1.4" stroke-linejoin="round">'+charges[charge]+'</g></svg>';
   }
