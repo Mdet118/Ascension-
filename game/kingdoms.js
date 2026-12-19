@@ -51,6 +51,25 @@ function generate(w,T,castle,taken,seed,count){const N=w.N,R=T.rng((seed==null?w
   return{kingdoms,places}}
 
 const state=()=>({kingdoms:[],log:[]});
+
+// ---- diplomacy (rules from the live game's factions.js: relations 0..100, an envoy +10, trade needs 20, 60 or more is an ally who
+// never attacks you and trades with you every day). Here relations run -100..100 so war has a place: -30 or lower is war.
+const ALLY_AT=60,WAR_AT=-30,TRADE_AT=20,ENVOY_GOLD=40,ENVOY_GAIN=10,TRADE_FOOD=60,TRADE_GOLD=40,ALLY_GOLD_PER_MIN=3; // GUESS costs scaled to this economy
+const RAID_HIT=10,ATTACK_HIT=30,TAKE_HIT=25,DRIFT_EVERY=60;                         // a raid on you, your attack on them, a place taken between rivals; drift 1 point a minute
+const BASE_REL={Good:15,Neutral:0,Evil:-15};                                         // where a ruler's feelings drift back to
+const clampRel=v=>Math.max(-100,Math.min(100,Math.round(v)));
+function statusOf(k){const r=k.relation||0;return r>=ALLY_AT?'Ally':r<=WAR_AT?'War':'Neutral'}
+function relBetween(a,b){return(a.rel&&a.rel[b.id])||0}
+// rivals' feelings for each other at the start: the same alignment get along, good and evil are at war (like the live game's backing rule)
+function initRelations(L){for(const a of L.kingdoms){a.relation=a.relation||0;a.rel=a.rel||{};for(const b of L.kingdoms)if(a!==b&&a.rel[b.id]==null)a.rel[b.id]=a.alignment===b.alignment?20:(a.alignment==='Good'&&b.alignment==='Evil')||(a.alignment==='Evil'&&b.alignment==='Good')?-40:0}}
+function sendEnvoy(k){k.relation=clampRel((k.relation||0)+ENVOY_GAIN);return k.relation}
+function canTrade(k){return statusOf(k)!=='War'&&(k.relation||0)>=TRADE_AT&&k.gold>=TRADE_GOLD&&!k.fallen}
+function trade(k){if(!canTrade(k))return false;k.gold-=TRADE_GOLD;return true}
+function declareWar(k){k.relation=clampRel(Math.min(k.relation||0,-50));return k.relation}
+function hostile(k,amount){k.relation=clampRel((k.relation||0)-amount);return k.relation}
+function rivalsHostile(a,b,amount){if(a.rel)a.rel[b.id]=clampRel(relBetween(a,b)-amount);if(b.rel)b.rel[a.id]=clampRel(relBetween(b,a)-amount)}
+// gold per second your allies pay you in trade
+function allyIncome(L){return L.kingdoms.filter(k=>!k.fallen&&statusOf(k)==='Ally').length*ALLY_GOLD_PER_MIN/60}
 const heldBy=(places,k)=>places.filter(p=>p.owner===k.id);
 const isCapital=(k,places)=>{const c=places.find(p=>p.id===k.id+'-capital');return !!c&&c.owner===k.id};
 const myArmies=(armies,k)=>armies.filter(a=>a.role==='kingdom'&&a.kid===k.id);
@@ -61,9 +80,12 @@ function pickTarget(k,env,army){const mine=heldBy(env.places,k),home=mine.find(p
   const live=p=>p.kind!=='den'&&p.kind!=='camp'&&p.owner!==k.id,neutral=env.places.filter(p=>live(p)&&p.owner==='neutral'&&['village','town','hub'].includes(p.kind)),
     yours=env.places.filter(p=>live(p)&&env.isHeld(p)),near=(list,max)=>list.filter(p=>dist(p,home)<=max).sort((a,b)=>dist(a,army)-dist(b,army));
   const weak=list=>list.filter(p=>army.count>defenceOf(p)*1.15);                      // never march on something it cannot beat (GUESS margin 15%)
-  if(k.style==='Aggressive'){if(env.time>=GRACE){const t=weak(near(yours.filter(p=>p.kind!=='castle'),75))[0]||weak(near(yours,75))[0];if(t)return t}return weak(near(neutral,60))[0]||null}
-  if(k.style==='Expansionist')return weak(near(neutral,70))[0]||null;
-  if(k.style==='Economic')return env.time>1200?weak(near(neutral,35))[0]||null:null;
+  const st=statusOf(k),atWar=st==='War',mayHitYou=st!=='Ally'&&(atWar||(k.style==='Aggressive'&&env.time>=GRACE));
+  const foes=(env.kingdoms||[]).filter(o=>o!==k&&!o.fallen&&relBetween(k,o)<=WAR_AT).map(o=>o.id),rivalPlaces=env.places.filter(p=>live(p)&&foes.includes(p.owner));
+  const hitYou=max=>mayHitYou?(weak(near(yours.filter(p=>p.kind!=='castle'),max))[0]||weak(near(yours,max))[0]):null;
+  if(k.style==='Aggressive')return hitYou(75)||weak(near(rivalPlaces,70))[0]||weak(near(neutral,60))[0]||null;
+  if(k.style==='Expansionist')return (atWar?hitYou(60):null)||weak(near(neutral,70))[0]||weak(near(rivalPlaces,60))[0]||null;
+  if(k.style==='Economic')return (atWar?hitYou(40):null)||(env.time>1200?weak(near(neutral,35))[0]||null:null);
   return null}                                                                          // Defensive: stays home
 
 function setPath(env,a,to){const p=env.T.findPath(env.w,{x:a.x,y:a.y},{x:to.x,y:to.y},undefined,{snapTo:true});if(!p)return false;p[0]={x:a.x,y:a.y};a.path=p;a.prog={seg:0,f:0};return true}
@@ -74,6 +96,8 @@ function spawnArmy(k,env,home){const size=Math.max(ARMY_MIN,Math.min(ARMY_MAX,Ma
 
 // One step. env: {T,w,places,armies,makeId,time,isHeld(place),attackYou(army,place)->result (or null: a playable defence battle was started; the game then clears army.held and sets its fate), onEvent(ev)}. fight: a battle or offer is open (no new orders).
 function tick(env,L,dt,fight){
+  if(!env.kingdoms)env.kingdoms=L.kingdoms;initRelations(L);
+  L.drift=(L.drift||0)+dt;if(L.drift>=DRIFT_EVERY){L.drift-=DRIFT_EVERY;for(const k of L.kingdoms){const b=BASE_REL[k.alignment]||0,r=k.relation||0;if(r!==b)k.relation=r+(b>r?1:-1)}}   // feelings cool off toward the ruler's nature
   for(const k of L.kingdoms){
     k.fallen=!isCapital(k,env.places)&&!heldBy(env.places,k).length;
     const mine=heldBy(env.places,k);if(!mine.length){k.fallen=true}
@@ -92,11 +116,11 @@ function tick(env,L,dt,fight){
       if(tgt&&dist(a,tgt)<2.8){                                                  // arrived: fight it
         a.target=null;
         if(tgt.owner===k.id){a.wait=10;continue}
-        if(env.isHeld(tgt)){const r=env.attackYou(a,tgt);if(r===null){a.held=tgt.id;continue}           // null: the game turned it into a playable defence; it will release the army
+        if(env.isHeld(tgt)){hostile(k,RAID_HIT);const r=env.attackYou(a,tgt);if(r===null){a.held=tgt.id;continue}           // null: the game turned it into a playable defence; it will release the army
           if(r&&r.attWins){a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style)}else if(r){env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM}
           if(a.count>0&&env.armies.includes(a)){a.target='home';a.wait=6}continue}
         const r=resolve(a.count,defenceOf(tgt));
-        if(r.attWins){const was=tgt.owner;env.capture(tgt,k.id);tgt.kingdom=k.id;a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style);a.wait=8;env.onEvent&&env.onEvent({type:'taken',kingdom:k,place:tgt,from:was})}
+        if(r.attWins){const was=tgt.owner,victim=(env.kingdoms||[]).find(o=>o.id===was);if(victim)rivalsHostile(k,victim,TAKE_HIT);env.capture(tgt,k.id);tgt.kingdom=k.id;a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style);a.wait=8;env.onEvent&&env.onEvent({type:'taken',kingdom:k,place:tgt,from:was})}
         else{tgt.garrison=Math.max(1,r.defLeft/(WALLED[tgt.kind]||1));env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM;env.onEvent&&env.onEvent({type:'repelled',kingdom:k,place:tgt})}
         continue}
       if(a.target==='home'){const h=mine.find(p=>p.capitalOf===k.id)||mine[0];if(dist(a,h)<2.5){a.target=null;a.wait=12;{const add=Math.max(0,Math.min(ARMY_MAX-a.count,Math.floor(k.gold/ARMY_COST)));a.count+=add;k.gold-=add*ARMY_COST;a.troops=troopsFor(a.count,k.style)}}else if(!setPath(env,a,h))a.wait=8;continue}
@@ -106,6 +130,6 @@ function tick(env,L,dt,fight){
     if(env.time>=k.nextThink)k.nextThink=env.time+THINK}
 }
 
-const Kingdoms={KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
+const Kingdoms={ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
 if(typeof module!=='undefined'&&module.exports)module.exports=Kingdoms;else root.Kingdoms=Kingdoms;
 })(typeof globalThis!=='undefined'?globalThis:this);

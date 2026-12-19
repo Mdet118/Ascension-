@@ -57,6 +57,27 @@ function sim(seconds,opts={}){const places=base().concat(JSON.parse(JSON.stringi
   K.tick(env,s.L,1,false);ok(calls===1&&arm.held===tgt.id,'a defence holds the army at the place');
   for(let i=0;i<50;i++){env.time++;K.tick(env,s.L,1,false)}ok(calls===1&&arm.held===tgt.id&&!arm.path,'a held army waits and is not asked again');
   arm.held=null;arm.target='home';arm.wait=0;env.time++;K.tick(env,s.L,1,false);ok(arm.path&&arm.path.length>1,'once released it walks home')}
+// ---- diplomacy
+{const L=K.state();L.kingdoms=JSON.parse(JSON.stringify(a.kingdoms));K.initRelations(L);const [g,n0,e]=L.kingdoms;
+  ok(g.alignment==='Good'&&n0.alignment==='Neutral'&&e.alignment==='Evil','alignments follow id % 3 like the live game');
+  ok(K.relBetween(g,e)===-40&&K.relBetween(e,g)===-40&&K.relBetween(g,n0)===0,'good and evil start at war with each other, others neutral');
+  ok(K.statusOf({relation:0})==='Neutral'&&K.statusOf({relation:60})==='Ally'&&K.statusOf({relation:-30})==='War','status thresholds (ally 60, war -30)');
+  const k={relation:0,gold:100};ok(K.sendEnvoy(k)===10&&K.sendEnvoy(k)===20,'an envoy adds 10');ok(K.canTrade(k)&&K.trade(k)&&k.gold===60,'trade at 20 takes gold from their treasury');
+  k.relation=150;K.sendEnvoy(k);ok(k.relation===100,'relations cap at 100');ok(K.declareWar(k)===-50&&K.statusOf(k)==='War'&&!K.canTrade(k),'declaring war: -50, no trade');
+  ok(K.hostile({relation:-95},20)===-100,'floor at -100');
+  ok(K.allyIncome({kingdoms:[{relation:70},{relation:10},{relation:80,fallen:true}]})===K.ALLY_GOLD_PER_MIN/60,'only living allies pay trade')}
+// an ally never raids you, even an aggressive one after the grace period
+{const T2=K.GRACE+1400,ctl=sim(T2,{mutate:pl=>{pl.find(p=>p.id==='p6').owner='you'}});ok(ctl.ev.some(e=>e.type==='incoming'),'control: a neutral aggressive ruler does come for you in this time');
+  const s=sim(T2,{mutate:(pl,L)=>{pl.find(p=>p.id==='p6').owner='you';L.kingdoms[0].relation=100}});
+  ok(!s.yourHits.length&&!s.ev.some(e=>e.type==='incoming'),'an allied aggressive ruler leaves you alone');ok(K.statusOf(s.L.kingdoms[0])==='Ally','still an ally after about 38 minutes ('+s.L.kingdoms[0].relation+'), friendship fades slowly without envoys')}
+// at war, even the expansionist ruler marches on you
+{const s=sim(4000,{mutate:(pl,L)=>{pl.find(p=>p.id==='p2').owner='you';pl.find(p=>p.id==='p2').garrison=5;for(const k of L.kingdoms)if(k.style==='Expansionist'){k.relation=-100;k.alignment='Evil'}}});
+  const ex=s.L.kingdoms.find(k=>k.style==='Expansionist');ok(s.yourHits.some(h=>h.arm===ex.id),'a ruler at war with you raids you whatever its style')}
+// relations drift back toward the ruler's nature
+{const s=sim(700,{mutate:(pl,L)=>{L.kingdoms[1].relation=50}});ok(s.L.kingdoms[1].relation<50&&s.L.kingdoms[1].relation>=38,'feelings cool off about a point a minute ('+s.L.kingdoms[1].relation+')')}
+// rivals at war take each other's places over time
+{const s=sim(12000);const between=s.ev.filter(e=>e.type==='taken'&&/^k/.test(e.from||''));ok(between.length>=1,'rivals at war capture each other\'s places ('+between.length+')');
+  ok(between.every(e=>K.relBetween(e.kingdom,s.L.kingdoms.find(k=>k.id===e.from))<=-30),'only between kingdoms at war')}
 // save shape survives JSON
 {const s=sim(900);const r=JSON.parse(JSON.stringify({L:s.L,armies:s.armies,places:s.places}));ok(r.L.kingdoms.length===3&&r.armies.every(x=>x.kid),'state round-trips through JSON')}
 console.log('game-kingdoms: '+n+' checks passed');
