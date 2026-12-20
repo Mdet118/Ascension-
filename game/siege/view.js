@@ -85,6 +85,12 @@ function tower(x,z,h,w){
   cube(X,h+.57,Z,.69,.85,.66,stone,0,a);
   if(i%2===0)cube(X,h-2.5,Z,.22,1,.2,0x302925,0,a);
  }
+ // Open the fighting deck on watchtowers. Keep the citadel roofs.
+ if(h<=12){
+  cube(x,h+1.2,z-2,.1,2.5,.1,oak);
+  cube(x+.8,h+2,z-2,1.6,.8,.1,0xb6281b);
+  return;
+ }
  const roof=w*1.17;
  for(let j=0;j<3;j++)put(spires,x,h+roof*(.47+j*.12),z,w*(1.2-j*.26),roof*(1-j*.2),w*(1.2-j*.26),[0x273548,0x36475d,0x44566b][j]);
  put(towers,x,h+roof+.25,z,.56,.7,.56,gold);
@@ -437,7 +443,11 @@ function overlays(){
  rangeRing.visible=!!engine&&!planning;
  if(engine){rangeRing.position.set(engine.x,.18,engine.z);rangeRing.scale.setScalar(engine.range);}
  if(defending&&!planning&&!started&&category(selected)===3){
-  for(const z of [0,-36])for(const x of [-26,26])put(marker,x,5.96,z,4,4,1,0xffdf73,-pi/2);
+  for(const p of state.posts){
+   const occupant=state.units.find(a=>a.post===p.key);
+   const size=p.y>5?3.1:2.7;
+   put(marker,p.x,p.y+.85,p.z,size,size,1,occupant?occupant.squad===selected?0x6affff:0xb07165:0xffdf73,-pi/2);
+  }
  }
  circles.forEach((ring,i)=>{
   const q=[3,7,8,9][i],archers=state.units.filter(a=>a.squad===q&&a.hp>0);
@@ -464,9 +474,33 @@ function role(d){
  $('deploy').textContent=(d?'Defend · ':'Deploy from ')+Siege.fronts[approach].name;
 }
 $('attack').onclick=()=>role(false);$('defend').onclick=()=>role(true);
+function planKey(){
+ return 'ascension-siege-trial-v1/'+sources[+$('source').value].label+'/'+state.side;
+}
+$('autoPosts').onclick=()=>{
+ Siege.defend(state);deployment();auto=true;select(8);tell('Automatic defense · Save plan to keep');
+};
+$('savePosts').onclick=()=>{
+ try{
+  localStorage.setItem(planKey(),JSON.stringify(state.pins));
+  tell('Saved on this device · '+Siege.fronts[state.side].name);
+ }catch{tell('Storage unavailable · This battle only');}
+};
+$('overview').onclick=()=>{
+ if(category(selected)!==3)select(8);
+ yaw=Math.PI;
+ const height=innerHeight<520?170:230;
+ const span=170/Math.max(.32,1-height/innerHeight);
+ const r=Math.max(span,170/camera.aspect)/(2*Math.tan(camera.fov*pi/360));
+ look(0,-74-(height-80)*r*Math.tan(camera.fov*pi/360)/innerHeight,r,1.54);
+ tell('Gold posts · Pinch to zoom');
+};
 function prepare(){
  state=Siege.trial(Siege.create(approach));Settlement.initialize(state,sources[+$('source').value].city);
  for(const input of $('sites').querySelectorAll('select'))Settlement.build(state,+input.dataset.id,input.value||null);
+ let plan={};
+ try{plan=JSON.parse(localStorage.getItem(planKey())||'{}');}catch{}
+ Siege.defend(state,plan);
  drawCity(approach);orient(approach);
 }
 for(let i=0;i<4;i++){
@@ -525,7 +559,7 @@ $('fit').onclick=()=>{look(0,-25,Math.max(327,145/camera.aspect),1.4);yaw=0;};
 $('gate').onclick=()=>{look(0,state.gates[0]?1:-35,47,.61);yaw=.24;};
 $('keep').onclick=()=>{look(0,-57,73,.87);yaw=-.23;};
 const fingers=new Map(),ray=new T.Raycaster(),groundPlane=new T.Plane(new T.Vector3(0,1,0),0);
-const marker=batch(new T.RingGeometry(.86,1,32),10,lit);
+const marker=batch(new T.RingGeometry(.78,1,32),160,lit);
 troops.push(marker);
 let origin=null,lastSpan=0,lastAngle=0,notice='',until=0;
 function project(e){
@@ -568,11 +602,15 @@ function command(e){
  }
  const wallPost=defending&&!started&&category(selected)===3;
  if(wallPost){
-  for(const z of [0,-36])for(const x of [-26,26]){
-   v.set(x,5,z).project(camera);
-   if(Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY)<23){
-    tell(Siege.placeGuard(state,selected,x,z)?'Archers posted':'Choose a free wall section');return;
-   }
+  let post=null,best=22;
+  for(const candidate of state.posts){
+   v.set(candidate.x,candidate.y+.85,candidate.z).project(camera);
+   if(Math.abs(v.z)>1)continue;
+   const d=Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY);
+   if(d<best){best=d;post=candidate;}
+  }
+  if(post){
+   tell(Siege.placeGuard(state,selected,post.x,post.z)?'Archers posted · '+(post.y>5?'Tower':'Wall'):'Post occupied');return;
   }
  }
  for(const a of state.units)if((started&&a.team!==Number(defending)||!a.ally&&a.team===Number(defending))&&a.hp>0)hit(a.x,a.y+.9,a.z,a.squad);
@@ -726,7 +764,7 @@ $('done').onclick=()=>$('queue').close();
 const damage=[];
 const flags=[],tags=[],projected=new T.Vector3();
 function drawBars(){
- const layer=$('tags');layer.hidden=planning||!!state.winner;
+ const layer=$('tags');layer.hidden=planning||!!state.winner||defending&&!started&&category(selected)===3;
  if(layer.hidden)return;
  [...Siege.gates.map((z,i)=>({x:0,z,hp:state.gates[i]})),...state.walls].forEach(({x,z,hp},i)=>{
   const el=damage[i]||(damage[i]=document.createElement('div'));
@@ -809,6 +847,8 @@ function refresh(){
  $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
  $('objective').textContent=(!started?Siege.fronts[s.side].name+' · Tap blue ground to deploy':s.phase+' · '+(s.control?'Keep '+Math.ceil(s.control)+'%':s.gates[0]?'Outer gate '+Math.ceil(s.gates[0])+'%':s.gates[1]?'Inner gate '+Math.ceil(s.gates[1])+'%':'Capture the keep'));
  $('start').hidden=started;
+ for(const id of ['overview','autoPosts','savePosts'])$(id).hidden=started||!defending;
+ $('hold').hidden=!started&&defending;
  const k=category(selected),e=pickedEngine();
  buttons.forEach((b,i)=>{
   const ids=rosterIds(i),active=k===i;
@@ -835,7 +875,7 @@ function refresh(){
  $('hold').setAttribute('aria-pressed',String(!!held));
  $('unit').textContent=name;$('orders').textContent=status;
  $('guide').textContent=performance.now()<until?notice:name+' · '+status+' · '+hp+'% HP';
- if(!started&&defending&&category(selected)===3&&performance.now()>=until)$('guide').textContent=name+' · Tap a gold wall post';
+ if(!started&&defending&&category(selected)===3&&performance.now()>=until)$('guide').textContent=name+' · Tap a gold wall or tower';
  $('start').textContent=defending?'Defend':'Assault';
  $('score').classList.toggle('reverse',defending);
  if(s.winner){
@@ -900,7 +940,7 @@ function render(now){
  }
  if(!running&&!planning){if($('tactical').offsetWidth)mini();$('follow').setAttribute('aria-pressed',String(auto));}
  if(running&&(now-ui>160||state.winner)){ui=now;refresh();}
- scene.fog.density=planning?.0008:.0036;
+ scene.fog.density=planning||defending&&!started?.0008:.0036;
  renderer.render(scene,planning?overhead:camera);drawBars();requestAnimationFrame(render);
 }
 preview();refresh();requestAnimationFrame(render);
