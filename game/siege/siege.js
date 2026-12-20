@@ -1,8 +1,11 @@
 // Standalone deterministic sandbox. All dimensions, troop stats and timings are GUESS tuning values.
 (function(){
 'use strict';
-const squads=['Left guard','Vanguard','Right guard','Archers'];
+const squads=['Left guard','Vanguard','Right guard','Archers','West reserve','Center','East reserve','Longbows'];
+const sizes=[24,36,24,16,24,36,24,16];
 const routes=['West ladders','Gate','East ladders'];
+const gates=[0,-36];
+const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
 function create(){
  const units=[];
  function add(team,squad,n,x,z,cols,high=false){
@@ -10,24 +13,41 @@ function create(){
    const id=units.length;
    const dx=i%cols-(cols-1)/2;
    units.push({id,team,squad,x:x+dx*(high?.97:1.19),z:z+Math.floor(i/cols)*(team?-1:1)*1.21,
-    y:high?5:0,hp:team?84:110,angle:team?0:Math.PI,high,bow:high||squad===3,
-    dx,rank:Math.floor(i/cols),lane:squad-1,stage:team?'guard':'field',cool:id%17*.08,
+    y:high?5:0,hp:team?84:110,angle:team?0:Math.PI,high,bow:high||(!team&&squad%4===3),
+    dx,rank:Math.floor(i/cols),zone:team?(z<-36?2:1):0,lane:squad%4===3?0:squad%4-1,stage:team?'guard':'field',cool:id%17*.08,
     swing:0,walk:0,moving:false});
   }
  }
- add(0,0,24,-16,22,6);add(0,1,36,0,19,9);add(0,2,24,16,22,6);add(0,3,16,0,30,8);
- for(const side of [-1,1])add(1,4,16,side*17,0,16,true);
- add(1,4,36,0,-8,9);add(1,4,32,0,-21,8);
- return {units,time:0,gate:100,orders:[0,1,2,1],held:[false,false,false,false],ladders:[0,0,0],
-  arrows:[],flashes:[],score:[100,100],control:0,phase:'Deployment',winner:null};
+ for(let q=0;q<8;q++){
+  const k=q%4;
+  add(0,q,sizes[q],[-26,0,26,q<4?-13:13][k],k===3?39:q<4?21:31,[6,9,6,8][k]);
+ }
+ for(const side of [-1,1])add(1,side<0?8:9,16,side*26,0,16,true);
+ for(let i=0;i<2;i++){
+  const z=gates[i]-13;
+  add(1,10+i*3,24,-10,z,6);add(1,11+i*3,36,0,z-7,9);add(1,12+i*3,24,10,z,6);
+ }
+ return {units,time:0,gates:[100,100],orders:[0,1,2,1,0,1,2,1],held:Array(8).fill(false),targets:Array(8).fill(null),
+  ladders:[0,0,0],arrows:[],flashes:[],score:[200,200],control:0,phase:'Deployment',winner:null};
+}
+function valid(s,q){
+ return !s.winner&&Number.isInteger(q)&&q>=0&&q<8&&s.units.some(a=>a.squad===q&&a.hp>0);
 }
 function order(s,q,lane){
- if(s.winner||q<0||q>3||!Number.isInteger(q)||![0,1,2].includes(lane))return false;
- const group=s.units.filter(a=>a.squad===q&&a.hp>0&&a.stage==='field');
- if(!group.length)return false;
- s.orders[q]=lane;s.held[q]=false;
- for(const a of group)a.lane=lane-1;
+ if(!valid(s,q)||![0,1,2].includes(lane))return false;
+ s.orders[q]=lane;s.held[q]=false;s.targets[q]=null;
+ for(const a of s.units)if(a.squad===q&&a.stage==='field')a.lane=lane-1;
  return true;
+}
+// Project rally points onto open ground. Orders beyond closed gates trigger an assault.
+function rally(s,q,x,z){
+ if(!valid(s,q)||!Number.isFinite(x)||!Number.isFinite(z))return false;
+ const zone=z>=0?0:z>=-36?1:2;
+ if(q%4===3&&s.gates.slice(0,zone).some(Boolean))return false;
+ const w=zone?10:46;
+ const point={zone,x:clamp(x,-w,w),z:clamp(z,[4,-28,-62][zone],[54,-10,-42][zone])};
+ s.held[q]=false;s.targets[q]=point;
+ return point;
 }
 function move(a,x,z,speed,dt){
  const dx=x-a.x,dz=z-a.z,d=Math.hypot(dx,dz);
@@ -47,7 +67,7 @@ function strike(s,a,b,ranged){
  a.swing=.43;
  a.cool=(ranged?3.9:1.32)+a.id%7*.083;
  if(ranged)s.arrows.push({x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.55+Math.hypot(b.x-a.x,b.z-a.z)/39,damage:a.team?18:25});
- else{hurt(s,b,a.high?12:a.team?19:27);s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
+ else{hurt(s,b,a.high?12:a.team?20:27);s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
 function tick(s,dt){
  if(s.winner)return;
@@ -56,101 +76,139 @@ function tick(s,dt){
  s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;hurt(s,v.b,v.damage);return false;});
  const live=s.units.filter(a=>a.hp>0);
  const sides=[live.filter(a=>!a.team),live.filter(a=>a.team)];
+ const queues=new Map();
  for(const a of live){
   if(a.hp<=0)continue;
   a.cool-=dt;a.swing=Math.max(0,a.swing-dt);a.moving=false;
-  const x=a.lane*17;
-  if(!a.team&&s.held[a.squad]&&a.stage==='field')continue;
-  if(a.stage==='field'){
-   if(a.bow){
-    if(!move(a,x+a.dx*1.2,10+a.rank*1.2,2.8,dt))continue;
-   }else if(!x){
-    if(!s.gate){
-     if(move(a,a.dx*.72,2,3,dt))a.stage='gate';
-    }else if(move(a,a.dx*.8,1.7+a.rank*.88,2.65,dt)){
-     a.angle=Math.PI;
-     if(a.rank<2&&a.cool<=0){
-      a.swing=.44;a.cool=1.2+a.id%4*.08;
-      s.gate=Math.max(0,s.gate-1.05);
-      s.flashes.push({x:a.x,z:.76,y:1.4,t:.13});
-     }
-    }
-    continue;
-   }else{
-    const slot=x+((a.id%3)-1)*2.6;
-    const ahead=sides[0].filter(b=>b.stage==='field'&&!b.bow&&b.lane===a.lane&&b.id%3===a.id%3&&b.id<a.id&&!s.held[b.squad]).length;
-    if(move(a,slot,4+ahead,2.85,dt)&&!ahead){
-     const k=a.lane+1;
-     if(!s.ladders[k])s.ladders[k]=s.time;
-     if(s.time-s.ladders[k]>1.25&&!live.some(b=>b.stage==='climb'&&b.x===slot&&b.y<1.5)){
-      a.stage='climb';a.x=slot;a.angle=Math.PI;
-     }
-    }
-    continue;
+  const dest=s.targets[a.squad],lane=a.lane*26;
+  if(a.stage==='gate'){
+   if(move(a,a.slot,gates[a.cross]-3*a.dir,3,dt)){
+    a.zone+=a.dir;a.stage=a.zone?'street':'field';
    }
+   continue;
   }
-  if(a.stage==='gate'){if(move(a,a.dx*.72,-3,2.65,dt))a.stage='street';continue;}
   if(a.stage==='climb'){
    a.y=Math.min(5,a.y+1.28*dt);a.z=4-.8*a.y;a.walk+=5*dt;a.moving=true;
    if(a.y>=5)a.stage='wall';
    continue;
   }
   if(a.stage==='down'){
-   if(move(a,x,-6,1.8,dt)){a.stage='court';a.y=0;}
-   else a.y=Math.max(0,5+a.z*5/6);
+   if(move(a,lane,-7,2.4,dt)){a.stage='court';a.y=0;a.zone=1;}
+   else a.y=Math.max(0,5+a.z*5/7);
    continue;
   }
   if(a.stage==='court'){
-   if(move(a,a.dx*.84,-6,3,dt))a.stage='street';
+   if(move(a,a.dx,-7,3,dt))a.stage='street';
+   continue;
+  }
+  const free=!a.team&&a.stage!=='wall';
+  if(free&&s.held[a.squad])continue;
+  if(free&&dest&&dest.zone===a.zone&&(!a.zone||a.bow)){
+   if(!move(a,dest.x+a.dx*1.15,dest.z+a.rank*1.1,3.65,dt))continue;
+   a.angle=Math.PI;
+  }
+  if(free&&dest&&dest.zone<a.zone){
+   if(!s.gates[a.zone-1])cross(a,a.zone-1,-1,dt);
+   else if(!a.bow)breakGate(s,a,a.zone-1,-1,dt);
+   continue;
+  }
+  if(a.stage==='field'&&!dest&&a.bow){
+   if(!move(a,lane+a.dx*1.2,10+a.rank*1.2+(a.squad===7?4:0),3.5,dt))continue;
+  }else if(a.stage==='field'&&!dest&&lane){
+   const slot=lane+((a.id%3)-1)*2.6;
+   const ahead=queues.get(slot)||0;queues.set(slot,ahead+1);
+   // Spread the waiting ranks across the foot of the wall.
+   if(move(a,slot+(ahead?((ahead%3)-1)*.9:0),4+ahead*.96,3.45,dt)&&!ahead){
+    const k=a.lane+1;
+    if(!s.ladders[k])s.ladders[k]=s.time;
+    if(s.time-s.ladders[k]>1.25&&!live.some(b=>b.stage==='climb'&&b.x===slot&&b.y<1.5)){
+     a.stage='climb';a.x=slot;a.angle=Math.PI;
+    }
+   }
    continue;
   }
   let target=null,best=Infinity;
-  for(const b of sides[1-a.team]){
-   if(b.hp<=0)continue;
-   if(a.high&&b.z< -8)continue;
-   if(a.bow&&!a.team&&!b.high&&s.gate>0)continue;
-   if(!a.bow){
-    if(a.stage==='wall'){if(!b.high||b.x*a.lane<0)continue;}
-    else if(b.y>0||b.z> -1)continue;
+  if(a.zone||a.bow||a.stage==='wall'){
+   for(const b of sides[1-a.team]){
+    if(b.hp<=0)continue;
+    if(a.high){if(b.zone!==0)continue;}
+    else if(a.stage==='wall'){if(!b.high||b.x*a.lane<0)continue;}
+    else if(a.bow){if(!b.high&&b.zone!==a.zone&&(b.zone!==a.zone+1||s.gates[a.zone]))continue;}
+    else if(b.high||b.zone!==a.zone||b.stage==='court'||b.stage==='gate')continue;
+    const d=(b.x-a.x)**2+(b.z-a.z)**2;
+    if(d<best){best=d;target=b;}
    }
-   const d=(b.x-a.x)**2+(b.z-a.z)**2;
-   if(d<best){best=d;target=b;}
   }
-  if(a.stage==='wall'&&!target){
-   if(move(a,x,0,2.8,dt))a.stage='down';
+  if(a.stage==='wall'){
+   if(!target){if(move(a,lane,0,2.8,dt))a.stage='down';}
+   else if(best<3.5)strike(s,a,target,false);
+   else move(a,target.x,0,2.2,dt);
    continue;
   }
-  if(a.bow){
-   if(target&&best<30**2)strike(s,a,target,!(a.high&&target.y>=4.9&&best<3));
+  if(a.bow&&(!dest||a.zone===dest.zone)){
+   if(target&&best<32**2)strike(s,a,target,!(a.high&&target.y>=4.9&&best<3));
    continue;
   }
-  if(target&&best<1.85**2)strike(s,a,target,false);
-  else if(a.stage==='wall')move(a,target.x,0,2.2,dt);
+  if(target&&best<1.9**2)strike(s,a,target,false);
+  else if(dest&&dest.zone===a.zone){
+   if(a.zone)move(a,dest.x+a.dx*1.15,dest.z+a.rank*1.1,3.65,dt);
+  }
   else if(a.team){
-   if(target&&best<14**2)move(a,Math.max(-5,Math.min(5,target.x)),Math.min(-1.7,target.z),1.8,dt);
-  }else if(target&&best<11**2)move(a,target.x,target.z,2.6,dt);
-  else move(a,a.dx,-25+a.rank,2.7,dt);
+   if(target&&best<23**2)move(a,clamp(target.x,-14,14),Math.min(gates[a.zone-1]-2,target.z),2.35,dt);
+  }else if(target&&best<14**2)move(a,target.x,target.z,3,dt);
+  else if(a.zone<2){
+   const k=a.zone,z=gates[k];
+   if(!s.gates[k])cross(a,k,1,dt);
+   else breakGate(s,a,k,1,dt);
+  }else move(a,a.dx,-64+a.rank,3.1,dt);
  }
- // Separate nearby troops in the open and in the central street.
- for(const group of sides)for(const a of group){
-  if(a.y||a.stage==='gate'||a.stage==='climb'||a.stage==='court')continue;
-  for(const b of group){
-   if(a===b||b.y)continue;
-   const dx=a.x-b.x,dz=a.z-b.z,d=dx*dx+dz*dz;
-   if(d>.001&&d<.84){const k=(.92/Math.sqrt(d)-1)*.32;a.x+=dx*k;a.z+=dz*k;}
+ // Spatial buckets keep separation local even with every reserve deployed.
+ const cells=new Map();
+ for(const a of live){
+  if(!['field','street','guard'].includes(a.stage)||a.high)continue;
+  const key=Math.floor(a.x)+Math.floor(a.z)*256;
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   const cell=cells.get(key+i+j*256);if(!cell)continue;
+   for(const b of cell){
+    if(a.team!==b.team)continue;
+    const dx=a.x-b.x,dz=a.z-b.z,d=dx*dx+dz*dz;
+    if(d>.0001&&d<.84){const k=(.92/Math.sqrt(d)-1)*.42;a.x+=dx*k;a.z+=dz*k;b.x-=dx*k;b.z-=dz*k;}
+   }
   }
-  if(a.stage==='field')a.z=Math.max(1.5,a.z);
-  else {a.x=Math.max(-5,Math.min(5,a.x));a.z=Math.min(-1.5,a.z);}
+  if(!cells.has(key))cells.set(key,[]);
+  cells.get(key).push(a);
  }
- const atKeep=live.filter(a=>a.hp>0&&a.z<=-19&&Math.abs(a.x)<6);
- if(atKeep.some(a=>!a.team)&&!atKeep.some(a=>a.team))s.control=Math.min(100,s.control+dt*25);
+ for(const a of live){
+  if(a.stage==='field')a.z=Math.max(1.55,a.z);
+  else if(!a.high&&(a.stage==='street'||a.stage==='guard')){
+   a.x=clamp(a.x,-15,15);a.z=clamp(a.z,a.zone===1?-34.35:-65,gates[a.zone-1]-1.7);
+  }
+ }
+ const atKeep=live.filter(a=>a.hp>0&&a.z<=-58&&Math.abs(a.x)<10);
+ if(atKeep.some(a=>!a.team&&!a.bow)&&!atKeep.some(a=>a.team))s.control=Math.min(100,s.control+dt*20);
  else s.control=Math.max(0,s.control-10*dt);
- const inside=sides[0].some(a=>a.z< -2);
- s.phase=s.control?'Taking the keep':inside?'Street fighting':!s.gate?'Gate breached':s.ladders.some(Boolean)?'Scaling the walls':'Advance';
+ const front=Math.max(0,...sides[0].map(a=>a.zone));
+ s.phase=s.control?'Taking the keep':front===2?'Final stand':front?'Inner ward':!s.gates[0]?'Breach':s.ladders.some(Boolean)?'Scaling walls':'Advance';
  if(s.control>=100)s.winner='Keep captured';
- else if(!sides[0].some(a=>a.hp>0&&!a.bow)||s.time>=149.999)s.winner='Defenders hold';
+ else if(!sides[0].some(a=>a.hp>0&&!a.bow)||s.time>=179.999)s.winner='Defenders hold';
 }
-const api={create,tick,order,squads,routes};
+function breakGate(s,a,k,dir,dt){
+ const z=gates[k];
+ if(!move(a,a.dx*.87,z+dir*(1.95+a.rank*.93),3.3,dt))return;
+ a.angle=dir===1?Math.PI:0;
+ if(a.rank<2&&a.cool<=0){
+  a.swing=.44;a.cool=1.2+a.id%4*.08;
+  s.gates[k]=Math.max(0,s.gates[k]-(k?.92:.75));
+  s.flashes.push({x:a.x,z:z+dir*.76,y:1.4,t:.13});
+ }
+}
+function cross(a,k,dir,dt){
+ const slot=a.dx*.76;
+ if((Math.abs(a.x)<3.55&&Math.abs(a.z-gates[k])<2.75)||move(a,slot,gates[k]+dir*2,3.55,dt)){
+  a.stage='gate';a.dir=dir;a.cross=k;a.slot=clamp(a.x,-3.45,3.45);
+ }
+}
+const api={create,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
