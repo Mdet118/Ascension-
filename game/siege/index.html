@@ -135,6 +135,52 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 }
 @media(max-width:720px) and (orientation:landscape){#engine{left:52px;font-size:10px}#change{font-size:12px}}
 @media(max-height:365px){#views{bottom:106px;flex-direction:row}}
+#score .track{display:block}
+#score{width:min(55%,570px);padding:0;gap:0;grid-template-columns:1fr 66px 1fr;background:#101820;border:1px solid #ddbc76;border-radius:7px;overflow:hidden;box-shadow:0 3px 14px #0008}
+#score .wing{padding:5px 9px 6px;border:0;box-shadow:none;border-radius:0;--accent:#86daff;--side:#1b4866;background:linear-gradient(110deg,var(--side),#111e2a);color:#fff8e5}
+#score .enemy{--accent:#ff967f;--side:#672c2b;background:linear-gradient(-110deg,var(--side),#261a20)}
+#score small{font:700 10px system-ui;letter-spacing:.09em;color:#fff3d5}
+#score .team b{font:700 18px Georgia;font-variant-numeric:tabular-nums}
+#score .team{line-height:1}
+#score .track{height:4px;margin:2px 0 4px}
+#score .track i{background:var(--accent)}
+#score .res{display:block;font:650 11px system-ui;color:var(--accent);white-space:nowrap}
+#score .res:after{content:' ▾';color:#ffda89}
+#time{padding:4px 0;background:linear-gradient(#212835,#0e1721);border-inline:1px solid #88744e}
+#score .wing:focus-visible{outline:2px solid gold;outline-offset:-3px}
+#objective{top:60px}
+#tags{pointer-events:none;position:fixed;inset:0;overflow:hidden}
+.tag{position:absolute;top:0;left:0;display:flex;align-items:center;--tone:#68ccff;--base:#14426a;filter:drop-shadow(0 1px 2px #0009)}
+.tag.foe{--tone:#ff7960;--base:#872d28}
+.tag b{font:750 10px/16px system-ui;text-align:center;min-width:18px;height:18px;border:1px solid var(--tone);border-radius:4px 4px 8px 8px;background:var(--base);color:white}
+.tag span{display:block;width:34px;background:#1e1416;border:1px solid #161620;height:7px;border-radius:1px;overflow:hidden;box-shadow:0 0 0 1px #fffa}
+.tag i{display:block;height:100%;background:linear-gradient(#fff4,transparent),var(--tone)}
+.tag.active b,.tag.active span{border-color:#ffdd86;box-shadow:0 0 0 1px #583508,0 0 5px #ffc54a}
+.tag[hidden]{display:none}
+#cards{border:1px solid #ad8d51;background:#101720f7;padding:4px;border-radius:8px;gap:4px}
+#cards button{background:linear-gradient(150deg,#243849,#111b26);border-color:#4b6372;box-shadow:none;color:#f6efe2}
+#cards button[aria-pressed=true]{background:linear-gradient(150deg,#365b75,#172739);border-color:#ffda83;box-shadow:inset 0 -2px #deb264}
+#cards .track{margin:4px 0 2px;height:5px}
+#cards .track i{background:linear-gradient(#a1e6fc,#46b3e6)}
+#cards .track i.low{background:#ff9965}
+#cards strong{color:#fff5db}
+#cards em{letter-spacing:.01em}
+#queue{width:min(410px,93vw);max-height:90dvh;padding:16px 18px;color:#f7edde;background:linear-gradient(145deg,#203143,#0c141f 65%);border:1px solid #d7b36b;border-radius:10px;box-shadow:0 14px 56px #0009;overflow:auto}
+#queue::backdrop{background:#05121ac2}
+#queue h2{font:normal 24px Georgia;margin:5px 0 12px}
+#queue header{display:flex;align-items:center;justify-content:space-between}
+#queue button{padding:0 12px}
+#queue p{font:13px/1.45 system-ui;color:#c8d3dc;margin:10px 0 0}
+.row{display:grid;grid-template-columns:1.2fr 1fr 1fr;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff20;font:600 13px system-ui}
+.row span:nth-child(2){color:#86daff;text-align:center}
+.row span:nth-child(3){color:#ff967f;text-align:right}
+.row label{display:flex;justify-content:end;align-items:center;gap:6px}
+.row input{accent-color:#edc36a;width:18px;height:18px}
+.row.head{font:700 10px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#f5d594}
+@media(orientation:portrait){#score{width:100%}#objective{top:58px}#tools,#change,#engine,#tactical{top:88px}#views{top:190px;flex-direction:column}#cards button{width:min(28vw,118px)}}
+@media(max-height:520px){#score{width:52%;grid-template-columns:1fr 55px 1fr}#score .wing{padding:3px 7px}#score .team b{font-size:16px}#score small{font-size:9px}#score .res{font-size:10px}#objective{top:51px}#cards button{width:clamp(72px,12vw,115px)}}
+@media(max-width:370px){#score{grid-template-columns:1fr 50px 1fr}#score .wing{padding:4px}#score .team b{font-size:15px}#score small,#score .res{font-size:9px}}
+@media(max-height:365px){#queue{padding:9px 14px}#queue h2{margin:0}.row{padding:7px 0}}
 </style></head>
 <body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
@@ -143,10 +189,14 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <div id="compass"><button>South</button><button>East</button><button>North</button><button>West</button></div>
 <footer class="plate"><div id="detail"></div><button class="gold" id="deploy"></button></footer>
 </section>
-<div id="hud"><button id="change">‹ Side</button><button id="engine"></button>
+<div id="tags" aria-hidden="true"></div><div id="hud"><button id="change">‹ Side</button><button id="engine"></button>
 <div id="tools"><button id="pause" aria-label="Pause or resume" disabled>Ⅱ</button><button id="speed">1×</button><button id="sound" aria-label="Toggle battle music" aria-pressed="false">♫</button></div>
 <div id="intel" class="plate"><small>Orders</small><strong id="unit"></strong><span id="orders"></span><p id="hint"></p></div>
-<div id="score" class="plate"><div><div class="team"><small>Merrow</small><b id="blue">160</b></div><div class="track"><i id="health0"></i></div></div><div ><div id="clock">3:00</div><div id="wave"></div></div><div><div class="team"><b id="red">200</b><small>Ravenhost</small></div><div class="track red"><i id="health1"></i></div></div></div>
+<div id="score" class="plate">
+<button class="wing" id="ourQueue" aria-haspopup="dialog"><span class="team"><small>Merrow</small><b id="blue">160</b></span><span class="track"><i id="health0"></i></span><span class="res" id="ourRes"></span></button>
+<div id="time"><div id="clock">3:00</div><div id="wave"></div></div>
+<button class="wing enemy" id="theirQueue" aria-haspopup="dialog"><span class="team"><b id="red">200</b><small>Ravenhost</small></span><span class="track red"><i id="health1"></i></span><span class="res" id="theirRes"></span></button>
+</div>
 <div id="objective">Varnholt · Capture the keep</div>
 <div id="tactical" class="plate"><canvas id="mini" width="240" height="220" aria-label="Tap the map to focus"></canvas></div>
 <div id="views"><button id="battery" aria-label="Inspect siege engines">⚙</button><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
@@ -155,5 +205,7 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <div id="routes"><button>Left</button><button>Gate</button><button>Right</button><button id="all">All</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
 <div id="cards" class="plate"></div></div></div>
 <div id="end" hidden><section class="plate"><small>Varnholt · Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><div id="advance"><label><input type="checkbox" checked id="reinforce"> Send 24 fresh defenders</label><button class="gold" id="next">Deploy next army</button></div><button id="again">New siege</button></section></div>
-<audio id="music" src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="three.min.js"></script><script src="siege.js?v=5"></script><script src="view.js?v=5"></script></body></html>
+<dialog id="queue" aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
+<div class="row head"><span>Forces</span><span>Merrow</span><span>Ravenhost</span></div><div id="rows"></div><p id="queueNote"></p></dialog>
+<audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
+<script src="three.min.js"></script><script src="siege.js?v=6"></script><script src="view.js?v=6"></script></body></html>
