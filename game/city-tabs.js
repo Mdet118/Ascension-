@@ -40,6 +40,16 @@ function badges(E,k){const out={build:{text:'',level:''},citizens:{text:'',level
   const a=army(E,k);if(a.unpaid>0||(a.total>0&&E.rates(k).food<0&&k.res.food<=0))out.army={text:'!',level:'warn'};else if(a.queue.length)out.army={text:String(a.queued),level:'info'};
   const bad=economyRows(E,k).some(r=>r.status==='empty'||r.status==='running out');if(bad)out.economy={text:'!',level:'warn'};
   return out}
-const CityTabs={TABS,economyRows,citizens,buildQueue,catalog,army,badges,moodWord};
+// Trade section of the Economy tab (wires ChatGPT's market.js + adapt-market.js). A hub is open to you when you own it or one of your
+// armies stands within 4 cells of it, and you hold a finished Warehouse. Quotes come from AdaptMarket.quote (5% handling fee, GUESS).
+const TRADE_KEYS=['food','wood','stone','iron'],TRADE_LOTS=[10,50];
+function hubAccess(places,armies){const out=[];for(const p of places){if(p.kind!=='hub')continue;
+  if(p.owner==='you')out.push({hub:p,why:'yours'});else if(armies.some(a=>a.owner==='you'&&Math.hypot(a.x-p.x,a.y-p.y)<=4))out.push({hub:p,why:'army'})}return out}
+function tradeRows(AM,M,E,k,hub){const rows=[],book=(k.marketBooks&&k.marketBooks[hub.id])||null;
+  for(const key of TRADE_KEYS){const stock=book?book.stock[key]:100,price=M.price({id:hub.id,stock:{[key]:stock},demand:{[key]:100}},key),cells=[];
+    for(const side of['buy','sell'])for(const n of TRADE_LOTS){const q=AM.quote(k,hub,side,key,n,false);cells.push({side,n,ok:!!q,gross:q?q.gross:0,fee:q?q.fee:0,net:q?(side==='buy'?-(q.gross+q.fee):q.gross-q.fee):0})}
+    rows.push({key,stock,price:Math.round(price*10)/10,cells})}
+  return{rows,gold:book?book.gold:2000,warehouse:E.allBuildings(k).some(t=>['Warehouse','Market'].includes(t.building)&&!(t.remaining>0))}}
+const CityTabs={hubAccess,tradeRows,TRADE_KEYS,TRADE_LOTS,TABS,economyRows,citizens,buildQueue,catalog,army,badges,moodWord};
 if(typeof module!=='undefined'&&module.exports)module.exports=CityTabs;else root.CityTabs=CityTabs;
 })(typeof globalThis!=='undefined'?globalThis:this);
