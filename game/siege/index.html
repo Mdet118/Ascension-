@@ -256,11 +256,11 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <div id="views"><button id="battery" aria-label="Inspect siege engines">⚙</button><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
 <div id="bottom">
 <div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
-<div id="routes"><button id="allHold">All hold</button><button id="allGo">All engage</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
+<div id="routes"><button id="overview" hidden>Walls</button><button id="autoPosts" hidden>Auto</button><button id="savePosts" hidden>Save plan</button><button id="allHold">All hold</button><button id="allGo">All engage</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
 <div id="cards" class="plate"></div></div></div>
 <div id="end" hidden><section class="plate"><small>Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><button id="again">New siege</button></section></div>
 <dialog id="construction"><small>Test city · Defenses</small><h2>Build siege platforms</h2><p>Choose a ranged unit for each wall site or remove its platform. These changes only affect the trial.</p><div id="sites"></div><button id="finish" class="gold">Apply to trial</button></dialog>
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
 <div id="rows"></div><div id="options"><button id="home">Overview</button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/city.js"></script><script src="settlement.js?v=8"></script><script src="three.min.js"></script><script src="siege.js?v=8"></script><script src="view.js?v=8"></script></body></html>
+<script src="../../slice/city.js"></script><script src="settlement.js?v=9"></script><script src="three.min.js"></script><script src="defense.js?v=9"></script><script src="siege.js?v=9"></script><script src="view.js?v=9"></script></body></html>

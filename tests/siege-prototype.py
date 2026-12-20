@@ -86,7 +86,7 @@ with sync_playwright() as p:
  tap('#done');tap('#cards button:first-child')
  js('window.battle=null');tap('#start');pg.wait_for_function('window.battle && battle.time>0')
  assert js("battle.engines[2].type==='stone' && battle.engines[5].removed")
- assert js("battle.units[160].z===-36")
+ assert js("battle.units.slice(160,176).every(u=>u.zone===2&&Math.abs(u.z+36)<1&&u.y===5)")
  js('window.skip=720');pg.wait_for_function('battle.time>23')
  assert js('battle.units.some(u=>u.team&&u.ally)');shot('fight')
  tap('#theirQueue');tap('#back');tap('#defend');tap('#compass button:nth-child(2)')

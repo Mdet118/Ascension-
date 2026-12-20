@@ -1,6 +1,7 @@
 // Standalone deterministic sandbox. All dimensions, troop stats and timings are GUESS tuning values.
 (function(){
 'use strict';
+const Defense=typeof module!=='undefined'?require('./defense'):window.Defense;
 const names=['Swordsmen','Axemen','Cavalry','Archers','Ballista','Catapult'];
 function kind(q){
  if(q>=30)return kind(q%10);
@@ -14,6 +15,11 @@ function placeGuard(s,q,x,z){
  const group=s.units.filter(u=>u.team&&u.squad===q&&u.hp>0);
  if(!group.length)return false;
  if(group[0].bow){
+  if(s.posts){
+   const nearest=s.posts.slice().sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
+   if(!nearest||Math.hypot(nearest.x-x,nearest.z-z)>8||!Defense.assign(s,q,nearest.key))return false;
+   s.pins[q]=nearest.key;return true;
+  }
   const inner=z< -18;
   const center=(x<0?-1:1)*(inner?26:clamp(Math.abs(x),26,49));
   if(inner&&!s.city?.some(b=>b.wall&&Math.abs(b.z+36)<2&&Math.abs(b.x-center)<b.width/2))return false;
@@ -22,6 +28,7 @@ function placeGuard(s,q,x,z){
  }else{
   if(z> -3||z< -65||Math.abs(x)>16)return false;
   const zone=z< -36?2:1;
+  if(s.pins)s.pins[q]={x,z};
   group.forEach(u=>Object.assign(u,{zone,x:clamp(x,-10,10)+u.dx*1.1,z:clamp(z,zone===1?-29:-60,zone===1?-5:-41)-u.rank*1.1}));
  }
  return true;
@@ -191,7 +198,7 @@ function artillery(s,dt){
   const rock=v.type==='stone';
   if(v.wall!==undefined&&rock){
    const w=s.walls[v.wall];w.hp=Math.max(0,w.hp-25);
-   if(!w.hp)for(const a of s.units)if(a.high&&a.zone===1&&Math.abs(a.x-w.x)<6){
+   if(!w.hp)for(const a of s.units)if(a.high&&a.zone===1&&Math.abs(a.z)<2&&Math.abs(a.x-w.x)<6){
     Object.assign(a,{high:false,y:0,z:-4});hurt(s,a,35);
    }
   }
@@ -403,7 +410,7 @@ function tick(s,dt){
     let t,d=Infinity;
     for(const b of focus?.length?focus:sides[1-a.team]){
      if(b.hp<=0)continue;
-     if(a.bow?a.high?b.zone!==a.zone-1:b.zone!==a.zone&&!(b.high&&b.zone===a.zone+1):b.high||a.zone!==b.zone)continue;
+     if(a.bow?a.high?b.zone!==a.zone-1&&!(a.post&&b.zone===a.zone):b.zone!==a.zone&&!(b.high&&b.zone===a.zone+1):b.high||a.zone!==b.zone)continue;
      const r=(a.x-b.x)**2+(a.z-b.z)**2;
      if(r<d){d=r;t=b;}
     }
@@ -479,8 +486,8 @@ function tick(s,dt){
   if(a.zone||a.bow||a.stage==='wall'){
    for(const b of sides[1-a.team]){
     if(b.hp<=0)continue;
-    if(a.high){if(b.zone!==a.zone-1)continue;}
-    else if(a.stage==='wall'){if(!b.high||b.zone!==1||b.x*a.lane<0)continue;}
+    if(a.high){if(b.zone!==a.zone-1&&!(a.post&&b.zone===a.zone))continue;}
+    else if(a.stage==='wall'){if(!b.high||b.zone!==1||b.x*a.lane<0||b.y>5||Math.abs(b.z)>2||Math.abs(b.x)>38)continue;}
     else if(a.bow){if(b.high&&b.zone!==a.zone+1)continue;if(!b.high&&b.zone!==a.zone&&(b.zone!==a.zone+1||s.gates[a.zone]))continue;}
     else if(b.high||b.zone!==a.zone||b.stage==='court'||b.stage==='gate')continue;
     const d=(b.x-a.x)**2+(b.z-a.z)**2;
@@ -559,7 +566,12 @@ function cross(a,k,dir,dt){
   a.stage='gate';a.dir=dir;a.cross=k;a.slot=clamp(a.x,-3.45,3.45);
  }
 }
-const api={trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+function defend(s,plan){
+ if(!Defense.init(s,plan))return false;
+ for(let q=10;q<=15;q++)if(plan?.[q])placeGuard(s,q,plan[q].x,plan[q].z);
+ return true;
+}
+const api={defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
