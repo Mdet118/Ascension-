@@ -64,7 +64,7 @@
   async function playMusic(){
     if(SFX.settings().muted||track) return;
     if(await SFX.start()&&!track&&!loading&&!document.hidden&&!SFX.settings().muted){
-      track=SFX.loop('map',616);
+      track=SFX.cue ? SFX.cue('menu') : SFX.loop('map',616);
     }
   }
   function soundUI(){
@@ -99,9 +99,57 @@
     soundUI();
   };
   $('replay').onclick=perform;
-  function stopAudio(){silence();SFX.stop();track=false;}
-  function visibility(){if(document.hidden) stopAudio();}
+  // Enter is also a valid first audio gesture when no lord was previewed.
+  let inGame=false,lastScene=null;
+  async function resumeScore(){
+    if(!SFX.settings().muted&&await SFX.start()&&!document.hidden){
+      if(inGame) updateScore();
+      else if(!loading) playMusic();
+    }
+  }
+  function updateScore(){
+    if(!SFX.cue||!inGame||document.hidden||SFX.settings().muted) return;
+    const name=SFX.scene(window.slice);
+    if(name!==lastScene&&SFX.cue(name)) lastScene=name;
+  }
+  function realmSound(){
+    inGame=true;
+    if(!SFX.cue){ SFX.stop(); return; }
+    updateScore();
+    setInterval(updateScore,350);
+    const panel=document.getElementById('tilepanel');
+    if(!panel) return;
+    // The game rebuilds this panel whenever a setting changes.
+    new MutationObserver(()=>{
+      if(panel.querySelector('b')?.textContent!=='Game'||document.getElementById('realmSound')) return;
+      const button=document.createElement('button');
+      button.id='realmSound';
+      button.style.cssText='display:block;min-height:44px;margin:6px;padding:8px 14px;background:#382811;color:#ffe8ad;border:1px solid #c9a24a;border-radius:8px';
+      function label(){
+        button.textContent=SFX.settings().muted?'Enable sound':'Mute sound';
+      }
+      button.onclick=()=>{
+        SFX.mute(!SFX.settings().muted);
+        if(SFX.settings().muted) stopAudio();
+        else resumeScore();
+        label();
+      };
+      label();
+      panel.querySelector('div').after(button);
+    }).observe(panel,{childList:true});
+  }
+  function stopAudio(){silence();SFX.stop();track=false;lastScene=null;}
+  function visibility(){
+    if(document.hidden) stopAudio();
+    else if(SFX.ready?.()) resumeScore();
+  }
   document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('pagehide',stopAudio);
+  window.addEventListener('pageshow',e=>{if(e.persisted) visibility();});
+  // Some mobile browsers require another gesture after interruption.
+  document.addEventListener('click',()=>{
+    if(!SFX.settings().muted&&(!SFX.running?.()||(!inGame&&!track))) resumeScore();
+  });
   function choose(lord,preview=true){
     selected=lord;
     current=LordCues.cue(lord);
@@ -198,8 +246,8 @@
       if(!blocked&&localStorage.getItem(key)!==raw){location.reload();return;}
     }catch(e){blocked=true;}
     loading=true;
-    stopAudio();
-    document.removeEventListener('visibilitychange',visibility);
+    silence();
+    if(!SFX.settings().muted) SFX.start().then(updateScore);
     $('enterGame').textContent='Opening the realm…';
     root.inert=true;
     const script=document.createElement('script');
@@ -217,10 +265,12 @@
         badge.title=family(player).name;
         badge.style.cssText='max-width:22vw;overflow-wrap:anywhere;font-size:13px';
       }
+      realmSound();
       root.remove();
       document.body.classList.remove('choosing');
     };
     function fail(){
+      stopAudio();
       root.inert=false;
       $('enterGame').textContent='Reload';
       $('enterGame').onclick=()=>location.reload();
