@@ -1,0 +1,53 @@
+// Read-only bridge from the campaign. Never write to the campaign store.
+// Scale, platform slots and combat values are GUESS prototype tuning.
+(function(root){
+'use strict';
+const City=typeof module!=='undefined'?require('../../slice/city'):root.City;
+function sources(raw){
+ const list=[];
+ try{
+  const d=JSON.parse(raw);
+  if(d.v===2)for(const id of d.K.cityIds){
+   const c=d.S.cities[id],p=d.S.places.find(p=>p.id===id);
+   if(!c||!p||c.w!==City.WIDTH||c.rows!==City.ROWS||c.tiles.length!==c.w*c.rows||!c.tiles.every(t=>t&&typeof t==='object'))continue;
+   list.push({label:'Saved · '+(p.name||id),city:c});
+  }
+ }catch{}
+ list.push({label:'Starter castle',city:City.create('castle',1)});
+ return list;
+}
+function layout(city,side){
+ const rows=City.toLayout(city,40,24,{upright:true});
+ const step=9.5,dx=2,dz=40/city.rows;
+ const cos=[1,0,-1,0][side],sin=[0,1,0,-1][side];
+ const result=[];
+ for(const b of rows){
+  if(['tree','rock'].includes(b.t))continue;
+  const c=b.ti==null?(b.x+b.w/2)/dx-.5:b.ti%city.w;
+  const r=b.ti==null?(b.y+b.h/2)/dz-.5:Math.floor(b.ti/city.w);
+  const x=((c-6)*cos-(r-6)*sin)*step,z=-74+((c-6)*sin+(r-6)*cos)*step;
+  const wall=['wall','palisade'].includes(b.t);
+  const w=wall?Math.max(2,Math.round((sin?b.h/dz:b.w/dx))*step):7;
+  const depth=wall?Math.max(2,Math.round((sin?b.w/dx:b.h/dz))*step):7;
+  result.push({...b,x,z,width:w,depth,wall});
+ }
+ return result;
+}
+function initialize(s,city){
+ s.city=layout(city,s.side);
+ const barrier=s.city.find(b=>Math.abs(b.z+36)<2&&Math.abs(b.x)<b.width/2&&(b.wall||b.t==='gate'));
+ s.inner=barrier?.t||'open';
+ s.gates[1]=barrier?Math.round(100*(1-Math.max(0,Math.min(.9,barrier.wear||0)))):0;
+ s.platforms=s.engines.filter(e=>e.team).map(e=>({building:'Siege platform',id:e.id,x:e.x,z:e.z,type:e.type}));
+}
+function build(s,id,type){
+ if(s.time||s.round!==1||!['bolt','stone',null].includes(type))return false;
+ const site=s.platforms.find(p=>p.id===id);
+ if(!site)return false;
+ site.type=type;const e=s.engines[id];e.removed=!type;
+ if(type)Object.assign(e,{type,period:type==='bolt'?5:8,range:type==='bolt'?45:64});
+ return true;
+}
+const api={sources,layout,initialize,build};
+if(typeof module!=='undefined')module.exports=api;else root.Settlement=api;
+})(globalThis);
