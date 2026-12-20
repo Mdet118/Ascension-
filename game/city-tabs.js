@@ -50,6 +50,9 @@ function tradeRows(AM,M,E,k,hub){const rows=[],book=(k.marketBooks&&k.marketBook
     for(const side of['buy','sell'])for(const n of TRADE_LOTS){const q=AM.quote(k,hub,side,key,n,false);cells.push({side,n,ok:!!q,gross:q?q.gross:0,fee:q?q.fee:0,net:q?(side==='buy'?-(q.gross+q.fee):q.gross-q.fee):0})}
     rows.push({key,stock,price:Math.round(price*10)/10,cells})}
   return{rows,gold:book?book.gold:2000,warehouse:E.allBuildings(k).some(t=>['Warehouse','Market'].includes(t.building)&&!(t.remaining>0))}}
-const CityTabs={hubAccess,tradeRows,TRADE_KEYS,TRADE_LOTS,TABS,economyRows,citizens,buildQueue,catalog,army,badges,moodWord};
+// Rank line of the Kingdom tab: current title, points, and how many more for the next rank (wires renown.js; K.renownLedger holds the points).
+function renownInfo(R,k){const points=Math.max(0,Math.floor((k.renownLedger&&k.renownLedger.points)||0)),r=R.rank(points),nx=R.ranks.find(x=>x.threshold>points);
+  return{points,title:r.title,next:nx?nx.title:null,need:nx?nx.threshold-points:0,retinueSlots:r.retinueSlots,influence:r.influence}}
+const CityTabs={renownInfo,hubAccess,tradeRows,TRADE_KEYS,TRADE_LOTS,TABS,economyRows,citizens,buildQueue,catalog,army,badges,moodWord};
 if(typeof module!=='undefined'&&module.exports)module.exports=CityTabs;else root.CityTabs=CityTabs;
 })(typeof globalThis!=='undefined'?globalThis:this);

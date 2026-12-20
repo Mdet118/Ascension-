@@ -60,4 +60,9 @@ function setup(){const k=E.newKingdom();const c=City.create('castle',7);c.id='pl
  ok(Object.keys(C.badges(E,k)).join()==='build,citizens,army,economy,kingdom','every tab has a badge slot');
 }
 ok(C.TABS.length===5&&C.TABS.map(t=>t[0]).join()==='build,citizens,army,economy,kingdom','five tabs in order');
+{const R=require('../game/renown.js'),r0=C.renownInfo(R,{});
+ ok(r0.title==='Knight'&&r0.points===0&&r0.next==='Baron'&&r0.need===60,'no ledger: Knight, 60 to Baron');
+ const r1=C.renownInfo(R,{renownLedger:{points:60,ids:[]}});ok(r1.title==='Baron'&&r1.next==='Count'&&r1.need===120,'60 points is a Baron, 120 to Count');
+ const r2=C.renownInfo(R,{renownLedger:{points:5000,ids:[]}});ok(r2.title==='King'&&r2.next===null&&r2.need===0,'top rank has no next');
+ ok(C.renownInfo(R,{renownLedger:{points:-9,ids:[]}}).points===0,'negative points clamp to 0')}
 console.log('city-tabs OK ('+n+' checks)');

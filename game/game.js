@@ -83,6 +83,7 @@ function finishDefence(b){const pl=b.defend,army=b.foe,won=b.over&&b.over.winner
   pl.garrison=Math.max(won?1:0,Math.round(pl.garrison*keep));
   {const cm=b.cmd;if(cm){const foeLost=b.squads.filter(q=>q.side==='foe').reduce((n,q)=>n+(q.start-q.count),0);Commanders.addXp(cm,Math.round(foeLost*(won?3:1.2)+(won?40:10)))}}
   army.held=null;
+  if(won)awardRenown({id:'defence-'+pl.id+'-'+army.id+'-'+Math.round(S.time*10),kind:'battle',confirmed:true,won:true,army:{id:'defence-'+pl.id,owner:'you'},foe:army,lost:army});
   if(won){S.armies=S.armies.filter(a=>a!==army);info('Victory! '+pl.name+' held. '+(k?k.name:'The rival')+'\'s army is broken.');toast(pl.name+' held against '+(k?k.name:'the rival'),'\u{1F6E1}')}
   else{army.count=Math.max(1,Squads.total(b,'foe'));army.troops=Kingdoms.troopsFor(army.count,k?k.style:'Aggressive');army.target='home';army.wait=6;
     lostPlace(pl,army.kid)}
@@ -1253,7 +1254,13 @@ function saveGateWear(b){const c=b.foe&&b.foe.place&&cityOf(b.foe.place);if(!c||
 const LOOT_IC={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'};
 // loot goes into the stores like any other income: storage caps it (never destroying what you hold), gold has no cap
 function grantLoot(pay){const cap=Economy.storage(K),parts=[];for(const r in pay){const v=pay[r];if(!(v>0))continue;K.res[r]=r==='gold'?K.res[r]+v:Math.max(K.res[r],Math.min(cap,K.res[r]+v));parts.push(LOOT_IC[r]+' '+v)}hud();return parts.join('  ')}
+// ---- renown (wires ChatGPT's renown.js + adapt-renown.js): a confirmed win of yours earns renown once (the ledger keeps every event id,
+// so a replayed or double-delivered event cannot pay twice). Rank-ups are toasted. Perks (retinue slots, influence) are NOT active yet.
+function awardRenown(ev){if(!ev)return null;const r=AdaptRenown.award(K,ev);if(!r)return null;K.renownLedger=r.renownLedger;
+  for(const p of r.promotions||[])setTimeout(()=>{toast('Rank: '+p.title+'!','\u{1F396}');info('Your renown has grown: you are now a '+p.title+'.')},1800);return r}
+function renownEventId(b,tag){return tag+'-'+(b.me&&b.me.id||'def')+'-'+(b.foe&&b.foe.id||(b.foe&&b.foe.place&&b.foe.place.id)||'foe')+'-'+Math.round(S.time*10)}
 function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}saveGateWear(b);const won=b.over&&b.over.winner==='you';
+  if(won)awardRenown(AdaptRenown.battle(renownEventId(b,'battle'),b));
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
   const lost=won?b.foe:b.me,winner=won?b.me:b.foe,sideKey=won?'foe':'you';
   winner.count=Math.max(1,Squads.total(b,won?'you':'foe'));winner.rush=false;
@@ -1510,6 +1517,7 @@ function cityTab(id){const st=panel.scrollTop;sel=null;keepFocus=false;rosterOpe
             b.onclick=()=>{const q=AdaptMarket.quote(K,a.hub,c.side,r.key,c.n,false);if(!q){info('The trade fell through: prices moved.');cityTab(id);return}Object.assign(K,q.patch);info((c.side==='buy'?'Bought ':'Sold ')+c.n+' '+r.key+' at '+a.hub.name+' for '+(c.side==='buy'?q.gross+q.fee:q.gross-q.fee)+' gold.');hud();cityTab(id)};line.append(b)}}}}}
   else{const places=S.places.filter(p=>p.owner==='you'),z=CityTabs.citizens(Economy,K);
     h('<b>\u{1F451} Kingdom</b> \u00b7 '+inside.pl.name+'<br><small>Keep tier '+Economy.keepTier(K)+' \u00b7 mood '+z.moodPct+'% \u00b7 '+places.length+' places held \u00b7 armies '+myArmies().length+'/'+armyCap()+' \u00b7 commanders '+(K.commanders||[]).length+'</small>');
+     {const rn=CityTabs.renownInfo(Renown,K);h('<b>\u{1F396} '+rn.title+'</b> \u00b7 renown '+rn.points+(rn.next?' \u00b7 '+rn.need+' more for '+rn.next:' \u00b7 highest rank')+'<br><small>Renown comes from battles you win. Rank perks are not active yet.</small>')}
     rb('Realms and envoys',()=>{realmPanel();ctRefresh()});rb('Commanders',()=>{rosterPanel();ctRefresh()});rb('Manage armies',()=>{armiesPanel();ctRefresh()});rb('Leave to the map',()=>{leavePlace();ctSync();ctRefresh()})}
   panel.scrollTop=st;ctRefresh()}
 // ---- commanders roster: the crown button in the top bar opens it from anywhere (map, city or after a battle)
