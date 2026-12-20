@@ -45,3 +45,23 @@ function play(hold=false){
 const first=play();assert.equal(first.winner,'Keep captured');
 assert.deepEqual(first,play());assert.equal(play(true).winner,'Defenders hold');
 console.log('PASS 400 troops, 16 squads, rally, gates, ladders, victory, defeat and deterministic replay');
+for(let side=0;side<4;side++){
+ const s=sim.create(side);
+ assert.equal(s.side,side);
+ assert(!sim.deploy(s,0,0,21)); // occupied
+ assert(!sim.deploy(s,0,4,-10));
+ assert(!sim.deploy(s,8,Infinity,0));
+ assert.equal(s.units[0].x,-26-2.5*1.19);
+ assert(sim.deploy(s,3,38,26));
+ assert.equal(s.units[84].z,26);
+ assert.equal(s.units[24].z,21);
+ assert(sim.deploy(s,8,-40,53));
+ assert.equal(s.time,0);
+ assert(s.units.filter(a=>!a.team).every(a=>Math.abs(a.x)<=52&&a.z>=12&&a.z<=55));
+ sim.tick(s,1/30);assert(!sim.deploy(s,0,0,40));
+ const battle=sim.create(side);advance(battle,5400);
+ console.log(sim.fronts[side].name,battle.winner,battle.time);
+ assert(battle.winner);assert(!battle.gates[0]);
+}
+assert.throws(()=>sim.create(4));
+assert.equal(sim.range,32);
