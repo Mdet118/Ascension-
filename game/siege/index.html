@@ -76,20 +76,37 @@ small,.caps{font:700 10px system-ui;letter-spacing:.125em;text-transform:upperca
 @media(max-width:380px){#routes{gap:2px}#routes button{padding-inline:3px;min-width:33px}#start{min-width:78px!important}#score{gap:4px;padding-inline:6px}.team small{letter-spacing:.05em}}
 @media(max-height:520px) and (orientation:landscape){#views{flex-direction:row}#views button{min-height:38px;min-width:38px}#views{bottom:62px;flex-direction:column;gap:2px}#views button{min-height:33px}}
 @media(max-width:720px) and (orientation:landscape){#views{flex-direction:column;bottom:50px}#tools{gap:2px}#tools button{min-width:36px}#keep,#gate{display:block}#views button{min-height:33px}#views{gap:2px}#mini{width:78px}}
+#cards button{width:clamp(78px,10.35vw,121px)}
+#cards em{font-size:clamp(10px,1.23vw,12px)}
+#cards{gap:3px}
+#routes button{padding-inline:8px}
+@media(max-width:760px) and (orientation:portrait){
+ #cards{display:grid;grid-template-columns:repeat(4,1fr);padding:3px}
+ #cards button{width:calc((100vw - 43px)/4);min-height:44px;padding:2px 3px}
+ #cards svg{height:18px;width:17px}#cards strong{font-size:15px;line-height:18px}
+ #routes button{padding-inline:3px;min-width:36px}#start{min-width:72px!important}
+ #guide{padding:3px}#views button{min-height:36px}#views{gap:2px}
+}
+@media(orientation:landscape) and (max-width:880px){
+ #cards button{width:calc((100vw - 45px - max(24px,env(safe-area-inset-left)) - max(24px,env(safe-area-inset-right)))/8);padding:2px}
+ #cards svg{width:16px}#cards em{font-size:10px}
+ #views{bottom:62px;top:auto}#mini{width:84px}
+}
+@media(max-height:360px){#views{flex-direction:row;bottom:106px}#intel{display:none}}
 </style></head>
 <body>
-<canvas id="world" aria-label="Battlefield. Drag to orbit, pinch or scroll to zoom."></canvas>
+<canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
 <div id="hud">
 <div id="tools"><button id="pause" aria-label="Pause or resume" disabled>Ⅱ</button><button id="speed">1×</button><button id="sound" aria-label="Toggle battle music" aria-pressed="false">♫</button></div>
 <div id="intel" class="plate"><small>Orders</small><strong id="unit"></strong><span id="orders"></span><p id="hint"></p></div>
-<div id="score" class="plate"><div><div class="team"><small>Merrow</small><b id="blue">100</b></div><div class="track"><i id="health0"></i></div></div><div id="clock">2:30</div><div><div class="team"><b id="red">100</b><small>Ravenhost</small></div><div class="track red"><i id="health1"></i></div></div></div>
+<div id="score" class="plate"><div><div class="team"><small>Merrow</small><b id="blue">200</b></div><div class="track"><i id="health0"></i></div></div><div id="clock">3:00</div><div><div class="team"><b id="red">200</b><small>Ravenhost</small></div><div class="track red"><i id="health1"></i></div></div></div>
 <div id="objective">Varnholt · Capture the keep</div>
 <div id="tactical" class="plate"><canvas id="mini" width="240" height="220" aria-label="Tap the map to focus"></canvas></div>
 <div id="views"><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
 <div id="bottom">
-<div id="guide">Drag to orbit · Pinch to zoom · Tap the map to focus</div>
-<div id="routes"><button>West</button><button>Gate</button><button>East</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
+<div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
+<div id="routes"><button>West</button><button>Gate</button><button>East</button><button id="all">All</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
 <div id="cards" class="plate"></div></div></div>
 <div id="end" hidden><section class="plate"><small>Varnholt · Siege trial</small><h1 id="result"></h1><p id="summary"></p><button id="again" class="gold">Deploy again</button></section></div>
 <audio id="music" src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="three.min.js"></script><script src="siege.js"></script><script src="view.js"></script></body></html>
+<script src="three.min.js"></script><script src="siege.js?v=2"></script><script src="view.js?v=2"></script></body></html>

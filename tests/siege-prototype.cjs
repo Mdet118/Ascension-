@@ -1,36 +1,47 @@
 const assert=require('node:assert/strict');
 const sim=require('../game/siege/siege');
-function play(lane,hold=false){
- const s=sim.create();
- assert.deepEqual(s.score,[100,100]);
- assert.equal(s.units.length,200);
- assert(!sim.order(s,9,1));assert(!sim.order(s,0,7));
- if(lane!==undefined)assert(sim.order(s,1,lane));
- const stages=new Set();let shots=0;
- s.held.fill(hold);
- for(let n=0;n<4500&&!s.winner;n++){
-  sim.tick(s,1/30);
-  shots+=s.arrows.length;
-  for(const u of s.units){
+const advance=(s,n)=>{for(let i=0;i<n;i++)sim.tick(s,1/30);};
+const drill=sim.create();
+assert.deepEqual(drill.score,[200,200]);
+assert.equal(drill.units.length,400);
+for(let q=0;q<8;q++)assert.equal(drill.units.filter(a=>a.squad===q).length,sim.sizes[q]);
+assert.equal(new Set(drill.units.map(a=>a.squad)).size,16);
+assert(!sim.order(drill,9,1));assert(!sim.order(drill,0,7));
+assert(!sim.rally(drill,7,0,-43));assert(!sim.rally(drill,0,NaN,0));
+drill.held.fill(true);
+assert.deepEqual(sim.rally(drill,0,-38,35),{zone:0,x:-38,z:35});
+advance(drill,230);
+const troops=drill.units.filter(a=>a.squad===0);
+for(const a of troops.filter(a=>a.hp>0))assert(Math.abs(a.x-(-38+a.dx*1.15))<.1&&Math.abs(a.z-35-a.rank*1.1)<.1);
+assert.equal(drill.units[24].z,21);
+assert(sim.order(drill,0,2));assert.equal(drill.targets[0],null);
+assert.deepEqual(sim.rally(drill,0,90,-90),{zone:2,x:10,z:-62});
+advance(drill,180);
+assert(troops.every(a=>a.z>0));
+function play(hold=false){
+ const s=sim.create();s.held.fill(hold);
+ const stages=new Set();let shots=0,inner=false;
+ for(let n=0;n<5500&&!s.winner;n++){
+  sim.tick(s,1/30);shots+=s.arrows.length;
+  if(!s.gates[0]&&s.gates[1])inner=true;
+  if(n%10===0)for(const u of s.units){
    stages.add(u.stage);
    assert(Number.isFinite(u.x+u.y+u.z));
    assert(u.y>=0&&u.y<=5);
-   if(s.gate>0&&u.team===0&&u.lane===0&&u.stage==='field')assert(u.z>0);
+   if(!u.team&&s.gates[1])assert(u.z>-36);
+   if(!u.team&&s.gates[0]&&u.stage==='field')assert(u.z>0);
   }
  }
- assert(shots>0);
  for(let i=0;i<2;i++)assert.equal(s.score[i],s.units.filter(a=>a.team===i&&a.hp>0).length);
  const snapshot=JSON.stringify(s);sim.tick(s,1/30);assert.equal(JSON.stringify(s),snapshot);
- assert(!sim.order(s,0,1));
- return {s,stages};
+ assert(!sim.order(s,0,1));assert(!sim.rally(s,0,0,0));
+ if(!hold){
+  assert(inner&&shots>0);
+  for(const name of ['gate','climb','wall','down','street'])assert(stages.has(name));
+  assert.deepEqual(s.gates,[0,0]);assert.equal(s.control,100);
+ }
+ return s;
 }
-const first=play();
-for(const name of ['gate','climb','wall','down','street'])assert(first.stages.has(name),name);
-assert.equal(first.s.gate,0);assert.equal(first.s.control,100);
-assert.deepEqual(first.s,play().s);
-for(const lane of [0,2]){
- const {s}=play(lane);
- assert.equal(s.gate,100);assert.equal(s.winner,'Keep captured');
-}
-assert.equal(play(1,true).s.winner,'Defenders hold');
-console.log('PASS 200 troops, arrows, ladders, breach, street, victory, defeat and deterministic replay');
+const first=play();assert.equal(first.winner,'Keep captured');
+assert.deepEqual(first,play());assert.equal(play(true).winner,'Defenders hold');
+console.log('PASS 400 troops, 16 squads, rally, gates, ladders, victory, defeat and deterministic replay');
