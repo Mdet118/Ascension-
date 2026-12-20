@@ -87,4 +87,22 @@ function sim(seconds,opts={}){const places=base().concat(JSON.parse(JSON.stringi
     for(const k of g.kingdoms){const mine=g.places.filter(p=>p.owner===k.id);ok(mine.length===5,k.id+' holds capital + 4 villages on seed '+seed+' (got '+mine.length+')');
       for(const p of mine.slice(1)){ok(Math.hypot(p.x-k.capital.x,p.y-k.capital.y)<=26,p.id+' stays near its capital');ok(!!T.findPath(W,k.capital,{x:p.x,y:p.y}),p.id+' reachable')}}
     for(const p of g.places)for(const q of g.places)if(p!==q)ok(Math.hypot(p.x-q.x,p.y-q.y)>=11,'places keep apart')}}
+// ---- Realms panel helpers
+{const k={id:'k1',relation:0,gold:100,fallen:false,style:'Aggressive'};
+  ok(K.envoysTo(k,K.ALLY_AT)===6&&K.envoysTo({relation:55},K.ALLY_AT)===1&&K.envoysTo({relation:90},K.ALLY_AT)===0,'envoysTo counts whole envoys');
+  ok(/6 envoys \(240 gold\)/.test(K.outlook(k)),'outlook: 6 envoys to ally');
+  ok(/1 envoy \(40 gold\)/.test(K.outlook({relation:55,gold:0})),'outlook singular');
+  ok(/would end the war/.test(K.outlook({relation:-50}))&&/^3 envoys/.test(K.outlook({relation:-50})),'outlook at war: -50 needs 3 envoys to pass -30');
+  ok(/pays you/.test(K.outlook({relation:70})),'outlook for an ally');ok(/fallen/.test(K.outlook({relation:0,fallen:true})),'outlook fallen');
+  ok(/Needs relations 20.*2 envoys/.test(K.tradeBlock(k,500)),'trade blocked below 20 explains envoys');
+  ok(K.tradeBlock({relation:-40,gold:99},99)==='Not while at war.','trade blocked at war');
+  ok(/treasury/.test(K.tradeBlock({relation:30,gold:10},500)),'trade blocked by their treasury');
+  ok(/60 food/.test(K.tradeBlock({relation:30,gold:100},10)),'trade blocked by your food');
+  ok(K.tradeBlock({relation:30,gold:100},500)==='','trade open gives no reason');
+  const L={kingdoms:[{id:'k1',relation:70},{id:'k2',relation:-60},{id:'k3',relation:0,fallen:true},{id:'k4',relation:0}]},sm=K.summary(L);
+  ok(sm.allies===1&&sm.wars===1&&sm.fallen===1&&sm.income===K.ALLY_GOLD_PER_MIN,'summary counts allies, wars, fallen and income per minute');
+  const places=[{id:'k1-capital',owner:'k1',garrison:20},{id:'k1-village1',owner:'k1',garrison:10.4},{id:'x',owner:'you',garrison:99}],armies=[{role:'kingdom',kid:'k1',count:70},{role:'kingdom',kid:'k1',count:30},{role:'kingdom',kid:'k2',count:9},{owner:'you',count:50}];
+  const g=K.strength({id:'k1'},places,armies);ok(g.places===2&&g.armies===2&&g.soldiers===100&&g.garrison===30&&g.capital===true,'strength adds places, armies, soldiers, garrisons');
+  ok(K.strength({id:'k9'},places,armies).places===0&&K.strength({id:'k9'},places,armies).capital===false,'strength of a kingdom with nothing');
+  for(const st of K.STYLES)ok(!!K.STYLE_ICON[st],'icon for '+st)}
 console.log('game-kingdoms: '+n+' checks passed');

@@ -28,6 +28,11 @@ try:
       check(label+': met kingdoms show name, style, alignment and relations','Ash League' in txt and 'Aggressive ruler' in txt and 'Relations 0' in txt)
       check(label+': meeting them is announced',sum('You have met' in t['text'] for t in E("()=>slice.toastLog"))>=3)
       check(label+': good and evil rivals are shown at war with each other','at war with' in txt)
+      card=E("()=>document.querySelector('[data-realm]').parentElement.parentElement.textContent")
+      check(label+': cards show strength, treasury, what an envoy buys and why trade is shut','soldiers in the field' in card and 'treasury' in card and 'would make them an ally' in card and 'Trade: Needs relations 20' in card)
+      check(label+': the header counts allies and wars','ally' in card and 'at war' in card)
+      ov=E("()=>{const pn=document.getElementById('tilepanel');return pn.scrollWidth<=pn.clientWidth+1}")
+      check(label+': the panel does not scroll sideways',ov)
       # envoy until allied
       g0=E("()=>{slice.K.res.gold=1000;return slice.K.res.gold}")
       for i in range(6):
