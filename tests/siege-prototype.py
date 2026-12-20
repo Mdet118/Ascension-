@@ -41,8 +41,8 @@ with sync_playwright() as p:
   })"""),(w,h)
   if w==390:shot('portrait')
  shot('deploy')
- assert pg.locator('#cards button').count()==8
- pg.touchscreen.tap(335,185)
+ assert pg.locator('#cards button').count()==6
+ pg.touchscreen.tap(335,172)
  assert js("unit.textContent==='Left guard'"),js('unit.textContent')
  tap('#cards button:nth-child(4)')
  assert js("objective.textContent.includes('32')")
@@ -51,7 +51,7 @@ with sync_playwright() as p:
  pg.touchscreen.tap(557,186)
  assert js("objective.textContent.startsWith('Formation placed')"),js("objective.textContent")
  assert js("clock.textContent==='3:00' && !window.battle")
- tap('#cards button:last-child');assert js("objective.textContent.includes('32')")
+ tap('#cards button:nth-child(4)');assert js("objective.textContent.includes('32')")
  client=pg.context.new_cdp_session(pg)
  def touch(kind,points):
   client.send('Input.dispatchTouchEvent',dict(type='touch'+kind,touchPoints=[dict(x=x,y=y,id=i) for i,(x,y) in enumerate(points)]))
@@ -69,11 +69,13 @@ with sync_playwright() as p:
  pg.wait_for_function("prev=>document.getElementById('mini').toDataURL()!==prev",arg=before)
  assert js("objective.textContent.includes('32')")
  tap('#follow')
+ for name in ['Ballistas','Catapults','Both engines']:
+  tap('#engine');assert js("engine.textContent")==name
  tap('#start');pg.wait_for_function("window.battle && battle.time>0")
  assert js("battle.side===1 && battle.units[84].x>26 && !battle.targets.some(Boolean)")
  tap('#pause');tap('#follow');tap('#all');pg.touchscreen.tap(561,236)
  assert js("battle.targets.every(p=>p && p.zone===0)"),js("battle.targets")
- assert js("new Set(battle.targets.map(p=>p.x+','+p.z)).size===8")
+ assert js("new Set(battle.targets.map(p=>p.x+','+p.z)).size===6")
  tap('#start');tap('#compass button:first-child');tap('#deploy')
  tap('#cards button:first-child');tap('#routes button:nth-child(2)')
  assert js("document.querySelector('#routes button:nth-child(2)').getAttribute('aria-pressed')==='true'")
@@ -83,15 +85,26 @@ with sync_playwright() as p:
  tap('#pause');t=js('battle.time');pg.wait_for_timeout(400);assert js('battle.time')==t
  tap('#speed');assert js("speed.textContent==='2×'")
  tap('#fit');tap('#mini');tap('#follow');tap('#start');tap('#deploy');tap('#start')
- pg.wait_for_function('battle.time>0.81 && battle.arrows.length>=10');tap('#pause');shot('volley');tap('#pause')
- js('window.skip=420');pg.wait_for_function('battle.ladders[0]>0 && battle.time>10')
- tap('#gate');shot('ladders')
- js('window.skip=435');pg.wait_for_function('battle.gates[0]===0 && battle.time>24')
- js('window.skip=820');pg.wait_for_function('battle.gates[1]===0')
- tap('#keep');shot('streets')
- js('window.skip=4800');pg.wait_for_selector('#end:not([hidden])')
+ js('window.skip=260');pg.wait_for_function('battle.time>8 && battle.arrows.length>0')
+ tap('#pause')
+ for name in ['Field ballista','Field catapult','Castle ballista','Castle catapult']:
+  tap('#battery')
+  assert js("objective.textContent").startswith(name),js("objective.textContent")
+  shot(name.replace(' ',''))
+ tap('#pause')
+ for wave in [1,2,3]:
+  js('window.skip=5500');pg.wait_for_selector('#end:not([hidden])')
+  assert js("battle.round")==wave
+  shot('result'+str(wave))
+  if wave<3:
+   assert js("result.textContent==='Wave repelled'")
+   n=js('battle.score[1]')
+   assert js("battle.engines.some(e=>e.team && e.shots)")
+   tap('#next');assert int(js("red.textContent"))==n+24
+   assert js("blue.textContent==='160' && clock.textContent==='3:00'")
+   tap('#start')
  assert js("result.textContent==='Keep captured'")
- tap('#again');assert js("blue.textContent==='200'&&red.textContent==='200'&&end.hidden")
+ tap('#again');assert js("blue.textContent==='160'&&red.textContent==='200'&&end.hidden")
  assert not errors,errors
- print('PASS aerial, deploy, range, pan, touch HUD, orders, pause/speed, camera buttons, minimap, reset, accelerated siege, victory and replay',url)
+ print('PASS aerial, safe staging, range, touch orders, camera, artillery modes and four inspections, three waves, relief, victory and reset',url)
  browser.close()
