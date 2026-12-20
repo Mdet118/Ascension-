@@ -12,6 +12,7 @@ Inventory covers current entry scripts, conditional chooser, CSS background, dyn
 
 ~~~
 game/adapt-market.js
+game/adapt-renown.js
 game/adapt-treaties.js
 game/army-manage.js
 game/art/b-atlas.js
@@ -42,6 +43,7 @@ game/lord-stage.js
 game/lore.js
 game/market.js
 game/portraits.js
+game/renown.js
 game/scouts.js
 game/sfx.js
 game/treaties.js
