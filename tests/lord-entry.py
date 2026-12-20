@@ -19,7 +19,7 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
                   speak:u=>{spoken.push([u.text,u.voice.localService]);u.onstart()},cancel:()=>{}
                 }});""")
             page.goto('http://127.0.0.1:8826/')
-            page.wait_for_selector('#enterGame')
+            page.wait_for_selector('#guest')
             js = page.evaluate
             assert js("!window.slice && !localStorage.getItem('ascension-redesign-save')")
             assert js("""()=>Lore.lords.every(l=>{
@@ -27,9 +27,39 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
                 LordStage.stage(el,l,LordCues.cue(l));
                 return el.querySelector('.token').childElementCount>0
             })""")
-            for w,h in [(320,568),(375,667),(667,375),(844,390),(412,915),(390,844)]:
-                page.set_viewport_size({'width':w,'height':h})
-                assert js('hall.scrollWidth<=innerWidth && enterGame.getBoundingClientRect().bottom<=innerHeight'), w
+            def layout():
+                for w,h in [(320,568),(375,667),(667,375),(844,390),(412,915),(390,844)]:
+                    page.set_viewport_size({'width':w,'height':h})
+                    assert js('hall.scrollWidth<=innerWidth'), (w,h)
+            layout()
+            assert not page.is_visible('#enterGame')
+            page.tap('#guest')
+            page.tap('#newCampaign')
+            assert page.locator('#banners button').count()==8
+            assert not page.is_visible('#kin')
+            layout()
+            assert js("""()=>{
+                for(const k of Lore.empires){
+                    document.querySelector('[data-id="'+k.id+'"]').click()
+                    const ids=()=>[...banners.children].map(b=>b.dataset.id)
+                    const cs=Lore.clans.filter(c=>c.empire===k.id)
+                    if(ids().length!==6||!cs.every(c=>ids().includes(c.id)))return false
+                    for(const c of cs){
+                        document.querySelector('[data-id="'+c.id+'"]').click()
+                        const names=[...kin.children].map(b=>b.getAttribute('aria-label'))
+                        if(names.length!==4||!Lore.lords.filter(l=>l.clan===c.id).every(l=>names.includes(l.name)))return false
+                        back.click()
+                    }
+                    back.click()
+                }
+                return !window.slice
+            }""")
+            def merrow():
+                page.tap('[data-id=aldmere]')
+                page.tap('[data-id=house-merrow]')
+            merrow()
+            layout()
+            assert js('!window.slice && !localStorage.getItem("ascension-redesign-save")')
             page.locator('#kin button').nth(1).tap()
             page.wait_for_function("SFX.settings().playing==='menu'")
             assert js("spoken.length===1 && spoken[0][1] && line.textContent.includes(spoken[0][0])")
@@ -38,13 +68,16 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             page.tap('#replay')
             assert js("spoken.length===1 && !SFX.settings().playing")
             page.tap('#sound')
-            page.select_option('#empireChoice',index=1)
-            page.select_option('#clanChoice',index=2)
+            page.tap('#prevLord')
+            page.tap('#prevLord')
+            assert js('lordName.textContent.includes("Gareth")')
+            page.tap('#nextLord')
+            assert js('lordName.textContent.includes("Aveline")')
             page.tap('#dossier')
             assert js("sheet.textContent.includes('History') && !sheet.textContent.includes('undefined')")
             page.tap('#dismiss')
             page.tap('#findLord')
-            assert page.locator('#sheet button').count()==192
+            assert page.locator('#sheet button').count()==4
             page.fill('#query','Roland Merrow')
             page.tap('#sheet button')
             page.tap('#enterGame')
@@ -54,13 +87,22 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             assert js("slice.K.commanders[0].xp=37; slice.saveGame('test')")
             page.emulate_media(reduced_motion='reduce')
             page.reload()
-            page.wait_for_selector('#enterGame')
-            assert js("lordName.textContent.includes('Roland') && !hall.getAnimations({subtree:true}).length")
+            page.wait_for_selector('#continueGame')
+            assert js("actions.textContent.includes('Roland') && !hall.getAnimations({subtree:true}).length")
+            before=js("localStorage.getItem('ascension-redesign-save')")
+            page.tap('#newCampaign')
+            merrow()
+            page.once('dialog',lambda dialog:dialog.dismiss())
             page.tap('#enterGame')
+            assert js("localStorage.getItem('ascension-redesign-save')")==before
+            for i in range(3): page.tap('#back')
+            page.tap('#continueGame')
             page.wait_for_function('window.slice')
             assert js("slice.K.commanders[0].xp===37")
             js("delete slice.K.playerLordId; slice.saveGame('legacy')")
             page.reload()
+            page.tap('#continueGame')
+            merrow()
             page.tap('#enterGame')
             page.wait_for_function('window.slice')
             assert js("slice.K.playerLordId==='aveline-merrow' && slice.K.commanders[0].xp===37 && slice.K.commanders[0].name.includes('Roland')")
@@ -79,6 +121,26 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             playing('map')
             js('()=>{const s=slice,[m,f]=s.S.armies;f.x=m.x+1.5;f.y=m.y;s.offerBattle(m,f);s.endOffer(true)}')
             playing('battle')
+            other=browser.new_page(has_touch=True)
+            other.on('pageerror',lambda e:errors.append(str(e)))
+            other.goto('http://127.0.0.1:8826/')
+            other.tap('#createProfile')
+            other.fill('#sheet input','Tester')
+            other.tap('#sheet form button')
+            other.reload()
+            other.wait_for_selector('#newCampaign')
+            assert other.evaluate("actions.textContent.includes('Tester') && !window.slice")
+            other.evaluate("data=>localStorage.setItem('ascension-redesign-save-replacement',data)",before)
+            other.reload()
+            other.wait_for_selector('#continueGame')
+            assert other.evaluate("localStorage.getItem('ascension-redesign-save')")==before
+            other.tap('#newCampaign')
+            other.tap('[data-id=vellmark]')
+            other.locator('#banners button').first.tap()
+            other.once('dialog',lambda dialog:dialog.accept())
+            other.tap('#enterGame')
+            other.wait_for_function('window.slice && !document.querySelector("#hall")',timeout=60000)
+            assert other.evaluate("slice.K.playerEmpireId==='vellmark' && slice.K.commanders[0].xp!==37 && !localStorage.getItem('ascension-redesign-save-replacement')")
             assert not errors, errors
             browser.close()
             print('PASS entry, menu-map-city-battle music and in-game mute, mocked local speech, reduced motion, start, resume and legacy adoption')
