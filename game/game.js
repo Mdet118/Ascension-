@@ -114,6 +114,7 @@ cmds.register('move',{
     const p=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});return p?null:'Cannot reach that place'},
   apply:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);
     a.path=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
+cmds.register('halt',{check:(s,c)=>s.armies.some(a=>a.id===c.army)?null:'No such army',apply:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);a.path=null;a.prog=null;a.attack=null;a.rush=false}});
 cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
 // ---- painted ground: elevation shading, soft biome colours, drawn once to a small canvas
@@ -748,7 +749,7 @@ function squad(a,x,y,u){const col=a.owner==='you'?'#3a73d6':a.role==='caravan'?'
   if(a.role==='patrol'){ctx.font=(u*.8)+'px system-ui';ctx.fillText('\u2694',x+u*.95,y-u*2.3)}
   if(S.selected===a.id){ctx.strokeStyle='#ffd978';ctx.lineWidth=3;ctx.strokeRect(x-u*2,y-u*1.1,u*4,u*2)}
   if(a.slow>0){ctx.fillStyle='#ffd978';ctx.font='bold '+(u*.6)+'px system-ui';ctx.fillText('slowed',x,y+u*1.6)}
-  else if(team==='you'&&S.armies.filter(z=>z.owner==='you').length>1){const cm=commanderOf(a),lab=cm?cm.name.split(' ')[0]:'no commander';ctx.font='bold '+Math.max(10,u*.5)+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.75)';ctx.lineWidth=3;ctx.strokeText(lab,x,y+u*1.6);ctx.fillStyle=cm?'#dfe9ff':'#ffb3a0';ctx.fillText(lab,x,y+u*1.6)}}
+  else if(team==='you'&&S.armies.filter(z=>z.owner==='you').length>1){const cm=commanderOf(a),lab=ArmyManage.cleanName(a.name)||(cm?cm.name.split(' ')[0]:'no commander');ctx.font='bold '+Math.max(10,u*.5)+'px system-ui';ctx.strokeStyle='rgba(0,0,0,.75)';ctx.lineWidth=3;ctx.strokeText(lab,x,y+u*1.6);ctx.fillStyle=cm?'#dfe9ff':'#ffb3a0';ctx.fillText(lab,x,y+u*1.6)}}
 function arrow(a){const pts=[{x:a.x,y:a.y}];for(let i=a.prog.seg+1;i<a.path.length;i++)pts.push(a.path[i]);arrowPts(pts)}
 function arrowPts(pts){if(pts.length<2)return;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(150,190,255,.65)';ctx.lineWidth=cam.s*.55;
   ctx.beginPath();pts.forEach((p,i)=>{const[x,y]=toScreen(p.x+.5,p.y+.5);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
@@ -1356,7 +1357,7 @@ const fmtN=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e4?(
 function fmtTime(sec){sec=Math.ceil(sec);if(sec<60)return sec+'s';if(sec<3600)return Math.ceil(sec/60)+'m';const h=sec/3600;return h<48?(Math.round(h*10)/10)+'h':Math.round(h/24*10)/10+'d'}
 const hudEl=$('clock');hudEl.style.cssText='display:flex;gap:10px;flex-wrap:wrap;font-size:13px';
 function hud(){const r=Object.assign({},Economy.rates(K)),nr=nodeRates();for(const x in nr)r[x]=(r[x]||0)+nr[x];const cap=Economy.storage(K),ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'};
-  hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span title="Soldiers in your armies and at the Barracks">⚔ '+fmtN(Economy.soldierCount(K))+'</span><span title="Armies: one for your castle plus one per place you hold">⚑ '+myArmies().length+'/'+armyCap()+'</span><span>Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
+  hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span title="Soldiers in your armies and at the Barracks">⚔ '+fmtN(Economy.soldierCount(K))+'</span><span id="armiesbtn" role="button" tabindex="0" style="cursor:pointer;text-decoration:underline dotted" title="Armies: one for your castle plus one per place you hold. Tap to manage them">⚑ '+myArmies().length+'/'+armyCap()+'</span><span>Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
 // the tile panel: tap a tile in a city to build, upgrade, or open the Town Hall and Academy
 let sel=null;const panel=document.createElement('div');panel.id='tilepanel';panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:#20180e;border:2px solid #c9a24a;font-size:14px;display:none;z-index:8';document.body.append(panel);
 const costStr=c=>Object.entries(c).map(([k,v])=>fmtN(v)+' '+k).join(', ');
@@ -1393,6 +1394,51 @@ function showTileInner(ti){if(!inside)return;rosterOpen=false;const city=cityOf(
   }else if(t.terrain==='grass'&&!(r<2||r>10||c<2||c>10)){h('<b>Empty ground</b> · choose a building');
     for(const nm in Economy.BUILDINGS){if(nm==='Hall'||nm==='Wall'||nm==='Gate'||nm==='Watchtower')continue;const v=kcmds.can(cmd({type:'build',name:nm}));panel.append(btn(nm+' · '+costStr(Economy.costOf(nm,1)),v.ok?null:v.reason,()=>run({type:'build',name:nm})))}}
   else h('<b>'+(t.terrain==='rock'?'Rock':t.terrain==='forest'?'Forest':'Open ground outside the walls')+'</b> · nothing can be built here.')}
+// ---- manage armies (game/army-manage.js): one list of every army you have: where it is, who leads it, what it holds. Rename, locate,
+// halt, send home, split in two and hand soldiers to another army. Splits and hand-overs are keep actions (troops move by hand at a keep).
+const keepOfArmy=a=>S.places.find(p=>p.owner==='you'&&p.kind!=='camp'&&armiesAt(p).includes(a))||null;
+const armyName=a=>ArmyManage.nameOf(a,commanderOf(a),myArmies().indexOf(a));
+const isMarching=a=>!!(a.path&&a.prog&&!a.prog.done);
+function armyStatus(a){if(inFight(a))return'In battle';if(isMarching(a))return'Marching';const k=keepOfArmy(a);if(k)return'At '+(isCastle(k)?'your castle':k.name);return'Standing in the field'}
+function splitArmy(a){const k=keepOfArmy(a);if(!k)return{ok:false,reason:'Armies are split at a keep: march this one to a place you hold'};
+  const plan=ArmyManage.splitPlan(troopsOf(a),FORM_MIN,1);if(!plan.ok)return plan;
+  const cm=(K.commanders||[]).find(c=>!c.army);if(!cm)return{ok:false,reason:'Every commander already leads an army. Hire one at a Tavern'};
+  if(myArmies().length>=armyCap())return{ok:false,reason:'Armies '+myArmies().length+'/'+armyCap()+': take another place to field one more'};
+  const out=transfer(k,a,plan.take,'out');if(!out.ok)return out;
+  const f=formArmy(k,cm.id,plan.take);if(!f.ok){transfer(k,a,plan.take,'in');return{ok:false,reason:f.reason||'Could not form the new army'}}
+  return{ok:true,army:f.army,cm,left:a.count,kept:ArmyManage.sum(plan.take)-f.army.count}}
+function handOverTo(a,b,n){const k=keepOfArmy(a);if(!k||keepOfArmy(b)!==k)return{ok:false,reason:'Both armies must be at the same keep'};
+  const cmB=commanderOf(b),cap=cmB?Commanders.mods(cmB).size:b.count,hv=ArmyManage.handOver(troopsOf(a),b.count,cap,n);if(hv.move<=0)return{ok:false,reason:b.count>=cap?armyName(b)+' is full ('+cap+')':'Nothing to hand over'};
+  const out=transfer(k,a,hv.take,'out');if(!out.ok)return out;const inn=transfer(k,b,hv.take,'in');
+  if(!inn.ok){transfer(k,a,hv.take,'in');return inn}return{ok:true,moved:inn.moved,disbanded:!!out.disbanded}}
+function locateArmy(a){S.selected=a.id;panel.style.display='none';if(inside)leavePlace();centerOn(a);info(armyName(a)+' is selected: '+a.count+' soldiers. Tap the map to send it.')}
+function armiesPanel(renameId){const st=panel.scrollTop,keepRename=renameId||(panel.querySelector('#armiespanel')?panel.querySelector('#armiespanel').dataset.rename:'')||'';
+  rosterOpen=false;realmOpen=false;sel=null;panel.innerHTML='';panel.style.display='block';
+  const root=document.createElement('div');root.id='armiespanel';root.dataset.rename=keepRename||'';panel.append(root);
+  const close=document.createElement('button');close.textContent='\u2715';close.setAttribute('aria-label','Close');close.style.cssText='float:right;padding:4px 10px;border-radius:8px;border:1px solid #c9a24a;background:#3a2a18;color:#fff';close.onclick=()=>{panel.style.display='none'};root.append(close);
+  const h=t=>{const d=document.createElement('div');d.style.cssText='margin:2px 0 6px';d.innerHTML=t;root.append(d);return d};
+  const all=myArmies();h('<b>Your armies</b> ('+all.length+'/'+armyCap()+')<br><small>Rename, find, halt or send home any army. Splitting an army and handing soldiers to another happen at a keep, with both armies there.</small>');
+  const mini=(label,fn,off,why)=>{const b=document.createElement('button');b.textContent=label;b.disabled=!!off;if(why)b.title=why;b.style.cssText='margin:2px;padding:7px 10px;min-height:36px;border-radius:8px;border:1px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:13px'+(off?';opacity:.45':'');b.onclick=fn;return b};
+  all.forEach((a,i)=>{const cm=commanderOf(a),cap=cm?Commanders.mods(cm).size:a.count,tr=troopsOf(a),here=keepOfArmy(a),card=document.createElement('div');card.className='armycard';card.dataset.id=a.id;
+    card.style.cssText='border:1px solid '+(S.selected===a.id?'#ffd36b':'#c9a24a')+';border-radius:10px;padding:6px 8px;margin:5px 0;background:rgba(0,0,0,.25)';
+    const head=document.createElement('div');
+    if(keepRename===a.id){const inp=document.createElement('input');inp.type='text';inp.maxLength=ArmyManage.NAME_MAX;inp.value=a.name||'';inp.placeholder=armyName(a);inp.setAttribute('aria-label','Army name');inp.style.cssText='width:min(220px,60%);padding:6px;border-radius:6px;border:1px solid #c9a24a;background:#2a2113;color:#fff;font-size:15px';
+      const save=()=>{a.name=ArmyManage.cleanName(inp.value)||undefined;if(!a.name)delete a.name;root.dataset.rename='';armiesPanel();info(a.name?'Army named '+a.name+'.':'Army name cleared.')};
+      inp.onkeydown=e=>{if(e.key==='Enter')save();if(e.key==='Escape'){root.dataset.rename='';armiesPanel()}};head.append(inp,mini('Save',save),mini('Cancel',()=>{root.dataset.rename='';armiesPanel()}));setTimeout(()=>inp.focus(),0)}
+    else{const nm=document.createElement('b');nm.className='aname';nm.textContent=armyName(a);head.append(nm);if(S.selected===a.id){const t=document.createElement('small');t.textContent=' \u00b7 selected';head.append(t)}}
+    const line=document.createElement('div');line.className='ainfo';line.innerHTML='<small>'+(cm?'Led by '+cm.name:'<b style="color:#ffb3a0">No commander</b>')+' \u00b7 '+a.count+'/'+cap+' soldiers<br>'+TROOP_TYPES.map(t=>Math.floor(tr[t]||0)+' '+Economy.TROOPS[t].label).join(' \u00b7 ')+'<br><span class="astat">'+armyStatus(a)+'</span></small>';
+    const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap';
+    row.append(mini('Locate',()=>locateArmy(a)),mini('Rename',()=>{root.dataset.rename=a.id;armiesPanel()}),
+      mini('Halt',()=>{cmds.dispatch({type:'halt',army:a.id},{tick:Math.floor(S.time)});info(armyName(a)+' halts.');armiesPanel()},!isMarching(a)||inFight(a),'Stop a marching army where it stands'),
+      mini('Send home',()=>{const hb=homeBase(a);if(hb){order(a,{x:hb.x+3,y:hb.y+2});armiesPanel()}},inFight(a)||!homeBase(a)||(here&&isCastle(here)&&!isMarching(a)),'March to your nearest keep'),
+      mini('Split in two',()=>{const r=splitArmy(a);info(r.ok?armyName(a)+' splits: '+r.army.count+' soldiers form a new army under '+r.cm.name+'.'+(r.kept>0?' '+r.kept+' did not fit and wait in the keep.':''):r.reason);armiesPanel();hud()},!here||inFight(a),here?'Half the soldiers form a new army under a free commander':'Only at a keep'));
+    card.append(head,line,row);
+    if(here){for(const b of all)if(b!==a&&keepOfArmy(b)===here){const r2=document.createElement('div');r2.className='hand';r2.style.cssText='display:flex;flex-wrap:wrap;align-items:center;margin-top:3px';const lab=document.createElement('small');lab.textContent='Hand to '+armyName(b)+':';lab.style.marginRight='4px';r2.append(lab);
+      for(const[label,n]of[['10',10],['half',Math.ceil(a.count/2)],['all',a.count]])r2.append(mini(label,()=>{const r=handOverTo(a,b,n);info(r.ok?r.moved+' soldiers go to '+armyName(b)+'.'+(r.disbanded?' '+armyName(a)+' is disbanded.':''):r.reason);armiesPanel();hud()},inFight(a)||inFight(b)));card.append(r2)}}
+    root.append(card)});
+  if(!all.length)h('<b>You have no armies.</b> Form one at a keep: open a place you hold and tap its hall.');
+  panel.scrollTop=st}
+hudEl.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#armiesbtn')){if(panel.style.display==='block'&&panel.querySelector('#armiespanel'))panel.style.display='none';else armiesPanel()}});
 // ---- commanders roster: the crown button in the top bar opens it from anywhere (map, city or after a battle)
 const RCOL={Common:'#d8d8cc',Uncommon:'#7fd67a',Rare:'#6ab0ff',Epic:'#c996ff',Legendary:'#ffb040'};let rosterOpen=false;
 const pctOf=v=>(v>=0?'+':'')+Math.round(v*100)+'%';
@@ -1456,7 +1502,7 @@ function tileScreen(i){peaceView(inside.pl);showInView(i);const B=insideBox(),v=
 function showInView(i){peaceView(inside.pl);skipIntro();const v=inside.pv.vis.get(i),q=v?{x:v.x+v.w/2,y:v.y+v.h/2}:City.tileCenter(cityOf(inside.pl),i,{upright:upright()}),B=insideBox();inside.cam.cx=q.x;inside.cam.cy=q.y+B.A.h*.2/B.u;clampCam(inside.cam)}  // a third of the way down, clear of the panel
 addEventListener('resize',()=>{if(inside){inside.layout=layoutOf(inside.pl,true);inside.pv=null;peaceView(inside.pl);inside.cam=fitTown();placeButtons()}});
 setInterval(()=>{for(const id in S.cities)for(const t of S.cities[id].tiles)if(t.gateWear>0)t.gateWear=Math.max(0,t.gateWear-1/3600); // a damaged gate is repaired over an hour
-  hud();if(rosterOpen&&panel.style.display==='block')rosterPanel();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
+  hud();if(rosterOpen&&panel.style.display==='block')rosterPanel();if(panel.style.display==='block'&&panel.querySelector('#armiespanel')&&!panel.querySelector('input:focus'))armiesPanel();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
 // ---- notifications: a short toast when something you started finishes (a building, a tier, research, soldiers, new Tavern candidates)
 const toastBox=document.createElement('div');toastBox.id='toasts';toastBox.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:20;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(92vw,420px)';document.body.append(toastBox);
 const toastLog=[];
@@ -1552,7 +1598,7 @@ scoutBtn.style.cssText='position:fixed;z-index:8;right:10px;display:none;min-hei
 document.body.append(scoutBtn);
 scoutBtn.addEventListener('click',e=>{e.stopPropagation();const a=army();if(!a)return;if(scoutMode){scoutMode=false;scoutSync();info('Scouting cancelled.');return}
   const why=Scouts.cannot(S.scouts,a);if(why){info('Cannot send scouts: '+why+'.');return}scoutMode=true;scoutSync();info('Tap the map where the scouts should ride.')});
-function scoutSync(){const a=army(),show=!!a&&!inside&&!battle&&!offer&&!contact&&!atlas;scoutBtn.style.display=show?'':'none';if(!show){scoutMode=false;return}
+function scoutSync(){const a=army(),show=!!a&&!inside&&!battle&&!offer&&!contact&&!atlas&&panel.style.display!=='block';scoutBtn.style.display=show?'':'none';if(!show){scoutMode=false;return}
   const out=Scouts.outOf(S.scouts,a.id);scoutBtn.textContent=scoutMode?'\u2715 Cancel scout':out?'\u{1F52D} Scouts out':'\u{1F52D} Scout';scoutBtn.disabled=!!out&&!scoutMode;scoutBtn.style.opacity=out&&!scoutMode?'.6':'1';
   scoutBtn.style.bottom=($('info').getBoundingClientRect().height+18)+'px'}
 const miniBtn=document.createElement('button');miniBtn.id='miniBtn';miniBtn.textContent='\u{1F5FA}';miniBtn.setAttribute('aria-label','Toggle minimap');
@@ -1598,6 +1644,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={armiesPanel,splitArmy,handOverTo,armyName,keepOfArmy,ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
