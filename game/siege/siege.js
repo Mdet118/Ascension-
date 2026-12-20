@@ -18,6 +18,33 @@ const bowRange=a=>a.high?wallRange:range;
 const arrowDamage=(base,target)=>target.high?base*(1-wallProtection):base;
 // A squad releases together every four seconds, with alternating flanks.
 const volleyTime={3:1.35,7:2.05,8:.8,9:1.55};
+// Keep original squad strength across rounds, including casualties left behind.
+function roster(units){
+ const groups={};
+ for(const u of units)groups[u.squad]=(groups[u.squad]||0)+u.hp;
+ return groups;
+}
+function formations(s){
+ const groups=[];
+ for(const u of s.units){
+  const q=u.squad;
+  const g=groups[q]||(groups[q]={q,team:u.team,hp:0,max:s.capacity[q],alive:0,x:0,y:0,z:0});
+  if(u.hp<=0)continue;
+  g.hp+=u.hp;g.alive++;g.x+=u.x;g.y+=u.y;g.z+=u.z;
+ }
+ for(const g of groups)if(g){
+  g.percent=g.alive?Math.max(1,Math.round(100*g.hp/g.max)):0;
+  if(g.alive){g.x/=g.alive;g.y/=g.alive;g.z/=g.alive;}
+ }
+ return groups;
+}
+function reserves(s,relief){
+ const pending=[];
+ if(s.winner!=='Keep captured')for(let wave=s.round+1;wave<=3;wave++){
+  pending.push({wave,attack:sizes.reduce((sum,n)=>sum+n,0),defense:relief[wave]?24:0});
+ }
+ return pending;
+}
 function create(side=0){
  if(!Number.isInteger(side)||!fronts[side])throw RangeError('Invalid approach');
  const units=[];
@@ -40,7 +67,7 @@ function create(side=0){
   const z=gates[i]-13;
   add(1,10+i*3,24,-10,z,6);add(1,11+i*3,36,0,z-7,9);add(1,12+i*3,24,10,z,6);
  }
- return {round:1,history:[],initial:[160,200],engines:battery(),mode:"both",enabled:true,shells:[],impacts:[],side,units,time:0,gates:[100,100],orders:[0,1,2,1,0,1],held:Array(6).fill(false),targets:Array(6).fill(null),
+ return {capacity:roster(units),round:1,history:[],initial:[160,200],engines:battery(),mode:"both",enabled:true,shells:[],impacts:[],side,units,time:0,gates:[100,100],orders:[0,1,2,1,0,1],held:Array(6).fill(false),targets:Array(6).fill(null),
   ladders:[0,0,0],arrows:[],flashes:[],score:[160,200],control:0,phase:'Deployment',winner:null};
 }
 // Place whole formations atomically. No marching, damage or clock before launch.
@@ -175,6 +202,7 @@ function nextWave(old,relief=false){
   const reinforcements=create(old.side).units.filter(a=>a.squad===13);
   for(const a of reinforcements)s.units.push({...a,id:s.units.length,squad:14+s.round,x:a.x+(s.round===2?10:20),z:a.z-11});
  }
+ s.capacity={...roster(s.units),...old.capacity};
  s.score[1]=s.units.length-s.score[0];s.initial=s.score.slice();
  return s;
 }
@@ -324,7 +352,7 @@ function cross(a,k,dir,dt){
   a.stage='gate';a.dir=dir;a.cross=k;a.slot=clamp(a.x,-3.45,3.45);
  }
 }
-const api={create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+const api={formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
