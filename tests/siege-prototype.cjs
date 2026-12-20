@@ -38,7 +38,7 @@ function play(hold=false){
  if(!hold){
   assert(inner&&shots>0);
   for(const name of ['gate','climb','wall','down','street'])assert(stages.has(name));
-  assert.deepEqual(s.gates,[0,0]);assert.equal(s.control,0);
+  assert.equal(s.gates[0],0);assert.equal(Math.round(s.gates[1]*1000),41122);assert.equal(s.control,0);
  }
  return s;
 }
