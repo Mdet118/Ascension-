@@ -11,6 +11,7 @@ Cache-first for listed same-origin GETs. Map root and game/ directory navigation
 Inventory covers current entry scripts, conditional chooser, CSS background, dynamic game.js and both entire art folders including spare atlas files. It excludes developer tools. Update discovery for new loader patterns. Static inventory is not a network trace.
 
 ~~~
+game/army-manage.js
 game/art/b-atlas.js
 game/art/b-dmg.webp
 game/art/b-ok.webp
@@ -20,6 +21,7 @@ game/art/town-atlas.webp
 game/banners.js
 game/building-sprites.js
 game/city-art.js
+game/city-tabs.js
 game/commanders.js
 game/discoveries.js
 game/economy.js
