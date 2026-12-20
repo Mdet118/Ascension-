@@ -18,7 +18,7 @@
   function mute(on=true){muted=!!on;apply();}
   async function start(){
     const Audio=root.AudioContext||root.webkitAudioContext;
-    if(!Audio||root.navigator?.userActivation?.isActive===false) return false;
+    if(!Audio||!ctx&&root.navigator?.userActivation?.isActive===false) return false;
     try{
       if(!ctx){
         ctx=new Audio();
@@ -101,6 +101,7 @@
     }
   }
   function stop(){
+    player?.stop();
     if(timer!==undefined) root.clearInterval(timer);
     timer=undefined;
     music?.disconnect();
@@ -120,7 +121,81 @@
     timer=root.setInterval(schedule,250);
     return true;
   }
-  const api={effects,start,play,loop,stop,setVolume,mute,settings:()=>({volume,muted,mode})};
+  // Only the hall launch loads this soundtrack. Keep one shared master for mute.
+  function scene(world){
+    return !world?'menu':world.battle?'battle':world.inside?'city':'map';
+  }
+  function soundtrack(audio,bus,load){
+    let current=null,generation=0,target=null;
+    function retire(old,fade){
+      if(!old) return;
+      const now=audio.currentTime;
+      const volume=old.gain.gain;
+      if(volume.cancelAndHoldAtTime) volume.cancelAndHoldAtTime(now);
+      else{
+        const value=volume.value;
+        volume.cancelScheduledValues(now);
+        volume.setValueAtTime(value,now);
+      }
+      volume.linearRampToValueAtTime(0,now+fade);
+      old.source.stop(now+fade);
+    }
+    function stop(){
+      generation++;
+      target=null;
+      retire(current,.04);
+      current=null;
+    }
+    async function select(name){
+      if(!['menu','map','city','battle'].includes(name)) throw Error('Unknown scene');
+      if(name===target) return;
+      const id=++generation;
+      target=name;
+      if(current?.name===name) return;
+      try{
+        const buffer=await load(name);
+        if(id!==generation) return;
+        const source=audio.createBufferSource(),gain=audio.createGain();
+        source.buffer=buffer;
+        source.loop=true;
+        source.connect(gain);
+        gain.connect(bus);
+        source.onended=()=>{source.disconnect();gain.disconnect();};
+        const now=audio.currentTime;
+        gain.gain.setValueAtTime(0,now);
+        gain.gain.linearRampToValueAtTime(name==='menu' ? .33 : .52,now+.7);
+        source.start(now);
+        retire(current,.7);
+        current={source,gain,name};
+      }catch{
+        // Keep an existing cue if a scene is not cached. Retry on the next scene change.
+        if(id===generation&&!current) target=null;
+      }
+    }
+    return {stop,select,playing:()=>current?.name||null};
+  }
+  let player;
+  async function loadTrack(name){
+    const url=new URL('audio/'+name+'.mp3?v=crown1',root.location.href).href;
+    let cache,response;
+    try{
+      cache=await root.caches?.open('ascension-crown');
+      response=await cache?.match(url);
+    }catch{}
+    if(!response){
+      response=await root.fetch(url);
+      if(!response.ok) throw Error('Music unavailable');
+      if(cache) cache.put(url,response.clone()).catch(()=>{});
+    }
+    return ctx.decodeAudioData(await response.arrayBuffer());
+  }
+  function cue(name){
+    if(!ctx||muted) return false;
+    if(!player) player=soundtrack(ctx,master,loadTrack);
+    player.select(name);
+    return true;
+  }
+  const api={scene,soundtrack,cue,ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,mute,settings:()=>({volume,muted,mode,playing:player?.playing()||null})};
   if(typeof window!=='undefined') window.SFX=api;
   if(typeof module!=='undefined') module.exports=api;
 })(globalThis);
