@@ -25,7 +25,7 @@ try:
       check(label+': the panel opens and lists kingdoms you have not met as unknown',txt.count('An unknown kingdom')==E("()=>slice.S.kingdoms.kingdoms.length"))
       E("()=>{slice.Fog.revealAll(slice.FG);slice.fogSnap=true;for(const k of slice.S.kingdoms.kingdoms)slice.metKingdom(k);slice.realmPanel()}")
       txt=E("()=>document.querySelector('[data-realm]').parentElement.parentElement.textContent")
-      check(label+': met kingdoms show name, style, alignment and relations','Ash League' in txt and 'Aggressive ruler' in txt and 'Relations 0' in txt)
+      check(label+': met kingdoms show name, style, alignment and relations',E("()=>slice.S.kingdoms.kingdoms[0].name") in txt and 'Aggressive ruler' in txt and 'Relations 0' in txt)
       check(label+': meeting them is announced',sum('You have met' in t['text'] for t in E("()=>slice.toastLog"))>=3)
       check(label+': good and evil rivals are shown at war with each other','at war with' in txt)
       card=E("()=>document.querySelector('[data-realm]').parentElement.parentElement.textContent")

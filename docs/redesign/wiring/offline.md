@@ -56,6 +56,8 @@ game/market.js
 game/opinions.js
 game/portraits.js
 game/renown.js
+game/rival-lords.js
+game/rival-lore.js
 game/scouts.js
 game/sfx.js
 game/treaties.js
