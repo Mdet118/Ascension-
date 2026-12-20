@@ -1,4 +1,4 @@
-(function(Commanders){
+(function(Commanders,TutorialScript){
   "use strict";
   function quote(K,name){
     const entry=Commanders.entryOf(name);
@@ -21,7 +21,26 @@
       if(!K.tutorialHireUsed) K.res.gold=before;
     }
   }
-  const api={quote,hire};
+  function guide(S,state={},event={}){
+    const done=new Set(state.completed||[]);
+    const skipped=!!state.skipped||event.kind==='skip';
+    const triggers={order:'army-selected',move:'army-moved',capture:'place-taken',
+      city:'city-opened',build:'tavern-complete',win:'battle-won',hire:'commander-hired'};
+    if(!skipped&&event.confirmed&&Object.hasOwn(triggers,event.kind)){
+      if(event.kind==='move') done.add('army-selected');
+      if(event.kind==='build'&&event.building==='Tavern') done.add('city-opened');
+      if(event.kind!=='build'||event.building==='Tavern') done.add(triggers[event.kind]);
+    }
+    const completed=[...done],step=TutorialScript.next(completed,skipped);
+    const army=S.armies.find(a=>a.owner==='you');
+    const village=S.places.find(p=>p.kind==='village'&&p.owner==='neutral');
+    const home=S.places.find(p=>p.owner==='you'&&p.kind==='castle');
+    const foe=S.armies.find(a=>a.owner==='foe'&&a.role==='patrol'&&a.count<army?.count);
+    const target=step&&({army,march:village,place:village,city:home,tavern:home,victory:foe,hire:home})[step.unlocks];
+    return {state:{completed,skipped},done:!step,target:target?.id??null,
+      hint:step&&!target?'No suitable target yet. Wait or skip.':step?.text??''};
+  }
+  const api={quote,hire,guide};
   if(typeof window!=="undefined") window.AdaptTutorial=api;
   if(typeof module!=="undefined") module.exports=api;
-})(typeof module!=="undefined"?require("./commanders"):window.Commanders);
+})(typeof module!=="undefined"?require("./commanders"):window.Commanders, typeof module!=="undefined"?require("./tutorial-script"):window.TutorialScript);
