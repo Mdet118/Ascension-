@@ -43,10 +43,10 @@ try:
       if SHOTS:
         os.makedirs(SHOTS,exist_ok=True);pg.screenshot(path=os.path.join(SHOTS,'realms-'+label.replace(' ','-')+'.png'))
       # trade
-      dis=E("()=>{for(const k of slice.S.kingdoms.kingdoms)k.gold=500;slice.realmPanel();return [...document.querySelectorAll('button')].filter(b=>b.textContent.startsWith('Trade')).map(b=>b.disabled)}")
+      dis=E("()=>{for(const k of slice.S.kingdoms.kingdoms)k.gold=500;slice.realmPanel();return [...document.querySelectorAll('button')].filter(b=>(b.textContent.startsWith('Trade')&&!b.textContent.startsWith('Trade pact'))).map(b=>b.disabled)}")
       check(label+': trade is open with the ally and closed with rivals below 20',dis[0]==False and all(dis[1:]))
       f0=E("()=>{slice.K.res.food=500;return slice.K.res.gold}")
-      t=E("()=>{const k=slice.S.kingdoms.kingdoms[0];k.gold=500;const b=[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Trade')&&!b.disabled);b.click();return {f:slice.K.res.food,g:slice.K.res.gold,kg:k.gold}}")
+      t=E("()=>{const k=slice.S.kingdoms.kingdoms[0];k.gold=500;const b=[...document.querySelectorAll('button')].find(b=>(b.textContent.startsWith('Trade')&&!b.textContent.startsWith('Trade pact'))&&!b.disabled);b.click();return {f:slice.K.res.food,g:slice.K.res.gold,kg:k.gold}}")
       check(label+': trade sells 60 food for 40 gold from their treasury',abs(t['f']-440)<2 and abs(t['g']-(f0+40))<2 and abs(t['kg']-460)<1)
       # ally income
       g1=E("()=>slice.K.res.gold");pg.wait_for_timeout(2000);E("()=>{slice.S.coolUntil=1e12;slice.S.speed=20}");pg.wait_for_timeout(2000);E("()=>{slice.S.speed=1}")
