@@ -1,0 +1,56 @@
+# 54 · Offline and caching plan
+
+# Web offline proposal · no registration yet
+
+Design game/sw.js as worker logic. A worker served from game/ cannot control the root launch by default. Serve a thin sw.js at the repository root importing ./game/sw.js. Register the root script with scope ./ from root before redirect, or ../sw.js with scope ../ from game/index.html. Resolve URLs against the registration scope including the GitHub Pages project prefix. Never cache another project or the development hub.
+
+Use ascension-web- plus a build content revision. Precache the list below into a new version during install. Abort on any failed response and keep the previous active worker. Wait for a safe save and user acceptance before switching. Let old tabs close before activation, then remove only obsolete ascension-web caches. Reload once. Keep localStorage and unreadable save backups intact.
+
+Cache-first for listed same-origin GETs. Map root and game/ directory navigation to their index files. Ignore hash and known launch query parameters for static cache lookups only. Bypass unknown assets and non-GETs. Offer a clear retry for missing assets. No classic fallback or native registration. Test interrupted installs, stale tabs, a cold offline launch after full installation, entry, map, city and battle with network disabled.
+
+Inventory covers current entry scripts, conditional chooser, CSS background, dynamic game.js and both entire art folders including spare atlas files. It excludes developer tools. Update discovery for new loader patterns. Static inventory is not a network trace.
+
+~~~
+game/art/b-atlas.js
+game/art/b-dmg.webp
+game/art/b-ok.webp
+game/art/b-ruin.webp
+game/art/town-atlas.js
+game/art/town-atlas.webp
+game/banners.js
+game/building-sprites.js
+game/city-art.js
+game/commanders.js
+game/discoveries.js
+game/economy.js
+game/entry-landscape.svg
+game/fog.js
+game/game.js
+game/index.html
+game/kingdoms.js
+game/landmarks.js
+game/life.js
+game/lord-cues.js
+game/lord-entry.css
+game/lord-entry.js
+game/lord-stage.js
+game/lore.js
+game/portraits.js
+game/scouts.js
+game/sfx.js
+index.html
+sim-core.js
+slice/art/archer-mask.webp
+slice/art/archer.webp
+slice/art/cavalry-mask.webp
+slice/art/cavalry.webp
+slice/art/guard-mask.webp
+slice/art/guard.webp
+slice/art/manifest.js
+slice/city.js
+slice/places.js
+slice/sprites.js
+slice/squads.js
+slice/terrain.js
+~~~
+
