@@ -19,6 +19,7 @@ game/art/b-ruin.webp
 game/art/town-atlas.js
 game/art/town-atlas.webp
 game/banners.js
+game/battle-fx.js
 game/building-sprites.js
 game/city-art.js
 game/city-tabs.js
