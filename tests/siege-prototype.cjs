@@ -65,3 +65,21 @@ for(let side=0;side<4;side++){
 }
 assert.throws(()=>sim.create(4));
 assert.equal(sim.range,32);
+const duel=sim.create();
+const archer=duel.units[84],wall=duel.units[200];
+assert.equal(sim.bowRange(archer),32);
+assert.equal(sim.bowRange(wall),40);
+assert.equal(sim.arrowDamage(25,wall),17.5);
+assert.equal(sim.arrowDamage(25,archer),25);
+const fired=new Map();
+for(let n=0;n<600;n++){
+ sim.tick(duel,1/30);
+ const wave=duel.arrows.filter(v=>v.life===0);
+ for(const v of wave){
+  const key=n+'-'+v.squad;
+  fired.set(key,(fired.get(key)||0)+1);
+  if(v.b.high)assert.equal(v.damage,17.5);
+ }
+}
+for(const q of [3,7,8,9])assert([...fired].some(([key,count])=>key.endsWith('-'+q)&&count>=10));
+console.log('PASS synced volleys on both teams, elevated bow range and arrow-only protection');

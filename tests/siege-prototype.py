@@ -46,6 +46,7 @@ with sync_playwright() as p:
  assert js("unit.textContent==='Left guard'"),js('unit.textContent')
  tap('#cards button:nth-child(4)')
  assert js("objective.textContent.includes('32')")
+ assert js("objective.textContent.includes('40') && objective.textContent.includes('30%')")
  shot('range')
  pg.touchscreen.tap(557,186)
  assert js("objective.textContent.startsWith('Formation placed')"),js("objective.textContent")
@@ -82,6 +83,7 @@ with sync_playwright() as p:
  tap('#pause');t=js('battle.time');pg.wait_for_timeout(400);assert js('battle.time')==t
  tap('#speed');assert js("speed.textContent==='2×'")
  tap('#fit');tap('#mini');tap('#follow');tap('#start');tap('#deploy');tap('#start')
+ pg.wait_for_function('battle.time>0.81 && battle.arrows.length>=10');tap('#pause');shot('volley');tap('#pause')
  js('window.skip=420');pg.wait_for_function('battle.ladders[0]>0 && battle.time>10')
  tap('#gate');shot('ladders')
  js('window.skip=435');pg.wait_for_function('battle.gates[0]===0 && battle.time>24')
