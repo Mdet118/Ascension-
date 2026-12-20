@@ -14,6 +14,8 @@ try:
     for vw,vh,label in [(1000,640,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
       ctx=b.new_context(viewport={'width':vw,'height':vh});pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
       pg.goto('http://localhost:8791/?fog=0')
+      for selector in ['#guest','#newCampaign','[data-id=aldmere]','[data-id=house-merrow]']:
+        pg.locator(selector).click(timeout=10000)
       pg.locator('#enterGame').click(timeout=10000)
       pg.wait_for_function('()=>window.slice',timeout=30000);pg.wait_for_timeout(800)
       check(label+': the site root opens the redesign game',pg.url.endswith('/game/index.html?fog=0#choose'))

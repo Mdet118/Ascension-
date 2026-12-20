@@ -28,6 +28,7 @@ game/building-sprites.js
 game/city-art.js
 game/city-tabs.js
 game/commanders.js
+game/crown-dawn.webp
 game/discoveries.js
 game/economy.js
 game/entry-landscape.svg
