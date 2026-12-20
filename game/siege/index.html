@@ -93,10 +93,40 @@ small,.caps{font:700 10px system-ui;letter-spacing:.125em;text-transform:upperca
  #views{bottom:62px;top:auto}#mini{width:84px}
 }
 @media(max-height:360px){#views{flex-direction:row;bottom:106px}#intel{display:none}}
+body{overscroll-behavior:none;touch-action:none}
+#plan{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 25%,#07162359 69%,#03101bdd)}
+#plan header,#plan footer{position:absolute;text-align:center;left:50%;transform:translateX(-50%);white-space:nowrap}
+#plan header{top:max(10px,env(safe-area-inset-top));text-shadow:0 2px 4px black}
+#plan h1{margin:3px;font-size:clamp(20px,4vh,32px);color:#fff5d9}
+#plan footer{bottom:max(9px,env(safe-area-inset-bottom));padding:9px 16px;border-radius:8px}
+#plan footer div{margin-bottom:8px;color:#f7dca1}
+#plan button{pointer-events:auto;min-width:86px;min-height:42px}
+#plan footer button{width:100%}
+#compass{position:absolute;top:50%;left:50%;--span:min(64vw,53vh);width:var(--span);height:var(--span);transform:translate(-50%,-50%)}
+#compass button{position:absolute;transform:translate(-50%,-50%);background:#14202bef;font-size:15px}
+#compass button[aria-pressed=true]{background:#fcd481;color:#21170d;border-color:#fff2b4}
+#compass button:nth-child(1){left:50%;top:100%}
+#compass button:nth-child(2){left:100%;top:50%}
+#compass button:nth-child(3){left:50%;top:0}
+#compass button:nth-child(4){left:0;top:50%}
+#change{position:absolute;left:0;top:0;padding:0 12px}
+body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.placing #tools{display:none}
+@media(orientation:landscape){
+ #plan header{top:38%;left:14%;width:25%;white-space:normal}
+ #plan footer{left:86%;bottom:auto;top:44%;width:24vw;white-space:normal;padding:8px}
+ #compass{--span:min(34vw,78vh)}
+ #plan h1{font-size:clamp(16px,2.65vw,30px)}
+}
+@media(max-width:360px){#compass button{min-width:70px}#plan footer{font-size:12px}}
 </style></head>
-<body>
+<body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
-<div id="hud">
+<section id="plan">
+<header><small>Siege of Varnholt</small><h1>Choose your approach</h1></header>
+<div id="compass"><button>South</button><button>East</button><button>North</button><button>West</button></div>
+<footer class="plate"><div id="detail"></div><button class="gold" id="deploy"></button></footer>
+</section>
+<div id="hud"><button id="change">‹ Approach</button>
 <div id="tools"><button id="pause" aria-label="Pause or resume" disabled>Ⅱ</button><button id="speed">1×</button><button id="sound" aria-label="Toggle battle music" aria-pressed="false">♫</button></div>
 <div id="intel" class="plate"><small>Orders</small><strong id="unit"></strong><span id="orders"></span><p id="hint"></p></div>
 <div id="score" class="plate"><div><div class="team"><small>Merrow</small><b id="blue">200</b></div><div class="track"><i id="health0"></i></div></div><div id="clock">3:00</div><div><div class="team"><b id="red">200</b><small>Ravenhost</small></div><div class="track red"><i id="health1"></i></div></div></div>
@@ -105,8 +135,8 @@ small,.caps{font:700 10px system-ui;letter-spacing:.125em;text-transform:upperca
 <div id="views"><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
 <div id="bottom">
 <div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
-<div id="routes"><button>West</button><button>Gate</button><button>East</button><button id="all">All</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
+<div id="routes"><button>Left</button><button>Gate</button><button>Right</button><button id="all">All</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
 <div id="cards" class="plate"></div></div></div>
 <div id="end" hidden><section class="plate"><small>Varnholt · Siege trial</small><h1 id="result"></h1><p id="summary"></p><button id="again" class="gold">Deploy again</button></section></div>
 <audio id="music" src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="three.min.js"></script><script src="siege.js?v=2"></script><script src="view.js?v=2"></script></body></html>
+<script src="three.min.js"></script><script src="siege.js?v=3"></script><script src="view.js?v=3"></script></body></html>

@@ -3,17 +3,26 @@
 'use strict';
 const squads=['Left guard','Vanguard','Right guard','Archers','West reserve','Center','East reserve','Longbows'];
 const sizes=[24,36,24,16,24,36,24,16];
-const routes=['West ladders','Gate','East ladders'];
+const routes=['Left ladders','Gate','Right ladders'];
 const gates=[0,-36];
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
-function create(){
+// Local +z always faces out from the chosen gate. Directions run clockwise on the ground.
+const fronts=[
+ {name:'South',detail:'Balanced defenses',armor:1,guards:84},
+ {name:'East',detail:'Weak gates · veteran guards',armor:.73,guards:97},
+ {name:'North',detail:'Heavy gates · light garrison armor',armor:1.32,guards:70},
+ {name:'West',detail:'Reinforced gates · exposed guards',armor:1.14,guards:77}
+];
+const range=32;
+function create(side=0){
+ if(!Number.isInteger(side)||!fronts[side])throw RangeError('Invalid approach');
  const units=[];
  function add(team,squad,n,x,z,cols,high=false){
   for(let i=0;i<n;i++){
    const id=units.length;
    const dx=i%cols-(cols-1)/2;
    units.push({id,team,squad,x:x+dx*(high?.97:1.19),z:z+Math.floor(i/cols)*(team?-1:1)*1.21,
-    y:high?5:0,hp:team?84:110,angle:team?0:Math.PI,high,bow:high||(!team&&squad%4===3),
+    y:high?5:0,hp:team?fronts[side].guards:110,angle:team?0:Math.PI,high,bow:high||(!team&&squad%4===3),
     dx,rank:Math.floor(i/cols),zone:team?(z<-36?2:1):0,lane:squad%4===3?0:squad%4-1,stage:team?'guard':'field',cool:id%17*.08,
     swing:0,walk:0,moving:false});
   }
@@ -27,8 +36,27 @@ function create(){
   const z=gates[i]-13;
   add(1,10+i*3,24,-10,z,6);add(1,11+i*3,36,0,z-7,9);add(1,12+i*3,24,10,z,6);
  }
- return {units,time:0,gates:[100,100],orders:[0,1,2,1,0,1,2,1],held:Array(8).fill(false),targets:Array(8).fill(null),
+ return {side,units,time:0,gates:[100,100],orders:[0,1,2,1,0,1,2,1],held:Array(8).fill(false),targets:Array(8).fill(null),
   ladders:[0,0,0],arrows:[],flashes:[],score:[200,200],control:0,phase:'Deployment',winner:null};
+}
+// Place whole formations atomically. No marching, damage or clock before launch.
+function deploy(s,q,x,z){
+ if(s.time||s.winner||!Number.isInteger(q)||q<0||q>8||!Number.isFinite(x)||!Number.isFinite(z)
+    ||Math.abs(x)>52||z<12||z>55)return false;
+ const all=q===8;
+ const cx=clamp(x,all?-29:-46,all?29:46),cz=clamp(z,14,all?40:50);
+ const moved=[],others=[];
+ for(const a of s.units){
+  if(a.team)continue;
+  if(!all&&a.squad!==q){others.push(a);continue;}
+  const i=a.squad;
+  const px=cx+(all?[-17,0,17,-7,-17,0,17,7][i]:0)+a.dx*1.19;
+  const pz=cz+(all?(i%4===3?10:i>3?5:0):0)+a.rank*1.21;
+  moved.push({a,px,pz});
+ }
+ if(moved.some(({px,pz})=>others.some(b=>Math.abs(px-b.x)<1.1&&Math.abs(pz-b.z)<1.1)))return false;
+ for(const {a,px,pz} of moved){a.x=px;a.z=pz;}
+ return true;
 }
 function valid(s,q){
  return !s.winner&&Number.isInteger(q)&&q>=0&&q<8&&s.units.some(a=>a.squad===q&&a.hp>0);
@@ -146,7 +174,7 @@ function tick(s,dt){
    continue;
   }
   if(a.bow&&(!dest||a.zone===dest.zone)){
-   if(target&&best<32**2)strike(s,a,target,!(a.high&&target.y>=4.9&&best<3));
+   if(target&&best<range**2)strike(s,a,target,!(a.high&&target.y>=4.9&&best<3));
    continue;
   }
   if(target&&best<1.9**2)strike(s,a,target,false);
@@ -198,7 +226,7 @@ function breakGate(s,a,k,dir,dt){
  a.angle=dir===1?Math.PI:0;
  if(a.rank<2&&a.cool<=0){
   a.swing=.44;a.cool=1.2+a.id%4*.08;
-  s.gates[k]=Math.max(0,s.gates[k]-(k?.92:.75));
+  s.gates[k]=Math.max(0,s.gates[k]-(k?.92:.75)/fronts[s.side].armor);
   s.flashes.push({x:a.x,z:z+dir*.76,y:1.4,t:.13});
  }
 }
@@ -208,7 +236,7 @@ function cross(a,k,dir,dt){
   a.stage='gate';a.dir=dir;a.cross=k;a.slot=clamp(a.x,-3.45,3.45);
  }
 }
-const api={create,tick,order,rally,squads,sizes,routes,gates};
+const api={create,deploy,fronts,range,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
