@@ -112,3 +112,21 @@ for(const mode of ['bolt','stone']){
  assert(s.engines.every(e=>e.type===mode||!e.shots));
 }
 console.log('PASS 18 squads, 8 defending, safe staging, artillery, gate and platform persistence, relief and third-wave victory');
+const hud=sim.create(),plans={2:true,3:true};
+assert.deepEqual(sim.reserves(hud,plans),[{wave:2,attack:160,defense:24},{wave:3,attack:160,defense:24}]);
+assert.equal(sim.formations(hud).filter(Boolean).length,14);
+hud.units[0].hp-=55;
+const wounded=sim.formations(hud)[0];
+assert.equal(wounded.alive,24);assert.equal(wounded.percent,98);
+hud.units[0].hp=-7;
+assert.equal(sim.formations(hud)[0].hp,23*110);
+assert.equal(sim.formations(hud)[0].alive,23);
+assert.equal(sim.reserves(first,{2:false,3:true})[0].defense,0);
+assert.equal(sim.reserves(second,plans).length,1);
+assert.deepEqual(sim.reserves(third,plans),[]);
+assert.deepEqual(sim.reserves({...hud,winner:'Keep captured'},plans),[]);
+assert.equal(sim.formations(sim.nextWave(first,true))[16].max,24*sim.fronts[0].guards);
+const start=sim.create();start.units[160].hp=0;start.units[161].hp=42;start.winner='Defenders hold';
+const survivors=sim.formations(sim.nextWave(start,false))[8];
+assert.equal(survivors.alive,15);assert.equal(survivors.max,16*84);assert.equal(survivors.hp,14*84+42);
+console.log('PASS squad wounds, casualties, survivors, fresh relief, reserves and early victory');

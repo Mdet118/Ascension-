@@ -528,7 +528,72 @@ $('sound').onclick=async()=>{
  if(a.paused){try{await a.play();}catch{$('guide').textContent='Music unavailable';return;}}else a.pause();
  $('sound').setAttribute('aria-pressed',String(!a.paused));
 };
-function reset(){lens=-1;planning=true;document.body.className="planning";orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=1;$('end').hidden=true;refresh();}
+// The two armies share one inspection panel. Opening it freezes combat until closed.
+const relief={2:true,3:true};
+let resume=false;
+function drawQueue(){
+ const rows=$('rows');
+ rows.replaceChildren();
+ function row(label,blue,red){
+  const r=document.createElement('div');r.className='row';
+  for(const value of [label,blue,red]){
+   const cell=document.createElement('span');
+   if(typeof value==='string')cell.textContent=value;else cell.append(value);
+   r.append(cell);
+  }
+  rows.append(r);
+ }
+ row('On field',String(state.score[0]),String(state.score[1]));
+ for(const entry of Siege.reserves(state,relief)){
+  const label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.checked=relief[entry.wave];
+  box.setAttribute('aria-label','Send 24 defenders in wave '+entry.wave);
+  box.onchange=()=>{relief[entry.wave]=box.checked;refresh();};
+  label.append(box,'+24');
+  row('Wave '+entry.wave,'+'+entry.attack,label);
+ }
+ $('queueNote').textContent=state.round===3?'Final wave. Both sides have committed their reserves.':'Each new army enters after a repelled assault. Check a wave to add 24 defenders. Survivors keep their wounds.';
+}
+function inspect(){
+ if(state.winner)return;
+ resume=running;running=false;refresh();drawQueue();$('queue').showModal();
+}
+$('ourQueue').onclick=$('theirQueue').onclick=inspect;
+$('done').onclick=()=>$('queue').close();
+$('queue').onclose=()=>{running=resume;resume=false;refresh();};
+$('reinforce').onchange=()=>{relief[state.round+1]=$('reinforce').checked;};
+const tags=[],projected=new T.Vector3();
+function drawBars(){
+ const layer=$('tags');layer.hidden=planning||!!state.winner;
+ if(layer.hidden)return;
+ const placed=[],short=innerHeight<520,small=innerWidth<550;
+ const groups=Siege.formations(state);
+ for(const tag of tags)if(tag)tag.hidden=true;
+ const alive=groups.filter(g=>g&&g.alive).sort((a,b)=>Number(chosen(b.q))-Number(chosen(a.q))||a.q-b.q);
+ for(const g of alive){
+  projected.set(g.x,g.y+3.8,g.z).project(camera);
+  if(Math.abs(projected.z)>1)continue;
+  const x=Math.round((projected.x+1)*innerWidth/2),base=Math.round((1-projected.y)*innerHeight/2)-18;
+  if(x<10||x>innerWidth-10||base<0||base>innerHeight-60)continue;
+  const left=Math.max(3,Math.min(innerWidth-55,x-26));
+  let y=base;
+  // Keep nearby ranks legible without piling every distant label over the gates.
+  for(let j=0;j<4&&placed.some(p=>Math.abs(p.x-left)<55&&Math.abs(p.y-y)<19);j++)y-=19;
+  if(y<(short?52:60)||y>innerHeight-(small?165:short?105:148)||placed.some(p=>Math.abs(p.x-left)<55&&Math.abs(p.y-y)<19))continue;
+  placed.push({x:left,y});
+  let tag=tags[g.q];
+  if(!tag){
+   tag=tags[g.q]=document.createElement('div');
+   tag.innerHTML='<b></b><span><i></i></span>';layer.append(tag);
+  }
+  tag.hidden=false;tag.className='tag'+(g.team?' foe':'')+(chosen(g.q)?' active':'');
+  tag.style.transform='translate3d('+left+'px,'+y+'px,0)';
+  if(tag.firstChild.textContent!==String(g.alive))tag.firstChild.textContent=g.alive;
+  tag.lastChild.firstChild.style.width=g.percent+'%';
+  tag.dataset.hp=g.percent;
+ }
+}
+function reset(){relief[2]=relief[3]=true;lens=-1;planning=true;document.body.className="planning";orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=1;$('end').hidden=true;refresh();}
 $('again').onclick=reset;
 $('engine').onclick=()=>{
  state.mode=({both:'bolt',bolt:'stone',stone:'both'})[state.mode];refresh();
@@ -554,6 +619,11 @@ $('start').onclick=()=>{
 function refresh(){
  if(!running)dirty=rebuild=true;
  const s=state;
+ const formations=Siege.formations(s),pending=Siege.reserves(s,relief);
+ const ours=pending.reduce((n,r)=>n+r.attack,0),theirs=pending.reduce((n,r)=>n+r.defense,0);
+ $('ourRes').textContent=ours?'Reserve +'+ours:'No reserves';
+ $('theirRes').textContent=theirs?'Relief +'+theirs:'No relief';
+ $('reinforce').checked=!!relief[s.round+1];
  $('wave').textContent='Wave '+s.round+'/3';
  $('change').hidden=s.round>1;
  $('engine').hidden=started;
@@ -565,8 +635,10 @@ function refresh(){
  $('objective').textContent=(!started?Siege.fronts[s.side].name+' · Tap blue ground to deploy':!running?'Paused':s.phase+' · '+(s.control?'Keep '+Math.ceil(s.control)+'%':s.gates[0]?'Outer gate '+Math.ceil(s.gates[0])+'%':s.gates[1]?'Inner gate '+Math.ceil(s.gates[1])+'%':'Capture the keep'));
  $('start').textContent=started?'Reset':'Assault';$('pause').disabled=!started;$('pause').textContent=running?'Ⅱ':'▷';
  buttons.forEach((b,i)=>{
-  const n=s.units.filter(u=>u.squad===i&&u.hp>0).length;
-  b.querySelector('strong').textContent=n;b.querySelector('i').style.width=n/Siege.sizes[i]*100+'%';
+  const n=formations[i].alive,hp=formations[i].percent;
+  b.setAttribute('aria-label',Siege.squads[i]+', '+n+' troops, '+hp+'% health');
+  b.querySelector('i').classList.toggle('low',hp<=30);
+  b.querySelector('strong').textContent=n;b.querySelector('i').style.width=hp+'%';
   b.setAttribute('aria-pressed',String(chosen(i)));b.disabled=!n;
  });
  const qs=group(),held=qs.every(q=>s.held[q]),point=qs.some(q=>s.targets[q]);
@@ -580,7 +652,7 @@ function refresh(){
  $('unit').textContent=name;$('orders').textContent=status;
  $('hint').textContent=started?'Tap ground to rally. Drag to pan. Pinch to zoom. Gate resumes the assault.':'Select a squad and tap clear blue ground. Drag to pan.';
  if(selected%4===3&&qs.length)$('objective').textContent='Gold '+Siege.range+' · Red '+Siege.wallRange+' · Wall cover '+Math.round(100*Siege.wallProtection)+'%';
- $('guide').textContent=name+' · '+status;
+ $('guide').textContent=name+' · '+status+(selected<6?' · '+formations[selected].percent+'% HP':'');
  if(performance.now()<until)$('objective').textContent=notice;
  if(s.winner){
   running=false;$('result').textContent=s.winner;
@@ -643,7 +715,7 @@ function render(now){
  if(!running&&!planning){mini();$('follow').setAttribute('aria-pressed',String(auto));}
  if(running&&(now-ui>160||state.winner)){ui=now;refresh();}
  scene.fog.density=planning?.0008:.0036;
- renderer.render(scene,planning?overhead:camera);requestAnimationFrame(render);
+ renderer.render(scene,planning?overhead:camera);drawBars();requestAnimationFrame(render);
 }
 refresh();requestAnimationFrame(render);
 })();
