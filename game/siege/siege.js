@@ -110,7 +110,7 @@ function create(side=0){
   const z=gates[i]-13;
   add(1,10+i*3,24,-10,z,6);add(1,11+i*3,36,0,z-7,9);add(1,12+i*3,24,10,z,6);
  }
- return {armies:3,arrived:[0,0],capacity:roster(units),round:1,history:[],initial:[160,200],engines:battery(),mode:"both",enabled:true,shells:[],impacts:[],side,units,time:0,gates:[100,100],orders:[0,1,1,1,0,1],fixed:{},guards:{},engaged:{},held:Array(6).fill(false),targets:Array(6).fill(null),
+ return {contact:{},armies:3,arrived:[0,0],capacity:roster(units),round:1,history:[],initial:[160,200],engines:battery(),mode:"both",enabled:true,shells:[],impacts:[],side,units,time:0,gates:[100,100],orders:[0,1,1,1,0,1],fixed:{},guards:{},engaged:{},held:Array(6).fill(false),targets:Array(6).fill(null),
   ladders:[0,0,0],arrows:[],flashes:[],score:[160,200],control:0,phase:'Deployment',winner:null};
 }
 // Place whole formations atomically. No marching, damage or clock before launch.
@@ -161,14 +161,14 @@ function move(a,x,z,speed,dt){
 }
 function hurt(s,a,n){
  if(a.hp<=0)return;
- a.hp-=n;
+ s.contact[a.squad]=s.time+1.9;a.hp-=n;
  if(a.hp<=0){a.fell=s.time;s.score[a.team]--;}
 }
 function strike(s,a,b,ranged){
  a.angle=Math.atan2(b.x-a.x,b.z-a.z);
  if(a.high&&s.fixed[a.squad])return;
  if(a.cool>0||ranged&&!s.release[a.squad])return;
- a.swing=.43;
+ s.contact[a.squad]=s.time+(ranged?4:1.9);a.swing=.43;
  a.cool=ranged?1.15:1.32+a.id%7*.083;
  if(ranged)s.arrows.push({squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:arrowDamage(a.team?18:25,b)});
  else{hurt(s,b,a.high?12:(a.team?20:27)+(kind(a.squad)===1?3:0));s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
@@ -179,7 +179,7 @@ function battery(){
   {type:'bolt',team:0,x:-13,z:48,y:1.6,range:50,period:5},
   {type:'stone',team:0,x:14,z:48,y:2,range:64,period:8},
   ...[-1,1].flatMap(sign=>[
-   {type:'bolt',team:1,x:sign*14,z:0,y:11,range:45,period:5},
+   {type:'bolt',team:1,x:sign*14,z:0,y:11,range:65,period:5},
    {type:'stone',team:1,x:sign*18,z:-36,y:14,range:56,period:8}
   ])
  ].map((e,i)=>({...e,id:i,hp:100,cool:1+i*.32,angle:e.team?0:Math.PI,shots:0}));
@@ -190,7 +190,7 @@ function artillery(s,dt){
   const rock=v.type==='stone';
   if(v.gate!==undefined)s.gates[v.gate]=Math.max(0,s.gates[v.gate]-10/fronts[s.side].armor);
   if(v.engine!==undefined){
-   const target=s.engines[v.engine];target.hp=Math.max(0,target.hp-25);
+   const target=s.engines[v.engine];s.contact[20+target.id]=s.time+2;target.hp=Math.max(0,target.hp-25);
   }
   if(v.unit!==undefined||v.ground&&rock){
    if(rock){
@@ -217,7 +217,7 @@ function artillery(s,dt){
   if(e.aim){
    const {x,z}=e.aim;e.aim=null;
    const mark=s.units.filter(a=>a.hp>0&&a.team!==e.team).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
-   const tower=s.engines.find(t=>!t.removed&&t.team!==e.team&&t.hp&&Math.hypot(t.x-x,t.z-z)<5);
+   const tower=s.engines.find(t=>!t.removed&&t.team!==e.team&&t.hp&&distance(t)<=e.range&&Math.hypot(t.x-x,t.z-z)<5);
    if(!e.team&&gate>=0&&Math.hypot(x,z-gates[gate])<6)Object.assign(v,{gate,tx:0,tz:gates[gate],ty:2});
    else if(tower)Object.assign(v,{engine:tower.id,tx:tower.x,tz:tower.z,ty:tower.y});
    else if(mark&&Math.hypot(mark.x-x,mark.z-z)<8&&distance(mark)<=e.range)Object.assign(v,{unit:mark.id,tx:mark.x,tz:mark.z,ty:mark.y+1});
@@ -238,7 +238,7 @@ function artillery(s,dt){
    Object.assign(v,{unit:target.id,tx:target.x,tz:target.z,ty:target.y+1});
   }
   v.total=rock?2.1:.68;
-  e.cool=e.period;e.shots++;e.angle=Math.atan2(v.tx-e.x,v.tz-e.z);s.shells.push(v);
+  e.cool=e.period;s.contact[20+e.id]=s.time+2;e.shots++;e.angle=Math.atan2(v.tx-e.x,v.tz-e.z);s.shells.push(v);
  }
 }
 function surrender(s,team){
@@ -454,7 +454,7 @@ function breakGate(s,a,k,dir,dt){
  if(!move(a,a.dx*.87,z+dir*(1.95+a.rank*.93),3.3,dt))return;
  a.angle=dir===1?Math.PI:0;
  if(a.rank<2&&a.cool<=0){
-  a.swing=.44;a.cool=1.2+a.id%4*.08;
+  s.contact[a.squad]=s.time+1.5;a.swing=.44;a.cool=1.2+a.id%4*.08;
   s.gates[k]=Math.max(0,s.gates[k]-(kind(a.squad)===1?1.15:1)*0.5*(k?.92:.75)/fronts[s.side].armor);
   s.flashes.push({x:a.x,z:z+dir*.76,y:1.4,t:.13});
  }
