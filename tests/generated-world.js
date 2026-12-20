@@ -20,7 +20,10 @@ module.exports=function world(seed=7,N=192){
  const S={time:0,speed:1,places,armies,cities:{[home.id]:city},kingdoms,life:require('../game/life').state(),
  scouts:require('../game/scouts').state(),ruins:[],sites:[],nodes:[],coolUntil:0};
  const env={T,w,places,armies,makeId:k=>ids.make(k),time:0,isHeld:()=>false,onEvent:()=>{}};
- for(const k of kingdoms.kingdoms) R.spawnArmy(k,env,places.find(p=>p.owner===k.id));
+ for(const k of kingdoms.kingdoms){
+  k.gold+=R.INCOME_PER_PLACE*R.heldBy(places,k).length*100; // GUESS funded muster fixture
+  R.spawnArmy(k,env,places.find(p=>p.owner===k.id));
+ }
  const cmds=Sim.createCommands(()=>K);
  E.install(cmds); C.install(cmds);
  const save=()=>JSON.stringify({v:2,N,savedAt:1000,ids:ids.save(),S,fog:Fog.encode(Fog.create(N)),K:{...K,cities:undefined,cityIds:K.cities.map(c=>c.id)}});
