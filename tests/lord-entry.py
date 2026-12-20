@@ -13,6 +13,12 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             page.on('pageerror', lambda e: (errors.append(str(e)), print(e)))
             page.set_default_timeout(45000)
             page.add_init_script("""window.spoken=[];
+                window.arrivals=[];
+                new MutationObserver(records=>{
+                  for(const record of records) for(const el of record.addedNodes)
+                    if(el.id==='realmArrival') arrivals.push([el.querySelector('img').src,
+                      el.querySelector('.arrival-label').textContent,el.querySelector('p').textContent]);
+                }).observe(document,{childList:true,subtree:true});
                 window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
                 Object.defineProperty(window,'speechSynthesis',{value:{
                   getVoices:()=>[{localService:false,lang:'en'},{localService:true,lang:'en-US'}],
@@ -82,6 +88,7 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             page.tap('#sheet button')
             page.tap('#enterGame')
             page.wait_for_function('window.slice && !document.querySelector("#hall")')
+            assert js("arrivals.length===1 && arrivals[0][0].endsWith('realm-aldmere.webp') && arrivals[0][1]==='Entering' && arrivals[0][2].includes('Tap') && !document.getElementById('realmArrival')")
             assert js("slice.K.playerLordId==='roland-merrow' && slice.K.commanders[0].name===document.querySelector('#top b').textContent")
             page.wait_for_function("SFX.settings().playing==='map'")
             assert js("slice.K.commanders[0].xp=37; slice.saveGame('test')")
@@ -97,14 +104,15 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             assert js("localStorage.getItem('ascension-redesign-save')")==before
             for i in range(3): page.tap('#back')
             page.tap('#continueGame')
-            page.wait_for_function('window.slice')
+            page.wait_for_function('window.slice && !document.querySelector("#hall")')
+            assert js("arrivals.length===1 && arrivals[0][1]==='Returning to' && !document.getElementById('realmArrival')")
             assert js("slice.K.commanders[0].xp===37")
             js("delete slice.K.playerLordId; slice.saveGame('legacy')")
             page.reload()
             page.tap('#continueGame')
             merrow()
             page.tap('#enterGame')
-            page.wait_for_function('window.slice')
+            page.wait_for_function('window.slice && !document.querySelector("#hall")')
             assert js("slice.K.playerLordId==='aveline-merrow' && slice.K.commanders[0].xp===37 && slice.K.commanders[0].name.includes('Roland')")
             def playing(name):
                 page.wait_for_function("name=>SFX.settings().playing===name",arg=name,timeout=10000)
@@ -141,6 +149,12 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             other.tap('#enterGame')
             other.wait_for_function('window.slice && !document.querySelector("#hall")',timeout=60000)
             assert other.evaluate("slice.K.playerEmpireId==='vellmark' && slice.K.commanders[0].xp!==37 && !localStorage.getItem('ascension-redesign-save-replacement')")
+            assert other.evaluate("arrivals[0][0].endsWith('realm-vellmark.webp')")
+            other.route('**/game/game.js',lambda route:route.abort())
+            other.reload()
+            other.tap('#continueGame')
+            other.wait_for_function("continueGame.textContent==='Reload'")
+            assert other.evaluate("!document.querySelector('#realmArrival') && !hall.inert")
             assert not errors, errors
             browser.close()
             print('PASS entry, menu-map-city-battle music and in-game mute, mocked local speech, reduced motion, start, resume and legacy adoption')
