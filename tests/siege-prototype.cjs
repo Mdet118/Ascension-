@@ -38,7 +38,7 @@ function play(hold=false){
  if(!hold){
   assert(inner&&shots>0);
   for(const name of ['gate','climb','wall','down','street'])assert(stages.has(name));
-  assert.equal(s.gates[0],0);assert.equal(Math.round(s.gates[1]*1000),41122);assert.equal(s.control,0);
+  assert.equal(s.gates[0],0);assert.equal(Math.round(s.gates[1]*1000),8807);assert.equal(s.control,0);
  }
  return s;
 }
@@ -109,12 +109,12 @@ for(const mode of ['bolt','stone']){
  const s=sim.create();s.mode=mode;
  s.held.fill(true);advance(s,200);
  assert(!s.arrows.length&&!s.shells.length);
- assert.deepEqual(s.score,s.initial);
+ assert.deepEqual(s.score,mode==='bolt'?[158,200]:s.initial); // Holding in wall ballista range still draws fire.
  s.held.fill(false);advance(s,1500);
  assert(s.engines.some(e=>e.type===mode&&e.shots>0));
  assert(s.engines.every(e=>e.type===mode||!e.shots));
 }
-console.log('PASS 18 squads, 8 defending, safe staging, artillery, gate and platform persistence, relief and third-wave victory');
+console.log('PASS 18 squads, 8 defending, holding under fire, artillery, gate and platform persistence, relief and third-wave victory');
 const hud=sim.create(),plans={2:true,3:true};
 assert.deepEqual(sim.reserves(hud,plans),[{wave:2,attack:160,defense:24},{wave:3,attack:160,defense:24}]);
 assert.equal(sim.formations(hud).filter(Boolean).length,14);
@@ -173,3 +173,20 @@ advance(joined,120);assert(outside.some(a=>a.moving));
 sim.surrender(joined,true);assert.equal(joined.winner,'Castle surrendered');assert(!sim.nextWave(joined,true));
 const last=sim.create();last.armies=1;last.winner='Defenders hold';assert(!sim.nextWave(last));
 console.log('PASS outside arrival, both allies, variable rounds, surrender and exhaustion');
+
+const ranges=sim.create();
+ranges.time=1;
+assert(ranges.engines.every(e=>e.range>sim.wallRange));
+assert.equal(sim.aim(ranges,0,-13,-4),false);
+assert.equal(sim.aim(ranges,2,-14,65),true);
+assert.equal(sim.aim(ranges,2,-14,65.01),false);
+assert.equal(sim.aim(ranges,0,-13,-2),true);
+assert.equal(sim.aim(ranges,0,-13,-2.01),false);
+assert.deepEqual(ranges.contact,{});
+advance(ranges,55);
+assert(ranges.contact[22]>ranges.time);
+bridge.initialize(ranges, input[0].city);
+ranges.time=0;
+assert(bridge.build(ranges,2,'bolt'));
+assert.equal(ranges.engines[2].range,65);
+console.log('PASS wall ballista reach, platform and combat indicator');
