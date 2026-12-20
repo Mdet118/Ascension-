@@ -803,8 +803,12 @@ function refresh(){
   b.querySelector('strong').textContent=count;
   b.querySelector('i').style.width=hp+'%';
   b.querySelector('i').classList.toggle('low',hp<=30);
+  const fighting=started&&!s.winner&&s.contact?.[id]>s.time;
+  const holding=id!=null&&(i>=4?s.engines[id-20].held:defending?s.fixed[id]:s.held[id]);
+  b.classList.toggle('fighting',!!fighting);
+  b.querySelector('em').textContent=fighting?'⚔ Engaging':holding?'⛨ Holding':Siege.names[i];
   b.disabled=!ids.length;b.setAttribute('aria-pressed',String(active));
-  b.setAttribute('aria-label',Siege.names[i]+', '+ids.length+' groups, '+hp+'% health');
+  b.setAttribute('aria-label',Siege.names[i]+', '+ids.length+' groups, '+hp+'% health'+(fighting?', engaging':holding?', holding':''));
  });
  const ids=rosterIds(k);
  const name=Siege.names[k]+(ids.length>1&&ids.includes(selected)?' '+(ids.indexOf(selected)+1)+'/'+ids.length:'');
