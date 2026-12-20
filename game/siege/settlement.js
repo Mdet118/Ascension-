@@ -45,7 +45,7 @@ function build(s,id,type){
  const site=s.platforms.find(p=>p.id===id);
  if(!site)return false;
  site.type=type;const e=s.engines[id];e.removed=!type;
- if(type)Object.assign(e,{type,period:type==='bolt'?5:8,range:type==='bolt'?45:64});
+ if(type)Object.assign(e,{type,period:type==='bolt'?5:8,range:type==='bolt'?65:64});
  return true;
 }
 const api={sources,layout,initialize,build};
