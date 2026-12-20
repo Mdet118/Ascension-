@@ -132,6 +132,18 @@ function tick(env,L,dt,fight){
     if(env.time>=k.nextThink)k.nextThink=env.time+THINK}
 }
 
-const Kingdoms={ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
+// ---- Realms panel helpers (pure, so the panel text is testable). What an envoy does, why a button is shut, how strong a rival looks.
+const STYLE_ICON={Aggressive:'\u2694',Defensive:'\u{1F6E1}',Expansionist:'\u{1F9ED}',Economic:'\u{1FA99}'};
+const envoysTo=(k,target)=>Math.max(0,Math.ceil((target-(k.relation||0))/ENVOY_GAIN));
+function tradeBlock(k,food){if(k.fallen)return'They have fallen.';if(statusOf(k)==='War')return'Not while at war.';if((k.relation||0)<TRADE_AT)return'Needs relations '+TRADE_AT+' (now '+(k.relation||0)+'): '+envoysTo(k,TRADE_AT)+' envoy'+(envoysTo(k,TRADE_AT)===1?'':'s')+'.';if(k.gold<TRADE_GOLD)return'Their treasury is short of '+TRADE_GOLD+' gold.';if(food!=null&&food<TRADE_FOOD)return'You need '+TRADE_FOOD+' food.';return''}
+function outlook(k){const r=k.relation||0,st=statusOf(k);
+  if(k.fallen)return'This kingdom has fallen.';
+  if(st==='War')return envoysTo(k,WAR_AT+1)+' envoy'+(envoysTo(k,WAR_AT+1)===1?'':'s')+' ('+envoysTo(k,WAR_AT+1)*ENVOY_GOLD+' gold) would end the war.';
+  if(st==='Ally')return'Ally: never attacks you and pays you '+ALLY_GOLD_PER_MIN+' gold a minute. Relations drift back toward the ruler\'s nature, so keep sending envoys.';
+  const n=envoysTo(k,ALLY_AT);return n+' envoy'+(n===1?'':'s')+' ('+n*ENVOY_GOLD+' gold) would make them an ally.'}
+function strength(k,places,armies){const mine=heldBy(places,k),arm=myArmies(armies,k);return{places:mine.length,armies:arm.length,soldiers:arm.reduce((n,a)=>n+Math.max(0,a.count||0),0),garrison:Math.round(mine.reduce((n,p)=>n+Math.max(0,p.garrison||0),0)),capital:isCapital(k,places)}}
+function summary(L){const alive=L.kingdoms.filter(k=>!k.fallen);return{allies:alive.filter(k=>statusOf(k)==='Ally').length,wars:alive.filter(k=>statusOf(k)==='War').length,fallen:L.kingdoms.length-alive.length,income:allyIncome(L)*60}}
+
+const Kingdoms={STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
 if(typeof module!=='undefined'&&module.exports)module.exports=Kingdoms;else root.Kingdoms=Kingdoms;
 })(typeof globalThis!=='undefined'?globalThis:this);
