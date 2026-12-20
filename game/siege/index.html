@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ascension · Siege of Varnholt</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#141b1e;color:#fff4d9;overflow:hidden;user-select:none;font:14px Georgia,serif;--line:#b99a60;--gold:#ffda8c;--panel:linear-gradient(170deg,#23292efa,#0c151ef7)}
+canvas{display:block;touch-action:none}#world{position:fixed;inset:0;width:100%;height:100%}
+button,.plate{background:var(--panel);box-shadow:0 3px 12px #0006,inset 0 0 0 2px #151820;border:1px solid var(--line);color:inherit;border-radius:5px}
+button{font:inherit;font-weight:bold;cursor:pointer;min-height:42px;min-width:43px;touch-action:manipulation}
+button:hover,button[aria-pressed=true]{background:linear-gradient(#445569,#203344);color:#ffe8b6;border-color:#ffe39a}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.65;cursor:default}
+button.gold{background:linear-gradient(#ffe5a3,#d9a550);color:#26190c;box-shadow:inset 0 0 0 2px #93622d;border:1px solid #ffedbc;letter-spacing:.025em}
+small,.caps{font:700 10px system-ui;letter-spacing:.125em;text-transform:uppercase;color:var(--gold)}
+#hud{position:fixed;inset:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));pointer-events:none}
+#hud button,#hud canvas{pointer-events:auto}
+#score{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(54%,540px);padding:8px 14px;display:grid;grid-template-columns:1fr 75px 1fr;align-items:center;gap:10px}
+#clock{font:700 19px Georgia;color:var(--gold);text-align:center;font-variant-numeric:tabular-nums}
+.team{display:flex;justify-content:space-between;align-items:center;gap:5px}.team b{font-size:20px}
+.track{height:5px;margin-top:4px;background:#070c13;overflow:hidden;border-radius:2px}
+.track i{display:block;height:100%;background:#62b0ff}.red i{background:#e8604c;float:right}
+#objective{position:absolute;top:58px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0d1822e8;border:1px solid #ba9d6088;padding:5px 12px;border-radius:0 0 7px 7px;font-size:13px;color:#ffedc5}
+#tools,#views,#routes,#cards{display:flex;gap:5px;align-items:center}
+#tools{position:absolute;left:0;top:0}
+#tactical{position:absolute;top:0;right:0;padding:4px}
+#mini{width:clamp(96px,13vw,160px);aspect-ratio:1.1;cursor:crosshair}
+#views{position:absolute;right:0;top:calc(clamp(96px,13vw,160px) + 8px)}
+#views button{font-size:20px}
+#bottom{position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;flex-direction:column;gap:7px}
+#cards{padding:6px;background:var(--panel)}
+#cards button{width:clamp(95px,12vw,132px);padding:5px 7px;min-height:67px;text-align:left;position:relative}
+#cards button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffe094,0 0 8px #ffbf5555}
+#cards strong{font:700 18px Georgia;display:block;line-height:24px}
+#cards svg{height:25px;width:24px;vertical-align:middle;float:right;fill:#a4caef;stroke:#18324a;stroke-width:1}
+#cards em{font:600 12px system-ui;white-space:nowrap}
+#routes{white-space:nowrap}
+#routes button{padding:0 13px;font-size:13px}
+#start{min-width:133px;padding:0 15px;font-size:17px}
+#guide{font:600 12px system-ui;background:#09121dd9;padding:5px 12px;border-radius:4px;text-align:center;white-space:nowrap}
+#end{position:fixed;inset:0;background:#06131b91;display:grid;place-items:center;z-index:4;text-align:center}
+#end[hidden]{display:none}
+#end section{padding:30px;width:min(360px,94vw)}h1{font-weight:400;color:var(--gold)}#end button{padding:0 20px}
+@media(max-height:520px){
+ #score{width:48%;padding:4px 9px;grid-template-columns:1fr 48px 1fr;gap:6px}
+ #objective{top:42px;font-size:12px}
+ .team b,#clock{font-size:16px}.team small{font-size:9px}
+ #cards{padding:3px}#cards button{min-height:46px;padding:2px 6px}#cards strong{font-size:15px;line-height:19px}#cards svg{height:19px}#cards em{font-size:11px}
+ #bottom{gap:4px}#guide{display:none}
+ #routes button{padding:0 10px;min-height:37px}
+ #views{flex-direction:column;top:auto;bottom:0}
+}
+@media(max-width:720px){
+ #score{width:100%;max-width:480px;grid-template-columns:1fr 60px 1fr;padding:6px 9px}
+ #objective{top:48px}#tools,#tactical{top:82px}
+ #views{top:187px;flex-direction:column;bottom:auto}
+ #cards button{width:calc((100vw - 53px)/4);max-width:108px;padding:5px 4px;min-height:57px}
+ #cards em{font-size:clamp(10px,2.7vw,12px)}
+ #routes{gap:4px}#routes button{font-size:12px;padding:0 7px}
+ #guide{font-size:11px;white-space:normal;width:90vw}
+ #start{min-width:102px!important}
+}
+@media(max-width:720px) and (orientation:landscape){
+ #score{width:49%;padding:4px}#tools,#tactical{top:0}#views{top:auto;bottom:0}
+ #cards button{width:90px;min-height:44px;padding:2px 4px}#routes button{padding:0 7px}
+}
+@media(max-width:375px){#routes button{padding:0 4px;font-size:11px}#cards button{padding:4px 2px}#cards svg{width:17px}}
+
+#intel{position:absolute;top:58px;left:0;width:148px;padding:10px;line-height:1.45}
+#intel strong{display:block;color:#ffdf9c;font-size:17px;margin:5px 0 2px}
+#intel p{font:12px/1.45 system-ui;margin:4px 0;color:#e7e1ce}
+#intel span{font:600 11px system-ui;color:#9accff}
+#follow{min-width:44px;font:600 12px system-ui}
+#tools button,#views button{font-family:Georgia,serif}
+@media(max-width:900px) and (orientation:landscape){#intel{width:130px;padding:6px;top:49px}#intel p{display:none}}
+@media(max-width:720px){#intel{display:none}}
+@media(max-width:380px){#routes{gap:2px}#routes button{padding-inline:3px;min-width:33px}#start{min-width:78px!important}#score{gap:4px;padding-inline:6px}.team small{letter-spacing:.05em}}
+@media(max-height:520px) and (orientation:landscape){#views{flex-direction:row}#views button{min-height:38px;min-width:38px}#views{bottom:62px;flex-direction:column;gap:2px}#views button{min-height:33px}}
+@media(max-width:720px) and (orientation:landscape){#views{flex-direction:column;bottom:50px}#tools{gap:2px}#tools button{min-width:36px}#keep,#gate{display:block}#views button{min-height:33px}#views{gap:2px}#mini{width:78px}}
+</style></head>
+<body>
+<canvas id="world" aria-label="Battlefield. Drag to orbit, pinch or scroll to zoom."></canvas>
+<div id="hud">
+<div id="tools"><button id="pause" aria-label="Pause or resume" disabled>Ⅱ</button><button id="speed">1×</button><button id="sound" aria-label="Toggle battle music" aria-pressed="false">♫</button></div>
+<div id="intel" class="plate"><small>Orders</small><strong id="unit"></strong><span id="orders"></span><p id="hint"></p></div>
+<div id="score" class="plate"><div><div class="team"><small>Merrow</small><b id="blue">100</b></div><div class="track"><i id="health0"></i></div></div><div id="clock">2:30</div><div><div class="team"><b id="red">100</b><small>Ravenhost</small></div><div class="track red"><i id="health1"></i></div></div></div>
+<div id="objective">Varnholt · Capture the keep</div>
+<div id="tactical" class="plate"><canvas id="mini" width="240" height="220" aria-label="Tap the map to focus"></canvas></div>
+<div id="views"><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
+<div id="bottom">
+<div id="guide">Drag to orbit · Pinch to zoom · Tap the map to focus</div>
+<div id="routes"><button>West</button><button>Gate</button><button>East</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
+<div id="cards" class="plate"></div></div></div>
+<div id="end" hidden><section class="plate"><small>Varnholt · Siege trial</small><h1 id="result"></h1><p id="summary"></p><button id="again" class="gold">Deploy again</button></section></div>
+<audio id="music" src="../audio/battle.mp3" loop preload="none"></audio>
+<script src="three.min.js"></script><script src="siege.js"></script><script src="view.js"></script></body></html>
