@@ -50,5 +50,4 @@
   if(typeof window!=='undefined') window.PacingBench=api;
   if(typeof module!=='undefined') module.exports=api;
   if(typeof require!=='undefined'&&require.main===module) console.log(JSON.stringify(run()));
-})(typeof module!=='undefined'?require('./../slice/terrain'):window.T, typeof module!=='undefined'?require('./../slice/places'):window.Places, typeof module!=='undefined'?require('./../game/kingdoms'):window.Kingdoms, typeof module!=='undefined'?require('./battle-bench'):window.BattleBench, typeof module!=='undefined'?require('./../game/economy'):window.E, typeof module!=='undefined'?require('./../game/commanders'):window.C, typeof module!=='undefined'?require('./../slice/city'):window.City, typeof module!=='undefined'?require('./../sim-core'):window.Sim);
-
+})(typeof module!=='undefined'?require('./../slice/terrain'):window.Terrain, typeof module!=='undefined'?require('./../slice/places'):window.Places, typeof module!=='undefined'?require('./../game/kingdoms'):window.Kingdoms, typeof module!=='undefined'?require('./battle-bench'):window.BattleBench, typeof module!=='undefined'?require('./../game/economy'):window.Economy, typeof module!=='undefined'?require('./../game/commanders'):window.Commanders, typeof module!=='undefined'?require('./../slice/city'):window.City, typeof module!=='undefined'?require('./../sim-core'):window.Sim);
