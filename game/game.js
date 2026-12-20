@@ -1181,13 +1181,16 @@ function drawBattle(b){
   // ground texture: grass tufts and a few stones, the same every frame
   if(!b.bg)for(let i=0;i<260;i++){const gx=((i*97)%b.size.w)*sx,gy=oy+((i*53)%b.size.h)*sy;ctx.fillStyle=i%7?'rgba(30,60,20,.13)':'rgba(120,110,100,.35)';ctx.beginPath();ctx.ellipse(gx,gy,sx*(i%7?.35:.2),sy*(i%7?.15:.1),0,0,7);ctx.fill()}
   const P=(x,y)=>[ox+x*sx,oy+y*sy-(b.hfn?b.hfn(x,y)*sy*LIFT:0)],size=Math.min(sx*3.9,sy*4.7);
-  b.corpses=b.corpses||[];b.fx=b.fx||[];b.vis=b.vis||{};
+  b.corpses=b.corpses||[];b.fx=b.fx||[];b.vis=b.vis||{};b.pfx=b.pfx||BattleFx.create();
   const items=[];if(b.decor)for(const d of b.decor)decorItem(b,P,sx,sy,d,items);
   for(const q of b.squads){
     const team=q.side==='you'?'you':'foe',[x,y]=P(q.x,q.y),n=figCount(q),was=b.vis[q.id]??n;
     // soldiers that fell since the last frame drop where they stood and stay on the ground
-    for(let i=n;i<was;i++)b.corpses.push({type:q.type,team,x:q.x+(Math.random()-.5)*3,y:q.y+(Math.random()-.5)*2,born:now,dx:team==='you'?1:-1});
+    for(let i=n;i<was;i++){const cx0=q.x+(Math.random()-.5)*3,cy0=q.y+(Math.random()-.5)*2;b.corpses.push({type:q.type,team,x:cx0,y:cy0,born:now,dx:team==='you'?1:-1});BattleFx.spawn(b.pfx,'dust',cx0,cy0,now,{s:1.1})}
     b.vis[q.id]=n;
+    const sid=[...(q.id+'')].reduce((a,ch)=>(Math.imul(a,31)+ch.charCodeAt(0))|0,7);
+    if(q.fxCount!==undefined&&q.count<q.fxCount){q.hitAt=now;q.hitFig=BattleFx.flinchers(n,sid,Math.floor(now*10),q.fxCount-q.count);BattleFx.impact(b.pfx,q.x,q.y,now,sid)}   // men lost: a few figures flinch and sparks fly
+    q.fxCount=q.count;
     const mv=q.lx!==undefined?Math.hypot(q.x-q.lx,q.y-q.ly):0,tg=q.target&&b.squads.find(o=>o.id===q.target);
     let dx=q.side==='you'?1:-1,dy=.3;if(tg){dx=tg.x-q.x;dy=tg.y-q.y}else if(mv>1e-3){dx=q.x-q.lx;dy=q.y-q.ly}
     q.lx=q.x;q.ly=q.y;
@@ -1196,7 +1199,13 @@ function drawBattle(b){
     if(q.path&&q.seg<q.path.length){ctx.strokeStyle='rgba(150,190,255,.55)';ctx.lineWidth=sx*.9;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(x,y);for(let i=q.seg;i<q.path.length;i++)ctx.lineTo(...P(q.path[i].x,q.path[i].y));ctx.stroke();
       const e=q.path[q.path.length-1],[ex,ey]=P(e.x,e.y);ctx.fillStyle='rgba(170,205,255,.9)';ctx.beginPath();ctx.arc(ex,ey,sx*.7,0,7);ctx.fill()}
     if(q.attack){const o=b.squads.find(z=>z.id===q.attack);if(o){const[ox,oy2]=P(o.x,o.y);ctx.strokeStyle='rgba(255,120,90,.8)';ctx.setLineDash([sx*.5,sx*.4]);ctx.lineWidth=sx*.35;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ox,oy2);ctx.stroke();ctx.setLineDash([])}}
-    for(let i=0;i<n;i++){const col=i%6,row=Math.floor(i/6),fx=x+(col-2.5)*sx*.85+(row%2?sx*.3:0),fy=y+(row-.5)*sy*.9-(q.onWall?sy*.7:0);items.push({y:fy,draw:()=>{Sprites.draw(ctx,q.type,team,dx,dy,action,now+i*.31,fx,fy,size,.8+((i*37)%5)/10)||(ctx.fillStyle=team==='you'?'#3a73d6':'#c63a34',ctx.beginPath(),ctx.arc(fx,fy,sx*.3,0,7),ctx.fill())}})}
+    for(let i=0;i<n;i++){const col=i%6,row=Math.floor(i/6);let fx=x+(col-2.5)*sx*.85+(row%2?sx*.3:0),fy=y+(row-.5)*sy*.9-(q.onWall?sy*.7:0),fa=action,ft=now+i*.31,sk=.8+((i*37)%5)/10;
+      if(action==='attack'){fa=BattleFx.pose(i,sid,now);ft=BattleFx.poseTime(i,sid,now);sk=1}   // each soldier swings and blocks on their own rhythm
+      else if(action==='idle'){const sw=BattleFx.sway(i,sid,now);fx+=sw.x*size;fy+=sw.y*size}
+      if(q.hitFig&&now-q.hitAt<.45&&q.hitFig.includes(i)){const m=Math.hypot(dx,dy)||1,kk=BattleFx.knock((now-q.hitAt)/.45)*size*.12;fa='hit';ft=now-q.hitAt;sk=1;fx-=dx/m*kk;fy-=dy/m*kk*.6}   // flinch and stagger away from the foe
+      const gx=fx,gy=fy;items.push({y:gy,draw:()=>{Sprites.draw(ctx,q.type,team,dx,dy,fa,ft,gx,gy,size,sk)||(ctx.fillStyle=team==='you'?'#3a73d6':'#c63a34',ctx.beginPath(),ctx.arc(gx,gy,sx*.3,0,7),ctx.fill())}})}
+    if(action==='attack'&&tg&&now>(q.nextImp||0)){q.nextImp=now+.45+Math.random()*.5;BattleFx.impact(b.pfx,q.x+(tg.x-q.x)*.45,q.y+(tg.y-q.y)*.45,now,sid)}   // blades meeting
+    if(q.type==='cavalry'&&action==='run'&&now>(q.nextDust||0)){q.nextDust=now+.11;BattleFx.spawn(b.pfx,'dust',q.x-Math.sign(dx||1)*1.6+(Math.random()-.5)*2,q.y+(Math.random()-.5)*1.5,now,{s:.9})}   // hooves kick up dust
     if(q.type==='archers'&&tg&&now-(q.shot||0)>.3){q.shot=now;b.fx.push({x0:q.x,y0:q.y,x1:tg.x+(Math.random()-.5)*2,y1:tg.y+(Math.random()-.5)*2,t0:now})}
     q.badge={x,y,n,team}
   }
@@ -1205,10 +1214,23 @@ function drawBattle(b){
   if(b.site)siteItems(b,P,sx,sy,items,size);
   if(b.siege)structBars(b,P,sx,sy,items);
   items.sort((a,z)=>a.y-z.y);for(const it of items)it.draw();
-  // arrows in flight
+  // arrows in flight: a shaft that follows its arc (nock to point), a shadow on the ground, a puff where it lands
+  for(const f of b.fx)if(now-f.t0>=.55&&!f.done){f.done=1;BattleFx.spawn(b.pfx,'dust',f.x1,f.y1,now,{s:.5});BattleFx.spawn(b.pfx,'spark',f.x1,f.y1,now,{vx:.3,vy:-.4,s:.7})}
   b.fx=b.fx.filter(f=>now-f.t0<.55);
-  for(const f of b.fx){const u=(now-f.t0)/.55,x=f.x0+(f.x1-f.x0)*u,y=f.y0+(f.y1-f.y0)*u,[px,py]=P(x,y),lift=Math.sin(u*Math.PI)*sy*3;
-    ctx.strokeStyle='#3a2a18';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px-sx*.4,py-lift+sy*.2);ctx.lineTo(px+sx*.4,py-lift-sy*.2);ctx.stroke()}
+  for(const f of b.fx){const u=(now-f.t0)/.55,lift=sy*3,A=BattleFx.arrow(f,u,lift),B=BattleFx.arrow(f,Math.min(1,u+.04),lift),[gx,gy]=P(A.x,A.y),[hx,hy]=P(B.x,B.y),px=gx,py=gy-A.h,qx=hx,qy=hy-B.h;
+    ctx.fillStyle='rgba(0,0,0,'+(.22*(1-A.h/lift*.6))+')';ctx.beginPath();ctx.ellipse(gx,gy,sx*.45,sy*.14,0,0,7);ctx.fill();
+    const L=Math.hypot(qx-px,qy-py)||1,ux=(qx-px)/L,uy=(qy-py)/L,len=Math.max(sx*1.3,9*k);
+    ctx.strokeStyle='#4a331b';ctx.lineWidth=Math.max(1.5,sx*.14);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(px-ux*len*.5,py-uy*len*.5);ctx.lineTo(px+ux*len*.5,py+uy*len*.5);ctx.stroke();
+    ctx.fillStyle='#d9dde0';ctx.beginPath();ctx.moveTo(px+ux*len*.5+ux*len*.2,py+uy*len*.5+uy*len*.2);ctx.lineTo(px+ux*len*.5-uy*len*.1,py+uy*len*.5+ux*len*.1);ctx.lineTo(px+ux*len*.5+uy*len*.1,py+uy*len*.5-ux*len*.1);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#e8e2d0';ctx.lineWidth=Math.max(1,sx*.1);ctx.beginPath();ctx.moveTo(px-ux*len*.5,py-uy*len*.5);ctx.lineTo(px-ux*len*.35-uy*len*.1,py-uy*len*.35+ux*len*.1);ctx.moveTo(px-ux*len*.5,py-uy*len*.5);ctx.lineTo(px-ux*len*.35+uy*len*.1,py-uy*len*.35-ux*len*.1);ctx.stroke()}
+  // sparks, flashes and dust over the figures
+  BattleFx.prune(b.pfx,now);
+  for(const p of b.pfx.list){const st=BattleFx.state(p,now),[gx,gy]=P(st.x,st.y),R=st.r*size*.5;ctx.save();
+    if(p.kind==='dust'){ctx.fillStyle='rgba(196,178,140,'+st.a+')';ctx.beginPath();ctx.ellipse(gx,gy,R,R*.6,0,0,7);ctx.fill()}
+    else if(p.kind==='spark'){ctx.strokeStyle='rgba(255,236,170,'+st.a+')';ctx.lineWidth=Math.max(1.5,k*1.4);ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx-p.vx*R*1.2,gy-p.vy*R*1.2);ctx.stroke()}
+    else if(p.kind==='flash'){ctx.fillStyle='rgba(255,236,170,'+(st.a*.55)+')';ctx.beginPath();ctx.arc(gx,gy,R,0,7);ctx.fill();ctx.fillStyle='rgba(255,252,235,'+st.a+')';ctx.beginPath();ctx.arc(gx,gy,R*.45,0,7);ctx.fill()}
+    else{ctx.strokeStyle='rgba(255,255,255,'+st.a+')';ctx.lineWidth=Math.max(1,k);ctx.beginPath();ctx.ellipse(gx,gy,R,R*.5,0,0,7);ctx.stroke()}
+    ctx.restore()}
   // badges and labels on top
   const bz=Math.max(sx,13*k);
   for(const q of b.squads){if(q.dead||q.routed||!q.badge)continue;const{x,y,team}=q.badge,col=team==='you'?'#3a73d6':'#c63a34';
