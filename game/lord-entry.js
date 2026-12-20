@@ -4,14 +4,28 @@
   root.id='hall';
   root.innerHTML=`
     <div class="scenery" aria-hidden="true"></div><div class="motes" aria-hidden="true"></div>
-    <div class="hall-inner">
-      <header><button id="findLord" aria-label="Find a lord" title="Find a lord"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg></button>
-        <div class="title">Ascension</div>
-        <button id="sound" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="wave" d="M15 8Q19 12 15 16M18 4Q26 12 18 20"/><path class="slash" d="M15 9L22 16M15 16L22 9"/></svg></button>
-      </header>
-      <div class="choices">
-        <select id="empireChoice" aria-label="Empire"></select>
-        <select id="clanChoice" aria-label="Clan"></select>
+    <section id="landing">
+      <div class="wordmark">
+        <svg aria-hidden="true" viewBox="0 0 240 40"><path d="M0 26H94M146 26H240M86 22l4 4-4 4-4-4zM154 22l4 4-4 4-4-4z"/>
+          <path d="M102 12l11 9 7-16 7 16 11-9-5 17h-26zM107 33h26"/></svg>
+        <h1>Ascension</h1>
+        <div class="subtitle">The Crown endures</div>
+      </div>
+      <div id="actions"></div>
+    </section>
+    <header id="nav">
+      <button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4L7 12L15 20"/></svg></button>
+      <div id="steps"></div>
+      <button id="sound" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="wave" d="M15 8Q19 12 15 16M18 4Q26 12 18 20"/><path class="slash" d="M15 9L22 16M15 16L22 9"/></svg></button>
+    </header>
+    <section id="picker" hidden>
+      <div id="context"></div>
+      <h2 id="question" tabindex="-1"></h2>
+      <div id="banners"></div>
+    </section>
+    <div class="hall-inner" id="lords" hidden>
+      <div class="choices"><div id="lineage"></div>
+        <button id="findLord" aria-label="Search this clan"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg></button>
       </div>
       <section class="stage">
         <button id="prevLord" aria-label="Previous lord">‹</button>
@@ -33,7 +47,7 @@
       </footer>
     </div>
     <dialog id="library"><div class="dialog-head"><h2 id="sheetTitle"></h2><button id="dismiss" aria-label="Close">×</button></div>
-      <input id="query" aria-label="Search all lords" type="search" placeholder="Lord, clan, empire or trait">
+      <input id="query" aria-label="Search this clan" type="search" placeholder="Name, role or trait">
       <div id="sheet"></div>
     </dialog>`;
   document.body.append(root);
@@ -42,13 +56,27 @@
   const byId=(rows,id)=>rows.find(r=>r.id===id);
   const family=l=>byId(clans,l.clan);
   const realm=l=>byId(empires,family(l).empire);
-  const options=(select,items)=>select.replaceChildren(...items.map(x=>new Option(x.name,x.id)));
+
   const key='ascension-redesign-save';
   let stored,raw,blocked=false;
-  try{raw=localStorage.getItem(key);stored=JSON.parse(raw);}
+  const pending=key+'-replacement';
+  try{
+    raw=localStorage.getItem(key);
+    // A closed tab during a confirmed replacement must not lose the last campaign.
+    if(!raw&&localStorage.getItem(pending)){
+      raw=localStorage.getItem(pending);
+      localStorage.setItem(key,raw);
+    }
+    localStorage.removeItem(pending);
+    stored=JSON.parse(raw);
+  }
   catch(e){blocked=true;}
   const saved=byId(playable,stored?.K?.playerLordId);
-  const returning=!!stored;
+  let returning=!!stored;
+  let kingdom,clan,page,profile='';
+  const profileKey='ascension-profile-name';
+  try{profile=localStorage.getItem(profileKey)||'';}catch{}
+  const roster=()=>playable.filter(l=>l.clan===clan.id);
   let selected=saved||playable[0],current,loading=false,track=false,utterance;
   const dialog=$('library');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -95,7 +123,7 @@
   }
   $('sound').onclick=()=>{
     SFX.mute(!SFX.settings().muted);
-    if(SFX.settings().muted){silence();SFX.stop();track=false;}else perform();
+    if(SFX.settings().muted){silence();SFX.stop();track=false;}else if(page==='lord') perform();else playMusic();
     soundUI();
   };
   $('replay').onclick=perform;
@@ -154,21 +182,19 @@
     selected=lord;
     current=LordCues.cue(lord);
     const c=family(lord),e=realm(lord);
-    $('empireChoice').value=e.id;
-    options($('clanChoice'),clans.filter(k=>k.empire===e.id));
-    $('clanChoice').value=c.id;
+    $('lineage').textContent=e.name+' · '+c.name;
     $('seal').innerHTML=Banners.bannerSVG(c.id,60);
     $('station').textContent=lord.role+' · '+lord.trait+' · '+lord.age;
     $('lordName').textContent=lord.name;
     $('line').textContent='“'+current.line+'”';
     $('skill').textContent=returning?'Goal · '+lord.wants[0]:current.skill+' · '+Commanders.SKILLS[current.skill].text;
     $('kin').replaceChildren();
-    for(const peer of playable.filter(p=>p.clan===c.id)){
+    for(const peer of roster()){
       const b=document.createElement('button');
       b.setAttribute('aria-label',peer.name);
       b.setAttribute('aria-pressed',String(peer===lord));
       b.innerHTML=Portraits.portraitSVG(peer.id,60);
-      b.onclick=()=>{choose(peer);$('kin').children[[...playable.filter(p=>p.clan===peer.clan)].indexOf(peer)].focus({preventScroll:true});};
+      b.onclick=()=>{choose(peer);$('kin').children[roster().indexOf(peer)].focus({preventScroll:true});};
       $('kin').append(b);
     }
     $('enterGame').textContent=!returning?'Begin campaign':saved===lord?'Continue campaign':saved?'Switch lord & continue':'Choose lord & continue';
@@ -179,13 +205,113 @@
     else LordStage.stage($('portrait'),lord,current);
   }
   function step(direction){
-    const i=playable.indexOf(selected);
-    choose(playable[(i+direction+playable.length)%playable.length]);
+    const peers=roster();
+    choose(peers[(peers.indexOf(selected)+direction+peers.length)%peers.length]);
   }
   $('prevLord').onclick=()=>step(-1);
   $('nextLord').onclick=()=>step(1);
-  $('empireChoice').onchange=e=>choose(playable.find(l=>family(l).empire===e.target.value));
-  $('clanChoice').onchange=e=>choose(playable.find(l=>l.clan===e.target.value));
+  function action(label,id,fn){
+    const button=document.createElement('button');
+    button.id=id;
+    button.textContent=label;
+    button.onclick=fn;
+    $('actions').append(button);
+    return button;
+  }
+  function show(next){
+    silence();
+    page=next;
+    root.dataset.page=next;
+    root.scrollTop=0;
+    const home=next==='title'||next==='campaign';
+    $('landing').hidden=!home;
+    $('picker').hidden=home||next==='lord';
+    $('lords').hidden=next!=='lord';
+    $('back').hidden=next==='title'||(next==='campaign'&&(!!stored||!!profile));
+    $('steps').replaceChildren();
+    if(!home) for(const name of ['kingdom','clan','lord']){
+      const part=document.createElement('span');
+      part.textContent=name;
+      if(next===name) part.setAttribute('aria-current','step');
+      $('steps').append(part);
+    }
+    if(home){
+      $('actions').replaceChildren();
+      const note=document.createElement('small');
+      if(next==='campaign'&&!stored){
+        const who=document.createElement('p');
+        who.textContent=profile||'Guest';
+        $('actions').append(who);
+      }
+      if(next==='title'){
+        action('Play as guest','guest',()=>show('campaign'));
+        if(!blocked&&!profile) action('Create profile','createProfile',createProfile);
+      }else{
+        if(stored){
+          const summary=document.createElement('p');
+          summary.textContent=saved?saved.name+' · '+family(saved).name:'Saved campaign';
+          $('actions').append(summary);
+          action('Continue','continueGame',()=>{
+            returning=true;
+            if(!saved){show('kingdom');return;}
+            selected=saved;
+            enter();
+          });
+        }
+        action('Start new game','newCampaign',()=>{returning=false;show('kingdom');});
+        if(saved) action('Change lord','changeLord',()=>{returning=true;show('kingdom');});
+      }
+      note.textContent=blocked?'Storage unavailable · Progress may not save':
+        (profile&&stored?profile+' · ':'')+'Single player · Saved on this device';
+      $('actions').append(note);
+      return;
+    }
+    if(next==='lord'){
+      choose(returning&&saved?.clan===clan.id?saved:roster()[0],false);
+      $('prevLord').focus({preventScroll:true});
+      return;
+    }
+    const first=next==='kingdom';
+    $('context').textContent=first?(returning?'Saved campaign':'New campaign'):kingdom.name;
+    $('question').textContent=first?'Choose your kingdom':'Choose your clan';
+    $('question').focus({preventScroll:true});
+    $('banners').replaceChildren();
+    for(const item of first?empires:clans.filter(c=>c.empire===kingdom.id)){
+      const b=document.createElement('button');
+      b.dataset.id=item.id;
+      b.innerHTML=Banners.bannerSVG(item.id,54);
+      const text=document.createElement('span'),sub=document.createElement('small');
+      text.textContent=item.name;
+      sub.textContent=first?item.fightingStyle:item.style+' · '+byId(Lore.places,item.seat).name;
+      text.append(sub);
+      b.append(text);
+      b.onclick=()=>{
+        if(first){kingdom=item;clan=null;show('clan');}
+        else{clan=item;show('lord');}
+      };
+      $('banners').append(b);
+    }
+  }
+  function createProfile(){
+    sheet('Create profile',false);
+    const form=document.createElement('form');
+    form.innerHTML='<p>Choose a name for this device. One local save, no online account or cloud sync.</p><input required maxlength="24" placeholder="Player name" aria-label="Player name"><button>Save profile</button>';
+    const input=form.querySelector('input');
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const name=input.value.trim();
+      if(!name){input.value='';input.reportValidity();return;}
+      try{localStorage.setItem(profileKey,name);}
+      catch{form.querySelector('p').textContent='Profile unavailable. Close to play as a guest.';return;}
+      profile=name;dialog.close();show('campaign');
+    };
+    $('sheet').append(form);
+    input.focus();
+  }
+  $('back').onclick=()=>show({campaign:'title',kingdom:'campaign',clan:'kingdom',lord:'clan'}[page]);
+  root.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!dialog.open&&!$('back').hidden) $('back').click();
+  });
   let touch;
   root.querySelector('.arch').addEventListener('pointerdown',e=>{touch=e;});
   root.querySelector('.arch').addEventListener('pointerup',e=>{
@@ -218,14 +344,14 @@
     paragraph('Ties',selected.ties);
   };
   $('findLord').onclick=()=>{
-    sheet('Find a lord',true);
+    sheet(clan.name,true);
     $('query').value='';
     search();
     $('query').focus();
   };
   function search(){
     const q=$('query').value.trim().toLowerCase();
-    const results=playable.filter(l=>[l.name,l.trait,l.role,family(l).name,realm(l).name].join(' ').toLowerCase().includes(q));
+    const results=roster().filter(l=>[l.name,l.trait,l.role].join(' ').toLowerCase().includes(q));
     const list=$('sheet');
     list.replaceChildren();
     for(const l of results){
@@ -235,20 +361,33 @@
       b.onclick=()=>{dialog.close();choose(l);};
       list.append(b);
     }
-    if(!results.length) list.textContent='No match. Try a clan or another name.';
+    if(!results.length) list.textContent='No match in this clan.';
     list.scrollTop=0;
   }
   $('query').oninput=search;
-  $('enterGame').onclick=()=>{
+  $('enterGame').onclick=enter;
+  function enter(){
     if(loading) return;
-    if(saved&&selected!==saved&&!confirm('Change your ruler from '+saved.name+' to '+selected.name+'? Your commanders and progress will stay unchanged.')) return;
+    if(returning&&saved&&selected!==saved&&!confirm('Change your ruler from '+saved.name+' to '+selected.name+'? Your commanders and progress will stay unchanged.')) return;
     try{
       if(!blocked&&localStorage.getItem(key)!==raw){location.reload();return;}
     }catch(e){blocked=true;}
+    if(!returning&&stored){
+      if(!confirm('Replace the campaign saved on this device? This will start a new game.')) return;
+      try{
+        if(localStorage.getItem(key)!==raw){location.reload();return;}
+        localStorage.setItem(pending,raw);
+        localStorage.removeItem(key);
+      }catch{
+        $('local').textContent='Unable to protect the old save. Free some storage and try again.';
+        return;
+      }
+    }
     loading=true;
     silence();
     if(!SFX.settings().muted) SFX.start().then(updateScore);
-    $('enterGame').textContent='Opening the realm…';
+    const launch=page==='campaign'?$('continueGame'):$('enterGame');
+    launch.textContent='Opening the realm…';
     root.inert=true;
     const script=document.createElement('script');
     script.src='game.js';
@@ -257,6 +396,9 @@
       if(slice.K.playerLordId!==selected.id){
         LordCues.bind(slice,selected,returning);
         if(!slice.saveGame('lord selection')) slice.toast('Progress could not be saved on this device.');
+        else if(!returning&&stored){
+          try{localStorage.removeItem(pending);}catch{}
+        }
       }
       const player=byId(playable,slice.K.playerLordId);
       if(player){
@@ -272,14 +414,17 @@
     function fail(){
       stopAudio();
       root.inert=false;
-      $('enterGame').textContent='Reload';
-      $('enterGame').onclick=()=>location.reload();
+      if(!returning&&stored){
+        try{if(!localStorage.getItem(key)) localStorage.setItem(key,raw);localStorage.removeItem(pending);}catch{}
+      }
+      launch.textContent='Reload';
+      launch.onclick=()=>location.reload();
       $('local').textContent='The realm could not load. Check your connection.';
     }
     script.onerror=fail;
     document.body.append(script);
   };
-  options($('empireChoice'),empires);
+
   if(!reduced.matches) for(let i=0;i<24;i++){
     const mote=document.createElement('i');
     mote.style.cssText='left:'+((i*37)%100)+'%;animation-delay:-'+(i*.83)+'s;animation-duration:'+(6+i%6)+'s';
@@ -287,5 +432,5 @@
   }
   voices();
   soundUI();
-  choose(selected,false);
+  show(stored||profile?'campaign':'title');
 })();

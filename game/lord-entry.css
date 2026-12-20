@@ -118,3 +118,83 @@ body.choosing>#top,body.choosing>#info,body.choosing>#wrap{visibility:hidden}
  #hall .arch{width:20svh}
  #hall .family{padding-block:5px}
 }
+
+/* The title, kingdom and clan screens share the same painted backdrop. */
+#hall [hidden]{display:none!important}
+#hall .scenery{background:linear-gradient(#041425be,#081622d9),url(crown-dawn.webp) 55% center/cover no-repeat}
+#hall:is([data-page=title],[data-page=campaign]) .scenery{background:linear-gradient(0deg,#030e19 0%,#03101ee8 17%,#07121a91 36%,transparent 60%),url(crown-dawn.webp) 54% center/cover no-repeat}
+#hall #nav{max-width:1050px;padding:max(env(safe-area-inset-top),8px) max(env(safe-area-inset-right),12px) 0 max(env(safe-area-inset-left),12px);margin:auto}
+#hall:is([data-page=title],[data-page=campaign]) #nav{position:absolute;inset:0 0 auto;max-width:none}
+#hall #nav button,#hall #findLord{background:#071623cc;border:1px solid #d9ba78a1;border-radius:50%;color:var(--gold)}
+#hall #sound{margin-left:auto}
+#hall #steps{display:flex;flex:1;justify-content:center;align-items:center;gap:clamp(6px,2vw,16px);text-transform:uppercase;font:600 clamp(10px,2.75vw,13px) system-ui;letter-spacing:.09em;color:#c0cbd3}
+#steps span+span:before{content:'›';color:#ba965d;margin-right:clamp(6px,2vw,16px)}
+#steps [aria-current]{color:#ffda8a;text-shadow:0 0 12px #e89836}
+#landing{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:90px 16px max(6svh,env(safe-area-inset-bottom));gap:clamp(22px,5.5svh,60px)}
+#landing .wordmark{filter:drop-shadow(0 3px 8px #000)}
+#landing .wordmark svg{fill:#ebbf73;stroke:#ffdb96;stroke-width:1;width:65%;max-height:45px}
+#hall #landing h1{font-size:clamp(32px,12.3vw,85px);letter-spacing:.065em;margin:0;font-weight:normal;text-transform:uppercase;background:linear-gradient(#fffbe6 10%,#fbdc9c 50%,#dea256 83%);color:transparent;background-clip:text;-webkit-background-clip:text}
+#landing .subtitle,#context{font:600 12px system-ui;letter-spacing:.23em;text-transform:uppercase;color:#f9d89f;margin-top:10px;text-shadow:0 1px 6px #000}
+#actions{display:grid;gap:12px;width:min(100%,335px)}
+#actions p{overflow-wrap:anywhere;margin:0;color:#ffedc9;line-height:1.3;text-shadow:0 2px 5px #000}
+#hall #actions button,#hall #sheet form button{background:linear-gradient(#172e42e8,#071829fa);border:1px solid #cba568;box-shadow:inset 0 0 0 3px #091320aa,0 4px 12px #0005;min-height:54px;font:600 19px Georgia;letter-spacing:.035em;border-radius:5px;text-align:center}
+#hall #actions button:first-of-type,#hall #sheet form button{color:#281807;background:linear-gradient(#ffdf9b,#d7a458);border-color:#ffe3ab;box-shadow:inset 0 0 0 3px #8a582c55,0 3px 12px #0008}
+#actions small{font:13px system-ui;color:#d4dce2;overflow-wrap:anywhere}
+#hall #sheet form input{width:100%;border:1px solid var(--rule);padding:8px;margin-bottom:14px;font:16px system-ui}
+#hall #picker{width:min(100%,930px);margin:auto;padding:clamp(10px,4vh,52px) max(15px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-right))}
+#hall #question{font-size:clamp(27px,7.8vw,48px);margin:8px 0 clamp(18px,4vh,40px);outline:0}
+#banners{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#hall #banners button{background:linear-gradient(125deg,#20384aed,#091827f5);border:1px solid #b79761;border-radius:6px;display:flex;align-items:center;text-align:left;gap:14px;padding:16px 20px;box-shadow:inset 0 0 0 3px #04121d80,0 4px 12px #0004;font:21px/1.1 Georgia}
+#banners svg{flex:none;filter:drop-shadow(0 3px 3px #0009)}
+#banners small{display:block;margin-top:6px;color:#cad8e1;font:14px/1.3 system-ui}
+#hall #banners button:is(:hover,:focus-visible){border-color:#ffe4a1;background:linear-gradient(125deg,#334c5f,#142839)}
+#hall .hall-inner{min-height:calc(100% - 64px - env(safe-area-inset-top));padding-top:4px}
+#hall #lineage{font:16px/1.2 Georgia;color:#ffe0a0;flex:1}
+#hall #findLord{display:grid;place-items:center}
+#hall .choices{grid-area:auto}
+@media(max-width:650px){
+ #banners{grid-template-columns:1fr;gap:8px}
+ #hall #banners button{font-size:18px;padding:10px 14px;gap:12px}
+ #banners small{font-size:13px;margin-top:3px}
+ #banners svg{width:44px;height:48px}
+ #hall #picker{padding-top:4px}
+ #hall #context{font-size:10px}
+ #hall #question{margin-bottom:14px}
+}
+@media(orientation:landscape){
+ #hall:is([data-page=title],[data-page=campaign]) .scenery{background:linear-gradient(90deg,#05101deb,#06142188 32%,transparent 54%),url(crown-dawn.webp) center/cover no-repeat}
+ #landing{width:44%;justify-content:center;padding:64px 12px max(18px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));gap:5vh}
+ #hall #landing h1{font-size:min(5.2vw,84px)}
+ #landing .subtitle{font-size:clamp(10px,1.1vw,14px)}
+ #hall .choices{grid-area:1/2}
+ #hall .stage{grid-area:1/1/6/2}
+ #hall .story{grid-area:2/2}
+ #hall .family{grid-area:3/2}
+ #hall footer{grid-area:4/2}
+ #hall .hall-inner{display:grid;max-width:1120px;grid-template-columns:43% 54%;grid-template-rows:repeat(4,auto);align-content:center;align-items:center;justify-content:space-between;row-gap:clamp(3px,1.3vh,20px)}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #landing{padding-block:12px;gap:10px}
+ #actions{gap:7px;width:90%}
+ #hall #actions button{min-height:44px;font-size:16px}
+ #landing .wordmark svg{max-height:26px}
+ #landing .subtitle{margin-top:4px}
+ #hall #picker{padding-top:0}
+ #hall #question{margin:4px 0 12px;font-size:28px}
+ #hall #banners button{font-size:17px;padding:9px;gap:10px}
+ #hall #banners svg{width:40px;height:46px}
+ #hall #banners small{font-size:12px}
+ #hall #lineage{font-size:14px}
+ #hall .hall-inner{padding-bottom:6px}
+}
+@media(max-height:690px) and (orientation:portrait){
+ #hall .hall-inner{gap:3px;padding-top:0}
+ #hall .arch{width:18svh}
+ #hall .family{padding-block:1px}
+}
+@media(max-height:420px) and (orientation:landscape){
+ #hall .hall-inner{gap:1px;padding-block:0}
+ #hall #replay,#hall #dossier{min-height:44px}
+ #hall #replay{font-size:14px}
+ #hall #local{font-size:10px}
+}
