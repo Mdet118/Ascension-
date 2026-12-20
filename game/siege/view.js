@@ -44,23 +44,26 @@ for(let i=0;i<85000;i++){
 const tex=new T.CanvasTexture(map);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(13,13);
 const ground=new T.Mesh(new T.PlaneGeometry(1100,1100),new T.MeshLambertMaterial({map:tex}));
 ground.receiveShadow=true;ground.rotation.x=-pi/2;scene.add(ground);
+// Terrain and the approach road stay in camera space when the fortress rotates.
+const terrain=batch(box,1600),trees=batch(cone,1300);
+const treeShade=batch(shadows.geometry,360,shadows.material);
 for(let i=0;i<116;i++){
- const a=rand()*pi*2,r=176+rand()*71;
- put(spires,r*Math.cos(a),-2,r*Math.sin(a),48+rand()*42,25+rand()*55,67,rand()<.5?0x636e69:0x5c6550);
+ const a=rand()*pi*2,r=216+rand()*71;
+ put(trees,r*Math.cos(a),-2,r*Math.sin(a)-74,48+rand()*42,25+rand()*55,67,rand()<.5?0x636e69:0x5c6550);
 }
 for(let i=0;i<360;i++){
  const x=rand()*260-130,z=rand()*258-158,h=1.8+rand()*5;
  if(Math.abs(x)<83&&z>-157&&z<65)continue;
- shade(x+1,z,4,2.8);cube(x,h*.26,z,.45,h*.49,.45,oak);
- for(let j=0;j<3;j++)put(spires,x,h*(.41+j*.2),z,h*(.67-j*.09),h*.65,h*(.67-j*.09),[0x374831,0x465834,0x526637][j]);
+ put(treeShade,x+1,.035,z,4,2.8,1,0xffffff,-pi/2);put(terrain,x,h*.26,z,.45,h*.49,.45,oak);
+ for(let j=0;j<3;j++)put(trees,x,h*(.41+j*.2),z,h*(.67-j*.09),h*.65,h*(.67-j*.09),[0x374831,0x465834,0x526637][j]);
 }
 for(let i=-82;i<76;i++){
  const width=i>0?8:10;
- cube(0,-.05,i,width+rand()*.9,.125,1.15,rand()<.5?0xae936b:0xb49a72);
- for(let j=0;j<5;j++)cube((rand()-.5)*(width+2),.022,i+rand(),.15+rand()*.62,.02,.15+rand()*.35,0x988260);
+ put(terrain,0,-.05,i,width+rand()*.9,.125,1.15,rand()<.5?0xae936b:0xb49a72);
+ for(let j=0;j<5;j++)put(terrain,(rand()-.5)*(width+2),.022,i+rand(),.15+rand()*.62,.02,.15+rand()*.35,0x988260);
 }
-cube(0,0,-7,85,.04,4,0xaf946e);
-cube(0,0,-47,47,.042,5,0xaf946e);
+put(terrain,0,0,-7,85,.04,4,0xaf946e);
+put(terrain,0,0,-47,47,.042,5,0xaf946e);
 function wall(x,z,len,side=false){
  cube(x,2.5,z,side?2.5:len,5,side?len:2.5,stone);
  cube(x,4.7,z,side?2.8:len,.33,side?len:2.8,0x766c61);
@@ -260,7 +263,16 @@ function soldiers(s){
  }
  for(const v of s.arrows){
   const a=v.life/v.total,b=v.b,dx=b.x-v.x,dz=b.z-v.z;
-  put(glints,v.x+a*dx,v.y+(b.y+1-v.y)*a+16*a*(1-a),v.z+a*dz,.07,.07,1.54,0xffe0a0,Math.atan2(32*a-16+v.y-b.y-1,Math.hypot(dx,dz)),Math.atan2(dx,dz));
+  // Three tapered segments trace the projectile arc at tactical zoom.
+  const scale=T.MathUtils.clamp(dist/80,.7,2.6),enemy=v.squad>=8;
+  const lift=Math.min(38,Math.hypot(dx,dz)*1.28);
+  for(let k=0;k<3;k++){
+   const t=Math.max(0,a-k*.043),width=(.22-k*.047)*scale;
+   const y=v.y+(b.y+1-v.y)*t+lift*t*(1-t);
+   const color=k===0?0xfff3c5:enemy?(k===1?0xff9a4d:0xd64b24):(k===1?0xa4edff:0x499fe2);
+   put(glints,v.x+t*dx,y,v.z+t*dz,width,width,1.55*scale,color,
+    Math.atan2(lift*(2*t-1)+v.y-b.y-1,Math.hypot(dx,dz)),Math.atan2(dx,dz));
+  }
  }
  for(const v of s.flashes)for(let j=0;j<3;j++)
   put(glints,v.x+Math.cos(j*2)*v.t*3,v.y+(.14-v.t)*3,v.z+Math.sin(j)*v.t*3,.08,.38,.08,0xffcf51,0,0,j);
@@ -273,16 +285,17 @@ const zone=new T.Mesh(new T.PlaneGeometry(104,43),new T.MeshBasicMaterial({color
 zone.rotation.x=-pi/2;zone.position.set(0,.08,33.5);scene.add(zone);
 const border=new T.LineSegments(new T.EdgesGeometry(zone.geometry),new T.LineBasicMaterial({color:0x9ae5ff}));
 border.position.copy(zone.position);border.rotation.copy(zone.rotation);scene.add(border);
-const circles=[3,7].map(()=>{
- const ring=new T.Mesh(new T.RingGeometry(Siege.range-.24,Siege.range+.24,128),
-  new T.MeshBasicMaterial({color:0xffe78c,transparent:true,opacity:.9,depthTest:false,depthWrite:false}));
- ring.rotation.x=-pi/2;ring.renderOrder=4;scene.add(ring);return ring;
+const circles=[3,7,8,9].map(q=>{
+ const r=q>=8?Siege.wallRange:Siege.range;
+ const ring=new T.Mesh(new T.RingGeometry(r-.24,r+.24,128),
+  new T.MeshBasicMaterial({color:q>=8?0xff7d65:0xffe78c,transparent:true,opacity:q>=8?.68:.95,depthTest:false,depthWrite:false}));
+ ring.userData.range=r;ring.rotation.x=-pi/2;ring.renderOrder=4;scene.add(ring);return ring;
 });
 function overlays(){
  zone.visible=border.visible=!planning&&!started;
  circles.forEach((ring,i)=>{
-  const q=i*4+3,archers=state.units.filter(a=>a.squad===q&&a.hp>0);
-  ring.visible=!!(!planning&&chosen(q)&&archers.length);
+  const q=[3,7,8,9][i],archers=state.units.filter(a=>a.squad===q&&a.hp>0);
+  ring.visible=!!(!planning&&(i<2?chosen(q):selected%4===3)&&archers.length);
   if(!ring.visible)return;
   let x=0,z=0;
   for(const a of archers){x+=a.x;z+=a.z;}
@@ -426,7 +439,7 @@ function mini(){
   m.beginPath();m.moveTo(a.x,a.z);m.lineTo(p.x,p.z);m.strokeStyle='#ffe179';m.lineWidth=1.2;m.stroke();
  });
  for(const ring of circles)if(ring.visible){
-  m.strokeStyle='#ffe78c';m.beginPath();m.arc(ring.position.x,ring.position.z,Siege.range,0,pi*2);m.stroke();
+  m.strokeStyle=ring.userData.range>Siege.range?'#ff7d65':'#ffe78c';m.beginPath();m.arc(ring.position.x,ring.position.z,ring.userData.range,0,pi*2);m.stroke();
  }
  m.strokeStyle='#fff8cb';m.lineWidth=1;m.beginPath();m.arc(tx,tz,dist*.165,0,Math.PI*2);m.stroke();m.restore();
 }
@@ -483,7 +496,7 @@ function refresh(){
  $('follow').setAttribute('aria-pressed',String(auto));
  $('unit').textContent=name;$('orders').textContent=status;
  $('hint').textContent=started?'Tap ground to rally. Drag to pan. Pinch to zoom. Gate resumes the assault.':'Select a squad and tap clear blue ground. Drag to pan.';
- if(selected%4===3&&qs.length)$('objective').textContent='Bow range · '+Siege.range+' per archer';
+ if(selected%4===3&&qs.length)$('objective').textContent='Gold '+Siege.range+' · Red '+Siege.wallRange+' · Wall cover '+Math.round(100*Siege.wallProtection)+'%';
  $('guide').textContent=name+' · '+status;
  if(performance.now()<until)$('objective').textContent=notice;
  if(s.winner){
