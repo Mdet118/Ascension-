@@ -55,6 +55,8 @@ try:
       E("""()=>{const s=slice,k=s.S.kingdoms.kingdoms[0],v=s.S.places.find(p=>p.id===window.__v);s.kingEnv().onEvent({type:'incoming',kingdom:k,army:window.__arm,place:v,eta:200})}""")
       check(label+': an incoming raid is announced with an ETA',any('marches on' in t['text'] and 'min' in t['text'] for t in E("()=>slice.toastLog")[n0:]))
       # contact prompt names the kingdom
+      # the level's own test enemy may already have opened a prompt: drop non-kingdom foes and dismiss an open prompt so the rival army is the one met
+      E("()=>{const A=slice.S.armies;for(let i=A.length-1;i>=0;i--)if(A[i].owner==='foe'&&A[i].role!=='kingdom')A.splice(i,1);if(slice.contact)document.querySelector('#contact button[data-c=hold]').click()}")
       E("""()=>{const s=slice,m=s.S.armies.find(a=>a.owner==='you'),k=s.S.armies.find(a=>a.role==='kingdom');k.x=m.x+1.5;k.y=m.y;k.path=null;k.prog=null;k.wait=1e6;s.S.coolUntil=0;s.S.time=Math.max(s.S.time,5)}""");pg.wait_for_timeout(800)
       cm=E("()=>document.getElementById('cmsg').textContent");check(label+': meeting a rival army names its kingdom ('+cm+')',E("()=>!!slice.contact&&slice.contact.foe.role==='kingdom'") and 'army (' in cm and not cm.startswith('Enemy'))
       E("()=>{document.querySelector('#contact button[data-c=hold]').click()}")

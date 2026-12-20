@@ -41,6 +41,7 @@ S.armies=[{id:ids.make('army'),owner:'you',x:castle.x+4,y:castle.y+3,count:200,t
 const BASE=.9;
 S.life=Life.state();S.scouts=Scouts.state();
 let rebakeSoon=false;
+if(window.AdaptLord)Kingdoms.useLord(window.AdaptLord);   // rival armies pick targets with the lord-decide adapter (falls back to pickTarget when nothing legal)
 function kingEnv(){return{kingdoms:S.kingdoms.kingdoms,T,w,places:S.places,armies:S.armies,makeId:k=>ids.make(k),time:S.time,isHeld:p=>p.owner==='you',
   capture(p,o){Places.capture(p,o);p.kingdom=o;rebakeSoon=true},
   attackYou:attackedByKingdom,
@@ -784,7 +785,7 @@ function zoom(s,px,py){
 // dens and ruins that have been seen: what the player may tap to read about
 function poiAt(wp){const hit=(o,r)=>Math.hypot(wp.x-o.x,wp.y-o.y)<r&&Fog.explored(FG,o.x,o.y);return S.places.find(pl=>pl.kind==='den'&&hit(pl,2.6))||(S.sites||[]).find(r=>hit(r,2.4))||(S.nodes||[]).find(r=>hit(r,2.6))||null}
 function rivalText(p){const k=kingOf(p.kingdom||p.owner);if(!k)return p.name;const held=Kingdoms.heldBy(S.places,k).length,ar=Kingdoms.myArmies(S.armies,k),sty={Aggressive:'raids your places once it is strong enough',Defensive:'keeps its army at home',Expansionist:'grabs neutral villages and towns',Economic:'builds gold, fortifies and rarely fights'}[k.style];
-  return p.name+' belongs to '+k.name+' ('+k.style+' ruler, '+k.alignment.toLowerCase()+'): it '+sty+'. Garrison '+Math.round(p.garrison)+' of '+p.max+'. The kingdom holds '+held+' place'+(held===1?'':'s')+(k.fallen?' and has fallen':'')+'. Relations: '+(k.relation||0)+' ('+Kingdoms.statusOf(k).toLowerCase()+'). Send an army to its gate to attack, or open \u{1F3F3} Realms to deal with them.'}
+  return p.name+' belongs to '+k.name+' ('+k.style+' ruler, '+k.alignment.toLowerCase()+'): it '+sty+'. Garrison '+Math.round(p.garrison)+' of '+p.max+'. The kingdom holds '+held+' place'+(held===1?'':'s')+(k.fallen?' and has fallen':'')+(ar.some(a=>a.why&&a.target&&a.target!=='home')?'. Its army is marching: '+ar.find(a=>a.why&&a.target&&a.target!=='home').why.replace(/^[A-Za-z]+ \u00b7 /,''):'')+'. Relations: '+(k.relation||0)+' ('+Kingdoms.statusOf(k).toLowerCase()+'). Send an army to its gate to attack, or open \u{1F3F3} Realms to deal with them.'}
 function poiText(o){const L=Object.entries(o.loot||{}).map(([k,v])=>LOOT_IC[k]+' '+v).join('  ');
   if(o.kind==='den'){const g=Math.round(o.garrison),wait=Discoveries.refillSeconds(o);return o.name+' (danger tier '+o.tier+' of '+Discoveries.MAX_TIER+', stronger the farther from your castle). '+(g>=1?'A pack of about '+g+' lives here.':'It is cleared.')+' Beating it pays up to '+L+', in proportion to how much of its strength has come back'+(wait>0?' (back to half strength in about '+fmtTime(wait)+')':'')+'. Send an army to its door to fight; it never leaves.'}
   if(o.kind==='iron'||o.kind==='harbor'){const pay=Landmarks.pays(o),t=Object.entries(pay).map(([r,v])=>LOOT_IC[r]+' '+v+'/h').join('  '),who=o.owner==='you'?'You hold it':o.owner==='neutral'?'Nobody holds it':(kingOf(o.owner)?kingOf(o.owner).name:'A rival')+' holds it';
