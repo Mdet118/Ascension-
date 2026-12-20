@@ -41,6 +41,14 @@ with sync_playwright() as p:
   })"""),(w,h)
   if w==390:shot('portrait')
  shot('deploy')
+ assert js("ourRes.textContent==='Reserve +320' && theirRes.textContent==='Relief +48'")
+ assert pg.locator('#tags .tag:not([hidden])').count()>=5
+ tap('#theirQueue');shot('queue')
+ assert pg.locator('#rows input').count()==2
+ tap('#rows input:first-of-type >> nth=0');tap('#done')
+ assert js("theirRes.textContent==='Relief +24'")
+ tap('#ourQueue');tap('#rows input:first-of-type >> nth=0');tap('#done')
+ assert js("theirRes.textContent==='Relief +48'")
  assert pg.locator('#cards button').count()==6
  pg.touchscreen.tap(335,172)
  assert js("unit.textContent==='Left guard'"),js('unit.textContent')
@@ -73,6 +81,8 @@ with sync_playwright() as p:
   tap('#engine');assert js("engine.textContent")==name
  tap('#start');pg.wait_for_function("window.battle && battle.time>0")
  assert js("battle.side===1 && battle.units[84].x>26 && !battle.targets.some(Boolean)")
+ tap('#ourQueue');t=js('battle.time');pg.wait_for_timeout(250);assert js('battle.time')==t
+ tap('#done');pg.wait_for_function('battle.time>'+str(t))
  tap('#pause');tap('#follow');tap('#all');pg.touchscreen.tap(561,236)
  assert js("battle.targets.every(p=>p && p.zone===0)"),js("battle.targets")
  assert js("new Set(battle.targets.map(p=>p.x+','+p.z)).size===6")
@@ -87,6 +97,8 @@ with sync_playwright() as p:
  tap('#fit');tap('#mini');tap('#follow');tap('#start');tap('#deploy');tap('#start')
  js('window.skip=260');pg.wait_for_function('battle.time>8 && battle.arrows.length>0')
  tap('#pause')
+ assert js("document.querySelectorAll('.tag.foe:not([hidden])').length>0")
+ shot('battle')
  for name in ['Field ballista','Field catapult','Castle ballista','Castle catapult']:
   tap('#battery')
   assert js("objective.textContent").startswith(name),js("objective.textContent")
@@ -102,6 +114,8 @@ with sync_playwright() as p:
    assert js("battle.engines.some(e=>e.team && e.shots)")
    tap('#next');assert int(js("red.textContent"))==n+24
    assert js("blue.textContent==='160' && clock.textContent==='3:00'")
+   assert js('ourRes.textContent')==('Reserve +160' if wave==1 else 'No reserves')
+   assert js('theirRes.textContent')==('Relief +24' if wave==1 else 'No relief')
    tap('#start')
  assert js("result.textContent==='Keep captured'")
  tap('#again');assert js("blue.textContent==='160'&&red.textContent==='200'&&end.hidden")
