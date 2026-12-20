@@ -1499,7 +1499,15 @@ function cityTab(id){const st=panel.scrollTop;sel=null;keepFocus=false;rosterOpe
   else if(id==='economy'){h('<b>\u{1FA99} Economy</b> \u00b7 per real hour, after upkeep');
     for(const r of CityTabs.economyRows(Economy,K)){const col=r.rate>=0?'#9fe08a':'#ff8a7a',eta=r.etaSec!=null?(r.rate<0?' \u00b7 empty in '+fmtTime(r.etaSec):' \u00b7 full in '+fmtTime(r.etaSec)):(r.status==='full'?' \u00b7 store full':'');
       h(CT_IC[r.res]+' <b>'+r.res+'</b> '+fmtN(r.stock)+(r.cap?' / '+fmtN(r.cap):'')+' <span style="color:'+col+'">'+(r.rate>=0?'+':'')+fmtN(r.rate)+'/h</span><small>'+eta+'</small>'+(r.cap?bar(r.fill,r.status==='full'?'#e0b040':'#c9a24a'):''))}
-    h('<small>Storage caps what the farms and mines add; a Warehouse raises it. Gold has no cap.</small>')}
+    h('<small>Storage caps what the farms and mines add; a Warehouse raises it. Gold has no cap.</small>');
+    {const acc=CityTabs.hubAccess(S.places,S.armies);h('<b>\u{1F4B0} Trade</b>');
+      if(!acc.length)h('<small>Trade hubs buy and sell food, wood, stone and iron for gold. Take a trade hub, or park an army beside one, to open its market.</small>');
+      for(const a of acc){const t=CityTabs.tradeRows(AdaptMarket,Market,Economy,K,a.hub);h('<b>'+a.hub.name+'</b> <small>(hub treasury '+fmtN(t.gold)+' gold \u00b7 5% handling fee)</small>');
+        if(!t.warehouse){h('<small>Build a Warehouse to trade here.</small>');continue}
+        for(const r of t.rows){h(CT_IC[r.key]+' <b>'+r.key+'</b> \u00b7 hub has '+fmtN(r.stock)+' \u00b7 about '+r.price+' gold each');const line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0 0 8px';root.append(line);
+          for(const c of r.cells){const b=document.createElement('button');b.textContent=(c.side==='buy'?'Buy ':'Sell ')+c.n;b.disabled=!c.ok;b.title=c.ok?(c.side==='buy'?'Costs ':'Earns ')+Math.abs(c.net)+' gold':'Not possible now';b.setAttribute('aria-label',b.textContent+' '+r.key+(c.ok?' for '+Math.abs(c.net)+' gold':''));
+            b.style.cssText='margin:0;padding:6px 2px;min-height:44px;border-radius:8px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:13px'+(c.ok?'':';opacity:.5');
+            b.onclick=()=>{const q=AdaptMarket.quote(K,a.hub,c.side,r.key,c.n,false);if(!q){info('The trade fell through: prices moved.');cityTab(id);return}Object.assign(K,q.patch);info((c.side==='buy'?'Bought ':'Sold ')+c.n+' '+r.key+' at '+a.hub.name+' for '+(c.side==='buy'?q.gross+q.fee:q.gross-q.fee)+' gold.');hud();cityTab(id)};line.append(b)}}}}}
   else{const places=S.places.filter(p=>p.owner==='you'),z=CityTabs.citizens(Economy,K);
     h('<b>\u{1F451} Kingdom</b> \u00b7 '+inside.pl.name+'<br><small>Keep tier '+Economy.keepTier(K)+' \u00b7 mood '+z.moodPct+'% \u00b7 '+places.length+' places held \u00b7 armies '+myArmies().length+'/'+armyCap()+' \u00b7 commanders '+(K.commanders||[]).length+'</small>');
     rb('Realms and envoys',()=>{realmPanel();ctRefresh()});rb('Commanders',()=>{rosterPanel();ctRefresh()});rb('Manage armies',()=>{armiesPanel();ctRefresh()});rb('Leave to the map',()=>{leavePlace();ctSync();ctRefresh()})}
