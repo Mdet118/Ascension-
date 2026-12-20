@@ -13,6 +13,13 @@ with sync_playwright() as p:
  pg.add_init_script("""
  window.addEventListener('DOMContentLoaded',()=>{
  const advance=Siege.tick;
+ // Hold only the test page's deployment clock during slow software rendering.
+ const actual=performance.now.bind(performance),repeat=window.setInterval;
+ window.setInterval=(callback,interval,...args)=>{
+  if(interval!==100)return repeat(callback,interval,...args);
+  window.expire=()=>{performance.now=()=>actual()+16000;callback();performance.now=actual;};
+  return 0;
+ };
  window.skip=1;
  Siege.tick=(s,dt)=>{for(let i=0;i<window.skip&&!s.winner;i++)advance(s,dt);window.skip=1;window.battle=s;};
  });""")
@@ -32,7 +39,7 @@ with sync_playwright() as p:
   tap('#compass button:nth-child('+str(i)+')')
   assert js("deploy.textContent").endswith(name)
  tap('#deploy')
- assert js("start.textContent==='Assault'")
+ assert js("wave.textContent==='Starts in'")
  assert pg.locator('#cards em').all_text_contents()==['Swordsmen','Axemen','Cavalry','Archers','Ballista','Catapult']
  for w,h in [(320,568),(390,844),(667,375),(844,390)]:
   pg.set_viewport_size({'width':w,'height':h})
@@ -45,8 +52,8 @@ with sync_playwright() as p:
  tap('#cards button:first-child')
  pg.touchscreen.tap(550,210)
  assert js("guide.textContent.includes('placed')"),js("guide.textContent")
- tap('#start');pg.wait_for_function('window.battle && battle.time>0')
- assert js("start.hidden && !document.querySelector('#pause,#speed')")
+ js('window.expire()');pg.wait_for_function('window.battle && battle.time>0')
+ assert js("!document.querySelector('#start,#pause,#speed')")
  pg.touchscreen.tap(290,206)
  assert js("battle.targets.some(Boolean)"),js('guide.textContent')
  pg.wait_for_selector('.waypoint:not([hidden])')
@@ -74,7 +81,7 @@ with sync_playwright() as p:
  tap('#build');pg.locator('#sites select').first.select_option('stone')
  pg.locator('#sites select').last.select_option('')
  tap('#finish');tap('#deploy')
- assert js("start.textContent==='Defend'")
+ assert js("autoPosts.textContent==='Hybrid'")
  shot('defense')
  pg.touchscreen.tap(524,230)
  assert js("guide.textContent.includes('Archers posted')"),js('guide.textContent')
@@ -84,7 +91,7 @@ with sync_playwright() as p:
  assert js("rows.textContent.includes('Blackfeather')")
  shot('queue')
  tap('#done');tap('#cards button:first-child')
- js('window.battle=null');tap('#start');pg.wait_for_function('window.battle && battle.time>0')
+ js('window.battle=null');js('window.expire()');pg.wait_for_function('window.battle && battle.time>0')
  assert js("battle.engines[2].type==='stone' && battle.engines[5].removed")
  assert js("battle.units.slice(160,176).every(u=>u.zone===2&&Math.abs(u.z+36)<1&&u.y===5)")
  js('window.skip=720');pg.wait_for_function('battle.time>23')
@@ -93,7 +100,7 @@ with sync_playwright() as p:
  tap('#build');pg.locator('#sites select').first.select_option('bolt')
  pg.locator('#sites select').last.select_option('stone')
  tap('#finish');tap('#deploy')
- js('window.battle=null');tap('#start');pg.wait_for_function('window.battle && battle.time>0')
+ js('window.battle=null');js('window.expire()');pg.wait_for_function('window.battle && battle.time>0')
  js('window.skip=6000');pg.wait_for_selector('#end:not([hidden])')
  assert js('battle.arrived[0]===320')
  tap('#again');assert js("blue.textContent==='160' && red.textContent==='200'")
@@ -103,7 +110,7 @@ with sync_playwright() as p:
  localStorage.setItem('ascension-redesign-save',data);return data;}""")
  pg.reload();pg.wait_for_selector('#deploy')
  assert js("document.getElementById('source').selectedOptions[0].textContent==='Saved · Varnholt'")
- tap('#defend');tap('#deploy');tap('#start');pg.wait_for_function("window.battle && battle.time>0")
+ tap('#defend');tap('#deploy');js('window.expire()');pg.wait_for_function("window.battle && battle.time>0")
  assert js("battle.gates[1]===73 && battle.city.some(b=>b.t==='warehouse')")
  assert js("localStorage.getItem('ascension-redesign-save')")==raw
  assert not errors,errors

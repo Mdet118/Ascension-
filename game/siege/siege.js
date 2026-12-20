@@ -11,6 +11,7 @@ function kind(q){
  return 0;
 }
 function placeGuard(s,q,x,z){
+ if(s.modeDefense==="Automatic")return false;
  if(s.time||s.winner||!Number.isFinite(x+z))return false;
  const group=s.units.filter(u=>u.team&&u.squad===q&&u.hp>0);
  if(!group.length)return false;
@@ -568,10 +569,48 @@ function cross(a,k,dir,dt){
 }
 function defend(s,plan){
  if(!Defense.init(s,plan))return false;
- for(let q=10;q<=15;q++)if(plan?.[q])placeGuard(s,q,plan[q].x,plan[q].z);
+ for(let q=10;q<=15;q++)if(plan?.[q]==='home')s.pins[q]='home';else if(plan?.[q])placeGuard(s,q,plan[q].x,plan[q].z);
  return true;
 }
-const api={defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+// Saved presets contain pre-battle positions only. No campaign writes.
+function snapshot(s){
+ const pins={...s.pins};
+ for(const u of s.units){
+  if(!u.team||u.ally||pins[u.squad])continue;
+  pins[u.squad]=u.post||'home';
+ }
+ return pins;
+}
+function switchDefense(s,mode){
+ if(!s.presets||s.time||s.winner||!['Automatic','Hybrid','Custom'].includes(mode))return false;
+ const presets=s.presets;
+ if(s.modeDefense==='Hybrid')presets.Hybrid={...s.pins};
+ if(s.modeDefense==='Custom')presets.Custom=snapshot(s);
+ if(mode==='Custom'&&!presets.Custom)presets.Custom=snapshot(s);
+ s.modeDefense=mode;
+ defend(s,mode==='Automatic'?{}:presets[mode]);
+ if(mode==='Custom')s.pins=snapshot(s);
+ return true;
+}
+function loadDefense(s,data){
+ if(s.time||s.winner)return false;
+ const saved=data?.version===2;
+ s.presets={Hybrid:saved?data.Hybrid:data,Custom:saved?data.Custom:null};
+ s.modeDefense=null;
+ return switchDefense(s,saved?data.mode:'Hybrid')||switchDefense(s,'Hybrid');
+}
+function saveDefense(s){
+ return {version:2,mode:s.modeDefense,Hybrid:s.modeDefense==='Hybrid'?{...s.pins}:s.presets.Hybrid,
+  Custom:s.modeDefense==='Custom'?snapshot(s):s.presets.Custom};
+}
+function togglePin(s,q){
+ if(s.modeDefense!=='Hybrid'||s.time||s.winner||!Number.isInteger(q)||q<8||q>15)return false;
+ if(s.pins[q]){
+  const pins={...s.pins};delete pins[q];defend(s,pins);
+ }else s.pins[q]=snapshot(s)[q];
+ return true;
+}
+const api={switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();

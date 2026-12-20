@@ -235,6 +235,15 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 #rows p{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #ffffff26}
 #rows b{color:#ffda89;white-space:nowrap}
 @media(max-width:380px){#routes button{padding:0 6px}.wing small{font-size:9px}}
+#defenseMenu{width:min(360px,92vw);max-height:82dvh;overflow:auto;background:#121f2e;color:#fff1d5;border:1px solid #dcb56f;border-radius:10px;padding:15px;touch-action:pan-y}
+#defenseMenu::backdrop{background:#06141b99}
+#defenseMenu h2{font:23px Georgia;margin:0 0 9px}
+#defenseMenu button{display:block;width:100%;margin:5px 0;padding:6px 10px;text-align:left;font-size:15px}
+#defenseMenu small{display:block;font:12px system-ui;color:#bdd2e2}
+#defenseMenu [aria-pressed=true]{border-color:#ffda83;color:#ffda83}
+#defenseMenu [hidden]{display:none}
+#due{float:right;color:#ffca70}
+#time.urgent #clock{color:#ff9075}
 </style></head>
 <body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
@@ -256,11 +265,16 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <div id="views"><button id="battery" aria-label="Inspect siege engines">⚙</button><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
 <div id="bottom">
 <div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
-<div id="routes"><button id="overview" hidden>Walls</button><button id="autoPosts" hidden>Auto</button><button id="savePosts" hidden>Save plan</button><button id="allHold">All hold</button><button id="allGo">All engage</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
+<div id="routes"><button id="overview" hidden>Walls</button><button id="autoPosts" hidden>Hybrid</button><button id="savePosts" hidden>Save plan</button><button id="allHold">All hold</button><button id="allGo">All engage</button><button id="hold">Hold</button></div>
 <div id="cards" class="plate"></div></div></div>
 <div id="end" hidden><section class="plate"><small>Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><button id="again">New siege</button></section></div>
+<dialog id="defenseMenu"><h2><span id="due"></span>City Defense</h2>
+<button data-mode="Automatic">Automatic<small>Use the standard garrison for this approach.</small></button>
+<button data-mode="Hybrid">Hybrid<small>Pin selected squads. Place the rest automatically.</small></button>
+<button data-mode="Custom">Custom<small>Keep all eight positions. Tap the map to edit.</small></button>
+<button id="pin"></button><button id="closeModes">Back to deployment</button></dialog>
 <dialog id="construction"><small>Test city · Defenses</small><h2>Build siege platforms</h2><p>Choose a ranged unit for each wall site or remove its platform. These changes only affect the trial.</p><div id="sites"></div><button id="finish" class="gold">Apply to trial</button></dialog>
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
 <div id="rows"></div><div id="options"><button id="home">Overview</button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/city.js"></script><script src="settlement.js?v=9"></script><script src="three.min.js"></script><script src="defense.js?v=9"></script><script src="siege.js?v=9"></script><script src="view.js?v=9"></script></body></html>
+<script src="../../slice/city.js"></script><script src="settlement.js?v=10"></script><script src="three.min.js"></script><script src="defense.js?v=10"></script><script src="siege.js?v=10"></script><script src="view.js?v=10"></script></body></html>

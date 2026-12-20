@@ -1,0 +1,18 @@
+const S=require('../game/siege/siege'),assert=require('node:assert/strict');
+const s=S.trial(S.create());
+S.loadDefense(s,{});assert.equal(s.modeDefense,'Hybrid');
+assert(S.placeGuard(s,8,7.35,0));assert(S.placeGuard(s,10,3,-18));
+assert(S.togglePin(s,11));assert.equal(s.pins[11],'home');
+assert(S.switchDefense(s,'Custom'));assert.equal(Object.keys(s.pins).length,8);
+assert(S.placeGuard(s,8,41,0));assert(!S.togglePin(s,8));
+assert(S.switchDefense(s,'Automatic'));assert.deepEqual(s.pins,{});
+assert(!S.placeGuard(s,8,41,0));assert(!S.placeGuard(s,10,3,-18));
+const t=S.trial(S.create());S.loadDefense(t,JSON.parse(JSON.stringify(S.saveDefense(s))));
+assert.equal(t.modeDefense,'Automatic');assert(S.switchDefense(t,'Hybrid'));
+assert.equal(t.pins[11],'home');
+assert.equal(t.pins[8],'7.35/0/12');assert.equal(t.pins[10].x,3);
+assert(S.togglePin(t,8));assert(!t.pins[8]);assert.equal(t.units[160].post,'-26/0/5');
+assert(S.switchDefense(t,'Custom'));assert.equal(t.pins[8],'41/0/10');
+S.tick(t,1/30);assert(!S.switchDefense(t,'Automatic'));assert(!S.loadDefense(t,{}));
+S.loadDefense(s,{8:'41/0/10'});assert.equal(s.pins[8],'41/0/10');
+console.log('PASS defense modes, manual pins, preset isolation, reload, legacy migration, battle lock');
