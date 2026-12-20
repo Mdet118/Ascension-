@@ -20,6 +20,14 @@ game/art/b-atlas.js
 game/art/b-dmg.webp
 game/art/b-ok.webp
 game/art/b-ruin.webp
+game/art/realm-aldmere.webp
+game/art/realm-emberfell.webp
+game/art/realm-fenmoor.webp
+game/art/realm-highcairn.webp
+game/art/realm-kharaz.webp
+game/art/realm-saltreach.webp
+game/art/realm-thornwood.webp
+game/art/realm-vellmark.webp
 game/art/town-atlas.js
 game/art/town-atlas.webp
 game/banners.js

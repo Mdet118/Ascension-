@@ -286,7 +286,7 @@
       text.append(sub);
       b.append(text);
       b.onclick=()=>{
-        if(first){kingdom=item;clan=null;show('clan');}
+        if(first){kingdom=item;prepareArt(item);clan=null;show('clan');}
         else{clan=item;show('lord');}
       };
       $('banners').append(b);
@@ -365,6 +365,58 @@
     list.scrollTop=0;
   }
   $('query').oninput=search;
+  // Load just the chosen realm while the player browses its clans.
+  let painting;
+  function prepareArt(empire){
+    const url='art/realm-'+empire.id+'.webp';
+    if(painting?.getAttribute('src')===url) return;
+    painting=new Image();
+    painting.alt='';
+    painting.onerror=event=>{event.target.hidden=true;};
+    painting.setAttribute('src',url);
+  }
+  if(saved) prepareArt(realm(saved));
+  function opening(){
+    const empire=realm(selected);
+    prepareArt(empire);
+    const overlay=document.createElement('section');
+    overlay.id='realmArrival';
+    overlay.setAttribute('role','status');
+    overlay.innerHTML=`
+      <div class="arrival-copy">
+        <div class="arrival-label"></div>
+        <h1></h1>
+        <div class="arrival-track" aria-hidden="true"></div>
+        <strong></strong>
+        <p></p>
+      </div>`;
+    overlay.prepend(painting);
+    overlay.querySelector('.arrival-label').textContent=returning?'Returning to':'Entering';
+    overlay.querySelector('h1').textContent=empire.name;
+    const touch=matchMedia('(pointer: coarse)').matches;
+    const tips=[
+      ['Marching orders',touch?'Tap your army, then tap where you want it to march.':'Click your army, then click its destination.'],
+      ['Scouting','Select an army and choose Scout to see beyond the mist.'],
+      ['World atlas',touch?'Pinch to zoom all the way out and see the kingdoms.':'Scroll out past the world map to see the kingdoms.'],
+      ['Planning a route','Drag from your army to draw a route around danger.'],
+      ['Finding home','In the world atlas, choose Capital to return to your castle.'],
+      ['Moving the map','Drag from open ground to look around without moving your army.']
+    ];
+    const counter='ascension-next-tip';
+    let index=0;
+    try{index=Number(localStorage.getItem(counter))>>>0;}catch{}
+    function nextTip(){
+      const [title,body]=tips[index%tips.length];
+      overlay.querySelector('strong').textContent=title;
+      overlay.querySelector('p').textContent=body;
+      index=(index+1)%tips.length;
+      try{localStorage.setItem(counter,String(index));}catch{}
+    }
+    nextTip();
+    const rotation=setInterval(nextTip,6500);
+    document.body.append(overlay);
+    return ()=>{clearInterval(rotation);overlay.remove();};
+  }
   $('enterGame').onclick=enter;
   function enter(){
     if(loading) return;
@@ -389,6 +441,7 @@
     const launch=page==='campaign'?$('continueGame'):$('enterGame');
     launch.textContent='Opening the realm…';
     root.inert=true;
+    const finishOpening=opening();
     const script=document.createElement('script');
     script.src='game.js';
     script.onload=()=>{
@@ -407,11 +460,16 @@
         badge.title=family(player).name;
         badge.style.cssText='max-width:22vw;overflow-wrap:anywhere;font-size:13px';
       }
-      realmSound();
-      root.remove();
-      document.body.classList.remove('choosing');
+      // game.js queued its first map draw before this callback.
+      requestAnimationFrame(()=>{
+        realmSound();
+        root.remove();
+        document.body.classList.remove('choosing');
+        finishOpening();
+      });
     };
     function fail(){
+      finishOpening();
       stopAudio();
       root.inert=false;
       if(!returning&&stored){
@@ -422,7 +480,8 @@
       $('local').textContent='The realm could not load. Check your connection.';
     }
     script.onerror=fail;
-    document.body.append(script);
+    // Paint once before synchronous world generation, even on a warm cache.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.append(script)));
   };
 
   if(!reduced.matches) for(let i=0;i<24;i++){
