@@ -12,14 +12,15 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             errors = []
             page.on('pageerror', lambda e: (errors.append(str(e)), print(e)))
             page.set_default_timeout(45000)
-            page.add_init_script("""window.spoken=[];
+            observe_loading="""window.spoken=[];
                 window.arrivals=[];
                 new MutationObserver(records=>{
                   for(const record of records) for(const el of record.addedNodes)
                     if(el.id==='realmArrival') arrivals.push([el.querySelector('img').src,
                       el.querySelector('.arrival-label').textContent,el.querySelector('p').textContent]);
                 }).observe(document,{childList:true,subtree:true});
-                window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+                """
+            page.add_init_script(observe_loading+"""window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
                 Object.defineProperty(window,'speechSynthesis',{value:{
                   getVoices:()=>[{localService:false,lang:'en'},{localService:true,lang:'en-US'}],
                   speak:u=>{spoken.push([u.text,u.voice.localService]);u.onstart()},cancel:()=>{}
@@ -130,6 +131,7 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             js('()=>{const s=slice,[m,f]=s.S.armies;f.x=m.x+1.5;f.y=m.y;s.offerBattle(m,f);s.endOffer(true)}')
             playing('battle')
             other=browser.new_page(has_touch=True)
+            other.add_init_script(observe_loading)
             other.on('pageerror',lambda e:errors.append(str(e)))
             other.goto('http://127.0.0.1:8826/')
             other.tap('#createProfile')
