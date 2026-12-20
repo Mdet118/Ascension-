@@ -13,7 +13,11 @@ const fronts=[
  {name:'North',detail:'Heavy gates · light garrison armor',armor:1.32,guards:70},
  {name:'West',detail:'Reinforced gates · exposed guards',armor:1.14,guards:77}
 ];
-const range=32;
+const range=32,wallRange=40,wallProtection=.30;
+const bowRange=a=>a.high?wallRange:range;
+const arrowDamage=(base,target)=>target.high?base*(1-wallProtection):base;
+// A squad releases together every four seconds, with alternating flanks.
+const volleyTime={3:1.35,7:2.05,8:.8,9:1.55};
 function create(side=0){
  if(!Number.isInteger(side)||!fronts[side])throw RangeError('Invalid approach');
  const units=[];
@@ -23,7 +27,7 @@ function create(side=0){
    const dx=i%cols-(cols-1)/2;
    units.push({id,team,squad,x:x+dx*(high?.97:1.19),z:z+Math.floor(i/cols)*(team?-1:1)*1.21,
     y:high?5:0,hp:team?fronts[side].guards:110,angle:team?0:Math.PI,high,bow:high||(!team&&squad%4===3),
-    dx,rank:Math.floor(i/cols),zone:team?(z<-36?2:1):0,lane:squad%4===3?0:squad%4-1,stage:team?'guard':'field',cool:id%17*.08,
+    dx,rank:Math.floor(i/cols),zone:team?(z<-36?2:1):0,lane:squad%4===3?0:squad%4-1,stage:team?'guard':'field',cool:high?0:id%17*.08,
     swing:0,walk:0,moving:false});
   }
  }
@@ -91,15 +95,21 @@ function hurt(s,a,n){
 }
 function strike(s,a,b,ranged){
  a.angle=Math.atan2(b.x-a.x,b.z-a.z);
- if(a.cool>0)return;
+ if(a.cool>0||ranged&&!s.release[a.squad])return;
  a.swing=.43;
- a.cool=(ranged?3.9:1.32)+a.id%7*.083;
- if(ranged)s.arrows.push({x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.55+Math.hypot(b.x-a.x,b.z-a.z)/39,damage:a.team?18:25});
+ a.cool=ranged?1.15:1.32+a.id%7*.083;
+ if(ranged)s.arrows.push({squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:arrowDamage(a.team?18:25,b)});
  else{hurt(s,b,a.high?12:a.team?20:27);s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
 function tick(s,dt){
  if(s.winner)return;
+ const previous=s.time;
  s.time+=dt;
+ s.release={};
+ for(const q of [3,7,8,9]){
+  const offset=volleyTime[q];
+  s.release[q]=Math.floor((previous-offset)/4)<Math.floor((s.time-offset)/4);
+ }
  s.flashes=s.flashes.filter(v=>(v.t-=dt)>0);
  s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;hurt(s,v.b,v.damage);return false;});
  const live=s.units.filter(a=>a.hp>0);
@@ -174,7 +184,7 @@ function tick(s,dt){
    continue;
   }
   if(a.bow&&(!dest||a.zone===dest.zone)){
-   if(target&&best<range**2)strike(s,a,target,!(a.high&&target.y>=4.9&&best<3));
+   if(target&&best<=bowRange(a)**2)strike(s,a,target,!(a.high&&target.y>=4.9&&best<3));
    continue;
   }
   if(target&&best<1.9**2)strike(s,a,target,false);
@@ -236,7 +246,7 @@ function cross(a,k,dir,dt){
   a.stage='gate';a.dir=dir;a.cross=k;a.slot=clamp(a.x,-3.45,3.45);
  }
 }
-const api={create,deploy,fronts,range,tick,order,rally,squads,sizes,routes,gates};
+const api={create,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
