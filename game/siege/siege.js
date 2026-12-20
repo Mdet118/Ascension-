@@ -1,8 +1,8 @@
 // Standalone deterministic sandbox. All dimensions, troop stats and timings are GUESS tuning values.
 (function(){
 'use strict';
-const squads=['Left guard','Vanguard','Right guard','Archers','West reserve','Center','East reserve','Longbows'];
-const sizes=[24,36,24,16,24,36,24,16];
+const squads=['Left guard','Vanguard','Right guard','Archers','Reserve','Center'];
+const sizes=[24,36,24,16,24,36];
 const routes=['Left ladders','Gate','Right ladders'];
 const gates=[0,-36];
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
@@ -31,24 +31,24 @@ function create(side=0){
     swing:0,walk:0,moving:false});
   }
  }
- for(let q=0;q<8;q++){
+ for(let q=0;q<6;q++){
   const k=q%4;
-  add(0,q,sizes[q],[-26,0,26,q<4?-13:13][k],k===3?39:q<4?21:31,[6,9,6,8][k]);
+  add(0,q,sizes[q],[-26,0,26,0,-16,8][q],q===3?77:q<4?56:67,[6,9,6,8][k]);
  }
  for(const side of [-1,1])add(1,side<0?8:9,16,side*26,0,16,true);
  for(let i=0;i<2;i++){
   const z=gates[i]-13;
   add(1,10+i*3,24,-10,z,6);add(1,11+i*3,36,0,z-7,9);add(1,12+i*3,24,10,z,6);
  }
- return {side,units,time:0,gates:[100,100],orders:[0,1,2,1,0,1,2,1],held:Array(8).fill(false),targets:Array(8).fill(null),
-  ladders:[0,0,0],arrows:[],flashes:[],score:[200,200],control:0,phase:'Deployment',winner:null};
+ return {round:1,history:[],initial:[160,200],engines:battery(),mode:"both",enabled:true,shells:[],impacts:[],side,units,time:0,gates:[100,100],orders:[0,1,2,1,0,1],held:Array(6).fill(false),targets:Array(6).fill(null),
+  ladders:[0,0,0],arrows:[],flashes:[],score:[160,200],control:0,phase:'Deployment',winner:null};
 }
 // Place whole formations atomically. No marching, damage or clock before launch.
 function deploy(s,q,x,z){
- if(s.time||s.winner||!Number.isInteger(q)||q<0||q>8||!Number.isFinite(x)||!Number.isFinite(z)
-    ||Math.abs(x)>52||z<12||z>55)return false;
- const all=q===8;
- const cx=clamp(x,all?-29:-46,all?29:46),cz=clamp(z,14,all?40:50);
+ if(s.time||s.winner||!Number.isInteger(q)||q<0||q>6||!Number.isFinite(x)||!Number.isFinite(z)
+    ||Math.abs(x)>52||z<50||z>92)return false;
+ const all=q===6;
+ const cx=clamp(x,all?-29:-46,all?29:46),cz=clamp(z,52,all?78:87);
  const moved=[],others=[];
  for(const a of s.units){
   if(a.team)continue;
@@ -63,7 +63,7 @@ function deploy(s,q,x,z){
  return true;
 }
 function valid(s,q){
- return !s.winner&&Number.isInteger(q)&&q>=0&&q<8&&s.units.some(a=>a.squad===q&&a.hp>0);
+ return !s.winner&&Number.isInteger(q)&&q>=0&&q<6&&s.units.some(a=>a.squad===q&&a.hp>0);
 }
 function order(s,q,lane){
  if(!valid(s,q)||![0,1,2].includes(lane))return false;
@@ -77,7 +77,7 @@ function rally(s,q,x,z){
  const zone=z>=0?0:z>=-36?1:2;
  if(q%4===3&&s.gates.slice(0,zone).some(Boolean))return false;
  const w=zone?10:46;
- const point={zone,x:clamp(x,-w,w),z:clamp(z,[4,-28,-62][zone],[54,-10,-42][zone])};
+ const point={zone,x:clamp(x,-w,w),z:clamp(z,[4,-28,-62][zone],[88,-10,-42][zone])};
  s.held[q]=false;s.targets[q]=point;
  return point;
 }
@@ -101,6 +101,83 @@ function strike(s,a,b,ranged){
  if(ranged)s.arrows.push({squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:arrowDamage(a.team?18:25,b)});
  else{hurt(s,b,a.high?12:a.team?20:27);s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
+// GUESS. Engines advance with an active assault. Tower weapons defend their own ward.
+function battery(){
+ return [
+  {type:'bolt',team:0,x:-13,z:48,y:1.6,range:50,period:5},
+  {type:'stone',team:0,x:14,z:48,y:2,range:64,period:8},
+  ...[-1,1].flatMap(sign=>[
+   {type:'bolt',team:1,x:sign*14,z:0,y:11,range:45,period:5},
+   {type:'stone',team:1,x:sign*18,z:-36,y:14,range:56,period:8}
+  ])
+ ].map((e,i)=>({...e,id:i,hp:100,cool:1+i*.32,angle:e.team?0:Math.PI,shots:0}));
+}
+function artillery(s,dt){
+ s.shells=s.shells.filter(v=>{
+  v.life+=dt;if(v.life<v.total)return true;
+  const rock=v.type==='stone';
+  if(v.gate!==undefined)s.gates[v.gate]=Math.max(0,s.gates[v.gate]-10/fronts[s.side].armor);
+  if(v.engine!==undefined){
+   const target=s.engines[v.engine];target.hp=Math.max(0,target.hp-25);
+  }
+  if(v.unit!==undefined){
+   if(rock){
+    for(const u of s.units)if(u.team!==v.team&&u.hp>0&&Math.hypot(u.x-v.tx,u.z-v.tz)<4.6)hurt(s,u,47);
+   }else hurt(s,s.units[v.unit],115);
+  }
+  s.impacts.push({x:v.tx,z:v.tz,y:v.ty,t:.55,rock});
+  return false;
+ });
+ s.impacts=s.impacts.filter(v=>(v.t-=dt)>0);
+ if(!s.enabled)return;
+ for(const e of s.engines){
+  if(!e.hp||s.mode!=='both'&&s.mode!==e.type)continue;
+  if(!e.team){
+   if(s.held.every(Boolean))continue;
+   e.z=Math.max(e.type==='bolt'?16:24,e.z-dt*2.8);
+  }
+  e.cool-=dt;if(e.cool>0)continue;
+  const v={x:e.x,y:e.y,z:e.z,type:e.type,team:e.team,life:0};
+  const rock=e.type==='stone';
+  const distance=a=>Math.hypot(a.x-e.x,a.z-e.z);
+  const gate=s.gates.findIndex(h=>h>0);
+  const emplacement=s.engines.find(t=>t.team&&t.hp&&(s.mode==='both'||s.mode===t.type)&&distance(t)<=e.range);
+  if(!e.team&&rock&&gate>=0&&distance({x:0,z:gates[gate]})<=e.range){
+   Object.assign(v,{gate,tx:0,tz:gates[gate],ty:2});
+  }else if(!e.team&&emplacement){
+   Object.assign(v,{engine:emplacement.id,tx:emplacement.x,tz:emplacement.z,ty:emplacement.y});
+  }else{
+   let best=e.range,target=null;
+   for(const a of s.units){
+    if(a.hp<=0||a.team===e.team)continue;
+    if(e.team?(rock?a.zone===0:a.zone!==0):(!a.high&&s.gates[0]||a.zone===2&&s.gates[1]))continue;
+    const d=distance(a);
+    if(d<best){best=d;target=a;}
+   }
+   if(!target)continue;
+   Object.assign(v,{unit:target.id,tx:target.x,tz:target.z,ty:target.y+1});
+  }
+  v.total=rock?2.1:.68;
+  e.cool=e.period;e.shots++;e.angle=Math.atan2(v.tx-e.x,v.tz-e.z);s.shells.push(v);
+ }
+}
+function nextWave(old,relief=false){
+ if(old.winner!=='Defenders hold'||old.round>=3)return null;
+ const s=create(old.side);
+ s.round=old.round+1;s.gates=old.gates.slice();s.mode=old.mode;s.enabled=old.enabled;
+ s.history=old.history.concat({attack:old.score[0],defense:old.score[1],relief});
+ for(const e of s.engines)if(e.team)e.hp=old.engines[e.id].hp;
+ s.units=s.units.filter(a=>!a.team);
+ for(const a of old.units)if(a.team&&a.hp>0){
+  s.units.push({...a,id:s.units.length,moving:false,swing:0,cool:0});
+ }
+ if(relief){
+  const reinforcements=create(old.side).units.filter(a=>a.squad===13);
+  for(const a of reinforcements)s.units.push({...a,id:s.units.length,squad:14+s.round,x:a.x+(s.round===2?10:20),z:a.z-11});
+ }
+ s.score[1]=s.units.length-s.score[0];s.initial=s.score.slice();
+ return s;
+}
 function tick(s,dt){
  if(s.winner)return;
  const previous=s.time;
@@ -112,6 +189,7 @@ function tick(s,dt){
  }
  s.flashes=s.flashes.filter(v=>(v.t-=dt)>0);
  s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;hurt(s,v.b,v.damage);return false;});
+ artillery(s,dt);
  const live=s.units.filter(a=>a.hp>0);
  const sides=[live.filter(a=>!a.team),live.filter(a=>a.team)];
  const queues=new Map();
@@ -246,7 +324,7 @@ function cross(a,k,dir,dt){
   a.stage='gate';a.dir=dir;a.cross=k;a.slot=clamp(a.x,-3.45,3.45);
  }
 }
-const api={create,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+const api={create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();

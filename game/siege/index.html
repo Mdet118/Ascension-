@@ -118,25 +118,42 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
  #plan h1{font-size:clamp(16px,2.65vw,30px)}
 }
 @media(max-width:360px){#compass button{min-width:70px}#plan footer{font-size:12px}}
+#wave{font:600 10px system-ui;text-align:center;color:#ffdb89;white-space:nowrap}
+#change{padding:0 6px}#engine{position:absolute;left:60px;top:0;padding:0 5px;font-size:12px}
+#engine[hidden],#change[hidden]{display:none}
+#advance label{display:block;padding:8px}
+#next{display:block;margin:7px auto 12px}
+#end section{padding:16px;max-height:95vh;overflow:auto}
+#end h1{margin:6px}#end p{margin:8px 0}
+#objective{top:63px}
+@media(max-height:520px){#objective{top:48px}#views{gap:1px}#views button{min-height:31px}}
+@media(orientation:portrait){
+ #change,#engine{top:88px}#cards{display:grid;grid-template-columns:repeat(3,1fr)}
+ #cards button{width:min(29vw,122px)}
+ #views button{min-height:32px}
+ #plan header div{font-size:12px}
+}
+@media(max-width:720px) and (orientation:landscape){#engine{left:52px;font-size:10px}#change{font-size:12px}}
+@media(max-height:365px){#views{bottom:106px;flex-direction:row}}
 </style></head>
 <body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
 <section id="plan">
-<header><small>Siege of Varnholt</small><h1>Choose your approach</h1></header>
+<header><small>Siege of Varnholt</small><h1>Choose your approach</h1><div>18 squads in 3 waves · 8 defending</div></header>
 <div id="compass"><button>South</button><button>East</button><button>North</button><button>West</button></div>
 <footer class="plate"><div id="detail"></div><button class="gold" id="deploy"></button></footer>
 </section>
-<div id="hud"><button id="change">‹ Approach</button>
+<div id="hud"><button id="change">‹ Side</button><button id="engine"></button>
 <div id="tools"><button id="pause" aria-label="Pause or resume" disabled>Ⅱ</button><button id="speed">1×</button><button id="sound" aria-label="Toggle battle music" aria-pressed="false">♫</button></div>
 <div id="intel" class="plate"><small>Orders</small><strong id="unit"></strong><span id="orders"></span><p id="hint"></p></div>
-<div id="score" class="plate"><div><div class="team"><small>Merrow</small><b id="blue">200</b></div><div class="track"><i id="health0"></i></div></div><div id="clock">3:00</div><div><div class="team"><b id="red">200</b><small>Ravenhost</small></div><div class="track red"><i id="health1"></i></div></div></div>
+<div id="score" class="plate"><div><div class="team"><small>Merrow</small><b id="blue">160</b></div><div class="track"><i id="health0"></i></div></div><div ><div id="clock">3:00</div><div id="wave"></div></div><div><div class="team"><b id="red">200</b><small>Ravenhost</small></div><div class="track red"><i id="health1"></i></div></div></div>
 <div id="objective">Varnholt · Capture the keep</div>
 <div id="tactical" class="plate"><canvas id="mini" width="240" height="220" aria-label="Tap the map to focus"></canvas></div>
-<div id="views"><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
+<div id="views"><button id="battery" aria-label="Inspect siege engines">⚙</button><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
 <div id="bottom">
 <div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
 <div id="routes"><button>Left</button><button>Gate</button><button>Right</button><button id="all">All</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
 <div id="cards" class="plate"></div></div></div>
-<div id="end" hidden><section class="plate"><small>Varnholt · Siege trial</small><h1 id="result"></h1><p id="summary"></p><button id="again" class="gold">Deploy again</button></section></div>
+<div id="end" hidden><section class="plate"><small>Varnholt · Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><div id="advance"><label><input type="checkbox" checked id="reinforce"> Send 24 fresh defenders</label><button class="gold" id="next">Deploy next army</button></div><button id="again">New siege</button></section></div>
 <audio id="music" src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="three.min.js"></script><script src="siege.js?v=4"></script><script src="view.js?v=4"></script></body></html>
+<script src="three.min.js"></script><script src="siege.js?v=5"></script><script src="view.js?v=5"></script></body></html>
