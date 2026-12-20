@@ -226,6 +226,10 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 .waypoint{position:absolute;top:0;left:0;height:25px;border-left:2px solid #fff0aa;filter:drop-shadow(1px 1px 1px #321c05)}
 .waypoint:before{content:"";display:block;background:#ffd049;width:19px;height:12px;clip-path:polygon(0 0,100% 0,70% 50%,100% 100%,0 100%)}
 #stock{white-space:normal}
+</style><style>
+#cards button.fighting{border-color:#ff5045;outline:2px solid #ff5045;outline-offset:-2px;background:linear-gradient(#632329,#36161c)}
+#cards button.fighting[aria-pressed=true]{box-shadow:inset 0 0 0 4px #ffdc89}
+#cards button.fighting em{color:#fff3dc;font-size:clamp(9px,2.6vw,12px)}
 </style></head>
 <body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
