@@ -144,28 +144,71 @@ function house(x,z,w,h,l){
 }
 for(let side=0;side<4;side++){
  turn=side*pi/2;
- ring(74,0,-148,false);ring(38,-36,-112,true);
+ ring(74,0,-148,false);
  for(const a of [-1,1]){
   for(let i=0;i<7;i++)for(let j=0;j<3;j++){
    if(i===6&&j>0)continue;
    house(a*(20+i*6.6),-13-j*6.9,4.5+rand(),2.8+rand()*3.4+side*.45,4.9+rand());
   }
-  for(let j=0;j<2;j++)house(a*21,-49-j*6.7,5,5,5.3);
+
  for(let j=0;j<4;j++){
   const x=a*16,z=-12-j*5;
   cube(x,2.8,z,.14,5.6,.14,oak);cube(x+a*.9,4.65,z,1.8,1.9,.12,0xb12b21);
   put(lights,x+a*.9,4.65,z+.08,.88,.88,.08,gold,0,0,.785);
  }
 }
- cube(0,3,-66.9,5,6,.4,oak);
- for(const a of [-1,1]){
-  tower(a*9,-66,16+side,5);
-  cube(a*5,12,-66.8,2.4,10,.3,0x99232a);
-  for(let j=0;j<3;j++)put(lights,a*2,9+3*j,-66.9,.8,1.8,.26,gold);
- }
 }
 turn=0;
-cube(0,9,-74,14,18,14,stone);tower(0,-74,31,11);
+// Preserve the campaign core inside the test's fortified outer ward.
+let raw=null;
+try{raw=localStorage.getItem('ascension-redesign-save');}catch{}
+const sources=Settlement.sources(raw);
+sources.forEach((entry,i)=>$('source').add(new Option(entry.label,String(i))));
+const worldParts=[blocks,towers,lights,spires,shadows],counts=worldParts.map(m=>m.count);
+const templateSeed=seed;
+function drawCity(side){
+ seed=templateSeed;
+ worldParts.forEach((m,i)=>m.count=counts[i]);
+ for(const b of Settlement.layout(sources[+$('source').value].city,0)){
+  let {x,z}=b;
+  const angle=side*pi/2;
+  const localX=x*Math.cos(angle)-(z+74)*Math.sin(angle);
+  const localZ=x*Math.sin(angle)+(z+74)*Math.cos(angle)-74;
+  if(b.wall){
+   const length=Math.max(b.width,b.depth);
+   if(Math.abs(localZ+36)<1&&Math.abs(localX)<1&&length>10){
+    const l=(length-9)/2;
+    for(const sign of [-1,1])wall(x+(b.width>b.depth?sign*(4.5+l/2):0),z+(b.width>b.depth?0:sign*(4.5+l/2)),l,b.depth>b.width);
+   }else wall(x,z,length,b.depth>b.width);
+  }else if(b.t==='gate'){
+   const lateral=Math.abs(x)>30;
+   cube(x,5.6,z,lateral?3:10,1.8,lateral?10:3,stone);
+   if(Math.abs(localZ+36)>1||Math.abs(localX)>1)cube(x,2.3,z,lateral?1:9,4.6,lateral?9:1,oak);
+  }else if(b.t==='tower')tower(x,z,11,6.5);
+  else if(b.t==='keep'){
+   cube(x,8,z,14,16,14,stone);tower(x,z,24,10);
+   for(const a of [-1,1])for(const k of [-1,1])tower(x+a*6,z+k*6,15,4);
+  }else{
+   // Keep the assault lane open when a campaign lot overlaps it.
+   if(localZ>=-65&&Math.abs(localX)<17){
+    const offset=(localX<0?-1:1)*(18+Math.abs(localX)*.75)-localX;
+    x+=offset*Math.cos(angle);z-=offset*Math.sin(angle);
+   }
+   if(b.t==='well'){put(towers,x,.9,z,4,1.8,4,stone);put(towers,x,1.82,z,3,.2,3,0x538496);}
+   else if(b.t==='garden'||b.t==='farm'){
+    for(let j=-3;j<=3;j++)cube(x+j,.32,z,.81,.64,7,b.t==='garden'?0x618537:0xd3ad49);
+   }else if(b.t==='site')cube(x,.35,z,6,.7,6,oak);
+   else{
+    const h=(b.t==='barracks'?5:3)+Math.min(3,b.lvl||1);
+    house(x,z,b.t==='house'?4.7:6,h,6);
+    if(b.t==='barracks')cube(x,h-1,z+3.1,2,2,.24,0x9b2424);
+    if(b.t==='warehouse')for(let i=0;i<3;i++)cube(x-2+i*1.7,.7,z+3.6,1.5,1.4,1.5,oak);
+   }
+  }
+ }
+ for(const m of worldParts){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+}
+drawCity(0);
 const fortress=new T.Group();
 fortress.position.z=-74;scene.add(fortress);
 for(const mesh of [blocks,towers,lights,spires,shadows]){
@@ -178,11 +221,13 @@ const portal=batch(box,60),stairs=batch(box,100),effects=batch(cone,150,lit),smo
 function scenery(s,t){
  for(let i=planning?0:1;i<4;i++){
   turn=i*pi/2;
-  for(const z of Siege.gates)put(portal,0,2.26,z,9,4.55,1,oak);
+  for(const z of [0])put(portal,0,2.26,z,9,4.55,1,oak);
  }
  turn=0;
  if(planning)return;
  Siege.gates.forEach((z,k)=>{
+  if(k===1&&s.inner==="open")return;
+  if(k===1&&s.inner!=="gate"&&s.gates[k]){put(portal,0,2.5,z,9,5,2,stone);return;}
   if(s.gates[k]){
    for(let i=-4;i<=4;i++)put(portal,i,2.26,z+.2,.97,4.55,.91,i%2?0x683817:0x7d4826);
    for(const y of [.62,2,3.9])put(portal,0,y,z+.71,9,.28,.18,0x343136);
@@ -217,7 +262,7 @@ function scenery(s,t){
   }
  }
 }
-const men=batch(box,5200),helms=batch(round,420),spots=batch(new T.CircleGeometry(.5,8),410,new T.MeshBasicMaterial({color:0x19150d,opacity:.43,transparent:true,depthWrite:false}));
+const men=batch(box,7600),helms=batch(round,520),spots=batch(new T.CircleGeometry(.5,8),520,new T.MeshBasicMaterial({color:0x19150d,opacity:.43,transparent:true,depthWrite:false}));
 const glints=batch(box,1500,lit),focus=batch(new T.RingGeometry(.49,.57,16),250,lit);
 const troops=[men,helms,spots,glints,focus,portal,stairs,effects,smoke];
 for(const mesh of troops)mesh.castShadow=false;
@@ -226,6 +271,7 @@ troops.push(machinery,rocks);
 function showBattery(s){
  if(planning)return;
  for(const e of s.engines){
+  if(e.removed)continue;
   const {x,z,y,angle:a}=e,c=Math.cos(a),sn=Math.sin(a);
   const beam=(i,j,k,w,h,l,col,r=0,b=0)=>put(machinery,x+i*c+k*sn,y+j,z-i*sn+k*c,w,h,l,col,r,a+b);
   const team=e.team?0xb52b20:0x2961dd;
@@ -286,11 +332,22 @@ function soldiers(s){
  for(const u of s.units){
   const a=u.angle,c=Math.cos(a),sn=Math.sin(a),x=u.x,z=u.z;
   const color=u.team?0xc72d20:0x135dc9;
-  const y=u.y+(u.stage==='wall'?.08:0);
+  let y=u.y+(u.stage==='wall'?.08:0);
   if(u.hp<=0){
    if(s.time-u.fell<12)put(men,x,y+.11,z,.59,.26,1.42,color,0,a);
    continue;
   }
+  const type=Siege.kind(u.squad);
+  if(type===2){
+   const limb=Math.sin(u.walk)*.44;
+   put(men,x,y+.93,z,.76,.78,1.72,0x66371f,0,a);
+   put(men,x+sn*.85,y+1.48,z+c*.85,.52,1,.66,0x834927,.31,a);
+   put(men,x+sn*1.15,y+1.78,z+c*1.15,.46,.46,.95,0x55321f,0,a);
+   for(const i of [-1,1])for(const j of [-1,1])
+    put(men,x+i*.26*c+j*.61*sn,y+.4,z-i*.26*sn+j*.61*c,.19,.87,.2,0x382317,i*j*limb,a);
+   put(men,x,y+1.21,z,.97,.35,1.1,color,0,a);y+=.78;
+  }
+  if(type===1)put(men,x+.48*c+.56*sn,y+1.8,z-.48*sn+.56*c,.6,.52,.19,0xbfc7c9,.36,a);
   if(dist>83){
    put(men,x,y+.84,z,.74,1.36,.55,color,0,a);
    put(men,x,y+1.59,z,.54,.41,.54,u.team?0x54484a:0xb4cde1,0,a);
@@ -352,24 +409,68 @@ const circles=[3,7,8,9].map(q=>{
   new T.MeshBasicMaterial({color:q>=8?0xff7d65:0xffe78c,transparent:true,opacity:q>=8?.68:.95,depthTest:false,depthWrite:false}));
  ring.userData.range=r;ring.rotation.x=-pi/2;ring.renderOrder=4;scene.add(ring);return ring;
 });
+const rangeRing=new T.Mesh(new T.RingGeometry(.99,1,128),new T.MeshBasicMaterial({color:gold,depthTest:false,transparent:true,opacity:.85}));
+rangeRing.rotation.x=-pi/2;rangeRing.renderOrder=5;scene.add(rangeRing);
 function overlays(){
- zone.visible=border.visible=!planning&&!started;
+ zone.visible=border.visible=!planning&&!started&&!defending;
+ const engine=pickedEngine();
+ rangeRing.visible=!!engine&&!planning;
+ if(engine){rangeRing.position.set(engine.x,.18,engine.z);rangeRing.scale.setScalar(engine.range);}
+ if(defending&&!planning&&!started&&category(selected)===3){
+  for(const z of [0,-36])for(const x of [-26,26])put(marker,x,5.96,z,4,4,1,0xffdf73,-pi/2);
+ }
  circles.forEach((ring,i)=>{
   const q=[3,7,8,9][i],archers=state.units.filter(a=>a.squad===q&&a.hp>0);
-  ring.visible=!!(!planning&&(i<2?chosen(q):selected%4===3)&&archers.length);
+  ring.visible=!!(!planning&&(chosen(q)||category(selected)===3&&archers[0]?.team!==Number(defending))&&archers.length);
   if(!ring.visible)return;
   let x=0,z=0;
   for(const a of archers){x+=a.x;z+=a.z;}
   ring.position.set(x/archers.length,.16,z/archers.length);
  });
 }
+let defending=false;
+const platformNames=['Outer left','Inner left','Outer right','Inner right'];
+function preview(){
+ const sel=sources[+$('source').value];
+ $('stock').textContent=sel.city.tiles.filter(t=>t.building).length+' city tiles · Trial copy';
+ drawCity(0);orient(0);
+}
+$('source').onchange=()=>{preview();role(defending);};
+function role(d){
+ defending=d;
+ $('attack').setAttribute('aria-pressed',String(!d));$('defend').setAttribute('aria-pressed',String(d));
+ $('siegeTitle').textContent=sources[+$('source').value].label.startsWith('Saved')?sources[+$('source').value].label:'Siege of Varnholt';
+ $('planTitle').textContent=d?'Defend your city':'Choose your approach';
+ $('deploy').textContent=(d?'Defend · ':'Deploy from ')+Siege.fronts[approach].name;
+}
+$('attack').onclick=()=>role(false);$('defend').onclick=()=>role(true);
+function prepare(){
+ state=Siege.create(approach);Settlement.initialize(state,sources[+$('source').value].city);
+ for(const input of $('sites').querySelectorAll('select'))Settlement.build(state,+input.dataset.id,input.value||null);
+ drawCity(approach);orient(approach);
+}
+for(let i=0;i<4;i++){
+ const label=document.createElement('label'),input=document.createElement('select');
+ input.dataset.id=i+2;
+ for(const [id,name] of [['','No platform'],['bolt','Ballista'],['stone','Catapult']])input.add(new Option(name,id));
+ input.value=i%2?'stone':'bolt';
+ label.append(platformNames[i],input);$('sites').append(label);
+}
+$('build').onclick=()=>$('construction').showModal();
+$('finish').onclick=()=>$('construction').close();
+function rosterIds(k){
+ if(k>=4)return state.engines.filter(e=>!e.removed&&e.team===Number(defending)&&e.type===(k===4?'bolt':'stone')&&e.hp>0).map(e=>20+e.id);
+ return Array.from(new Set(state.units.filter(u=>u.hp>0&&!u.ally&&u.team===Number(defending)&&Siege.kind(u.squad)===k).map(u=>u.squad)));
+}
+function category(q){return q<20?Siege.kind(q):state.engines[q-20].type==='bolt'?4:5;}
+function pickedEngine(){return selected>=20?state.engines[selected-20]:null;}
 let approach=0;
 const directions=Array.from(document.querySelectorAll('#compass button'));
 function choose(i){
  approach=i;
  directions.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  $('detail').textContent=Siege.fronts[i].detail;
- $('deploy').textContent='Deploy from '+Siege.fronts[i].name;
+ role(defending);
 }
 directions.forEach((b,k)=>b.onclick=()=>choose(k));
 choose(0);
@@ -381,16 +482,16 @@ function orient(side){
 }
 $('deploy').onclick=()=>{
  planning=false;document.body.className='placing';
- if(state.side!==approach)state=Siege.create(approach);
+ prepare();selected=defending?8:1;
  orient(approach);auto=true;deployment();until=0;refresh();
 };
 $('change').onclick=()=>{
- planning=true;document.body.className='planning';orient(0);choose(state.side);
+ planning=true;document.body.className='planning';preview();choose(state.side);
 };
 
 let aimY=1;
 let yaw=.14,pitch=.52,dist=112,tx=0,tz=4;
-function deployment(){aimY=1;yaw=0;pitch=.77;dist=camera.aspect<1?Math.max(128,94/camera.aspect):128;tx=0;tz=67;}
+function deployment(){aimY=1;yaw=defending?pi:0;pitch=defending?1.13:.77;dist=camera.aspect<1?Math.max(128,94/camera.aspect):128;tx=0;tz=defending?-23:67;}
 function resize(){
  dirty=true;
  renderer.setPixelRatio(Math.min(1.2,devicePixelRatio,Math.sqrt(1100000/(innerWidth*innerHeight))));
@@ -411,39 +512,55 @@ function project(e){
  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera);
  return ray.ray.intersectPlane(groundPlane,new T.Vector3());
 }
+function tell(t){notice=t;until=performance.now()+2200;dirty=rebuild=true;refresh();}
 function select(i){dirty=true;selected=i;until=0;refresh();}
 function command(e){
  const p=project(e),v=new T.Vector3();
- let nearest=Infinity,which=-1;
- for(const a of state.units){
-  if(a.team||a.hp<=0)continue;
-  v.set(a.x,a.y+.9,a.z).project(camera);
-  if(v.z>1||v.z< -1)continue;
-  const delta=Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY);
-  if(delta<nearest){nearest=delta;which=a.squad;}
- }
- if(nearest<11){select(which);return;}
  if(!p)return;
- if(!started){
-  const ok=Siege.deploy(state,selected,p.x,p.z);
-  notice=ok?'Formation placed · Tap Assault when ready':'Choose clear ground in the blue zone';
-  until=performance.now()+1750;dirty=true;refresh();return;
- }
- let accepted=0;
- for(let q=0;q<6;q++)if(selected===6||selected===q){
-  // Constrain the formation center first so the edge cannot collapse its ranks.
-  let {x,z}=p;
-  if(selected===6){
-   const field=z>=0;
-   const half=field?29:1;
-   const [low,high]=field?[4,44]:z>=-36?[-28,-20]:[-62,-52];
-   x=T.MathUtils.clamp(x,-half,half)+(field?[-17,0,17,-7,-17,0,17,7]:[-9,0,9,-5,-9,0,9,5])[q];
-   z=T.MathUtils.clamp(z,low,high)+(q%4===3?10:q>3?5:0);
+ for(const tag of tags){
+  if(!tag||tag.hidden||!started)continue;
+  const r=tag.getBoundingClientRect();
+  if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){
+   const q=tags.indexOf(tag);
+   if(state.units.some(u=>u.squad===q&&!u.ally&&u.team===Number(defending)&&u.hp>0)){select(q);return;}
   }
-  if(Siege.rally(state,q,x,z))accepted++;
  }
- notice=!accepted?'Archers need an open gate':selected===6&&accepted<6?'Orders sent to '+accepted+' squads':started?'Rally point set':'Rally set · Tap Assault to march';
- until=performance.now()+2300;refresh();
+ let nearest=12,which=-1;
+ function hit(x,y,z,q){
+  v.set(x,y,z).project(camera);if(Math.abs(v.z)>1)return;
+  const dist=Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY);
+  if(dist<nearest){nearest=dist;which=q;}
+ }
+ const wallPost=defending&&!started&&category(selected)===3;
+ if(wallPost){
+  for(const z of [0,-36])for(const x of [-26,26]){
+   v.set(x,5,z).project(camera);
+   if(Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY)<23){
+    tell(Siege.placeGuard(state,selected,x,z)?'Archers posted':'Choose a free wall section');return;
+   }
+  }
+ }
+ for(const a of state.units)if(!a.ally&&a.team===Number(defending)&&a.hp>0)hit(a.x,a.y+.9,a.z,a.squad);
+ for(const a of state.engines)if(!a.removed&&a.team===Number(defending)&&a.hp>0)hit(a.x,a.y,a.z,a.id+20);
+ if(which>=0){select(which);return;}
+ const engine=pickedEngine();
+ if(engine){
+  if(defending&&!started){tell('Fixed platform · Tap Start to fire');return;}
+  tell(Siege.aim(state,engine.id,p.x,p.z)?started?'Target marked':'Engine placed':started?'Outside firing range':'Choose the blue zone');return;
+ }
+ if(defending){
+  if(!started){
+   const ok=Siege.placeGuard(state,selected,p.x,p.z);
+   tell(ok?wallPost?'Archers posted':'Garrison placed':wallPost?'Choose a free wall section':'Choose a courtyard');
+  }else if(category(selected)===3)tell('Wall archers guard their post');
+  else tell(Siege.guardOrder(state,selected,p.x,p.z)?'Rally point set':'Choose a reachable courtyard');
+  return;
+ }
+ if(!started){tell(Siege.deploy(state,selected,p.x,p.z)?'Formation placed':'Choose clear blue ground');return;}
+ if(category(selected)!==3&&Math.abs(p.z)<6&&Math.abs(p.x)<38){
+  Siege.order(state,selected,p.x< -12?0:p.x>12?2:1);tell(Siege.routes[state.orders[selected]]);return;
+ }
+ tell(Siege.rally(state,selected,p.x,p.z)?'Rally point set':'Archers need an open gate');
 }
 cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerdown=e=>{
@@ -495,30 +612,45 @@ function mini(){
  m.fillStyle='#ffce65';m.fillRect(-10,-80,20,12);
  Siege.gates.forEach((z,k)=>{m.fillStyle=state.gates[k]?'#ff9a50':'#334327';m.fillRect(-5,z-2,10,4);});
  for(const a of state.units)if(a.hp>0){m.fillStyle=a.team?'#ff6958':chosen(a.squad)?'#fff499':'#61b7ff';m.fillRect(a.x-1,a.z-1,2,2);}
- state.targets.forEach((p,q)=>{
-  if(!p||!chosen(q))return;
-  const a=state.units.find(a=>a.squad===q&&a.hp>0);if(!a)return;
+ for(const [id,p] of Object.entries({...state.targets,...state.guards})){
+  const q=Number(id);
+  if(!p)continue;
+  const a=state.units.find(a=>a.squad===q&&a.hp>0);if(!a)continue;
   m.beginPath();m.moveTo(a.x,a.z);m.lineTo(p.x,p.z);m.strokeStyle='#ffe179';m.lineWidth=1.2;m.stroke();
- });
+ }
  for(const ring of circles)if(ring.visible){
   m.strokeStyle=ring.userData.range>Siege.range?'#ff7d65':'#ffe78c';m.beginPath();m.arc(ring.position.x,ring.position.z,ring.userData.range,0,pi*2);m.stroke();
  }
  m.strokeStyle='#fff8cb';m.lineWidth=1;m.beginPath();m.arc(tx,tz,dist*.165,0,Math.PI*2);m.stroke();m.restore();
 }
-function chosen(q){return q<6&&(selected===6||selected===q);}
-const buttons=Siege.squads.map((n,i)=>{
+function chosen(q){return selected===q;}
+const icons=[
+ 'M3 2L20 19L18 21L2 4ZM22 2L6 21L4 19L19 2Z',
+ 'M4 3L6 2L21 20L19 22ZM6 7L15 1L22 10L12 14Z',
+ 'M3 21L7 13L13 8L10 7L5 11L2 9L7 4L6 1L11 3L15 2L20 9L22 21Z',
+ 'M3 2Q22 4 22 21Q19 9 3 2M4 20L17 5L20 4L19 8Z',
+ 'M10 5L12 1L14 5L13 18L11 18ZM1 5L12 10L23 5L23 8L12 13L1 8ZM5 22L11 14L13 14L19 22Z',
+ 'M2 15H22V18H2ZM5 14L12 5L19 14H16L12 9L8 14ZM4 3H11V6H4ZM4 19H9V23H4ZM15 19H20V23H15Z'
+];
+const buttons=Siege.names.map((n,i)=>{
  const b=document.createElement('button');
- b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(i%4===3?'M3 2Q22 4 22 21Q19 9 3 2M4 20L17 5L20 4L19 8Z':i%4===1?'M3 2L20 19L18 21L2 4ZM22 2L6 21L4 19L19 2Z':'M3 3H21V12Q20 18 12 22Q4 18 3 12Z')+'"/></svg><strong></strong><em>'+n+'</em><div class="track"><i></i></div>';
- b.onclick=()=>{select(i);};
+ b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg><strong></strong><em>'+n+'</em><div class="track"><i></i></div>';
+ b.onclick=()=>{
+  const ids=rosterIds(i);
+  if(!ids.length)return;
+  select(ids[(ids.indexOf(selected)+1)%ids.length]);
+  if(i>=4){
+   const e=pickedEngine();look(e.x,e.z,defending?61:68,.86);aimY=e.y; yaw=defending?pi:0;
+  }
+ };
  $('cards').append(b);return b;
 });
-const routes=[...$('routes').querySelectorAll('button')].slice(0,3);
-const group=()=>Siege.squads.map((_,q)=>q).filter(q=>chosen(q)&&state.units.some(a=>a.squad===q&&a.hp>0));
-routes.forEach((b,i)=>b.onclick=()=>{for(const q of group())Siege.order(state,q,i);until=0;refresh();});
-$('all').onclick=()=>select(6);
 $('hold').onclick=()=>{
- const qs=group(),hold=!qs.every(q=>state.held[q]);
- for(const q of qs)state.held[q]=hold;
+ const e=pickedEngine();
+ if(e)e.held=!e.held;
+ else if(defending){state.fixed[selected]=state.guards[selected]?false:!state.fixed[selected];delete state.guards[selected];}
+ else if(state.targets[selected])Siege.order(state,selected,state.orders[selected]);
+ else state.held[selected]=!state.held[selected];
  until=0;refresh();
 };
 $('pause').onclick=()=>{running=!running;refresh();};
@@ -529,7 +661,7 @@ $('sound').onclick=async()=>{
  $('sound').setAttribute('aria-pressed',String(!a.paused));
 };
 // The two armies share one inspection panel. Opening it freezes combat until closed.
-const relief={2:true,3:true};
+const relief={2:true,3:true},aid={};
 let resume=false;
 function drawQueue(){
  const rows=$('rows');
@@ -544,28 +676,55 @@ function drawQueue(){
   rows.append(r);
  }
  row('On field',String(state.score[0]),String(state.score[1]));
+ row('Allies arrived','+'+state.arrived[0],'+'+state.arrived[1]);
+ row('Reserves',String((state.armies-state.round)*160),'Survivors');
+ $('minus').disabled=state.round>=state.armies;
  for(const entry of Siege.reserves(state,relief)){
   const label=document.createElement('label'),box=document.createElement('input');
   box.type='checkbox';box.checked=relief[entry.wave];
   box.setAttribute('aria-label','Send 24 defenders in wave '+entry.wave);
   box.onchange=()=>{relief[entry.wave]=box.checked;refresh();};
   label.append(box,'+24');
-  row('Wave '+entry.wave,'+'+entry.attack,label);
+  const left=document.createElement('label'),check=document.createElement('input');
+  check.type='checkbox';check.checked=!!aid[entry.wave];
+  check.setAttribute('aria-label','24 allied attackers in wave '+entry.wave);
+  check.onchange=()=>{aid[entry.wave]=check.checked;refresh();};
+  left.append(check,'+24');
+  row('Wave '+entry.wave+' allies',left,label);
  }
- $('queueNote').textContent=state.round===3?'Final wave. Both sides have committed their reserves.':'Each new army enters after a repelled assault. Check a wave to add 24 defenders. Survivors keep their wounds.';
+ $('queueNote').textContent='You command '+(defending?'Ravenhost':'Merrow')+'. Each queued army brings 160 attackers. Checked allies enter outside the walls. Tap a unit card again to cycle squads.';
 }
+$('minus').onclick=()=>{if(state.armies>state.round){delete aid[state.armies];state.armies--;}drawQueue();refresh();};
+$('plus').onclick=()=>{relief[++state.armies]=true;drawQueue();refresh();};
+$('home').onclick=()=>{deployment();auto=true;dirty=true;$('queue').close();};
+$('back').onclick=()=>{resume=false;$('queue').close();reset();};
+$('speed2').onclick=()=>{$('speed').click();$('speed2').textContent=speed+'×';};
+$('yield').onclick=()=>{
+ if($('yield').textContent==='Surrender'){$('yield').textContent='Confirm surrender';return;}
+ resume=false;Siege.surrender(state,defending);$('queue').close();refresh();
+};
 function inspect(){
  if(state.winner)return;
- resume=running;running=false;refresh();drawQueue();$('queue').showModal();
+ $('yield').textContent='Surrender';resume=running;running=false;refresh();drawQueue();$('queue').showModal();
 }
 $('ourQueue').onclick=$('theirQueue').onclick=inspect;
 $('done').onclick=()=>$('queue').close();
 $('queue').onclose=()=>{running=resume;resume=false;refresh();};
 $('reinforce').onchange=()=>{relief[state.round+1]=$('reinforce').checked;};
-const tags=[],projected=new T.Vector3();
+const flags=[],tags=[],projected=new T.Vector3();
 function drawBars(){
  const layer=$('tags');layer.hidden=planning||!!state.winner;
  if(layer.hidden)return;
+ for(const f of flags)if(f)f.hidden=true;
+ for(const [id,p] of Object.entries({...state.targets,...state.guards})){
+  if(!p)continue;
+  projected.set(p.x,.2,p.z).project(camera);
+  if(Math.abs(projected.z)>1)continue;
+  const f=flags[id]||(flags[id]=document.createElement('span'));
+  if(!f.parentNode){f.className='waypoint';layer.append(f);}
+  f.hidden=false;
+  f.style.transform='translate('+Math.round((projected.x+1)*innerWidth/2)+'px,'+Math.round((1-projected.y)*innerHeight/2-25)+'px)';
+ }
  const placed=[],short=innerHeight<520,small=innerWidth<550;
  const groups=Siege.formations(state);
  for(const tag of tags)if(tag)tag.hidden=true;
@@ -593,7 +752,7 @@ function drawBars(){
   tag.dataset.hp=g.percent;
  }
 }
-function reset(){relief[2]=relief[3]=true;lens=-1;planning=true;document.body.className="planning";orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=1;$('end').hidden=true;refresh();}
+function reset(){for(const key in aid)delete aid[key];preview();relief[2]=relief[3]=true;lens=-1;planning=true;document.body.className="planning";orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=defending?8:1;$('end').hidden=true;refresh();}
 $('again').onclick=reset;
 $('engine').onclick=()=>{
  state.mode=({both:'bolt',bolt:'stone',stone:'both'})[state.mode];refresh();
@@ -607,13 +766,13 @@ $('battery').onclick=()=>{
  until=performance.now()+2200;refresh();
 };
 $('next').onclick=()=>{
- const fresh=Siege.nextWave(state,$('reinforce').checked);
+ const fresh=Siege.nextWave(state,$('reinforce').checked,!!aid[state.round+1]);
  if(!fresh)return;
- state=fresh;until=0;acc=0;started=running=false;selected=1;auto=true;lens=-1;
- $('end').hidden=true;document.body.className='placing';deployment();refresh();
+ state=fresh;until=0;acc=0;started=running=false;selected=defending?8:1;auto=true;lens=-1;
+ $('end').hidden=true;document.body.className='placing';deployment();tell('Allies arrived · Merrow +'+state.arrived[0]+' · Ravenhost +'+state.arrived[1]);
 };
 $('start').onclick=()=>{
- if(started){reset();return;}
+ if(started){running=!running;refresh();return;}
  document.body.className="";dirty=true;started=running=true;refresh();
 };
 function refresh(){
@@ -621,10 +780,11 @@ function refresh(){
  const s=state;
  const formations=Siege.formations(s),pending=Siege.reserves(s,relief);
  const ours=pending.reduce((n,r)=>n+r.attack,0),theirs=pending.reduce((n,r)=>n+r.defense,0);
- $('ourRes').textContent=ours?'Reserve +'+ours:'No reserves';
- $('theirRes').textContent=theirs?'Relief +'+theirs:'No relief';
+ const allied=pending.filter(r=>aid[r.wave]).length*24;
+ $('ourRes').textContent=ours?'+'+ours+' · Allies +'+allied:'No reserves';
+ $('theirRes').textContent=theirs?'Allies +'+theirs:'No relief';
  $('reinforce').checked=!!relief[s.round+1];
- $('wave').textContent='Wave '+s.round+'/3';
+ $('wave').textContent='Wave '+s.round+'/'+s.armies;
  $('change').hidden=s.round>1;
  $('engine').hidden=started;
  $('engine').textContent=({both:'Both engines',bolt:'Ballistas',stone:'Catapults'})[s.mode];
@@ -634,33 +794,38 @@ function refresh(){
  $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
  $('objective').textContent=(!started?Siege.fronts[s.side].name+' · Tap blue ground to deploy':!running?'Paused':s.phase+' · '+(s.control?'Keep '+Math.ceil(s.control)+'%':s.gates[0]?'Outer gate '+Math.ceil(s.gates[0])+'%':s.gates[1]?'Inner gate '+Math.ceil(s.gates[1])+'%':'Capture the keep'));
  $('start').textContent=started?'Reset':'Assault';$('pause').disabled=!started;$('pause').textContent=running?'Ⅱ':'▷';
+ const k=category(selected),e=pickedEngine();
  buttons.forEach((b,i)=>{
-  const n=formations[i].alive,hp=formations[i].percent;
-  b.setAttribute('aria-label',Siege.squads[i]+', '+n+' troops, '+hp+'% health');
+  const ids=rosterIds(i),active=k===i;
+  const id=active&&ids.includes(selected)?selected:ids[0];
+  const hp=id==null?0:i<4?formations[id].percent:s.engines[id-20].hp;
+  const count=id==null?0:i<4?formations[id].alive:ids.length;
+  b.querySelector('strong').textContent=count;
+  b.querySelector('i').style.width=hp+'%';
   b.querySelector('i').classList.toggle('low',hp<=30);
-  b.querySelector('strong').textContent=n;b.querySelector('i').style.width=hp+'%';
-  b.setAttribute('aria-pressed',String(chosen(i)));b.disabled=!n;
+  b.disabled=!ids.length;b.setAttribute('aria-pressed',String(active));
+  b.setAttribute('aria-label',Siege.names[i]+', '+ids.length+' groups, '+hp+'% health');
  });
- const qs=group(),held=qs.every(q=>s.held[q]),point=qs.some(q=>s.targets[q]);
- const name=selected===6?'All squads':Siege.squads[selected];
- const status=!qs.length?'Defeated':held?'Holding':point?'Rally · Gate to resume':selected===6?'Formation orders':selected%4===3?'Volley support':Siege.routes[s.orders[selected]];
- routes.forEach((b,i)=>{b.disabled=!qs.length;b.setAttribute('aria-pressed',String(!held&&!point&&qs.length>0&&qs.every(q=>s.orders[q]===i)));});
- $('hold').disabled=!qs.length;$('hold').textContent=held?'March':'Hold';
- $('hold').setAttribute('aria-pressed',String(held));
- $('all').setAttribute('aria-pressed',String(selected===6));
- $('follow').setAttribute('aria-pressed',String(auto));
+ const ids=rosterIds(k);
+ const name=Siege.names[k]+(ids.length>1&&ids.includes(selected)?' '+(ids.indexOf(selected)+1)+'/'+ids.length:'');
+ const hp=e?e.hp:(formations[selected]?.percent||0);
+ const held=e?e.held:defending?s.fixed[selected]:s.held[selected];
+ const assigned=defending?s.guards[selected]:s.targets[selected];
+ const status=!hp?'Defeated':held?'Holding':e?e.aim?'Target marked':'Range '+e.range:s.engaged[selected]?'Engaging':assigned?'Moving':k===3?defending?'Wall · 40':'Range 32':defending?'Guarding':Siege.routes[s.orders[selected]];
+ $('hold').disabled=!hp;$('hold').textContent=held?'March':assigned?'Cancel move':'Hold';
+ $('hold').setAttribute('aria-pressed',String(!!held));
  $('unit').textContent=name;$('orders').textContent=status;
- $('hint').textContent=started?'Tap ground to rally. Drag to pan. Pinch to zoom. Gate resumes the assault.':'Select a squad and tap clear blue ground. Drag to pan.';
- if(selected%4===3&&qs.length)$('objective').textContent='Gold '+Siege.range+' · Red '+Siege.wallRange+' · Wall cover '+Math.round(100*Siege.wallProtection)+'%';
- $('guide').textContent=name+' · '+status+(selected<6?' · '+formations[selected].percent+'% HP':'');
- if(performance.now()<until)$('objective').textContent=notice;
+ $('guide').textContent=performance.now()<until?notice:name+' · '+status+' · '+hp+'% HP';
+ if(!started&&defending&&category(selected)===3&&performance.now()>=until)$('guide').textContent=name+' · Tap a gold wall post';
+ $('start').textContent=started?running?'Pause':'Resume':defending?'Defend':'Assault';
+ $('score').classList.toggle('reverse',defending);
  if(s.winner){
   running=false;$('result').textContent=s.winner;
-  const more=s.round<3&&s.winner==='Defenders hold';
+  const more=s.round<s.armies&&s.winner==='Defenders hold';
   $('advance').hidden=!more;
-  $('result').textContent=more?'Wave repelled':s.winner;
-  $('summary').textContent='Wave '+s.round+' of 3 · '+s.score[0]+' attackers left · '+s.score[1]+' defenders left';
-  $('losses').textContent='Gate strength '+s.gates.map(Math.ceil).join('% / ')+'% · '+s.engines.filter(e=>e.team&&e.hp>0).length+' of 4 platforms intact';
+  $('result').textContent=s.surrendered?s.winner:defending?(more?'City held':s.winner==='Keep captured'?'City lost':'City defended'):more?'Wave repelled':s.winner;
+  $('summary').textContent='Wave '+s.round+' of '+s.armies+' · '+s.score[0]+' attackers left · '+s.score[1]+' defenders left';
+  $('losses').textContent='Gate strength '+s.gates.map(Math.ceil).join('% / ')+'% · '+s.engines.filter(e=>e.team&&!e.removed&&e.hp>0).length+' of '+s.engines.filter(e=>e.team&&!e.removed).length+' platforms intact';
   $('end').hidden=false;
  }
  mini();
@@ -684,7 +849,9 @@ function render(now){
  if(running){
   acc+=dt*speed;
   while(acc>=1/30){Siege.tick(state,1/30);acc-=1/30;}
-  if(auto){
+  if(auto&&defending){
+   const z=state.units.some(u=>!u.team&&u.hp>0&&u.zone===2)?-48:state.units.some(u=>!u.team&&u.hp>0&&u.zone===1)?-18:4;tz+=(z-tz)*dt;
+  }else if(auto){
    const t=state.time;
    const f=1-Math.exp(-dt*1.45);
    const inner=!state.gates[0]&&state.units.some(a=>!a.team&&a.hp>0&&a.zone>0);
@@ -701,13 +868,14 @@ function render(now){
  if(running||rebuild||close!==lastClose){
  lastClose=close;rebuild=false;
  for(const mesh of troops)mesh.count=0;
- state.targets.forEach((p,q)=>{
-  if(p&&chosen(q)){
+ for(const [id,p] of Object.entries({...state.targets,...state.guards})){
+  const q=Number(id);
+  if(p){
    const size=5+Math.sin(elapsed*4)*.42;
    put(marker,p.x,.11,p.z,size,size,1,0xffda52,-pi/2);
    put(men,p.x,2,p.z,.11,4,.11,oak);put(men,p.x+1,3.6,p.z,2,1,.16,gold);
   }
- });
+ }
 
  overlays();scenery(state,elapsed);showBattery(state);if(!planning)soldiers(state);
  for(const mesh of troops){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
@@ -717,5 +885,5 @@ function render(now){
  scene.fog.density=planning?.0008:.0036;
  renderer.render(scene,planning?overhead:camera);drawBars();requestAnimationFrame(render);
 }
-refresh();requestAnimationFrame(render);
+preview();refresh();requestAnimationFrame(render);
 })();

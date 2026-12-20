@@ -181,13 +181,58 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 @media(max-height:520px){#score{width:52%;grid-template-columns:1fr 55px 1fr}#score .wing{padding:3px 7px}#score .team b{font-size:16px}#score small{font-size:9px}#score .res{font-size:10px}#objective{top:51px}#cards button{width:clamp(72px,12vw,115px)}}
 @media(max-width:370px){#score{grid-template-columns:1fr 50px 1fr}#score .wing{padding:4px}#score .team b{font-size:15px}#score small,#score .res{font-size:9px}}
 @media(max-height:365px){#queue{padding:9px 14px}#queue h2{margin:0}.row{padding:7px 0}}
+#tactical,#intel,#tools,#views,#objective,#change,#engine,#pause{display:none!important}
+#guide{display:block;min-height:22px;min-width:90%;font:600 12px system-ui;letter-spacing:.025em}
+#routes{gap:8px}#routes button{min-width:90px;min-height:39px}
+#score.reverse #ourQueue{order:3}
+#score.reverse #time{order:2}
+#score.reverse #theirQueue{order:1}
+#score .res{font-size:clamp(9px,1.35vw,12px)}
+#plan #roles{display:flex;gap:4px;justify-content:center}
+#roles button{min-width:0;flex:1;padding:0 5px}
+#roles button[aria-pressed=true]{background:#ddb269;color:#1c1411}
+#plan header{pointer-events:auto;white-space:normal;width:min(85vw,340px)}
+#plan h1{font-size:clamp(17px,3.5vh,30px)}
+#source,#construction select{background:#142434;color:#ffdf9b;border:1px solid #b18d53;border-radius:4px;max-width:100%;font:14px Georgia;padding:7px}
+#plan footer{width:min(85vw,310px)}#plan footer div{font-size:12px;margin:4px}
+#build{margin:4px 0}#stock{font:11px system-ui;color:#fce6bb}
+#construction{background:#14212e;color:#faeccb;border:1px solid #ceac69;border-radius:10px;width:min(92vw,380px);max-height:92dvh;overflow:auto}
+#construction::backdrop{background:#06141bbb}
+#sites label{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+#construction h2{margin:4px 0}#construction p{font:13px/1.4 system-ui}
+#finish{width:100%}
+#options{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;justify-content:center}
+#options button,#queue button{min-height:36px;font-size:13px;padding:0 9px}
+#options button{flex:1;white-space:nowrap}
+#score{width:min(95%,554px)}
+#queue{overscroll-behavior:contain;touch-action:pan-y}
+#plan header,#plan footer{background:#0d1823e6;border:1px solid #b59759;border-radius:7px;padding:8px}
+#plan header{top:max(6px,env(safe-area-inset-top))}
+#compass{--span:min(64vw,42vh)}
+@media(orientation:landscape){
+ #plan header{width:25%;left:14%;top:50%;transform:translate(-50%,-50%)}
+ #plan footer{width:24%;top:50%;transform:translate(-50%,-50%)}
+ #compass{--span:min(34vw,76vh)}
+ #plan #roles button{min-width:0;font-size:13px}
+ #bottom{gap:3px}#guide{padding:3px;min-height:18px;font-size:11px}
+ #cards button{width:min(13.5vw,123px)}
+}
+@media(orientation:portrait) and (max-height:680px){
+ #plan header,#plan footer{padding:4px}
+ #plan button{min-height:32px}#plan h1{margin:0}#compass{--span:min(60vw,37vh)}
+ #detail{display:none}#plan footer{bottom:4px}#guide{font-size:10px}
+}
+#plan footer{pointer-events:auto}#plan footer button{display:block}#end section{touch-action:pan-y}#queue{max-height:84dvh}#options{padding-bottom:8px}#cards button[aria-pressed=true]{box-shadow:inset 0 -2px #edbb65,0 0 3px gold}#score.reverse #theirQueue{box-shadow:inset 0 2px #f5d07c}#score:not(.reverse) #ourQueue{box-shadow:inset 0 2px #f5d07c}
+.waypoint{position:absolute;top:0;left:0;height:25px;border-left:2px solid #fff0aa;filter:drop-shadow(1px 1px 1px #321c05)}
+.waypoint:before{content:"";display:block;background:#ffd049;width:19px;height:12px;clip-path:polygon(0 0,100% 0,70% 50%,100% 100%,0 100%)}
+#stock{white-space:normal}
 </style></head>
 <body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
 <section id="plan">
-<header><small>Siege of Varnholt</small><h1>Choose your approach</h1><div>18 squads in 3 waves · 8 defending</div></header>
+<header><small id="siegeTitle">Siege of Varnholt</small><h1 id="planTitle">Choose your approach</h1><div id="roles"><button id="attack">Attack</button><button id="defend">Defend</button></div></header>
 <div id="compass"><button>South</button><button>East</button><button>North</button><button>West</button></div>
-<footer class="plate"><div id="detail"></div><button class="gold" id="deploy"></button></footer>
+<footer class="plate"><select id="source" aria-label="Campaign city"></select><div id="stock"></div><button id="build">Siege platforms</button><div id="detail"></div><button class="gold" id="deploy"></button></footer>
 </section>
 <div id="tags" aria-hidden="true"></div><div id="hud"><button id="change">‹ Side</button><button id="engine"></button>
 <div id="tools"><button id="pause" aria-label="Pause or resume" disabled>Ⅱ</button><button id="speed">1×</button><button id="sound" aria-label="Toggle battle music" aria-pressed="false">♫</button></div>
@@ -202,10 +247,11 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <div id="views"><button id="battery" aria-label="Inspect siege engines">⚙</button><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
 <div id="bottom">
 <div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
-<div id="routes"><button>Left</button><button>Gate</button><button>Right</button><button id="all">All</button><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
+<div id="routes"><button id="hold">Hold</button><button id="start" class="gold">Assault</button></div>
 <div id="cards" class="plate"></div></div></div>
-<div id="end" hidden><section class="plate"><small>Varnholt · Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><div id="advance"><label><input type="checkbox" checked id="reinforce"> Send 24 fresh defenders</label><button class="gold" id="next">Deploy next army</button></div><button id="again">New siege</button></section></div>
-<dialog id="queue" aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
-<div class="row head"><span>Forces</span><span>Merrow</span><span>Ravenhost</span></div><div id="rows"></div><p id="queueNote"></p></dialog>
+<div id="end" hidden><section class="plate"><small>Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><div id="advance"><label><input type="checkbox" checked id="reinforce"> Send 24 fresh defenders</label><button class="gold" id="next">Deploy next army</button></div><button id="again">New siege</button></section></div>
+<dialog id="construction"><small>Test city · Defenses</small><h2>Build siege platforms</h2><p>Choose a ranged unit for each wall site or remove its platform. These changes only affect the trial.</p><div id="sites"></div><button id="finish" class="gold">Apply to trial</button></dialog>
+<dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
+<div class="row head"><span>Forces</span><span>Merrow</span><span>Ravenhost</span></div><div id="rows"></div><p id="queueNote"></p><div id="options"><button id="minus">− Army</button><button id="plus">+ Army</button><button id="home">Overview</button><button id="speed2">1×</button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="three.min.js"></script><script src="siege.js?v=6"></script><script src="view.js?v=6"></script></body></html>
+<script src="../../slice/city.js"></script><script src="settlement.js?v=7"></script><script src="three.min.js"></script><script src="siege.js?v=7"></script><script src="view.js?v=7"></script></body></html>
