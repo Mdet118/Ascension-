@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portrait lab: painted oil look</title>
+<style>body{margin:0;background:#17130e;color:#e8d9b5;font:14px system-ui}main{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;padding:14px}figure{margin:0;text-align:center}canvas{width:min(92vw,360px);height:auto;border:2px solid #6b5426;border-radius:6px;box-shadow:0 6px 24px #000a}figcaption{margin-top:6px}</style></head><body><main id="m"></main>
+<script>
+// Prototype (not wired into the game yet): oil-painting style portraits painted entirely in code.
+// Techniques: form lighting from one key light with soft blurred shadow shapes, glazing (many low-alpha layers), directional hair and beard strokes,
+// detailed eyes (limbal ring, catchlight, lid shadow), age lines, canvas weave, craquelure and vignette.
+const W=480,H=600;
+function rng(s){let a=s>>>0||1;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)),rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+function paint(cv,P){const c=cv.getContext('2d'),R=rng(P.seed);cv.width=W;cv.height=H;
+ const blur=(px,fn)=>{c.save();c.filter=`blur(${px}px)`;fn();c.restore()};
+ // background: warm chiaroscuro with brush noise
+ let g=c.createRadialGradient(W*.35,H*.3,20,W/2,H*.5,H*.8);g.addColorStop(0,rgb(P.bg[0]));g.addColorStop(1,rgb(P.bg[1]));c.fillStyle=g;c.fillRect(0,0,W,H);
+ for(let i=0;i<500;i++){c.strokeStyle=rgb(mix(P.bg[0],P.bg[1],R()),.07);c.lineWidth=6+R()*14;c.beginPath();const x=R()*W,y=R()*H;c.moveTo(x,y);c.lineTo(x+30+R()*60,y+(R()-.5)*30);c.stroke()}
+ c.save();c.translate(W/2,H*.64);c.scale(1.2,1.2);c.translate(-W/2,-H*.64);
+ const cx=W/2,fy=H*.40,fw=P.fw||112,fh=P.fh||150,skin=P.skin,sh=mix(skin,[60,25,15],.5),hi=mix(skin,[255,235,210],.35),mid=mix(skin,[120,50,35],.18);
+ // back hair behind the head
+ const hair=P.hair,hairStroke=(n,cb)=>{for(let i=0;i<n;i++){const t=R(),col=R()<(P.grey||0)?mix(hair,[200,200,195],.6):mix(hair,R()<.5?[0,0,0]:[255,230,190],R()*.35);c.strokeStyle=rgb(col,.55);c.lineWidth=.8+R()*1.8;c.beginPath();cb(t,R);c.stroke()}};
+ if(P.hairStyle==='long'){c.fillStyle=rgb(mix(hair,[0,0,0],.4));c.beginPath();c.ellipse(cx,fy+30,fw+42,fh+30,0,0,7);c.fill();c.beginPath();c.moveTo(cx-fw-40,fy+20);c.quadraticCurveTo(cx-fw-52,fy+200,cx-fw-30,fy+270);c.lineTo(cx+fw+30,fy+270);c.quadraticCurveTo(cx+fw+52,fy+200,cx+fw+40,fy+20);c.closePath();c.fill();hairStroke(900,(t,r)=>{const x=cx+(t-.5)*2*(fw+40),y=fy-fh+30;c.moveTo(x,y+r()*60);c.bezierCurveTo(x+(x-cx)*.15,y+120,x+(x-cx)*.25,y+200,x+(x-cx)*.2+(r()-.5)*20,fy+230+r()*30)})}
+ // shoulders and robe with fold strokes
+ const robe=()=>{c.beginPath();c.moveTo(0,H);c.lineTo(0,H-120);c.bezierCurveTo(30,H-210,130,H-235,cx-60,H-250);c.lineTo(cx+60,H-250);c.bezierCurveTo(W-130,H-235,W-30,H-210,W,H-120);c.lineTo(W,H);c.closePath()};
+ robe();g=c.createLinearGradient(0,H-250,W,H);g.addColorStop(0,rgb(mix(P.robe,[255,255,255],.12)));g.addColorStop(.5,rgb(P.robe));g.addColorStop(1,rgb(mix(P.robe,[0,0,0],.6)));c.fillStyle=g;c.fill();
+ c.save();robe();c.clip();for(let i=0;i<160;i++){const x=R()*W,y=H-240+R()*240;c.strokeStyle=rgb(R()<.5?mix(P.robe,[0,0,0],.5):mix(P.robe,[255,255,255],.25),.1);c.lineWidth=2+R()*5;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+(x-cx)*.15,y+40,x+(x-cx)*.3,y+110);c.stroke()}
+ if(P.fur){for(let i=0;i<700;i++){const a=R()*Math.PI,x=cx+Math.cos(a)*(150+R()*40)*(R()<.5?-1:1),y=H-250+R()*70;c.strokeStyle=rgb(mix(P.fur,[255,255,255],R()*.5),.35);c.lineWidth=1.5;c.beginPath();c.moveTo(x,y);c.lineTo(x+(R()-.5)*14,y+8+R()*10);c.stroke()}}c.restore();
+ // neck
+ c.beginPath();c.moveTo(cx-48,fy+fh*.6);c.lineTo(cx-52,H-235);c.lineTo(cx+52,H-235);c.lineTo(cx+48,fy+fh*.6);c.closePath();g=c.createLinearGradient(cx-50,0,cx+50,0);g.addColorStop(0,rgb(hi));g.addColorStop(.6,rgb(mid));g.addColorStop(1,rgb(sh));c.fillStyle=g;c.fill();
+ blur(14,()=>{c.fillStyle=rgb(sh,.8);c.beginPath();c.ellipse(cx,fy+fh*.82,70,34,0,0,7);c.fill()});
+ // collar, chain, jewel
+ const gold=[214,170,70];c.strokeStyle=rgb(gold);c.lineWidth=7;c.beginPath();c.moveTo(cx-70,H-250);c.quadraticCurveTo(cx,H-150,cx+70,H-250);c.stroke();c.strokeStyle='rgba(255,240,170,.6)';c.lineWidth=2;c.stroke();
+ g=c.createRadialGradient(cx-4,H-168,1,cx,H-165,14);g.addColorStop(0,'#bfe0ff');g.addColorStop(.5,P.jewel||'#2a5fb8');g.addColorStop(1,'#0a1a40');c.fillStyle=g;c.beginPath();c.arc(cx,H-165,13,0,7);c.fill();c.strokeStyle=rgb(gold);c.lineWidth=3;c.stroke();
+ // face: egg shape with jaw control
+ const face=()=>{c.beginPath();c.moveTo(cx,fy-fh);c.bezierCurveTo(cx+fw*1.02,fy-fh,cx+fw*1.05,fy+fh*.1,cx+fw*P.jaw,fy+fh*.62);c.bezierCurveTo(cx+fw*P.jaw*.6,fy+fh*.95,cx+fw*.3,fy+fh*1.02,cx,fy+fh*1.03);c.bezierCurveTo(cx-fw*.3,fy+fh*1.02,cx-fw*P.jaw*.6,fy+fh*.95,cx-fw*P.jaw,fy+fh*.62);c.bezierCurveTo(cx-fw*1.05,fy+fh*.1,cx-fw*1.02,fy-fh,cx,fy-fh);c.closePath()};
+ // ears
+ for(const s of[-1,1]){c.fillStyle=rgb(mid);c.beginPath();c.ellipse(cx+s*(fw+4),fy+8,13,30,0,0,7);c.fill();blur(2,()=>{c.fillStyle=rgb(sh,.7);c.beginPath();c.ellipse(cx+s*(fw+6),fy+10,6,18,0,0,7);c.fill()})}
+ face();g=c.createLinearGradient(cx-fw,fy-fh,cx+fw,fy+fh);g.addColorStop(0,rgb(hi));g.addColorStop(.45,rgb(skin));g.addColorStop(1,rgb(mid));c.fillStyle=g;c.fill();
+ c.save();face();c.clip();
+ // key light from upper left: broad shadow on the right side and under the jaw, forehead and cheek glow, all blurred
+ blur(30,()=>{c.fillStyle=rgb(sh,.85);c.beginPath();c.ellipse(cx+fw*1.05,fy+10,fw*.45,fh*1.1,0,0,7);c.fill();c.beginPath();c.ellipse(cx,fy+fh*1.12,fw,fh*.2,0,0,7);c.fill()});
+ blur(22,()=>{c.fillStyle=rgb(hi,.6);c.beginPath();c.ellipse(cx-fw*.35,fy-fh*.5,fw*.5,fh*.2,-.2,0,7);c.fill();c.fillStyle=rgb(hi,.35);c.beginPath();c.ellipse(cx-fw*.45,fy+fh*.2,fw*.22,fh*.2,0,0,7);c.fill()});
+ // cheeks blush and temple/under-eye shadow
+ blur(18,()=>{c.fillStyle='rgba(170,70,60,.22)';for(const s of[-1,1]){c.beginPath();c.ellipse(cx+s*fw*.55,fy+fh*.3,fw*.28,fh*.17,0,0,7);c.fill()}c.fillStyle=rgb(sh,.35);for(const s of[-1,1]){c.beginPath();c.ellipse(cx+s*fw*.38,fy-fh*.02,fw*.26,fh*.07,0,0,7);c.fill()}});
+ // skin grain: tiny warm and cool dabs
+ for(let i=0;i<2600;i++){const x=cx+(R()-.5)*2*fw,y=fy+(R()-.5)*2*fh;c.fillStyle=rgb(R()<.5?mix(skin,[255,200,170],.5):mix(skin,[90,50,40],.4),.06);c.beginPath();c.arc(x,y,1+R()*2.6,0,7);c.fill()}
+ // age: forehead lines, crow's feet, nasolabial folds
+ const age=P.age||0;c.lineCap='round';
+ for(let i=0;i<age*4;i++){const y=fy-fh*.62+i*13;c.strokeStyle=rgb(sh,.22);c.lineWidth=2;c.beginPath();c.moveTo(cx-fw*.5,y);c.quadraticCurveTo(cx,y-4+R()*4,cx+fw*.5,y+2);c.stroke();c.strokeStyle=rgb(hi,.25);c.lineWidth=1;c.beginPath();c.moveTo(cx-fw*.5,y+2);c.quadraticCurveTo(cx,y-2,cx+fw*.5,y+4);c.stroke()}
+ for(const s of[-1,1]){for(let i=0;i<age*2;i++){c.strokeStyle=rgb(sh,.25);c.lineWidth=1.5;c.beginPath();c.moveTo(cx+s*(fw*.6),fy-fh*.02+i*5);c.lineTo(cx+s*(fw*.8),fy-fh*.06+i*9);c.stroke()}
+  c.strokeStyle=rgb(sh,.12+age*.07);c.lineWidth=4;blur(2,()=>{c.beginPath();c.moveTo(cx+s*fw*.28,fy+fh*.18);c.quadraticCurveTo(cx+s*fw*.5,fy+fh*.38,cx+s*fw*.42,fy+fh*.55);c.stroke()})}
+ if(P.scar){c.strokeStyle='rgba(235,190,170,.7)';c.lineWidth=3;c.beginPath();c.moveTo(cx+fw*.32,fy-fh*.28);c.lineTo(cx+fw*.5,fy+fh*.18);c.stroke();c.strokeStyle=rgb(sh,.5);c.lineWidth=1;c.stroke()}
+ // nose
+ blur(5,()=>{c.fillStyle=rgb(sh,.5);c.beginPath();c.moveTo(cx+4,fy-fh*.1);c.lineTo(cx+fw*.17,fy+fh*.26);c.lineTo(cx+fw*.05,fy+fh*.32);c.lineTo(cx+2,fy+fh*.3);c.closePath();c.fill();c.fillStyle=rgb(hi,.55);c.beginPath();c.ellipse(cx-fw*.04,fy+fh*.12,fw*.05,fh*.17,.05,0,7);c.fill()});
+ c.fillStyle=rgb(sh,.65);for(const s of[-1,1]){c.beginPath();c.ellipse(cx+s*fw*.1,fy+fh*.31,fw*.05,fh*.022,s*.4,0,7);c.fill()}
+ blur(3,()=>{c.fillStyle=rgb(hi,.6);c.beginPath();c.ellipse(cx-fw*.02,fy+fh*.28,fw*.06,fh*.03,0,0,7);c.fill()});
+ // mouth
+ const my=fy+fh*.56,mw=fw*.3;c.fillStyle=rgb(mix(skin,[150,50,50],.45));c.beginPath();c.moveTo(cx-mw,my);c.quadraticCurveTo(cx-mw*.4,my-fh*.05,cx,my-fh*.025);c.quadraticCurveTo(cx+mw*.4,my-fh*.05,cx+mw,my);c.quadraticCurveTo(cx,my+fh*.01,cx-mw,my);c.fill();
+ c.fillStyle=rgb(mix(skin,[190,90,80],.5));c.beginPath();c.moveTo(cx-mw*.95,my+1);c.quadraticCurveTo(cx,my+fh*.1+(P.smile||0)*-3,cx+mw*.95,my+1);c.quadraticCurveTo(cx,my+fh*.01,cx-mw*.95,my+1);c.fill();
+ blur(2,()=>{c.fillStyle='rgba(255,230,220,.45)';c.beginPath();c.ellipse(cx-3,my+fh*.045,mw*.35,fh*.012,0,0,7);c.fill()});
+ c.strokeStyle=rgb(mix(sh,[0,0,0],.4),.85);c.lineWidth=2.2;c.beginPath();c.moveTo(cx-mw,my+(P.smile||0));c.quadraticCurveTo(cx,my+3-(P.smile||0)*.5,cx+mw,my+(P.smile||0));c.stroke();
+ blur(6,()=>{c.fillStyle=rgb(sh,.4);c.beginPath();c.ellipse(cx,my+fh*.17,fw*.17,fh*.04,0,0,7);c.fill()});
+ // eyes
+ const ey=fy-fh*.05,ex=fw*.42,ew=fw*.26,eh=fh*.065;
+ for(const s of[-1,1]){const X=cx+s*ex;
+  blur(8,()=>{c.fillStyle=rgb(sh,.45);c.beginPath();c.ellipse(X,ey+2,ew*1.3,eh*2.4,0,0,7);c.fill()});
+  const eye=()=>{c.beginPath();c.moveTo(X-ew,ey+1);c.bezierCurveTo(X-ew*.5,ey-eh*1.5,X+ew*.5,ey-eh*1.5,X+ew,ey-(P.tilt||0));c.bezierCurveTo(X+ew*.5,ey+eh*1.1,X-ew*.5,ey+eh*1.1,X-ew,ey+1)};
+  eye();c.fillStyle='#e8e0d2';c.fill();c.save();eye();c.clip();
+  g=c.createLinearGradient(0,ey-eh*1.5,0,ey+eh);g.addColorStop(0,'rgba(60,30,25,.55)');g.addColorStop(.5,'rgba(60,30,25,0)');c.fillStyle=g;c.fillRect(X-ew,ey-eh*2,ew*2,eh*3.2);
+  const ix=X+s*-2+(P.gaze||0),iy=ey-1,ir=eh*1.25;g=c.createRadialGradient(ix,iy,1,ix,iy,ir);g.addColorStop(0,rgb(mix(P.eye,[255,255,255],.25)));g.addColorStop(.7,rgb(P.eye));g.addColorStop(1,rgb(mix(P.eye,[0,0,0],.7)));c.fillStyle=g;c.beginPath();c.arc(ix,iy,ir,0,7);c.fill();
+  c.strokeStyle='rgba(10,5,5,.7)';c.lineWidth=1.8;c.stroke();c.fillStyle='#0a0606';c.beginPath();c.arc(ix,iy,ir*.42,0,7);c.fill();c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(ix-ir*.35,iy-ir*.35,ir*.22,0,7);c.fill();c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.arc(ix+ir*.3,iy+ir*.35,ir*.12,0,7);c.fill();c.restore();
+  c.strokeStyle='#1a0d0a';c.lineWidth=3.2;c.beginPath();c.moveTo(X-ew,ey+1);c.bezierCurveTo(X-ew*.5,ey-eh*1.55,X+ew*.5,ey-eh*1.55,X+ew,ey-(P.tilt||0));c.stroke();
+  c.strokeStyle=rgb(sh,.5);c.lineWidth=1.3;c.beginPath();c.moveTo(X-ew*.9,ey-eh*1.9);c.bezierCurveTo(X-ew*.4,ey-eh*2.5,X+ew*.4,ey-eh*2.5,X+ew*.9,ey-eh*1.7);c.stroke();
+  c.strokeStyle=rgb(sh,.35);c.lineWidth=1.1;c.beginPath();c.moveTo(X-ew*.8,ey+eh*1.2);c.quadraticCurveTo(X,ey+eh*1.6,X+ew*.8,ey+eh*1.1);c.stroke();
+  // brows: individual hairs
+  const by=ey-eh*3.4-(P.brow||0);for(let i=0;i<70;i++){const t=i/70,bx=X-ew*1.1+t*ew*2.3,yy=by-Math.sin(t*3.1)*8*(P.arch||1)+(s*(t-.5)*(P.angry||0)*-14)+(R()-.5)*5;c.strokeStyle=rgb(mix(hair,[0,0,0],.3),.7);c.lineWidth=1.4+R();c.beginPath();c.moveTo(bx,yy+4);c.lineTo(bx+s*(R()*5+3),yy-2-R()*3);c.stroke()}}
+ c.restore();
+ // beard and moustache strokes over the lower face
+ if(P.beard){const bs=(n,y0,y1,w)=>hairStroke(n,(t,r)=>{const x=cx+(t-.5)*2*w,y=y0+r()*(y1-y0);c.moveTo(x,y);c.quadraticCurveTo(x+(x-cx)*.05,y+30,x+(x-cx)*.04+(r()-.5)*8,y+50+r()*30)});
+  c.save();c.beginPath();c.moveTo(cx-fw*P.jaw-6,fy+fh*.2);c.bezierCurveTo(cx-fw*1.0,fy+fh*1.15,cx-30,fy+fh*1.5,cx,fy+fh*1.52);c.bezierCurveTo(cx+30,fy+fh*1.5,cx+fw*1.0,fy+fh*1.15,cx+fw*P.jaw+6,fy+fh*.2);c.lineTo(cx+fw*.3,fy+fh*.5);c.quadraticCurveTo(cx,fy+fh*.62,cx-fw*.3,fy+fh*.5);c.closePath();c.fillStyle=rgb(mix(hair,[0,0,0],.3),.9);c.fill();c.clip();bs(1400,fy+fh*.3,fy+fh*1.2,fw);c.restore();
+  hairStroke(300,(t,r)=>{const s=t<.5?-1:1,x=cx+s*r()*fw*.34,y=fy+fh*.47+r()*10;c.moveTo(x,y);c.quadraticCurveTo(x+s*20,y+12,x+s*(30+r()*20),y+22+r()*8)})}
+ // top hair
+ if(P.hairStyle&&P.hairStyle!=='none'&&P.hairStyle!=='bald'){c.save();c.beginPath();c.rect(0,0,W,fy-fh*.42);c.clip();c.beginPath();c.ellipse(cx,fy-fh*.35,fw*1.08,fh*.95,0,Math.PI,0);c.lineTo(cx+fw*1.06,fy-fh*.35);c.quadraticCurveTo(cx,fy-fh*.7,cx-fw*1.06,fy-fh*.35);c.closePath();c.fillStyle=rgb(mix(hair,[0,0,0],.35));c.fill();
+  hairStroke(1100,(t,r)=>{const a=Math.PI*(1-t),x=cx+Math.cos(a)*fw*1.05,y=fy-fh*.35-Math.sin(a)*fh*.9;c.moveTo(cx+(r()-.5)*40,fy-fh*.95);c.quadraticCurveTo(x*.5+cx*.5,y-10,x,y+40+r()*30)});c.restore();
+  if(P.hairStyle==='long'){hairStroke(500,(t,r)=>{const s=t<.5?-1:1,x=cx+s*(fw*.95+r()*30);c.moveTo(x,fy-fh*.5);c.bezierCurveTo(x+s*8,fy,x+s*22,fy+fh*.8,x+s*(10+r()*30),fy+fh*1.5)})}}
+ // headgear
+ if(P.gear==='crown'){const y=fy-fh*.82;const gg=c.createLinearGradient(0,y-30,0,y+26);gg.addColorStop(0,'#fff0b0');gg.addColorStop(.4,'#d8a93e');gg.addColorStop(1,'#7a5412');c.fillStyle=gg;c.beginPath();c.moveTo(cx-fw*.98,y+24);c.lineTo(cx-fw*.9,y-12);c.lineTo(cx-fw*.6,y+8);c.lineTo(cx-fw*.3,y-34);c.lineTo(cx,y+6);c.lineTo(cx+fw*.3,y-34);c.lineTo(cx+fw*.6,y+8);c.lineTo(cx+fw*.9,y-12);c.lineTo(cx+fw*.98,y+24);c.quadraticCurveTo(cx,y+40,cx-fw*.98,y+24);c.fill();c.strokeStyle='#5a3c08';c.lineWidth=2;c.stroke();
+  for(const[x,col]of[[cx,'#2a5fb8'],[cx-fw*.5,'#b81f2e'],[cx+fw*.5,'#1f8a4a']]){const rg=c.createRadialGradient(x-2,y+12,1,x,y+14,9);rg.addColorStop(0,'#fff');rg.addColorStop(.4,col);rg.addColorStop(1,'#000');c.fillStyle=rg;c.beginPath();c.arc(x,y+14,8,0,7);c.fill()}
+  blur(8,()=>{c.fillStyle='rgba(20,10,5,.5)';c.fillRect(cx-fw,y+30,fw*2,12)})}
+ if(P.gear==='helm'){const y=fy-fh*.28;c.save();const hp=()=>{c.beginPath();c.moveTo(cx-fw*1.12,y+fh*.55);c.bezierCurveTo(cx-fw*1.2,y-fh*1.1,cx+fw*1.2,y-fh*1.1,cx+fw*1.12,y+fh*.55);c.lineTo(cx+fw*1.0,y+fh*.55);c.lineTo(cx+fw*1.0,y-fh*.28);c.quadraticCurveTo(cx,y-fh*.46,cx-fw*1.0,y-fh*.28);c.lineTo(cx-fw*1.0,y+fh*.55);c.closePath()};
+  hp();const hg=c.createLinearGradient(cx-fw*1.2,0,cx+fw*1.2,0);hg.addColorStop(0,'#2a2f35');hg.addColorStop(.28,'#b9c2cb');hg.addColorStop(.42,'#f4f7fa');hg.addColorStop(.6,'#7d8791');hg.addColorStop(1,'#1c2026');c.fillStyle=hg;c.fill();c.clip();for(let i=0;i<300;i++){c.strokeStyle=`rgba(${R()<.5?'255,255,255':'0,0,0'},.05)`;c.lineWidth=1+R()*2;c.beginPath();const x=cx+(R()-.5)*fw*2.3,yy=y-fh*1.1+R()*fh*1.7;c.moveTo(x,yy);c.lineTo(x+(R()-.5)*30,yy+(R()-.5)*8);c.stroke()}c.restore();
+  c.fillStyle=hg;c.fillRect(cx-9,fy-fh*.35,18,fh*.75);c.strokeStyle='#40464d';c.lineWidth=2;c.strokeRect(cx-9,fy-fh*.35,18,fh*.75);
+  c.strokeStyle='#caa24a';c.lineWidth=6;c.beginPath();c.moveTo(cx-fw*1.05,y-fh*.28);c.quadraticCurveTo(cx,y-fh*.5,cx+fw*1.05,y-fh*.28);c.stroke();
+  blur(6,()=>{c.fillStyle='rgba(0,0,0,.45)';c.fillRect(cx-fw,y+fh*.1,fw*2,10)})}
+ c.restore();
+ // finishing: glazing warmth, canvas weave, craquelure, grain, vignette
+ c.save();c.globalCompositeOperation='soft-light';g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'rgba(255,190,110,.35)');g.addColorStop(1,'rgba(40,20,60,.35)');c.fillStyle=g;c.fillRect(0,0,W,H);c.restore();
+ c.save();c.globalAlpha=.07;c.strokeStyle='#000';for(let x=0;x<W;x+=3){c.beginPath();c.moveTo(x,0);c.lineTo(x,H);c.stroke()}for(let y=0;y<H;y+=3){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}c.restore();
+ c.strokeStyle='rgba(20,10,0,.22)';c.lineWidth=.7;for(let i=0;i<70;i++){let x=R()*W,y=R()*H,a=R()*6.28;c.beginPath();c.moveTo(x,y);for(let k=0;k<14;k++){a+=(R()-.5)*1.1;x+=Math.cos(a)*(5+R()*9);y+=Math.sin(a)*(5+R()*9);c.lineTo(x,y)}c.stroke()}
+ const id=c.getImageData(0,0,W,H),d=id.data;for(let i=0;i<d.length;i+=4){const n=(R()-.5)*14;d[i]+=n;d[i+1]+=n;d[i+2]+=n}c.putImageData(id,0,0);
+ g=c.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.5,H*.85);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(8,4,0,.75)');c.fillStyle=g;c.fillRect(0,0,W,H);
+ c.strokeStyle='#b8902f';c.lineWidth=10;c.strokeRect(5,5,W-10,H-10);c.strokeStyle='#3a2a08';c.lineWidth=2;c.strokeRect(12,12,W-24,H-24)}
+const LORDS=[
+ {n:'Lady Aveline Merrow, regent',seed:11,skin:[170,112,82],eye:[90,60,30],hair:[26,18,14],hairStyle:'long',gear:'crown',robe:[26,52,110],bg:[[88,66,40],[22,14,8]],jaw:.62,age:1,fw:108,fh:148,smile:1,fur:[210,205,190]},
+ {n:'Sir Roland Merrow, commander',seed:23,skin:[205,150,118],eye:[70,100,120],hair:[86,76,66],grey:.45,hairStyle:'none',gear:'helm',beard:true,robe:[40,44,52],bg:[[70,70,64],[16,16,14]],jaw:.74,age:3,fw:118,fh:150,angry:1,scar:true,brow:2},
+ {n:'Tomas Merrow, young claimant',seed:5,skin:[222,170,140],eye:[60,110,70],hair:[120,70,30],hairStyle:'short',robe:[120,28,28],bg:[[96,70,50],[24,14,10]],jaw:.58,age:0,fw:104,fh:144,smile:2,arch:1.2}];
+const m=document.getElementById('m');for(const L of LORDS){const f=document.createElement('figure'),cv=document.createElement('canvas');paint(cv,L);const cap=document.createElement('figcaption');cap.textContent=L.n;f.append(cv,cap);m.append(f)}
+</script></body></html>
