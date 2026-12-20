@@ -82,7 +82,7 @@ function pickTarget(k,env,army){const mine=heldBy(env.places,k),home=mine.find(p
   const live=p=>p.kind!=='den'&&p.kind!=='camp'&&p.owner!==k.id,neutral=env.places.filter(p=>live(p)&&p.owner==='neutral'&&['village','town','hub'].includes(p.kind)),
     yours=env.places.filter(p=>live(p)&&env.isHeld(p)),near=(list,max)=>list.filter(p=>dist(p,home)<=max).sort((a,b)=>dist(a,army)-dist(b,army));
   const weak=list=>list.filter(p=>army.count>defenceOf(p)*1.15);                      // never march on something it cannot beat (GUESS margin 15%)
-  const st=statusOf(k),atWar=st==='War',mayHitYou=st!=='Ally'&&(atWar||(k.style==='Aggressive'&&env.time>=GRACE));
+  const st=statusOf(k),atWar=st==='War',mayHitYou=st!=='Ally'&&!pactActive(k)&&(atWar||(k.style==='Aggressive'&&env.time>=GRACE));
   const foes=(env.kingdoms||[]).filter(o=>o!==k&&!o.fallen&&relBetween(k,o)<=WAR_AT).map(o=>o.id),rivalPlaces=env.places.filter(p=>live(p)&&foes.includes(p.owner));
   const hitYou=max=>mayHitYou?(weak(near(yours.filter(p=>p.kind!=='castle'),max))[0]||weak(near(yours,max))[0]):null;
   if(k.style==='Aggressive')return hitYou(75)||weak(near(rivalPlaces,70))[0]||weak(near(neutral,60))[0]||null;
@@ -118,6 +118,7 @@ function tick(env,L,dt,fight){
       if(tgt&&dist(a,tgt)<2.8){                                                  // arrived: fight it
         a.target=null;
         if(tgt.owner===k.id){a.wait=10;continue}
+        if(env.isHeld(tgt)&&pactActive(k)){a.target='home';a.wait=6;continue}                      // a treaty holds: turn back
         if(env.isHeld(tgt)){hostile(k,RAID_HIT);const r=env.attackYou(a,tgt);if(r===null){a.held=tgt.id;continue}           // null: the game turned it into a playable defence; it will release the army
           if(r&&r.attWins){a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,k.style)}else if(r){env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM}
           if(a.count>0&&env.armies.includes(a)){a.target='home';a.wait=6}continue}
@@ -144,6 +145,18 @@ function outlook(k){const r=k.relation||0,st=statusOf(k);
 function strength(k,places,armies){const mine=heldBy(places,k),arm=myArmies(armies,k);return{places:mine.length,armies:arm.length,soldiers:arm.reduce((n,a)=>n+Math.max(0,a.count||0),0),garrison:Math.round(mine.reduce((n,p)=>n+Math.max(0,p.garrison||0),0)),capital:isCapital(k,places)}}
 function summary(L){const alive=L.kingdoms.filter(k=>!k.fallen);return{allies:alive.filter(k=>statusOf(k)==='Ally').length,wars:alive.filter(k=>statusOf(k)==='War').length,fallen:L.kingdoms.length-alive.length,income:allyIncome(L)*60}}
 
-const Kingdoms={STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
+// ---- treaties with you (game/treaties.js + adapt-treaties.js keep the lifecycle; these are the offer rules and prices). A treaty "day" is TREATY_DAY seconds of game time (GUESS).
+const TREATY_DAY=300,PACTS={truce:{gold:60,min:-75,label:'Truce',what:'stops their raids for 7 days and cools the war to relations 0; asked for at war'},peace:{gold:120,min:0,label:'Peace pact',what:'stops their raids for 60 days'},'trade-pact':{gold:90,min:20,label:'Trade pact',what:'for 45 days each trade pays +50% gold'}};
+const pactActive=k=>!!(k.pact&&k.pact.status==='active');
+function pactOffer(k,kind,gold){const d=PACTS[kind];if(!d)return{ok:false,reason:'Unknown treaty.'};if(k.fallen)return{ok:false,reason:'They have fallen.'};
+  if(pactActive(k))return{ok:false,reason:'A treaty is already in force.'};
+  if(kind==='truce'&&statusOf(k)!=='War')return{ok:false,reason:'A truce is only for war.'};
+  if(kind==='peace'&&statusOf(k)==='War')return{ok:false,reason:'Not while at war: ask for a truce first.'};
+  if((k.relation||0)<d.min)return{ok:false,reason:'They refuse: relations '+(k.relation||0)+', needs '+d.min+'. '+envoysTo(k,d.min)+' envoy'+(envoysTo(k,d.min)===1?'':'s')+' first.'};
+  if(gold!=null&&gold<d.gold)return{ok:false,reason:'Costs '+d.gold+' gold.'};return{ok:true,reason:'',cost:d.gold}}
+const tradeBonus=k=>pactActive(k)&&k.pact.kind==='trade-pact'?1.5:1;
+const pactDaysLeft=(k,day)=>pactActive(k)?Math.max(0,k.pact.until-day):0;
+
+const Kingdoms={TREATY_DAY,PACTS,pactActive,pactOffer,tradeBonus,pactDaysLeft,STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
 if(typeof module!=='undefined'&&module.exports)module.exports=Kingdoms;else root.Kingdoms=Kingdoms;
 })(typeof globalThis!=='undefined'?globalThis:this);
