@@ -455,7 +455,7 @@ function breakGate(s,a,k,dir,dt){
  a.angle=dir===1?Math.PI:0;
  if(a.rank<2&&a.cool<=0){
   a.swing=.44;a.cool=1.2+a.id%4*.08;
-  s.gates[k]=Math.max(0,s.gates[k]-(kind(a.squad)===1?1.15:1)*(k?.92:.75)/fronts[s.side].armor);
+  s.gates[k]=Math.max(0,s.gates[k]-(kind(a.squad)===1?1.15:1)*0.5*(k?.92:.75)/fronts[s.side].armor);
   s.flashes.push({x:a.x,z:z+dir*.76,y:1.4,t:.13});
  }
 }
