@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ascension · Field orders</title>
+<style>
+:root{--paper:#ffedc8;--gold:#eec477;--ink:#291c14;--panel:#38291e}
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 16px;max-width:940px;background:radial-gradient(ellipse at top,#423323,#16110f 80%);min-height:100vh;color:var(--paper);font:16px/1.5 system-ui}
+h1,h2{margin:0;font:32px Georgia}h2{font-size:23px}
+small{color:var(--gold);letter-spacing:2px;font-size:14px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:16px;margin-top:18px}
+section{border:1px solid #aa8256;border-radius:12px;padding:18px;background:var(--panel);box-shadow:inset 0 0 0 4px #281c14}
+article,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+article{background:#281c14;padding:14px;border-radius:8px;margin:16px 0}
+article strong{margin-left:auto}button{font:600 16px system-ui;min-height:44px;min-width:44px;flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1px solid var(--gold);border-radius:7px;background:transparent;color:var(--paper);cursor:pointer}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+button[aria-pressed=true],footer button:first-child{background:var(--gold);color:var(--ink)}
+.meter{background:#170f0a;height:12px;border-radius:6px;margin:8px 0 22px;overflow:hidden}
+.meter i{background:var(--gold);height:100%;display:block}
+aside{margin:16px 0;padding:14px 18px;background:var(--panel);border-left:4px solid var(--gold)}
+</style><small>ASCENSION · UI PREVIEW</small><h1>Field orders</h1>
+<main><section><nav aria-label="Troop type"><button aria-pressed="true">Guards</button><button aria-pressed="false">Archers</button></nav>
+<article></article><footer><button>March</button><button>Scout</button></footer></section>
+<section><small>ARMY STATUS</small><h2>Ready for orders</h2>
+<p>Morale · 84%</p><div class="meter"><i style="width:84%"></i></div>
+<p>Supplies · 62%</p><div class="meter"><i style="width:62%"></i></div></section></main>
+<aside role="status">Select a troop type to preview an order.</aside>
+<script src="icons.js"></script><script>
+let selected;
+const tabs=document.querySelectorAll('nav button');
+tabs.forEach((b,i)=>b.onclick=()=>{
+ selected=b.textContent;
+ tabs.forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
+ document.querySelector('article').innerHTML=Icons.svg(i?'archers':'infantry',48)+selected+'<strong>'+(i?66:84)+'</strong>';
+});
+tabs[0].click();
+document.querySelectorAll('footer button').forEach((b,i)=>{
+ const label=b.textContent;
+ b.insertAdjacentHTML('afterbegin',Icons.svg(i?'scout':'march'));
+ b.onclick=()=>document.querySelector('aside').textContent=selected+' · '+label+' order ready.';
+});
+</script></html>
