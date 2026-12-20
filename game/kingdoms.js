@@ -90,6 +90,28 @@ function pickTarget(k,env,army){const mine=heldBy(env.places,k),home=mine.find(p
   if(k.style==='Economic')return (atWar?hitYou(40):null)||(env.time>1200?weak(near(neutral,35))[0]||null:null);
   return null}                                                                          // Defensive: stays home
 
+// ---- lord decisions (wires ChatGPT's lord-decide + adapt-lord-decide): the adapter ranks attack / expand / defend orders by the ruler's personality; we keep only the
+// ones the realm may legally and sensibly carry out (same margins as pickTarget), then take the best score, nearest place first. Injected by the game (useLord) so this file stays pure.
+let lordApi=null;function useLord(api){lordApi=api||null}
+const LORD_THREAT=22,LORD_DEFEND=60;                                                                // GUESS: how near a hostile army must be to call for defence, and how far a defender will go
+// how far each style will march for each kind of order (the old pickTarget numbers); 0 = never. Economic raids only you, only at war.
+function lordReach(k,kind,p,env){const you=env.isHeld(p),st=k.style;
+  if(st==='Defensive')return 0;
+  if(st==='Economic')return kind==='attack'?(you?40:0):kind==='expand'&&env.time>1200?35:0;
+  if(st==='Aggressive')return kind==='attack'?(you?75:70):60;
+  return kind==='attack'?60:70}
+function pickByLord(k,env,army){if(!lordApi)return null;const mine=heldBy(env.places,k),home=mine.find(p=>p.capitalOf===k.id)||mine[0];if(!home)return null;
+  const st=statusOf(k),pact=pactActive(k),foesOf=o=>o&&relBetween(k,o)<=WAR_AT;
+  let opts;try{opts=lordApi.options({kingdoms:{kingdoms:env.kingdoms||[]},places:env.places,armies:env.armies},env.w,k,[])}catch(e){return null}
+  const threat=p=>env.armies.some(o=>o!==army&&((o.owner==='you'&&st==='War'&&!pact)||(o.role==='kingdom'&&o.kid!==k.id&&foesOf((env.kingdoms||[]).find(x=>x.id===o.kid))))&&dist(o,p)<=LORD_THREAT);
+  const ok=opts.filter(o=>{if(o.army!==army.id||!o.place||!(o.kind==='defend'||o.kind==='attack'||o.kind==='expand'))return false;const p=env.places.find(x=>x.id===o.place);if(!p||p.kind==='den')return false;
+    if(o.kind==='defend')return p.owner===k.id&&dist(army,p)>3&&dist(home,p)<=LORD_DEFEND&&threat(p);
+    if(p.owner===k.id||army.count<=defenceOf(p)*1.15||dist(p,home)>lordReach(k,o.kind,p,env))return false;
+    if(env.isHeld(p))return st==='War'&&!pact;                                                          // you are only hit while at war and with no treaty in force
+    return true});
+  ok.sort((a,b)=>b.score-a.score||dist(army,env.places.find(x=>x.id===a.place))-dist(army,env.places.find(x=>x.id===b.place)));
+  if(!ok.length)return null;const p=env.places.find(x=>x.id===ok[0].place);return{place:p,kind:ok[0].kind,reason:ok[0].reason}}
+
 function setPath(env,a,to){const p=env.T.findPath(env.w,{x:a.x,y:a.y},{x:to.x,y:to.y},undefined,{snapTo:true});if(!p)return false;p[0]={x:a.x,y:a.y};a.path=p;a.prog={seg:0,f:0};return true}
 
 function spawnArmy(k,env,home){const size=Math.max(ARMY_MIN,Math.min(ARMY_MAX,Math.round(k.gold/ARMY_COST)));k.gold-=size*ARMY_COST;
@@ -128,7 +150,7 @@ function tick(env,L,dt,fight){
         continue}
       if(a.target==='home'){const h=mine.find(p=>p.capitalOf===k.id)||mine[0];if(dist(a,h)<2.5){a.target=null;a.wait=12;{const add=Math.max(0,Math.min(ARMY_MAX-a.count,Math.floor(k.gold/ARMY_COST)));a.count+=add;k.gold-=add*ARMY_COST;a.troops=troopsFor(a.count,k.style)}}else if(!setPath(env,a,h))a.wait=8;continue}
       if(env.time<k.nextThink){continue}
-      const t=pickTarget(k,env,a);if(t&&setPath(env,a,t)){a.target=t.id;if(env.isHeld(t)&&env.onEvent){let len=0;const pp=a.path;for(let i=1;i<pp.length;i++)len+=Math.hypot(pp[i].x-pp[i-1].x,pp[i].y-pp[i-1].y);env.onEvent({type:'incoming',kingdom:k,army:a,place:t,eta:len/(.9*(a.speed||.85))})}}
+      const lp=pickByLord(k,env,a),t=lp?lp.place:pickTarget(k,env,a);if(t&&setPath(env,a,t)){a.target=t.id;a.why=lp?lp.reason:k.style+' · long-standing aim';if(env.isHeld(t)&&env.onEvent){let len=0;const pp=a.path;for(let i=1;i<pp.length;i++)len+=Math.hypot(pp[i].x-pp[i-1].x,pp[i].y-pp[i-1].y);env.onEvent({type:'incoming',kingdom:k,army:a,place:t,eta:len/(.9*(a.speed||.85))})}}
       else a.wait=THINK+k.num}
     if(env.time>=k.nextThink)k.nextThink=env.time+THINK}
 }
@@ -157,6 +179,6 @@ function pactOffer(k,kind,gold){const d=PACTS[kind];if(!d)return{ok:false,reason
 const tradeBonus=k=>pactActive(k)&&k.pact.kind==='trade-pact'?1.5:1;
 const pactDaysLeft=(k,day)=>pactActive(k)?Math.max(0,k.pact.until-day):0;
 
-const Kingdoms={TREATY_DAY,PACTS,pactActive,pactOffer,tradeBonus,pactDaysLeft,STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,heldBy,isCapital,myArmies,spawnArmy};
+const Kingdoms={TREATY_DAY,PACTS,pactActive,pactOffer,tradeBonus,pactDaysLeft,STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,pickByLord,useLord,heldBy,isCapital,myArmies,spawnArmy};
 if(typeof module!=='undefined'&&module.exports)module.exports=Kingdoms;else root.Kingdoms=Kingdoms;
 })(typeof globalThis!=='undefined'?globalThis:this);
