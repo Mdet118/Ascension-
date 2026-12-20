@@ -442,7 +442,7 @@ function overlays(){
  }
  rangeRing.visible=!!engine&&!planning;
  if(engine){rangeRing.position.set(engine.x,.18,engine.z);rangeRing.scale.setScalar(engine.range);}
- if(defending&&!planning&&!started&&category(selected)===3){
+ if(defending&&!planning&&!started&&state.modeDefense!=='Automatic'&&category(selected)===3){
   for(const p of state.posts){
    const occupant=state.units.find(a=>a.post===p.key);
    const size=p.y>5?3.1:2.7;
@@ -478,11 +478,25 @@ function planKey(){
  return 'ascension-siege-trial-v1/'+sources[+$('source').value].label+'/'+state.side;
 }
 $('autoPosts').onclick=()=>{
- Siege.defend(state);deployment();auto=true;select(8);tell('Automatic defense · Save plan to keep');
+ if(started||!defending)return;
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===state.modeDefense));
+ $('pin').hidden=selected>=20||state.modeDefense!=='Hybrid';
+ $('pin').textContent=(state.pins[selected]?'Unpin ':'Pin ')+Siege.names[category(selected)];
+ $('defenseMenu').showModal();
+};
+$('closeModes').onclick=()=>$('defenseMenu').close();
+$('pin').onclick=()=>{
+ Siege.togglePin(state,selected);$('defenseMenu').close();
+ tell(state.pins[selected]?'Position pinned':'Returned to automatic placement');
+};
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
+ if(started)return;
+ Siege.switchDefense(state,b.dataset.mode);$('defenseMenu').close();
+ deployment();auto=true;select(8);tell(state.modeDefense+' · Save plan to keep');
 };
 $('savePosts').onclick=()=>{
  try{
-  localStorage.setItem(planKey(),JSON.stringify(state.pins));
+  localStorage.setItem(planKey(),JSON.stringify(Siege.saveDefense(state)));
   tell('Saved on this device · '+Siege.fronts[state.side].name);
  }catch{tell('Storage unavailable · This battle only');}
 };
@@ -500,7 +514,7 @@ function prepare(){
  for(const input of $('sites').querySelectorAll('select'))Settlement.build(state,+input.dataset.id,input.value||null);
  let plan={};
  try{plan=JSON.parse(localStorage.getItem(planKey())||'{}');}catch{}
- Siege.defend(state,plan);
+ Siege.loadDefense(state,plan);
  drawCity(approach);orient(approach);
 }
 for(let i=0;i<4;i++){
@@ -537,9 +551,9 @@ function orient(side){
 $('deploy').onclick=()=>{
  planning=false;document.body.className='placing';
  prepare();selected=defending?8:1;
- orient(approach);auto=true;deployment();until=0;refresh();
+ orient(approach);auto=true;deployment();until=0;beginCountdown();refresh();
 };
-$('change').onclick=()=>{
+$('change').onclick=()=>{clearInterval(timer);
  planning=true;document.body.className='planning';preview();choose(state.side);
 };
 
@@ -600,6 +614,7 @@ function command(e){
   const dist=Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY);
   if(dist<nearest){nearest=dist;which=q;}
  }
+ if(defending&&!started&&state.modeDefense==='Automatic'){tell('Choose Hybrid or Custom to edit');return;}
  const wallPost=defending&&!started&&category(selected)===3;
  if(wallPost){
   let post=null,best=22;
@@ -811,7 +826,7 @@ function drawBars(){
   tag.dataset.hp=g.percent;
  }
 }
-function reset(){preview();lens=-1;planning=true;document.body.className="planning";orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=defending?8:1;$('end').hidden=true;refresh();}
+function reset(){clearInterval(timer);preview();lens=-1;planning=true;document.body.className="planning";orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=defending?8:1;$('end').hidden=true;refresh();}
 $('again').onclick=reset;
 $('engine').onclick=()=>{
  state.mode=({both:'bolt',bolt:'stone',stone:'both'})[state.mode];refresh();
@@ -824,10 +839,26 @@ $('battery').onclick=()=>{
  notice=(e.team?'Castle ':'Field ')+(e.type==='bolt'?'ballista':'catapult')+' · '+(e.hp?e.shots+' shots':'Destroyed');
  until=performance.now()+2200;refresh();
 };
-$('start').onclick=()=>{
- if(started)return;
- document.body.className="";dirty=true;started=running=true;refresh();
-};
+let timer,remaining=15;
+function beginCountdown(){
+ clearInterval(timer);
+ const deadline=performance.now()+15000;
+ remaining=15;
+ timer=setInterval(()=>{
+  if(planning||state.winner||started){clearInterval(timer);return;}
+  remaining=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+  if(remaining){showTime();return;}
+  clearInterval(timer);
+  $('defenseMenu').close();$('queue').close();origin=null;until=0;
+  document.body.className='';dirty=rebuild=true;started=running=true;refresh();
+ },100);
+}
+function showTime(){
+ const left=started?Math.floor(state.time):remaining;
+ $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+ $('time').classList.toggle('urgent',!started&&left<=5);
+ $('due').textContent=left+'s';
+}
 function refresh(){
  if(!running)dirty=rebuild=true;
  const s=state;
@@ -837,16 +868,16 @@ function refresh(){
   $(team?'theirRes':'ourRes').textContent=n?'+'+n+' incoming':'Reinforcements';
  }
  if($('queue').open)drawQueue();
- $('wave').textContent=started?'Siege':'Deploy';
+ $('wave').textContent=started?'Siege':'Starts in';
  $('change').hidden=s.round>1;
  $('engine').hidden=started;
  $('engine').textContent=({both:'Both engines',bolt:'Ballistas',stone:'Catapults'})[s.mode];
  $('blue').textContent=s.score[0];$('red').textContent=s.score[1];
  for(let i=0;i<2;i++)$('health'+i).style.width=s.score[i]/s.initial[i]*100+'%';
- const left=Math.floor(s.time);
- $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+ showTime();
+ $('autoPosts').textContent=state.modeDefense||'Hybrid';
  $('objective').textContent=(!started?Siege.fronts[s.side].name+' · Tap blue ground to deploy':s.phase+' · '+(s.control?'Keep '+Math.ceil(s.control)+'%':s.gates[0]?'Outer gate '+Math.ceil(s.gates[0])+'%':s.gates[1]?'Inner gate '+Math.ceil(s.gates[1])+'%':'Capture the keep'));
- $('start').hidden=started;
+
  for(const id of ['overview','autoPosts','savePosts'])$(id).hidden=started||!defending;
  $('hold').hidden=!started&&defending;
  const k=category(selected),e=pickedEngine();
@@ -876,7 +907,9 @@ function refresh(){
  $('unit').textContent=name;$('orders').textContent=status;
  $('guide').textContent=performance.now()<until?notice:name+' · '+status+' · '+hp+'% HP';
  if(!started&&defending&&category(selected)===3&&performance.now()>=until)$('guide').textContent=name+' · Tap a gold wall or tower';
- $('start').textContent=defending?'Defend':'Assault';
+ if(!planning&&!started&&defending&&performance.now()>=until&&selected<20){
+  $('guide').textContent=name+' · '+(state.modeDefense==='Automatic'?'Auto · Tap Automatic to edit':state.pins[selected]?'Pinned':category(selected)===3?'Tap a gold post':'Tap a courtyard');
+ }
  $('score').classList.toggle('reverse',defending);
  if(s.winner){
   running=false;$('result').textContent=s.winner;
