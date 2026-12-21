@@ -220,19 +220,21 @@ function search(w,from,to,road,opts){
 }
 function findPath(w,from,to,road,opts){const r=search(w,from,to,road,opts);return r?smooth(w,r.path,road):null}
 const routeCost=(w,from,to,road,opts)=>{const r=search(w,from,to,road,opts);return r?r.cost:Infinity};   // cost of the cell route: seconds of walking at base speed 1
-// Drop waypoints that a straight walk can already reach, so armies do not zig-zag along the grid.
+// Drop waypoints that a straight walk can already reach, so armies do not zig-zag along the grid. A shortcut is only taken when it is no slower than
+// the cells it replaces (cutting a corner off a road could lose the road's speed and make the march longer).
 function smooth(w,p,road){
-  const out=[p[0]],sp=speeds(w);let i=0;
+  const out=[p[0]],sp=speeds(w),cum=[0];let i=0;
+  for(let k=1;k<p.length;k++)cum.push(cum[k-1]+Math.hypot(p[k].x-p[k-1].x,p[k].y-p[k-1].y)*(.5/speedAt(w,sp,p[k-1].x,p[k-1].y,road)+.5/speedAt(w,sp,p[k].x,p[k].y,road)));
   while(i<p.length-1){let j=p.length-1;
-    while(j>i+1&&!straight(w,p[i],p[j],road,sp))j--;
+    while(j>i+1&&!straight(w,p[i],p[j],road,sp,cum[j]-cum[i]))j--;
     out.push(p[j]);i=j}
   return out;
 }
-function straight(w,a,b,road,sp){
-  const steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*8);
-  const need=speedAt(w,sp,a.x,a.y,road)*.8;
-  for(let s=1;s<steps;s++){const t=s/steps,v=speedAt(w,sp,Math.round(a.x+(b.x-a.x)*t),Math.round(a.y+(b.y-a.y)*t),road);
-    if(v<=0||v<need)return false}
+function straight(w,a,b,road,sp,most){
+  const len=Math.hypot(b.x-a.x,b.y-a.y),steps=Math.ceil(len*8),d=len/steps;
+  const v0=speedAt(w,sp,a.x,a.y,road),need=v0*.8;let t=d/v0;
+  for(let s=1;s<steps;s++){const f=s/steps,v=speedAt(w,sp,Math.round(a.x+(b.x-a.x)*f),Math.round(a.y+(b.y-a.y)*f),road);
+    if(v<=0||v<need)return false;t+=d/v;if(t>most*1.001+.02)return false}
   return true;
 }
 // Travel time in cells-per-second at speed 1; also gives the speed breakdown shown to the player.

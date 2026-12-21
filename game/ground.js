@@ -277,12 +277,22 @@ function missing(cam,cw,ch){const r=rangeOf(cam,cw,ch,0);let n=0;for(let y=r.y0;
 function ensure(x,y){const tx=Math.max(0,Math.min(NT-1,Math.floor(x/TS))),ty=Math.max(0,Math.min(NT-1,Math.floor(y/TS)));if(!ready(tiles.get(idOf(tx,ty)))){finish();if(!ready(tiles.get(idOf(tx,ty)))){begin(tx,ty,true);finish()}}}   // tests and one-off questions that need the exact height
 // the stand-in picture under tiles that are not painted yet: one pixel per cell, shaded by the slope, lifted like the land by drawing it in row strips
 let base=null;function baseC(){if(base)return base;base=mk(N,N);const c=base.getContext('2d'),I=c.createImageData(N,N),D=I.data;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,b=w.biome[i],sh=1+Math.max(-.35,Math.min(.35,(HC[y*(N+1)+x]-HC[(y+1)*(N+1)+x+1])*1.6));D[i*4]=CR[b]*sh;D[i*4+1]=CG[b]*sh;D[i*4+2]=CB[b]*sh;D[i*4+3]=255}c.putImageData(I,0,0);return base}
-function draw(ctx,cam,cw,ch){clock++;const s=cam.s,r=rangeOf(cam,cw,ch,0);
+function compose(ctx,cam,cw,ch){const s=cam.s,r=rangeOf(cam,cw,ch,0);
   if(missing(cam,cw,ch))ctx.drawImage(baseC(),-cam.x*s,-cam.y*s,N*s,N*TILT*s);
   for(let y=r.y0;y<=r.y1;y++)for(let x=r.x0;x<=r.x1;x++){const t=tiles.get(idOf(x,y));if(!ready(t))continue;t.used=clock;ctx.drawImage(t.c,((x*TP-APR)/RES-cam.x)*s,(t.top/RES-HEAD-cam.y)*s,OW/RES*s,OH/RES*s)}}
+// The composed ground is kept with a border around the screen: standing still or panning a little only copies it across, which is much cheaper than scaling
+// 20 to 40 tiles every frame. It is composed again when the zoom changes, the view leaves the border, or a tile was painted.
+const VB=96;let view=null,vx=null;
+function draw(ctx,cam,cw,ch){clock++;const s=cam.s,W2=cw+2*VB,H2=ch+2*VB;
+  if(!view){view=mk(W2,H2);vx=view.getContext('2d');view.key=null}
+  if(view.width!==W2||view.height!==H2){view.width=W2;view.height=H2;view.key=null}
+  let dx=view.key?Math.round((view.cx-cam.x)*s):0,dy=view.key?Math.round((view.cy-cam.y)*s):0;const key=s+':'+painted+':'+evicted;
+  if(view.key!==key||Math.abs(dx)>VB||Math.abs(dy)>VB){view.key=key;view.cx=cam.x;view.cy=cam.y;dx=dy=0;vx.fillStyle='#1b1a14';vx.fillRect(0,0,W2,H2);vx.imageSmoothingEnabled=true;vx.imageSmoothingQuality='high';
+    compose(vx,{s,x:cam.x-VB/s,y:cam.y-VB/s},W2,H2)}
+  ctx.drawImage(view,dx-VB,dy-VB)}
 // borders moved: recompute the wash and repaint only the tiles whose colours changed (the old picture stays up until the new one is ready)
 function retint(colours,kinds){const ch=territory(colours,kinds);for(const id of ch)if(ready(tiles.get(id)))stale.add(id);if(job&&ch.has(job.id))stale.add(job.id);return ch.size}
-return{RES,TILT,HGT,HMAX,TS,N,NT,POOL,VOLC,CANY,volcAt,canyonAt,waterAt,plateauAt,rawAt:(x,y)=>rawHeight(pxOf(x),pxOf(y),LAKES),coarseH,hAt,elevAt,chainPts,RIVERS,TRAILS,BRIDGES,ROAD,TR,TGc,TB,TAl,step,flush,missing,ensure,draw,retint,rangeOf,
+return{RES,TILT,HGT,HMAX,TS,N,NT,POOL,VOLC,CANY,volcAt,canyonAt,waterAt,plateauAt,rawAt:(x,y)=>rawHeight(pxOf(x),pxOf(y),LAKES),coarseH,hAt,elevAt,chainPts,RIVERS,TRAILS,BRIDGES,ROAD,TR,TGc,TB,TAl,step,flush,missing,ensure,draw,compose,retint,rangeOf,
   stats:()=>({tiles:[...tiles.values()].filter(ready).length,painted,evicted,stale:stale.size,bytes:[...tiles.values()].filter(t=>t.c).length*OW*OH*4})}}
 const Ground={create,hash,vnoise,RES,TILT,HGT,HMAX,TS};
 if(typeof module!=='undefined'&&module.exports)module.exports=Ground;else root.Ground=Ground;
