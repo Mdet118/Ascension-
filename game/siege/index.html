@@ -244,12 +244,16 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 #defenseMenu [hidden]{display:none}
 #due{float:right;color:#ffca70}
 #time.urgent #clock{color:#ff9075}
+#atlas{display:none;pointer-events:auto;width:100%;height:100%;touch-action:none;border:2px solid #d2aa68;border-radius:8px;box-shadow:0 5px 30px #0009}
+.openland #atlas{display:block}.openland #compass button,.openland #build{display:none!important}
+#source{width:100%;font-weight:bold}
+.openland #plan footer{max-width:90vw}
 </style></head>
 <body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
 <section id="plan">
 <header><small id="siegeTitle">Siege of Varnholt</small><h1 id="planTitle">Choose your approach</h1><div id="roles"><button id="attack">Attack</button><button id="defend">Defend</button></div></header>
-<div id="compass"><button>South</button><button>East</button><button>North</button><button>West</button></div>
+<div id="compass"><button>South</button><button>East</button><button>North</button><button>West</button><canvas id="atlas" width="192" height="192"></canvas></div>
 <footer class="plate"><select id="source" aria-label="Campaign city"></select><div id="stock"></div><button id="build">Siege platforms</button><div id="detail"></div><button class="gold" id="deploy"></button></footer>
 </section>
 <div id="tags" aria-hidden="true"></div><div id="hud"><button id="change">‹ Side</button><button id="engine"></button>
@@ -277,4 +281,4 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
 <div id="rows"></div><div id="options"><button id="home">Overview</button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/city.js"></script><script src="settlement.js?v=10"></script><script src="three.min.js"></script><script src="defense.js?v=10"></script><script src="siege.js?v=10"></script><script src="view.js?v=10"></script></body></html>
+<script src="../../slice/terrain.js"></script><script src="encounter.js?v=11"></script><script src="../../slice/city.js"></script><script src="settlement.js?v=11"></script><script src="three.min.js"></script><script src="defense.js?v=11"></script><script src="siege.js?v=11"></script><script src="view.js?v=11"></script></body></html>

@@ -1,0 +1,5 @@
+# Battle review — unmerged
+
+Standalone only. Field presets use Terrain.generate(7,192), matching the campaign map. Encounter.location(world,x,y) requires a passable tile. Siege.field(location) starts a field encounter with trial armies and timed reinforcements. Siege.direct handles ground orders. Exterior defense deployment uses local z 2–18 on the approached face (GUESS). No camera or campaign changes outside the trial.
+
+Before any merge, obtain Matthew's review and test actual campaign dispatch, force transfer, arrivals, survival, saves, and outcomes for village, town, hub, city, castle, fort and remaining map encounters. A fort fixture currently uses the generic City.create fallback. Settlement fixtures share an outer shell, initial armies and defense stats. Identical south-side inputs produced identical results for all six. Do not treat these as verified campaign integrations. Replace the shared shell and scripted troop data with actual encounter geometry and forces. Confirm real iPhone touch and performance.
