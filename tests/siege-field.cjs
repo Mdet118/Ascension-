@@ -24,4 +24,4 @@ for(const kind of ['village','town','hub','city','castle','fort']){
 const f=S.field(samples.forest);
 for(let i=0;i<4500&&!f.winner;i++)S.tick(f,1/30);
 assert(f.winner);assert.deepEqual(f.arrived,[24,24]);assert(!f.control);
-console.log('PASS terrain, field orders and victory, garrison deployment on six layout fixtures (fort uses generic City fallback)');
+console.log('PASS terrain, field orders and victory, garrison deployment on six layout fixtures (fort uses military layout)');

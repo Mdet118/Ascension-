@@ -232,7 +232,7 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 #cards .hot small{color:#ffb5a9}.wing small:before{content:'⚑ ';color:#acf}.enemy small:before{color:#ffa493}
 .damage{position:absolute;width:50px;height:6px;border:1px solid #21150e;background:#301b18;box-shadow:0 0 0 1px #ffdfab}
 .damage i{display:block;height:100%;background:#ff974d}
-#rows p{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #ffffff26}
+#dispatch button{display:block;width:100%;margin-top:8px;min-height:44px}#rows p{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #ffffff26}
 #rows b{color:#ffda89;white-space:nowrap}
 @media(max-width:380px){#routes button{padding:0 6px}.wing small{font-size:9px}}
 #defenseMenu{width:min(360px,92vw);max-height:82dvh;overflow:auto;background:#121f2e;color:#fff1d5;border:1px solid #dcb56f;border-radius:10px;padding:15px;touch-action:pan-y}
@@ -279,6 +279,6 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <button id="pin"></button><button id="closeModes">Back to deployment</button></dialog>
 <dialog id="construction"><small>Test city · Defenses</small><h2>Build siege platforms</h2><p>Choose a ranged unit for each wall site or remove its platform. These changes only affect the trial.</p><div id="sites"></div><button id="finish" class="gold">Apply to trial</button></dialog>
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
-<div id="rows"></div><div id="options"><button id="home">Overview</button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
+<div id="rows"></div><div id="dispatch"></div><div id="options"><button id="home">Overview</button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/terrain.js"></script><script src="encounter.js?v=12"></script><script src="../../slice/city.js"></script><script src="settlement.js?v=12"></script><script src="three.min.js"></script><script src="defense.js?v=12"></script><script src="siege.js?v=12"></script><script src="campaign.js?v=12"></script><script src="view.js?v=12"></script></body></html>
+<script src="../../slice/terrain.js"></script><script src="encounter.js?v=13"></script><script src="../../slice/city.js"></script><script src="settlement.js?v=13"></script><script src="three.min.js"></script><script src="defense.js?v=13"></script><script src="siege.js?v=13"></script><script src="campaign.js?v=13"></script><script src="view.js?v=13"></script></body></html>
