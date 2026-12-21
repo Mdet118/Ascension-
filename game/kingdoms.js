@@ -42,13 +42,13 @@ function generate(w,T,castle,taken,seed,count){const N=w.N,R=T.rng((seed==null?w
     for(let t=0;t<6000&&!cap;t++){const x=4+Math.floor(R()*(N-8)),y=4+Math.floor(R()*(N-8));
       if(!walk(x,y)||Math.hypot(x-castle.x,y-castle.y)<MIN_FROM_CASTLE||!far(x,y,13))continue;
       if(kingdoms.some(k=>Math.hypot(k.capital.x-x,k.capital.y-y)<MIN_APART))continue;
-      if(!T.findPath(w,{x:castle.x,y:castle.y},{x,y}))continue;cap={x,y}}
+      if(!T.reachable(w,{x:castle.x,y:castle.y},{x,y}))continue;cap={x,y}}
     if(!cap)break;all.push(cap);const id='k'+(i+1),num=i+1;
     const k={id,num,name:nameOf(i),style:styleOf(i),alignment:alignOf(i),color:COLORS[i%COLORS.length],gold:60,power:20+i%17,relation:0,armyId:null,rearmAt:0,nextThink:3+i*2,fallen:false,capital:cap};
     kingdoms.push(k);
     places.push({id:id+'-capital',kind:'town',x:cap.x,y:cap.y,owner:id,kingdom:id,name:k.name+' capital',capitalOf:id});
     let v=0;for(let t=0;t<4000&&v<VIL;t++){const ang=R()*Math.PI*2,d=12+R()*(6+(VIL-VILLAGES)*3),x=Math.round(cap.x+Math.cos(ang)*d),y=Math.round(cap.y+Math.sin(ang)*d);
-      if(!walk(x,y)||!far(x,y,12)||!T.findPath(w,{x:cap.x,y:cap.y},{x,y}))continue;all.push({x,y});v++;
+      if(!walk(x,y)||!far(x,y,12)||!T.reachable(w,{x:cap.x,y:cap.y},{x,y}))continue;all.push({x,y});v++;
       places.push({id:id+'-village'+v,kind:'village',x,y,owner:id,kingdom:id,name:k.name+' village '+v})}}
   return{kingdoms,places}}
 

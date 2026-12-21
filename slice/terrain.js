@@ -8,7 +8,7 @@ const BIOME={ocean:0,coast:1,plains:2,forest:3,desert:4,snow:5,hills:6,mountain:
 const NAMES=Object.keys(BIOME);
 // Speed multipliers from the design doc (placeholders, tuned in play). 0 = cannot enter.
 const SPEED={ocean:0,coast:.9,plains:1,forest:.7,desert:.7,snow:.6,hills:.7,mountain:.4,river:0,swamp:.5,badlands:.6,tundra:.8};
-const FORD_SPEED=.5;
+const FORD_SPEED=.5,ROAD_SPEED=1.25;
 
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function noise2(seed,n){ // smooth value noise on an n-by-n lattice
@@ -133,7 +133,7 @@ function cellSpeed(w,x,y,road){
   if(!w.inside(x,y))return 0;
   const k=y*w.N+x,name=NAMES[w.biome[k]];
   if(name==='river')return w.ford[k]?FORD_SPEED:0;
-  let sp=SPEED[name];if(road&&road[k])sp=Math.max(sp,1.25);
+  let sp=SPEED[name];if(road&&road[k])sp=Math.max(sp,ROAD_SPEED);
   return sp;
 }
 
@@ -160,7 +160,7 @@ function connect(w,a,b){
   let x=a.x,y=a.y;
   while(x!==b.x||y!==b.y){
     x+=Math.sign(b.x-x);y+=Math.sign(b.y-y);const k=y*w.N+x,name=NAMES[w.biome[k]];
-    w._lab=null;
+    w._lab=null;w._sp=null;
     if(name==='river')w.ford[k]=1;
     else if(name==='ocean'||name==='mountain'){w.biome[k]=BIOME.hills;w.elev[k]=Math.min(w.elev[k],.8)}}
   return true;
@@ -178,39 +178,61 @@ function nearestWalkable(w,p,road,maxR=4){
     if(cellSpeed(w,x,y,road)>0){const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;best={x,y}}}}
   return best;
 }
-// A player order must name a place that can be stood on. A chase (opts.snapTo) may aim at an army at the water's edge.
-function findPath(w,from,to,road,opts){
-  const N=w.N;from=nearestWalkable(w,from,road);to=opts&&opts.snapTo?nearestWalkable(w,to,road):(cellSpeed(w,to.x,to.y,road)>0?to:null);if(!from||!to)return null;
-  const lab=regions(w,road);if(lab[from.y*N+from.x]!==lab[to.y*N+to.x])return null;
-  const g=new Float32Array(N*N).fill(Infinity),prev=new Int32Array(N*N).fill(-1),open=[[0,from.y*N+from.x]];
-  g[from.y*N+from.x]=0;const goal=to.y*N+to.x,h=k=>Math.hypot(k%N-to.x,((k/N)|0)-to.y);
-  const done=new Uint8Array(N*N);
-  while(open.length){
-    let bi=0;for(let i=1;i<open.length;i++)if(open[i][0]<open[bi][0])bi=i;
-    const[,k]=open.splice(bi,1)[0];if(done[k])continue;done[k]=1;if(k===goal)break;
-    const x=k%N,y=(k/N)|0;
-    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
-      if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy,sp=cellSpeed(w,nx,ny,road);if(sp<=0)continue;
-      if(dx&&dy&&(cellSpeed(w,x+dx,y,road)<=0||cellSpeed(w,x,y+dy,road)<=0))continue; // no cutting corners
-      const nk=ny*N+nx,c=g[k]+Math.hypot(dx,dy)/sp;
-      if(c<g[nk]){g[nk]=c;prev[nk]=k;open.push([c+h(nk)/1.25,nk])}}}
-  if(!done[goal])return null;
+// Walking speed of every cell without roads, cached beside the region labels (connect() clears both). Looking a cell up here is
+// far cheaper than cellSpeed(), which goes through the biome names.
+function speeds(w){if(w._sp)return w._sp;const N=w.N,sp=new Float64Array(N*N);for(let k=0;k<N*N;k++)sp[k]=cellSpeed(w,k%N,(k/N)|0);return w._sp=sp}
+const speedAt=(w,sp,x,y,road)=>{const N=w.N;if(!(x>=0&&y>=0&&x<N&&y<N))return 0;const k=y*N+x,s=sp[k];return road&&road[k]&&s<ROAD_SPEED&&w.biome[k]!==BIOME.river?ROAD_SPEED:s};
+// Both ends of a trip, snapped to ground an army can stand on; null when no route joins them. Roads only ever ADD walkable cells, so
+// two cells joined without roads are joined with them: the cached labels answer nearly every question and the road labels are the rare fallback.
+function ends(w,from,to,road,opts){
+  from=nearestWalkable(w,from,road);to=opts&&opts.snapTo?nearestWalkable(w,to,road):(cellSpeed(w,to.x,to.y,road)>0?to:null);if(!from||!to)return null;
+  const a=from.y*w.N+from.x,b=to.y*w.N+to.x;let lab=regions(w);
+  if(lab[a]<0||lab[a]!==lab[b]){if(!road)return null;lab=regions(w,road);if(lab[a]!==lab[b])return null}
+  return{from,to}}
+// "Can an army get there at all?" Gives the same yes or no as findPath, without searching for the route.
+function reachable(w,from,to,road,opts){return!!ends(w,from,to,road,opts)}
+
+// Search scratch space, shared by every call and reused (a stamp marks which cells this search has touched), so a search allocates nothing per cell.
+let SC=null,stamp=0;
+function scratch(n){if(!SC||SC.n<n)SC={n,g:new Float64Array(n),prev:new Int32Array(n),seen:new Int32Array(n),done:new Int32Array(n)},stamp=0;
+  if(++stamp>2147483000){SC.seen.fill(0);SC.done.fill(0);stamp=1}return SC}
+// A* over the cells with a binary heap. The estimate is the 8-way (octile) distance at the best speed there is (1, or a road's 1.25), which never
+// overestimates, so the route is the cheapest one. A player order must name a place that can be stood on; a chase (opts.snapTo) may aim at an army at the water's edge.
+function search(w,from,to,road,opts){
+  const e=ends(w,from,to,road,opts);if(!e)return null;
+  const N=w.N,sp=speeds(w),biome=w.biome,RV=BIOME.river,start=e.from.y*N+e.from.x,tx=e.to.x,ty=e.to.y,goal=ty*N+tx,hs=1/(road?ROAD_SPEED:1),D=Math.SQRT2;
+  const{g,prev,seen,done}=scratch(N*N),id=stamp,F=[],Q=[];                                          // F, Q: heap of estimated cost and cell
+  const at=k=>{const s=sp[k];return road&&road[k]&&s<ROAD_SPEED&&biome[k]!==RV?ROAD_SPEED:s};
+  const push=(f,k)=>{let i=F.length;F.push(f);Q.push(k);while(i>0){const p=(i-1)>>1;if(F[p]<=f)break;F[i]=F[p];Q[i]=Q[p];i=p}F[i]=f;Q[i]=k};
+  const pop=()=>{const top=Q[0],f=F.pop(),k=Q.pop(),n=F.length;if(n){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&F[c+1]<F[c])c++;if(F[c]>=f)break;F[i]=F[c];Q[i]=Q[c];i=c}F[i]=f;Q[i]=k}return top};
+  g[start]=0;prev[start]=-1;seen[start]=id;push(0,start);
+  while(F.length){
+    const k=pop();if(done[k]===id)continue;done[k]=id;if(k===goal)break;
+    const x=k%N,y=(k/N)|0,gk=g[k],l=x>0?at(k-1):0,r=x<N-1?at(k+1):0,u=y>0?at(k-N):0,d=y<N-1?at(k+N):0;
+    for(let i=0;i<8;i++){let nk,s,len=1;
+      if(i<4){if(i===0){nk=k-1;s=l}else if(i===1){nk=k+1;s=r}else if(i===2){nk=k-N;s=u}else{nk=k+N;s=d}if(s<=0)continue}
+      else{const h=i&1?r:l,v=i<6?u:d;if(h<=0||v<=0)continue;nk=k+(i&1?1:-1)+(i<6?-N:N);s=at(nk);if(s<=0)continue;len=D}   // no cutting corners
+      if(done[nk]===id)continue;const c=gk+len/s;
+      if(seen[nk]!==id||c<g[nk]){seen[nk]=id;g[nk]=c;prev[nk]=k;const ax=Math.abs(nk%N-tx),ay=Math.abs(((nk/N)|0)-ty);push(c+(ax>ay?ax+(D-1)*ay:ay+(D-1)*ax)*hs,nk)}}}
+  if(done[goal]!==id)return null;
   const path=[];for(let k=goal;k>=0;k=prev[k])path.push({x:k%N,y:(k/N)|0});
-  return smooth(w,path.reverse(),road);
+  return{path:path.reverse(),cost:g[goal]};
 }
+function findPath(w,from,to,road,opts){const r=search(w,from,to,road,opts);return r?smooth(w,r.path,road):null}
+const routeCost=(w,from,to,road,opts)=>{const r=search(w,from,to,road,opts);return r?r.cost:Infinity};   // cost of the cell route: seconds of walking at base speed 1
 // Drop waypoints that a straight walk can already reach, so armies do not zig-zag along the grid.
 function smooth(w,p,road){
-  const out=[p[0]];let i=0;
+  const out=[p[0]],sp=speeds(w);let i=0;
   while(i<p.length-1){let j=p.length-1;
-    while(j>i+1&&!straight(w,p[i],p[j],road))j--;
+    while(j>i+1&&!straight(w,p[i],p[j],road,sp))j--;
     out.push(p[j]);i=j}
   return out;
 }
-function straight(w,a,b,road){
+function straight(w,a,b,road,sp){
   const steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*8);
-  const sa=cellSpeed(w,a.x,a.y,road);
-  for(let s=1;s<steps;s++){const t=s/steps,x=Math.round(a.x+(b.x-a.x)*t),y=Math.round(a.y+(b.y-a.y)*t);
-    const sp=cellSpeed(w,x,y,road);if(sp<=0||sp<sa*.8)return false}
+  const need=speedAt(w,sp,a.x,a.y,road)*.8;
+  for(let s=1;s<steps;s++){const t=s/steps,v=speedAt(w,sp,Math.round(a.x+(b.x-a.x)*t),Math.round(a.y+(b.y-a.y)*t),road);
+    if(v<=0||v<need)return false}
   return true;
 }
 // Travel time in cells-per-second at speed 1; also gives the speed breakdown shown to the player.
@@ -235,6 +257,6 @@ function advance(w,path,progress,dt,baseSpeed,road){
   return {seg:i,f,done,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};
 }
 
-const Terrain={BIOME,NAMES,SPEED,generate,cellSpeed,regions,connect,findPath,nearestWalkable,travelTime,advance,rng};
+const Terrain={BIOME,NAMES,SPEED,generate,cellSpeed,regions,connect,reachable,findPath,routeCost,nearestWalkable,travelTime,advance,rng};
 if(typeof module!=='undefined'&&module.exports)module.exports=Terrain;else root.Terrain=Terrain;
 })(typeof globalThis!=='undefined'?globalThis:this);

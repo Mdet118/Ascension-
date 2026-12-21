@@ -18,7 +18,7 @@
       if(a.held||a.count<=0) continue;
       for(const p of S.places){
         if(p.owner===k.id){
-          if(Terrain.findPath(w,a,p)) add('defend',score('defend',p).score+1,'Protect a reachable holding',p,a);
+          if(Terrain.reachable(w,a,p)) add('defend',score('defend',p).score+1,'Protect a reachable holding',p,a);
           continue;
         }
         if(a.count<=Kingdoms.defenceOf(p)) continue;
@@ -26,7 +26,7 @@
         const neutral=p.owner==='neutral'&&p.kind==='village';
         const war=p.owner==='you'?Kingdoms.statusOf(k)==='War':other&&Kingdoms.relBetween(k,other)<=Kingdoms.WAR_AT;
         if(!neutral&&(!war||truces.includes(p.owner))) continue;
-        if(!Terrain.findPath(w,a,p)) continue;
+        if(!Terrain.reachable(w,a,p)) continue;
         const r=score('attack',p);
         if(neutral) add('expand',k.style==='Expansionist'?10:1,'Reachable neutral village with fewer defenders',p,a);
         else add('attack',r.score,r.reason+' against a weaker garrison',p,a);
