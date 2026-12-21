@@ -125,259 +125,14 @@ cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
 // ---- painted ground: elevation shading, soft biome colours, drawn once to a small canvas
 const COL={ocean:[40,92,126],coast:[196,184,132],plains:[116,154,84],forest:[64,110,70],desert:[214,178,104],snow:[236,240,244],hills:[132,138,88],mountain:[150,118,92],river:[80,140,190],swamp:[78,100,72],badlands:[178,100,68],tundra:[148,160,134]};
-const RES=8,GW=N*RES,g=document.createElement('canvas');g.width=GW;g.height=GW;const gc=g.getContext('2d'),im=gc.createImageData(GW,GW);
-const COLB=T.NAMES.map(n=>COL[n]),cellCol=(x,y)=>COLB[w.biome[(y<0?0:y>N-1?N-1:y)*N+(x<0?0:x>N-1?N-1:x)]];
-const elevAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>w.elev[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
-  return e(x0,y0)*(1-fx)*(1-fy)+e(x0+1,y0)*fx*(1-fy)+e(x0,y0+1)*(1-fx)*fy+e(x0+1,y0+1)*fx*fy};
-const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;return((h^(h>>16))&1023)/1023};
-// smooth value noise (no hard blocks): used to warp biome edges and add soft ground texture
-const vnoise=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
-  return(hash(x0,y0)*(1-sx)+hash(x0+1,y0)*sx)*(1-sy)+(hash(x0,y0+1)*(1-sx)+hash(x0+1,y0+1)*sx)*sy};
-const HF=new Float32Array(GW*GW),WM=new Uint8Array(GW*GW); // WM: 1 where the ground is water
-// volcano (7z-5, scenery): of the candidates from terrain.js, the one that can be biggest while its foot keeps 3 cells clear of every
-// place, site and ruin and its blend zone stays off rivers (radius 4.5 at least). Its cone is added to the drawn height only (HF), so movement and the world stay exactly as they were.
-const VOLC=(()=>{const all=S.places.concat(S.nodes||[],S.sites||[]);let best=null;
-  for(const v of(w.volcanoes||[])){const cl=Math.min(...all.map(p=>Math.hypot(p.x+.5-v.x,p.y+.5-v.y))),rd=Math.min(...(w.riverChains||[]).flat().map(k=>Math.hypot(k%N+.5-v.x,(k/N|0)+.5-v.y))),r=Math.min(v.r,cl-3,rd/1.3-.5);if(r>=4.5&&(!best||r>best.r))best={x:v.x,y:v.y,r}}
-  return best})();
-const volcAt=(x,y)=>VOLC?Math.hypot(x-VOLC.x,(y-VOLC.y)*1.08)/VOLC.r:9;   // 0 at the crater, 1 at the foot
-// canyons (7z-6, scenery): the terrain.js gorges minus any stretch within 4 cells of a place, site or ruin (or on the volcano),
-// rounded by corner cutting and densified. CD holds, per ground pixel, the distance to the nearest canyon centre divided by that
-// canyon's half-width (0 on the floor line, 1 at the rim), so the paint pass and the height pass read the same shape.
-const CANY=(()=>{const all=S.places.concat(S.nodes||[],S.sites||[]),out=[];
-  for(const c of(w.canyons||[])){let run=[];const flush=()=>{if(run.length>=10)out.push({pts:run,w:c.w});run=[]};
-    for(const p of c.pts){if(all.some(q=>Math.hypot(q.x+.5-p[0],q.y+.5-p[1])<4+c.w)||volcAt(p[0],p[1])<1.4)flush();else run.push(p)}flush()}
-  for(const c of out){let P=c.pts;for(let r=0;r<2;r++){const Q=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}Q.push(P[P.length-1]);P=Q}c.pts=P}
-  return out})();
-const CD=new Float32Array(GW*GW).fill(9),CS=new Uint8Array(GW*GW);
-for(const c of CANY){const P=c.pts,ext=Math.ceil(c.w*1.6*RES);
-  for(let i=0;i<P.length-1;i++){const[ax,ay]=P[i],[bx,by]=P[i+1],x0=Math.max(0,Math.floor(Math.min(ax,bx)*RES)-ext),x1=Math.min(GW-1,Math.ceil(Math.max(ax,bx)*RES)+ext),y0=Math.max(0,Math.floor(Math.min(ay,by)*RES)-ext),y1=Math.min(GW-1,Math.ceil(Math.max(ay,by)*RES)+ext);
-    const dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||1,taper=k=>Math.min(1,.35+Math.min(k,P.length-1-k)/10);   // narrow at both ends so it opens out of the ground
-    for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){const x=(px+.5)/RES,y=(py+.5)/RES,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L2)),
-      wob=1+(vnoise(x*.9+77,y*.9)-.5)*.5,ex=x-ax-dx*t,ey=y-ay-dy*t,hy=Math.hypot(ex,ey)||1e-6,so=Math.max(0,ey/hy),
-      d=hy/(c.w*wob*taper(i+t))*(1-.7*so),j=py*GW+px;if(d<CD[j]){CD[j]=d;CS[j]=so>.3?1:0}}}}   // the near (south) side is stretched into a long slope you can see down; the far side stays a cliff
- // height above sea level per ground pixel, for the 2.5D projection
-const seaD=new Float32Array(N*N).fill(99);{const q=[];for(let i=0;i<N*N;i++)if(T.NAMES[w.biome[i]]!=='ocean'){seaD[i]=0;q.push(i)}
-  for(let h=0;h<q.length;h++){const i=q[h],x=i%N,y=(i/N)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&seaD[ny*N+nx]>seaD[i]+1){seaD[ny*N+nx]=seaD[i]+1;q.push(ny*N+nx)}}}}
-const seaAt=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,e=(i,j)=>seaD[Math.min(N-1,Math.max(0,j))*N+Math.min(N-1,Math.max(0,i))];
-  return e(x0,y0)*(1-fx)*(1-fy)+e(x0+1,y0)*fx*(1-fy)+e(x0,y0+1)*(1-fx)*fy+e(x0+1,y0+1)*fx*fy};
-// the hollow/crest term needs the mean height 1.6 cells away on four sides; sampled once per grid point and interpolated
-// (four height lookups per ground pixel were a large share of start-up on the 192 x 192 map)
-const AOG=new Float32Array((N+1)*(N+1));for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)AOG[j*(N+1)+i]=(elevAt(i-1.6,j)+elevAt(i+1.6,j)+elevAt(i,j-1.6)+elevAt(i,j+1.6))/4;
-const aoAt=(x,y)=>{const fx=Math.max(0,Math.min(N-1e-6,x)),fy=Math.max(0,Math.min(N-1e-6,y)),x0=fx|0,y0=fy|0,tx=fx-x0,ty=fy-y0,i=y0*(N+1)+x0;return(AOG[i]*(1-tx)+AOG[i+1]*tx)*(1-ty)+(AOG[i+N+1]*(1-tx)+AOG[i+N+2]*tx)*ty};
-const IMD=im.data;
-const PH=new Float32Array(GW*GW);  // plateau height, kept apart so it can be blurred far less than the land (steep rock walls)
-const ROCKW=new Float32Array(N*N);{for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]];ROCKW[i]=nm==='mountain'?1:nm==='hills'?.18:0}}  // how rocky each cell is (7z-14 mountain rock)
-const GRASSW=new Float32Array(N*N);{const gwn={plains:1,forest:.8,hills:.7,swamp:.45,tundra:.3};for(let i=0;i<N*N;i++)GRASSW[i]=gwn[T.NAMES[w.biome[i]]]||0}  // how grassy each cell is (7z-8 grain)
-for(let py=0;py<GW;py++)for(let px=0;px<GW;px++){
-  const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
-  // blend the four nearest cells' colours so biome edges are soft, not blocky
-  const c00=cellCol(x0,y0),c10=cellCol(x0+1,y0),c01=cellCol(x0,y0+1),c11=cellCol(x0+1,y0+1);
-  const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);const w00=(1-sx)*(1-sy),w10=sx*(1-sy),w01=(1-sx)*sy,w11=sx*sy;let col=[c00[0]*w00+c10[0]*w10+c01[0]*w01+c11[0]*w11,c00[1]*w00+c10[1]*w10+c01[1]*w01+c11[1]*w11,c00[2]*w00+c10[2]*w10+c01[2]*w01+c11[2]*w11];
-  const e1=elevAt(u-.5,v-.5),e2=elevAt(u+.5,v+.5),sh=Math.max(-.55,Math.min(.55,(e1-e2)*6)),ec=elevAt(u,v),ao=aoAt(u,v)-ec; // light from the north-west; ao darkens hollows and brightens crests
-  const n=(vnoise(u0*6,v0*6)-.5)*.07+(vnoise(u0*2.2,v0*2.2)-.5)*.1+(vnoise(u0*18,v0*18)-.5)*.03;
-  const isSea=ec<w.sea-.004;WM[py*GW+px]=isSea?1:0; // water is decided from the smooth height, not from whole cells, so shores curve
-  // sea: long soft wave streaks and a little depth variation instead of flat colour
-  const wave=isSea?((hash(px*7+3,py*13+5)>.988?.15:0)+(hash(px,py)-.5)*.05+Math.abs(vnoise(u0*4+3,v0*9)-.5)*.34+Math.abs(vnoise(u0*9,v0*3+8)-.5)*.22-.09+(vnoise(u0*.9,v0*.9)-.5)*.16):0;
-  let lakeT=1;for(const L of w.lakes){const lr=L.r*2.8;if(Math.abs(u0+.5-L.x)>lr||Math.abs(v0+.5-L.y)>lr)continue;const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1)lakeT=Math.min(lakeT,d*d*(3-2*d))}
-  if(isSea)col=COL.ocean.slice();
-  let grn=0;
-  if(!isSea){const xa=Math.max(0,Math.min(N-1,x0)),ya=Math.max(0,Math.min(N-1,y0)),xb=Math.min(N-1,xa+1),yb=Math.min(N-1,ya+1),
-      gw8=(GRASSW[ya*N+xa]*(1-sx)+GRASSW[ya*N+xb]*sx)*(1-sy)+(GRASSW[yb*N+xa]*(1-sx)+GRASSW[yb*N+xb]*sx)*sy;
-    if(gw8>.02){ // painted grass: broad olive / golden / fresh-green patches, darker moist clumps, short upright blade strokes and bright flecks
-      const pa=vnoise(u0*.55+31,v0*.55+7)-.5,pb=vnoise(u0*1.5+3,v0*1.5+19)-.5,cl=Math.max(0,Math.min(1,(vnoise(u0*6.5+9,v0*3.8+2)-.55)*5)),
-        bl=vnoise(u0*44+5,v0*8.5)-.5,fl=hash(px*3+1,py*5+2);
-      col=[col[0]+(pa*36+pb*12)*gw8,col[1]+(pa*14-pb*10+pb*pb*0)*gw8,col[2]-(pa*20)*gw8];
-      grn=gw8*(bl*.26-cl*.07+(fl>.982?.13:0)+(fl<.018?-.09:0)+pb*.05)}}
-  if(!isSea){const xa=Math.max(0,Math.min(N-1,x0)),ya=Math.max(0,Math.min(N-1,y0)),xb=Math.min(N-1,xa+1),yb=Math.min(N-1,ya+1),
-      rw=(ROCKW[ya*N+xa]*(1-sx)+ROCKW[ya*N+xb]*sx)*(1-sy)+(ROCKW[yb*N+xa]*(1-sx)+ROCKW[yb*N+xb]*sx)*sy;
-    if(rw>.02){ // mountain rock (7z-14): warm and cool brown-grey patches, contour strata, ridged cracks, dark crevice pockets and pale scree flecks
-      const wc=vnoise(u0*.45+71,v0*.45+5),tone=vnoise(u0*1.6+13,v0*1.6+2)-.5,
-        st=Math.sin((ec*26+vnoise(u0*2.4,v0*2.4)*1.6)*6.283)*.5+.5,
-        rd=1-Math.abs(2*vnoise(u0*3.1+21,v0*3.1+33)-1),rd2=1-Math.abs(2*vnoise(u0*7.3+5,v0*7.3+9)-1),
-        crack=rd>.935?-.2:rd2>.95?-.1:0,fl=hash(px*5+7,py*3+1);
-      const mix=Math.max(0,Math.min(1,(wc-.3)*2.2)),tg=[134,124,116],tw=[152,124,96];   // cool grey-brown vs warm sandstone brown
-      const rc=[tg[0]+(tw[0]-tg[0])*mix+tone*34,tg[1]+(tw[1]-tg[1])*mix+tone*30,tg[2]+(tw[2]-tg[2])*mix+tone*24],lg=1+(st-.5)*.13+crack+(fl>.985?.18:fl<.012?-.16:0);
-      col=[col[0]+(rc[0]*lg-col[0])*rw,col[1]+(rc[1]*lg-col[1])*rw,col[2]+(rc[2]*lg-col[2])*rw]}}
-  {const cd=CD[py*GW+px];if(cd<1.35&&!isSea){let c;                                                               // canyon: sandy floor, dry bed, banded red walls, pale rim
-    if(cd<.45){const g=(vnoise(u0*7,v0*7)-.5)*24,bed=Math.abs(cd-.04*Math.sin(u0*1.7+v0))<.09;c=bed?[150,118,88]:[196,160,114].map(v=>v+g)}
-    else if(cd<1){const band=Math.floor((cd-.45)/.55*5+vnoise(u0*2,v0*2)*.8)%3,B=[[176,92,62],[198,122,80],[150,74,52]][band];c=B}
-    else c=[212,156,108];
-    const m=cd<1?1:(1.35-cd)/.35;col=col.map((v,i)=>v*(1-m)+c[i]*m)}}
-  if(VOLC&&!isSea&&volcAt(u0+.5,v0+.5)<1.6){const vt=volcAt(u0+.5+(vnoise(u0*1.3,v0*1.3)-.5)*.8,v0+.5+(vnoise(u0*1.3+9,v0*1.3)-.5)*.8);
-    if(vt<1.25){const wg=vt<.85?1:Math.max(0,(1.25-vt)/.4),dx=u0+.5-VOLC.x,dy=v0+.5-VOLC.y,dd=Math.hypot(dx,dy)||1,lit=-(dx+dy)/(dd*1.414);   // light from the north-west
-      const ash=vt>.7?(vt-.7)/.55:0,base=[74+ash*40,64+ash*36,60+ash*24],an0=Math.atan2(dy,dx),gul=vt>.22&&vt<1?Math.pow(Math.abs(Math.sin(an0*11+(vnoise(dd*1.4,an0*3)-.5)*2.2)),.6)*Math.min(1,(vt-.22)*5)*Math.min(1,(1-vt)*4):0,sl=1+lit*.42*Math.min(1,vt*3)+(vnoise(u0*5,v0*5)-.5)*.18-gul*.22;   // radial gullies on the slopes
-      let c=[base[0]*sl,base[1]*sl,base[2]*sl];
-      const an=Math.atan2(dy,dx),chan=Math.pow(Math.max(0,Math.cos(an*3+1.3+(vnoise(dd*.9,an*2)-.5)*1.6)),26)*Math.max(0,1-vt/.8);   // three winding lava channels
-      const lava=Math.max(vt<.17?1:0,chan);if(lava>0){const hot=[255,150+90*(1-vt),60*(1-vt)];c=c.map((v,i)=>v*(1-lava)+hot[i]*lava)}
-      if(vt>=.17&&vt<.24)c=c.map(v=>v*.6);                                                                                    // the crater lip
-      col=col.map((v,i)=>v*(1-wg)+c[i]*wg)}}
-  if(isSea){const dp=Math.max(0,w.sea-ec),t=Math.pow(1-Math.min(1,dp/.09),1.3)*.85;col=[col[0]+(112-col[0])*t,col[1]+(190-col[1])*t,col[2]+(196-col[2])*t]} // shallow, clear water along the shore (smooth: from elevation)
-  const depth=isSea?-Math.min(.34,seaAt(u0,v0)*.045):0,f=1+(isSea?depth:(sh+Math.max(-.12,Math.min(.14,ao*1.1)))*lakeT+Math.max(0,ec-.55)*.25)+n+wave+grn,k=(py*GW+px)*4;
-  {let hh=isSea?0:Math.max(0,ec-w.sea),pl=0;
-    if(!isSea){const t=Math.max(0,Math.min(1,(ec-.62)/.4)),m=t*t*(3-2*t);
-      if(m>0){const r1=1-Math.abs(2*vnoise(u0*.9+5,v0*.9+9)-1),r2=1-Math.abs(2*vnoise(u0*2.3+17,v0*2.3+3)-1);
-        hh+=m*(Math.pow(r1,1.5)*.6+Math.pow(r2,1.7)*.22)}}
-    if(!isSea){const bn=T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]];
-      if(bn==='desert'){const d1=vnoise(u0*.7+40,v0*2.6),d2=vnoise(u0*1.5+8,v0*5.5+3);hh+=(Math.sin((d1*5+d2*2)*3.14)*.5+.5)*.14}                    // rolling dunes
-      else if((bn==='plains'||bn==='forest'||bn==='hills'||bn==='tundra')&&!w.river[Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0)))]){
-        const pp=vnoise(u0*.2+60,v0*.2+30),m=Math.max(0,Math.min(1,(pp-.64)/.025));pl=m*m*(3-2*m)*.24}                                 // grassy plateaus with rock walls
-      else if(bn==='badlands'){const t=vnoise(u0*.32+2,v0*.32+9),m=Math.max(0,Math.min(1,(t-.56)/.03)),t2=vnoise(u0*.9+5,v0*.9+1),m2=Math.max(0,Math.min(1,(t2-.6)/.03));
-        hh+=m*m*(3-2*m)*.17+m2*m2*(3-2*m2)*m*.1+(vnoise(u0*3,v0*3)-.5)*.015}}                                                                 // flat-topped mesas with sheer sides
-    if(hh>0)for(const L of w.lakes){const lr=L.r*2.8;if(Math.abs(u0+.5-L.x)>lr||Math.abs(v0+.5-L.y)>lr)continue;const d=Math.hypot(u0+.5-L.x,v0+.5-L.y)/(L.r*2.8);if(d<1){const t=d*d*(3-2*d);hh*=t;pl*=t}} // land around a lake lies flat, so the lake is not a pit
-    HF[py*GW+px]=hh;PH[py*GW+px]=pl}
-  IMD[k]=col[0]*f;IMD[k+1]=col[1]*f;IMD[k+2]=col[2]*f;IMD[k+3]=255}   // a clamped array: no Math.min needed
-gc.putImageData(im,0,0);
-// the volcano cone, raised on the drawn height after the ground pass: it stands on the mean height of its own foot (so it towers over
-// high mountains too), steep sides, a dished crater. VW marks it so the snow tint of high ground skips the hot cone.
-const VW=new Float32Array(GW*GW);
-// canyons cut down: flat floor, two terraced wall steps, the rim eases into the ground. CW marks wall pixels so their cliff faces get red strata.
-const CW=new Uint8Array(GW*GW);
-for(let i=0;i<GW*GW;i++){const cd=CD[i];if(cd>=1.1||WM[i])continue;const p=cd<.45?1:cd<1?1-(cd-.45)/.55:0,st=Math.floor(p*2.999)/2,fr=p*2.999-Math.floor(p*2.999),sm=Math.pow(fr,4);  // steps: mostly flat ledges, sudden drops
-  const cut=cd<.45?1:CS[i]?p*p*(3-2*p):Math.min(1,st*.5+sm*.5);HF[i]=Math.max(.01,HF[i]-.34*cut);if(cd<1.05&&!CS[i])CW[i]=1}
-if(VOLC){let foot=0;for(let a=0;a<24;a++){const x=Math.round((VOLC.x+Math.cos(a*.2618)*VOLC.r*1.2)*RES),y=Math.round((VOLC.y+Math.sin(a*.2618)*VOLC.r*1.2/1.08)*RES);foot+=HF[Math.max(0,Math.min(GW-1,y))*GW+Math.max(0,Math.min(GW-1,x))]}foot/=24;
-  const R2=Math.ceil(VOLC.r*1.35*RES);for(let py=Math.max(0,Math.round(VOLC.y*RES)-R2);py<Math.min(GW,Math.round(VOLC.y*RES)+R2);py++)for(let px=Math.max(0,Math.round(VOLC.x*RES)-R2);px<Math.min(GW,Math.round(VOLC.x*RES)+R2);px++){
-    const vt=volcAt((px+.5)/RES,(py+.5)/RES);if(vt>=1.3||WM[py*GW+px])continue;const wg=vt<.9?1:(1.3-vt)/.4,sm=wg*wg*(3-2*wg);
-    let cone=foot+.85*Math.pow(Math.max(0,1-vt),1.2)+.04;if(vt<.17)cone-=(.17-vt)/.17*.2;
-    const i=py*GW+px;HF[i]=HF[i]*(1-sm)+cone*sm;VW[i]=sm}}
-// rivers: bright turquoise ribbons with a darker bank and pale foam, drawn as ONE path per pass on a layer, then blurred once
-// (blurring every little stroke separately made the first draw take many seconds)
-gc.lineCap='round';gc.lineJoin='round';
-const rc=[];for(let i=0;i<N*N;i++)if(w.river[i])rc.push(i);
-const rj=i=>[(i%N+.5+(hash(i%N,(i/N|0))-.5)*.5)*RES,((i/N|0)+.5+(hash((i/N|0)+91,i%N)-.5)*.5)*RES];
-const chainPts=(cells,wob)=>{let P=cells.map(i=>[(i%N+.5)*RES,((i/N|0)+.5)*RES]);
-  for(let r=0;r<4;r++){const Q=P.map(q=>q.slice());for(let i=1;i<P.length-1;i++){const m=Math.min(3,i,P.length-1-i);let x=0,y=0;for(let j=-m;j<=m;j++){x+=P[i+j][0];y+=P[i+j][1]}Q[i]=[x/(2*m+1),y/(2*m+1)]}P=Q} // moving average first: long, even bends instead of grid zig-zags
-  for(let r=0;r<3;r++){const Q=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}Q.push(P[P.length-1]);P=Q} // corner cutting rounds off the zig-zags
-  return P.map(q=>[q[0]+(vnoise(q[0]/RES*.7,q[1]/RES*.7)-.5)*RES*wob,q[1]+(vnoise(q[0]/RES*.7+50,q[1]/RES*.7)-.5)*RES*wob])};
-const drawChains=(chains,wob)=>{for(const ch of chains){const P=chainPts(ch,wob);lc.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)lc.lineTo(P[i][0],P[i][1])}};
-const layer=document.createElement('canvas');layer.width=GW;layer.height=GW;const lc=layer.getContext('2d');lc.lineCap='round';lc.lineJoin='round';
-function stamp(blur){gc.filter=blur?'blur('+blur+'px)':'none';gc.drawImage(layer,0,0);gc.filter='none';lc.clearRect(0,0,GW,GW)}
-for(const pass of[[RES*2.1,'rgba(30,72,84,.42)',5],[RES*1.5,'rgba(64,160,182,.9)',3.5],[RES*.95,'rgba(110,194,210,.55)',3.5],[RES*.45,'rgba(205,238,244,.35)',3]]){
-  lc.strokeStyle=pass[1];lc.fillStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
-  drawChains(w.riverChains,.35);
-  lc.stroke();stamp(pass[2])}
-// creeks never run over the volcano's cone: each chain is cut where it enters the cone and resumes below it
-const STREAMS=[];for(const ch of w.streamChains){let run=[];for(const k of ch){if(volcAt(k%N+.5,(k/N|0)+.5)<1.15){if(run.length>1)STREAMS.push(run);run=[]}else run.push(k)}if(run.length>1)STREAMS.push(run)}
-// streams: thin creeks off the mountains, waterfalls where they drop, little ponds, and dirt trails between places
-for(const pass of[[RES*.55,'rgba(34,84,96,.45)',1.2],[RES*.32,'rgb(112,204,222)',.8],[RES*.1,'rgba(240,252,255,.7)',.5]]){
-  lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();
-  drawChains(STREAMS,.6);
-  lc.stroke();stamp(pass[2])}
-lc.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<N*N;i++)if(w.fall[i]&&volcAt(i%N+.5,(i/N|0)+.5)>=1.15){const[x,y]=rj(i);lc.beginPath();lc.ellipse(x,y,RES*.22,RES*.42,0,0,7);lc.fill()}
-stamp(1.2);
-for(const[col,sc,dx,dy,blur]of[['rgba(30,70,80,.5)',1.22,0,0,4],['rgba(70,168,192,.95)',1,0,0,3.5],['rgba(190,238,245,.4)',.55,-.2,-.2,4]]){
-  lc.fillStyle=col;lc.beginPath();for(const pd of w.ponds){const x=(pd.x+dx*pd.r)*RES,y=(pd.y+dy*pd.r)*RES,r=pd.r*RES*sc;lc.moveTo(x+r,y);lc.ellipse(x,y,r,r*.8,0,0,7)}lc.fill();stamp(blur)}
-
-const ROAD=new Uint8Array(N*N);   // cells a trail runs over: armies walk them at road speed (SPEED 1.25, the design doc's modest road bonus)
-{// dirt trails: every peaceful place links to its two nearest peaceful neighbours (within 42 cells) along the walkable route, curved with
- // corner cutting so they wind like cart tracks instead of running in straight segments. Camps and dens get none (nobody travels there).
- const smoothTrail=(pth)=>{if(!pth||pth.length<2)return null;
-   let P=pth.map((q,i)=>[(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12]);
-   for(let r=0;r<3;r++){const Q=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}Q.push(P[P.length-1]);P=Q}
-   return P};
- const peace=S.places.filter(p=>p.kind!=='camp'&&p.kind!=='den'&&p.owner!=='bandit'),seen=new Set(),links=[];
- for(const a of peace){const near=peace.filter(b=>b!==a).map(b=>({b,d:Math.hypot(a.x-b.x,a.y-b.y)})).filter(o=>o.d<=42).sort((u,v)=>u.d-v.d).slice(0,2);
-   for(const o of near){const key=[a.id,o.b.id].sort().join('|');if(seen.has(key))continue;seen.add(key);links.push([a,o.b])}}
- const tr=links.map(([a,b])=>smoothTrail(T.findPath(w,{x:a.x,y:a.y},{x:b.x,y:b.y},false,{snapTo:true}))).filter(Boolean);
- for(const pass of[[RES*.7,'rgba(116,86,52,.5)',2],[RES*.45,'rgba(176,142,92,.88)',1.5],[RES*.2,'rgba(214,186,134,.7)',1]]){   // one path and one blur per pass for ALL trails (a blur per trail made start-up 2 s slower)
-   lc.strokeStyle=pass[1];lc.lineWidth=pass[0];lc.beginPath();for(const P of tr){P.forEach((q,i)=>i?lc.lineTo(q[0],q[1]):lc.moveTo(q[0],q[1]))}lc.stroke();stamp(pass[2])}
- lc.fillStyle='rgba(96,70,44,.55)';for(const P of tr)for(let i=0;i<P.length;i+=2){const q=P[i];lc.beginPath();lc.arc(q[0]+(hash(i,P.length)-.5)*RES*.5,q[1]+(hash(P.length,i)-.5)*RES*.5,.6+hash(i,7)*.5,0,7);lc.fill()}stamp(0); // pebbles on the track
- for(const P of tr)for(let i=0;i<P.length;i++){const q=P[i],cx=Math.round(q[0]/RES-.5),cy=Math.round(q[1]/RES-.5);if(cx>=0&&cy>=0&&cx<N&&cy<N&&!w.river[cy*N+cx]&&T.cellSpeed(w,cx,cy)>0)ROAD[cy*N+cx]=1}
- w.trailCount=tr.length}
-// frozen ponds (cold north): a snow bank, pale blue ice with a glassy sheen, cracks and a few glints. Skipped where a place stands.
-// The banks and rims of all ponds share one blurred stamp each (a blur per pond cost a full-canvas blur ten times).
-{const IP=(w.icePonds||[]).filter(pd=>!S.places.some(q=>Math.hypot(q.x+.5-pd.x,q.y+.5-pd.y)<pd.r+2));
- lc.fillStyle='rgba(246,250,252,.95)';lc.beginPath();for(const pd of IP){const cx=pd.x*RES,cy=pd.y*RES,rx=pd.r*RES*1.22,ry=pd.r*RES*.8*1.22;lc.moveTo(cx+rx,cy);lc.ellipse(cx,cy,rx,ry,0,0,7)}lc.fill();stamp(3.5);          // snow banks
- lc.fillStyle='rgba(88,128,150,.85)';lc.beginPath();for(const pd of IP){const cx=pd.x*RES,cy=pd.y*RES,rx=pd.r*RES*1.02,ry=pd.r*RES*.8*1.02;lc.moveTo(cx+rx,cy);lc.ellipse(cx,cy,rx,ry,0,0,7)}lc.fill();stamp(1.6);   // dark water rims under the ice edge
- for(const pd of IP){
-  const cx=pd.x*RES,cy=pd.y*RES,rx=pd.r*RES,ry=pd.r*RES*.8,hr=n=>hash(Math.floor(pd.x*7)+n*13,Math.floor(pd.y*5)+n*31);
-  const gr=gc.createRadialGradient(cx-rx*.3,cy-ry*.3,1,cx,cy,rx);gr.addColorStop(0,'rgba(226,244,250,.98)');gr.addColorStop(.7,'rgba(178,214,230,.96)');gr.addColorStop(1,'rgba(140,186,208,.96)');
-  gc.fillStyle=gr;gc.beginPath();gc.ellipse(cx,cy,rx*.9,ry*.9,0,0,7);gc.fill();
-  gc.save();gc.beginPath();gc.ellipse(cx,cy,rx*.9,ry*.9,0,0,7);gc.clip();gc.lineCap='round';
-  for(let k=0;k<7;k++){const a0=hr(k)*6.28,len=.5+hr(k+9)*.9;gc.strokeStyle=k%2?'rgba(255,255,255,.75)':'rgba(96,146,176,.55)';gc.lineWidth=k%2?.9:.7;gc.beginPath();
-    let x=cx+Math.cos(a0)*rx*.1,y=cy+Math.sin(a0)*ry*.1;gc.moveTo(x,y);for(let j=0;j<4;j++){const a1=a0+(hr(k*5+j+20)-.5)*1.2;x+=Math.cos(a1)*rx*len*.3;y+=Math.sin(a1)*ry*len*.3;gc.lineTo(x,y)}gc.stroke()} // cracks
-  gc.fillStyle='rgba(255,255,255,.8)';for(let k=0;k<6;k++){gc.beginPath();gc.arc(cx+(hr(k+40)-.5)*rx*1.3,cy+(hr(k+50)-.5)*ry*1.3,.9,0,7);gc.fill()}
-  gc.restore()}}
-// plank bridges where a river can be crossed (the ford cells): drawn across the river's smoothed course, with a soft shadow,
-// dark rails, plank lines and corner posts, so a ford reads as a crossing instead of invisible magic.
-{const chP=w.riverChains.map(ch=>({ch,P:chainPts(ch,.35)})),placed=[];
- for(let k=0;k<N*N;k++){if(!w.ford[k]||!w.river[k])continue;if(placed.some(q=>Math.hypot(q[0]-k%N,q[1]-(k/N|0))<4))continue;placed.push([k%N,k/N|0]);
-   const cx0=(k%N+.5)*RES,cy0=((k/N|0)+.5)*RES;let best=null,bd=1e9;
-   for(const c of chP)for(let i=1;i<c.P.length-1;i++){const d=Math.hypot(c.P[i][0]-cx0,c.P[i][1]-cy0);if(d<bd){bd=d;best={P:c.P,i}}}
-   if(!best||bd>RES*1.6)continue;
-   const P=best.P,i0=Math.max(0,best.i-4),i1=Math.min(P.length-1,best.i+4),fx=P[i1][0]-P[i0][0],fy=P[i1][1]-P[i0][1],ang=Math.atan2(fy,fx)+Math.PI/2; // across the flow
-   const bx=P[best.i][0],by=P[best.i][1],L=RES*1.55,Wd=RES*.62;
-   gc.save();gc.translate(bx,by);gc.rotate(ang);
-   gc.filter='blur(2px)';gc.fillStyle='rgba(16,40,52,.55)';gc.fillRect(-L/2+1.2,-Wd/2+1.6,L,Wd);gc.filter='none';                  // shadow on the water
-   gc.fillStyle='#8a6238';gc.fillRect(-L/2,-Wd/2,L,Wd);gc.fillStyle='#a77a46';gc.fillRect(-L/2,-Wd/2,L,Wd*.45);                       // deck, lit on its upper half
-   gc.strokeStyle='rgba(60,36,18,.8)';gc.lineWidth=.55;gc.beginPath();for(let x=-L/2+1.3;x<L/2;x+=1.3){gc.moveTo(x,-Wd/2);gc.lineTo(x,Wd/2)}gc.stroke(); // planks
-   gc.strokeStyle='#4a2e18';gc.lineWidth=.9;gc.beginPath();gc.moveTo(-L/2,-Wd/2);gc.lineTo(L/2,-Wd/2);gc.moveTo(-L/2,Wd/2);gc.lineTo(L/2,Wd/2);gc.stroke(); // rails
-   gc.fillStyle='#3a2412';for(const sx of[-1,1])for(const sy of[-1,1]){gc.beginPath();gc.arc(sx*(L/2-.6),sy*Wd/2,.95,0,7);gc.fill()}                 // posts
-   gc.fillStyle='rgba(176,138,84,.7)';for(const sx of[-1,1])gc.fillRect(sx>0?L/2:-L/2-1.6,-Wd*.45,1.6,Wd*.9);                         // trodden approach
-   gc.restore()}}
-// sea edge: a soft pale foam line
-lc.fillStyle='rgba(255,255,255,.34)';
-for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(T.NAMES[w.biome[y*N+x]]!=='ocean')continue;
-  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&T.NAMES[w.biome[ny*N+nx]]==='coast'){lc.fillRect((x+(dx>0?1:0))*RES-(dx?2:0),(y+(dy>0?1:0))*RES-(dy?2:0),dx?4:RES,dy?4:RES)}}}
-stamp(4.5);
-// ---- 2.5D: tilt the map and lift the land by its height (voxel-style projection baked once).
-const TILT=.66,HGT=6.5,HMAX=HGT*1.25,GH=Math.ceil((N*TILT+HMAX+.5)*RES);
-const g2=document.createElement('canvas');g2.width=GW;g2.height=GH;const g2c=g2.getContext('2d');
-(function smoothHF(){const T2=new Float32Array(HF.length),R2=5;
-  for(let y=0;y<GW;y++){let acc=0;const row=y*GW;for(let x=-R2;x<=R2;x++)acc+=HF[row+Math.max(0,Math.min(GW-1,x))];for(let x=0;x<GW;x++){T2[row+x]=acc/(2*R2+1);acc+=HF[row+Math.min(GW-1,x+R2+1)]-HF[row+Math.max(0,x-R2)]}}
-  for(let x=0;x<GW;x++){let acc=0;for(let y=-R2;y<=R2;y++)acc+=T2[Math.max(0,Math.min(GW-1,y))*GW+x];for(let y=0;y<GW;y++){HF[y*GW+x]=acc/(2*R2+1);acc+=T2[Math.min(GW-1,y+R2+1)*GW+x]-T2[Math.max(0,y-R2)*GW+x]}}})();
-{const T3=new Float32Array(PH.length),R3=1;   // plateau tops get only a light blur, then ride on the smoothed land: sheer walls instead of soft slopes
-  for(let y=0;y<GW;y++){const row=y*GW;for(let x=0;x<GW;x++){let a=0;for(let k=-R3;k<=R3;k++)a+=PH[row+Math.max(0,Math.min(GW-1,x+k))];T3[row+x]=a/(2*R3+1)}}
-  for(let x=0;x<GW;x++)for(let y=0;y<GW;y++){let a=0;for(let k=-R3;k<=R3;k++)a+=T3[Math.max(0,Math.min(GW-1,y+k))*GW+x];HF[y*GW+x]+=a/(2*R3+1)}}
-// ---- territory: a soft colour wash from each owned place's pull (Places.influence), recomputed when a place changes hands
-const TGN=N;   // one territory sample per cell (two per cell cost a second at start-up on the 192 map; the border is bilinear-smoothed anyway)
-const _tgn=0,TR=new Float32Array(TGN*TGN),TGc=new Float32Array(TGN*TGN),TB=new Float32Array(TGN*TGN),TAl=new Float32Array(TGN*TGN);
-const OWNER_RGB={you:[64,118,232],foe:[218,72,62],bandit:[130,70,70]};
+// The ground itself is painted in tiles near the camera by game/ground.js; this file keeps the names the rest of it uses.
+const{hash,vnoise}=Ground,OWNER_RGB={you:[64,118,232],foe:[218,72,62],bandit:[130,70,70]};
+const GR=Ground.create({T,w,COL,keep:()=>S.places.concat(S.nodes||[],S.sites||[]),places:()=>S.places});
+const{RES,TILT,HGT,HMAX,VOLC,CANY,volcAt,chainPts,elevAt,ROAD,hAt,TR,TGc,TB,TAl}=GR,TGN=N;   // hAt: height above sea at a map position (cells), smooth, used for placing everything on the tilted ground
 function ownerColors(){for(const k of S.kingdoms.kingdoms)OWNER_RGB[k.id]=k.color}
-function computeTerritory(){for(let gy=0;gy<TGN;gy++)for(let gx=0;gx<TGN;gx++){const x=(gx+.5)/TGN*N-.5,y=(gy+.5)/TGN*N-.5,inf=Places.influence(S.places,x,y),k=gy*TGN+gx;let tr=0,tg=0,tb=0;
-  for(const o in inf.by){const c=OWNER_RGB[o]||[160,160,160];tr+=c[0]*inf.by[o];tg+=c[1]*inf.by[o];tb+=c[2]*inf.by[o]}
-  const t=inf.total||1;TR[k]=tr/t;TGc[k]=tg/t;TB[k]=tb/t;const m=Math.max(0,Math.min(1,(inf.total-.35)/1.4));TAl[k]=.3*m*m*(3-2*m)}}
-ownerColors();computeTerritory();
-const FLAT=new Uint8Array(gc.getImageData(0,0,GW,GW).data);
-function rebake(){computeTerritory();const src=FLAT,out=g2c.createImageData(GW,GH),od=new Uint8ClampedArray(GW*GH*4),off=HMAX*RES;
- const hAtPx=(px,py)=>HF[Math.min(GW-1,py)*GW+px];
- for(let px=0;px<GW;px++){
-  for(let py=0;py<GW;py++){
-    const y0=py*TILT-hAtPx(px,py)*HGT*RES+off,y1=(py+1<GW?(py+1)*TILT-hAtPx(px,py+1)*HGT*RES+off:y0+TILT);
-    const k=(py*GW+px)*4;let r=src[k],gg=src[k+1],b=src[k+2];
-    let hiG=0;   // 0 on low ground, 1 on high rock/snow: the territory wash fades there so caps stay white and rock stays brown
-    {const hh=hAtPx(px,py);if(hh>.02){const sl=(hAtPx(Math.max(0,px-2),Math.max(0,py-2))-hAtPx(Math.min(GW-1,px+2),Math.min(GW-1,py+2)))*(hh>.85&&VW[py*GW+px]<.02?6:4.2),f=VW[py*GW+px]>=.02?Math.max(.5,Math.min(1.28,1+sl)):Math.max(.45,Math.min(1.34,1+sl));
-      r=r*f;gg=gg*f;b=b*f;
-      if(hh>1.02&&VW[py*GW+px]<.02){hiG=Math.min(1,(hh-1.02)/.35);
-        // snow caps (7z-14): a noisy snow line near the top of the range, thinner on steep faces so rock shows through, bluish in the shade
-        const u0=px/RES,v0=py/RES,nz=(vnoise(u0*1.3+3,v0*1.3+8)-.5)*.34+(vnoise(u0*5+1,v0*5+4)-.5)*.1,
-          sn=Math.max(0,Math.min(1,(hh-1.24+nz)/.22))*(1-VW[py*GW+px]),st=Math.max(.3,Math.min(1,1.3-Math.abs(sl)*1.5)),sm=sn*sn*(3-2*sn)*st,
-          lit=Math.max(0,Math.min(1,(sl+.25)/.5)),sr=204+lit*40,sg=216+lit*30,sb=234+lit*16;
-        r+=(sr-r)*sm;gg+=(sg-gg)*sm;b+=(sb-b)*sm}}}
-    if(!WM[py*GW+px]){const gx=Math.max(0,Math.min(TGN-1.001,(px/RES+.5)/N*TGN-.5)),gy=Math.max(0,Math.min(TGN-1.001,(py/RES+.5)/N*TGN-.5)),x0=gx|0,y0=gy|0,fx=gx-x0,fy=gy-y0,i0=y0*TGN+x0,
-      w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy,ta=(TAl[i0]*w00+TAl[i0+1]*w10+TAl[i0+TGN]*w01+TAl[i0+TGN+1]*w11)*(1-.8*hiG); // soft territory colour
-      if(ta>.004){const tr=TR[i0]*w00+TR[i0+1]*w10+TR[i0+TGN]*w01+TR[i0+TGN+1]*w11,tg=TGc[i0]*w00+TGc[i0+1]*w10+TGc[i0+TGN]*w01+TGc[i0+TGN+1]*w11,tb=TB[i0]*w00+TB[i0+1]*w10+TB[i0+TGN]*w01+TB[i0+TGN+1]*w11;
-        r+=(tr-r)*ta;gg+=(tg-gg)*ta;b+=(tb-b)*ta}}
-    const a=Math.max(0,Math.floor(y0)),z=Math.min(GH-1,Math.ceil(Math.max(y0+TILT,y1)));
-    const gap=y1-y0,dropTop=gap>TILT+1.1?Math.max(0,hAtPx(px,Math.max(0,py-9))-hAtPx(px,py)):0; // positive and large: the ground drops toward the viewer, so we see a cliff face
-    for(let y=a;y<=z;y++){
-      const o=(y*GW+px)*4;let rr=r,g3=gg,bb=b;
-      const t=Math.max(Math.max(0,Math.min(1,(gap-TILT)/(RES*.9))),Math.max(0,Math.min(1,(gap-TILT-.9)/2.4)));
-      if(t>0){const d=Math.max(0,Math.min(1,(y-y0)/Math.max(1,gap))),m=.88*t;   // (no per-pixel gate: a 1 px on/off made a comb of dashes on steep faces) // cliff face: grey-brown rock, darker toward its foot, fading in smoothly with steepness
-        if(CW[py*GW+px]){const B=[[170,86,58],[196,118,78],[142,70,50],[184,104,70]][Math.max(0,Math.floor((y-y0)/2.2))%4];rr=r*(1-m)+B[0]*m;g3=gg*(1-m)+B[1]*m;bb=b*(1-m)+B[2]*m;const sh=1-(.08+.26*d)*t;od[(y*GW+px)*4]=rr*sh;od[(y*GW+px)*4+1]=g3*sh;od[(y*GW+px)*4+2]=bb*sh;od[(y*GW+px)*4+3]=255;continue}  // canyon wall: banded red strata
-        {const yy=dropTop*HGT*RES*3,wv=y+(vnoise(px*.12,7.3)-.5)*5+(vnoise(px*.03,3.1)-.5)*9,bi=Math.floor(wv/5.2),bf=wv/5.2-bi,bt=vnoise(px*.05+bi*13.7,bi*2.9+.5),warm=vnoise(px*.02+bi*5.1,bi+9.3)>.55?1:0,tn=bt-.5,  // layered rock: each course has its own tone, warm or cool, varying smoothly along the wall
-          lg=bf<.16?.82:bf>.88?1.08:1,ck=hash(px>>1,bi+40)>.962?.78:hash((px+bi*5)>>1,bi+90)>.978?1.12:1,gn=1+(hash(px,y)-.5)*.1;  // shadowed under each ledge, lit on top, cracks and chips, grain
-          let cr=146+tn*40+warm*12,cg=140+tn*36+warm*2,cb=130+tn*30-warm*8;const k2=lg*ck*gn;cr*=k2;cg*=k2;cb*=k2;
-          const mo=Math.max(0,1-yy/(RES*.9+hash(px>>1,5)*RES*1.1))*(hash(px>>2,21)>.3?1:.25)*(vnoise(px*.07,bi*.9+3)>.4?1:.3);   // moss hangs from the lip in patches (the plateau's grass colour)
-          rr=r*(1-m)+cr*m;g3=gg*(1-m)+cg*m;bb=b*(1-m)+cb*m;
-          if(mo>0){const mm=Math.min(.85,mo)*m;rr=rr*(1-mm)+(r*.78)*mm;g3=g3*(1-mm)+(gg*.9+8)*mm;bb=bb*(1-mm)+(b*.7)*mm}
-          if(yy<1.2){rr=rr*.55+r*.5;g3=g3*.55+gg*.5;bb=bb*.55+b*.5}}                                                          // grass lip right at the edge
-        const sh=1-(.1+.22*d)*t;rr*=sh;g3*=sh;bb*=sh}
-      od[o]=rr;od[o+1]=g3;od[o+2]=bb;od[o+3]=255}}}
- out.data.set(od);g2c.putImageData(out,0,0)}
-
+// a place changed hands: move the territory wash. Only the tiles whose colours changed are painted again, a little each frame.
+function rebake(){ownerColors();GR.retint(OWNER_RGB,Places.KINDS)}
 rebake();
-// height above sea at a map position (cells), smooth, used for placing everything on the tilted ground
-const hAt=(x,y)=>{const fx=Math.max(0,Math.min(GW-2,x*RES)),fy=Math.max(0,Math.min(GW-2,y*RES)),x0=fx|0,y0=fy|0,tx=fx-x0,ty=fy-y0,i=y0*GW+x0;return(HF[i]*(1-tx)+HF[i+1]*tx)*(1-ty)+(HF[i+GW]*(1-tx)+HF[i+GW+1]*tx)*ty};
 // decorations: trees on forests, side-on peaks on mountains and hills
 const deco=[],R=T.rng(5);
 for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]],x=i%N,y=(i/N)|0;
@@ -393,7 +148,7 @@ for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]],x=i%N,y=(i/N)|0;
 for(const pd of w.ponds)if(pd.kind==='oasis')for(let k=0;k<5;k++){const a=k*1.26+.4;deco.push({t:'palm',x:pd.x+Math.cos(a)*(pd.r+.5),y:pd.y+Math.sin(a)*(pd.r*.8+.4),v:k/5})}
 // 7z-11 ground props (own rng, so the older scenery stays where it was): mushroom clusters, pebbles, mossy boulders, fallen logs, and a few
 // standing-stone rings far from any place. All are scenery only.
-{const PR=T.rng(w.seed*71+23),placeXY=S.places.concat(S.sites||[]),far=(x,y,d)=>!placeXY.some(p=>Math.hypot(p.x-x,p.y-y)<d),dry=(x,y)=>{const i=Math.min(N-1,Math.floor(y))*N+Math.min(N-1,Math.floor(x));return !w.river[i]&&!WM[Math.min(GW-1,Math.floor(y*RES))*GW+Math.min(GW-1,Math.floor(x*RES))]};
+{const PR=T.rng(w.seed*71+23),placeXY=S.places.concat(S.sites||[]),far=(x,y,d)=>!placeXY.some(p=>Math.hypot(p.x-x,p.y-y)<d),dry=(x,y)=>{const i=Math.min(N-1,Math.floor(y))*N+Math.min(N-1,Math.floor(x));return !w.river[i]&&!GR.waterAt(x,y)};
   for(let i=0;i<N*N;i++){const nm=T.NAMES[w.biome[i]],x=i%N,y=(i/N)|0,at=(f)=>({x:x+PR(),y:y+PR(),v:PR(),s:f});
     const add=(t,pr)=>{if(PR()<pr){const d=at(.6+PR()*.7);d.t=t;if(dry(d.x,d.y)&&far(d.x,d.y,1.6))deco.push(d)}};
     if(nm==='forest'){add('shroom',.045);add('pebbles',.03);add('log',.015)}
@@ -404,11 +159,12 @@ for(const pd of w.ponds)if(pd.kind==='oasis')for(let k=0;k<5;k++){const a=k*1.26
   const ringC=[];for(let n=0;n<4000&&ringC.length<6;n++){const x=6+PR()*(N-12),y=6+PR()*(N-12),nm=T.NAMES[w.biome[Math.floor(y)*N+Math.floor(x)]];if((nm==='plains'||nm==='hills')&&far(x,y,9)&&dry(x,y)&&dry(x+1,y)&&dry(x-1,y)&&dry(x,y+1)&&dry(x,y-1)&&!ringC.some(c=>Math.hypot(c.x-x,c.y-y)<24)&&Math.hypot(x-castle.x,y-castle.y)>12)ringC.push({x,y})}
   for(const c of ringC){const k=6+Math.floor(PR()*2);for(let j=0;j<k;j++){const a=j/k*6.283+PR()*.2,mx=c.x+Math.cos(a)*.75,my=c.y+Math.sin(a)*.6;if(dry(mx,my))deco.push({t:'menhir',x:mx,y:my,v:PR(),s:.8+PR()*.3})}deco.push({t:'menhir',x:c.x,y:c.y,v:PR(),s:1.35,tall:1})}
   window.__ringC=ringC}
-if(CANY.length){for(let i=deco.length-1;i>=0;i--){const d=deco[i];if(CD[Math.min(GW-1,Math.floor(d.y*RES))*GW+Math.min(GW-1,Math.floor(d.x*RES))]<1.2)deco.splice(i,1)}   // nothing stands in a gorge but a few fallen boulders
+if(CANY.length){for(let i=deco.length-1;i>=0;i--){const d=deco[i];if(GR.canyonAt(d.x,d.y)<1.2)deco.splice(i,1)}   // nothing stands in a gorge but a few fallen boulders
   const CR=T.rng(w.seed*37+3);for(const c of CANY)for(let i=4;i<c.pts.length-4;i+=7){const p=c.pts[i];deco.push({t:'rock',x:p[0]+(CR()-.5)*c.w*.5,y:p[1]+(CR()-.5)*c.w*.5,s:.35+CR()*.3})}}
 if(VOLC){for(let i=deco.length-1;i>=0;i--)if(volcAt(deco[i].x,deco[i].y)<.95)deco.splice(i,1);                       // nothing grows on the cone...
   const VR=T.rng(w.seed*31+5);for(let k=0;k<14;k++){const a=VR()*6.28,r=VOLC.r*(.95+VR()*.35);deco.push({t:VR()<.6?'dead':'rock',x:VOLC.x+Math.cos(a)*r,y:VOLC.y+Math.sin(a)*r/1.08,s:.5+VR()*.4})}} // ...only charred trees and boulders at its foot
 deco.sort((a,b)=>a.y-b.y);
+const decoFrom=y=>{let a=0,b=deco.length;while(a<b){const m=(a+b)>>1;if(deco[m].y<y)a=m+1;else b=m}return a};   // first decoration at or south of y (the list is sorted), so a big world only pays for what is on screen
 
 // ---- camera
 let cam={s:8,x:0,y:0};
@@ -426,7 +182,7 @@ const toScreen=(x,y)=>[(x-cam.x)*cam.s,(y*TILT-hAt(x,y)*HGT-cam.y)*cam.s];
 // ---- fog of war (game/fog.js): sight from your armies and the places you hold, drawn as a soft mist over the 2.5D ground.
 // The mist is projected through the same height field as the ground picture (a heightfield painter, front to back), so it
 // hugs plateaus and cliffs instead of floating flat above them. Each cell eases between hidden / remembered / in sight.
-const FG=Fog.create(N),FA=new Float32Array(N*N).fill(.94),FAs=new Float32Array(N*N),FOG_A=[.94,.45,0],FS=4,FW=N*FS,FH=Math.ceil(GH/RES*FS);
+const FG=Fog.create(N),FA=new Float32Array(N*N).fill(.94),FAs=new Float32Array(N*N),FOG_A=[.94,.45,0],FS=N>256?2:4,FW=N*FS,FH=Math.ceil((N*TILT+HMAX+.5)*FS);
 const fgC=document.createElement('canvas');fgC.width=FW;fgC.height=FH;const fgx=fgC.getContext('2d'),fgI=fgx.createImageData(FW,FH);
 const elevCell=(x,y)=>w.elev[Math.max(0,Math.min(N-1,Math.round(y)))*N+Math.max(0,Math.min(N-1,Math.round(x)))];
 let FRUN=null;   // for every on-screen sample of the ground: its column, rows it covers, the cells around it and a mist tone (built once)
@@ -555,21 +311,21 @@ function atlasSync(){const on=!!atlas;atlasUI.style.display=on?'block':'none';if
 // water glints (7z-7): little star sparkles that twinkle on the sea, lakes and rivers. Sampled once from the baked water mask and
 // the smoothed river courses; each one flashes briefly on its own rhythm (a sharp power of a sine), so the water never twinkles in step.
 let GLINTS=null;
-function buildGlints(){const G=[],R=T.rng(w.seed*53+11);
-  for(let n=0;n<40000&&G.length<4000;n++){const px=Math.floor(R()*GW),py=Math.floor(R()*GW);if(WM[py*GW+px])G.push({x:(px+.5)/RES,y:(py+.5)/RES,h:0,ph:R(),sp:.35+R()*.5,s:.7+R()*.6})}
-  for(const ch of w.riverChains){const P=chainPts(ch,.35);for(let i=0;i<P.length;i+=4){const x=P[i][0]/RES+(R()-.5)*.6,y=P[i][1]/RES+(R()-.5)*.6;G.push({x,y,h:hAt(x,y),ph:R(),sp:.5+R()*.6,s:.55+R()*.4})}}
+function buildGlints(){const G=[],R=T.rng(w.seed*53+11),DENS=(N/192)*(N/192);
+  for(let n=0;n<40000*DENS&&G.length<4000*DENS;n++){const gx=(Math.floor(R()*N*RES)+.5)/RES,gy=(Math.floor(R()*N*RES)+.5)/RES;if(GR.waterAt(gx,gy))G.push({x:gx,y:gy,h:0,ph:R(),sp:.35+R()*.5,s:.7+R()*.6})}
+  for(const ch of w.riverChains){const P=chainPts(ch,.35);for(let i=0;i<P.length;i+=4){const x=P[i][0]/RES+(R()-.5)*.6,y=P[i][1]/RES+(R()-.5)*.6;G.push({x,y,h:GR.rawAt(x,y),ph:R(),sp:.5+R()*.6,s:.55+R()*.4})}}
   return G}
 // ---- 7z-10 waterfalls and rock stairs on the sheer plateau walls (live-drawn, few, hidden by the mist like the glints)
 let FALLS=null;
-function buildFalls(){const F=[],ST=[],R=T.rng(w.seed*61+17),ph=(x,y)=>PH[Math.min(GW-1,Math.max(0,Math.floor(y*RES)))*GW+Math.min(GW-1,Math.max(0,Math.floor(x*RES)))];
+function buildFalls(){const F=[],ST=[],R=T.rng(w.seed*61+17),ph=GR.plateauAt;
   const avoid=S.places.concat(S.sites||[],S.nodes||[]);
-  const clear=(x,y,d)=>!avoid.some(p=>Math.hypot(p.x-x,p.y-y)<d)&&!(VOLC&&volcAt(x,y)<1.6)&&!(CANY.length&&CD[Math.min(GW-1,Math.floor(y*RES))*GW+Math.min(GW-1,Math.floor(x*RES))]<1.6);
+  const clear=(x,y,d)=>!avoid.some(p=>Math.hypot(p.x-x,p.y-y)<d)&&!(VOLC&&volcAt(x,y)<1.6)&&!(CANY.length&&GR.canyonAt(x,y)<1.6);
   const C=[];   // sheer south-facing walls: a high top, a dry foot two cells lower, wall at least 3 cells wide
   for(let y=3;y<N-5;y++)for(let x=3;x<N-3;x++){const cx=x+.5,cy=y+.5;if(ph(cx,cy)<.2||ph(cx-1,cy)<.2||ph(cx+1,cy)<.2||ph(cx,cy+1.8)>.03||ph(cx-1,cy+1.8)>.03||ph(cx+1,cy+1.8)>.03)continue;
     let ry=cy;while(ry<cy+2&&ph(cx,ry)>.2)ry+=.05;let fy=ry;while(fy<cy+3&&ph(cx,fy)>.01)fy+=.05;if(fy-ry>1.6||fy-ry<.1)continue;
-    if(w.river[Math.min(N-1,Math.floor(fy+.5))*N+x]||WM[Math.min(GW-1,Math.floor((fy+.4)*RES))*GW+Math.floor(cx*RES)])continue;
+    if(w.river[Math.min(N-1,Math.floor(fy+.5))*N+x]||GR.waterAt(cx,fy+.4))continue;
     let wd=99,wx=0,wy=0;for(let j=-10;j<=10;j++)for(let i=-10;i<=10;i++){const X=x+i,Y=y+j;if(X<0||Y<0||X>=N||Y>=N)continue;if(w.river[Y*N+X]||T.NAMES[w.biome[Y*N+X]]==='ocean'){const d=Math.hypot(i,j);if(d<wd){wd=d;wx=X+.5;wy=Y+.5}}}
-    C.push({x:cx,rim:ry,foot:fy,wd,wx,wy,hh:hAt(cx,ry)-hAt(cx,fy)})}
+    C.push({x:cx,rim:ry,foot:fy,wd,wx,wy,hh:GR.rawAt(cx,ry)-GR.rawAt(cx,fy)})}
   C.sort((a,b)=>a.wd-b.wd+R()*3);const take=(list,max,gap,fn)=>{for(const c of C){if(list.length>=max)break;if(!fn(c))continue;if(list.some(f=>Math.hypot(f.x-c.x,f.rim-c.rim)<gap))continue;if(F.some(f=>Math.hypot(f.x-c.x,f.rim-c.rim)<5)||ST.some(f=>Math.hypot(f.x-c.x,f.rim-c.rim)<5))continue;list.push(c)}};
   take(F,7,14,c=>c.wd<10&&c.hh>.05&&clear(c.x,c.foot,4));                      // falls need water within 10 cells to feed them
   take(ST,7,12,c=>clear(c.x,c.foot,2.2)&&avoid.some(p=>p.kind&&Math.hypot(p.x-c.x,p.y-c.foot)<16));   // stairs where people live
@@ -588,19 +344,20 @@ function drawFalls(u){if(!FALLS)FALLS=buildFalls();const tm=performance.now()/10
     ctx.fillStyle='rgba(176,138,84,.7)';ctx.beginPath();ctx.ellipse(tx-dx/2,ty-u*.04,sw*.7,u*.1,0,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(tx+dx/2,by+u*.03,sw*.7,u*.1,0,0,7);ctx.fill()}   // trodden dirt at both ends
   ctx.restore()}
 function drawGlints(u){if(!GLINTS)GLINTS=buildGlints();const tm=performance.now()/1000,sz=Math.max(1.5,u*.16);ctx.save();ctx.lineCap='round';
-  for(const g of GLINTS){const a=Math.pow(Math.max(0,Math.sin(tm*g.sp*2+g.ph*6.283)),10);if(a<.06)continue;
-    const x=(g.x-cam.x)*cam.s,y=(g.y*TILT-g.h*HGT-cam.y)*cam.s;if(x<-8||y<-8||x>cv.width+8||y>cv.height+8)continue;
+  for(const g of GLINTS){const x=(g.x-cam.x)*cam.s,y=(g.y*TILT-g.h*HGT-cam.y)*cam.s;if(x<-8||y<-8||x>cv.width+8||y>cv.height+8)continue;
+    const a=Math.pow(Math.max(0,Math.sin(tm*g.sp*2+g.ph*6.283)),10);if(a<.06)continue;
     const r=sz*g.s*(.6+.4*a);ctx.strokeStyle='rgba(255,255,250,'+(a*.9).toFixed(3)+')';ctx.lineWidth=Math.max(1,r*.28);ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r*.7);ctx.lineTo(x,y+r*.7);ctx.stroke()}
   ctx.restore()}
 function draw(){
   if(atlas){drawAtlas();return}
   ctx.fillStyle='#1b1a14';ctx.fillRect(0,0,cv.width,cv.height);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  ctx.drawImage(g2,0,0,GW,GH,-cam.x*cam.s,(-HMAX-cam.y)*cam.s,N*cam.s,GH/RES*cam.s);
+  GR.draw(ctx,cam,cv.width,cv.height);
   const u=cam.s;
   {const gr=ctx.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*.35,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,14,20,.38)');ctx.fillStyle=gr;ctx.fillRect(0,0,cv.width,cv.height)}
   drawGlints(u);drawFalls(u);
-  for(const d of deco){const[x,y]=toScreen(d.x,d.y);if(x<-30||y<-30||x>cv.width+30||y>cv.height+30)continue;
+  const y0=cam.y/TILT-2,y1=(cam.y+cv.height/cam.s+HMAX)/TILT+2,x0=cam.x-2,x1=cam.x+cv.width/cam.s+2;
+  for(let di=decoFrom(y0);di<deco.length&&deco[di].y<=y1;di++){const d=deco[di];if(d.x<x0||d.x>x1)continue;const[x,y]=toScreen(d.x,d.y);if(x<-30||y<-30||x>cv.width+30||y>cv.height+30)continue;
     if(d.t==='reed'){ctx.strokeStyle=d.v<.5?'#6b7a3a':'#8a8f4c';ctx.lineWidth=Math.max(1,u*.04);ctx.beginPath();for(let i=-2;i<=2;i++){ctx.moveTo(x+i*u*.06,y);ctx.lineTo(x+i*u*.1,y-u*(.3+(i&1)*.12))}ctx.stroke();ctx.fillStyle='#5a3f26';ctx.fillRect(x+u*.08,y-u*.34,u*.04,u*.1)}
     else if(d.t==='dead'){ctx.strokeStyle='#4a3d33';ctx.lineWidth=Math.max(1.5,u*.07);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-u*.8);ctx.moveTo(x,y-u*.5);ctx.lineTo(x-u*.28,y-u*.75);ctx.moveTo(x,y-u*.6);ctx.lineTo(x+u*.22,y-u*.88);ctx.stroke()}
     else if(d.t==='mesa'){const h=u*1.1*d.s,wd=u*.9*d.s;ctx.fillStyle='rgba(0,0,0,.24)';ctx.beginPath();ctx.ellipse(x+wd*.35,y+u*.03,wd*.95,u*.13,0,0,7);ctx.fill();
@@ -868,7 +625,10 @@ function frame(now){ctSync();if(atlas&&(battle||inside||offer||contact))leaveAtl
   if(battle&&battle.view){Squads.step(battle,Math.min(.1,(now-(frame.l||now))/1000)*(battle.slow?.3:1));if(battle.over)finishBattle()}
   frame.l=now;
   if(!battle&&!inside&&typeof fogTick==='function')fogTick(Math.min(.1,Math.max(0,(now-(frame.f||now))/1000)));frame.f=now;
-  if(battle&&battle.view)drawBattle(battle);else if(inside)drawInside();else draw();requestAnimationFrame(frame)}
+  if(battle&&battle.view)drawBattle(battle);else if(inside)drawInside();else{if(!atlas)paintGround(now);draw()}requestAnimationFrame(frame)}
+// paint missing ground: a burst before the first picture, then a slice of each frame. A slow device already draws few frames a second, so there the slice grows
+// with the frame time (up to 80 ms); otherwise a view would take far longer to fill in on exactly the devices that need it soonest.
+function paintGround(now){const last=paintGround.t;paintGround.t=now;if(!last){GR.flush(cam,cv.width,cv.height,600);return}GR.step(cam,cv.width,cv.height,4,Math.max(14,Math.min(80,(now-last)*.6)))}
 function describeFoe(f){if(f.role==='kingdom'){const k=kingOf(f.kid);return(f.lordName?f.lordName+' \u00b7 ':'')+(k?k.name:'Rival')+' army ('+f.count+')'}return Life.describe(f)}
 function startContact(me,foe){contact={left:10,me,foe,cool:0};$('cmsg').textContent=''+describeFoe(foe)+' is in reach. What do you do?';$('contact').style.display='block'}
 function resolveContact(choice){const c=contact;$('contact').style.display='none';
@@ -1743,6 +1503,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={signPact,breakPact,tickPacts,treatyDay,cityTab,ctSync,ctRefresh,armiesPanel,splitArmy,handOverTo,armyName,keepOfArmy,ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,CD,hAt,miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={GR,groundFlush:ms=>GR.flush(cam,cv.width,cv.height,ms),signPact,breakPact,tickPacts,treatyDay,cityTab,ctSync,ctRefresh,armiesPanel,splitArmy,handOverTo,armyName,keepOfArmy,ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,hAt:(x,y)=>{GR.ensure(x,y);return hAt(x,y)},miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,miniCv,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
