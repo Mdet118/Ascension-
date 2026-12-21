@@ -17,6 +17,16 @@ function sources(raw){
  return list;
 }
 function layout(city,side){
+ // Fort battle overlay only. Preserve the original save and upgraded buildings.
+ if(city.kind==='fort'){
+  const tiles=city.tiles.map(t=>({...t}));
+  for(const t of tiles)if(['House','Farm','Garden'].includes(t.building)&&!t.remaining&&!(t.level>1))delete t.building;
+  for(const [r,c,building] of [[4,4,'Barracks'],[4,8,'Barracks'],[8,4,'Warehouse'],[6,4,'Watchtower'],[6,8,'Watchtower']]){
+   const tile=tiles[r*city.w+c];
+   if(!tile.building&&!tile.remaining)tile.building=building;
+  }
+  city={...city,tiles};
+ }
  const rows=City.toLayout(city,40,24,{upright:true});
  const step=9.5,dx=2,dz=40/city.rows;
  const cos=[1,0,-1,0][side],sin=[0,1,0,-1][side];
