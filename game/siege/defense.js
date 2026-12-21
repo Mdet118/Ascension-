@@ -10,9 +10,9 @@ function posts(s){
  for(let side=0;side<4;side++){
   const c=[1,0,-1,0][side],d=[0,1,0,-1][side];
   const edge=(x,h,span)=>add(c*x+d*74,c*74-d*x-74,h,1,!!(side%2),span);
-  edge(74,12);
+  if(!s.village)edge(74,12);
   for(const sign of [-1,1]){
-   for(const [x,h] of [[7.35,12],[41,10],[59,11]])edge(sign*x,h);
+   for(const [x,h] of (s.village?[[41,7]]:[[7.35,12],[41,10],[59,11]]))edge(sign*x,h);
    for(const x of [15,26,35,50,66])edge(sign*x,5,x===26?11:7);
   }
  }

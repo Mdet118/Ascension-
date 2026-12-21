@@ -78,7 +78,7 @@ const fronts=[
  {name:'West',detail:'Reinforced gates · exposed guards',armor:1.14,guards:77}
 ];
 const range=32,wallRange=40,wallProtection=.30;
-const bowRange=a=>a.high?wallRange:range;
+const bowRange=a=>(a.high?wallRange:range)*(a.rangeMul||1);
 const arrowDamage=(base,target)=>target.high?base*(1-wallProtection):base;
 // A squad releases together every four seconds, with alternating flanks.
 const volleyTime={3:1.35,7:2.05,8:.8,9:1.55};
@@ -94,7 +94,7 @@ function formations(s){
   const q=u.squad;
   const g=groups[q]||(groups[q]={q,team:u.team,hp:0,max:s.capacity[q],alive:0,x:0,y:0,z:0});
   if(u.hp<=0)continue;
-  g.hp+=u.hp;g.alive++;g.x+=u.x;g.y+=u.y;g.z+=u.z;
+  g.hp+=u.hp;const weight=u.weight||1;g.alive+=weight;g.x+=u.x*weight;g.y+=u.y*weight;g.z+=u.z*weight;
  }
  for(const g of groups)if(g){
   g.percent=g.alive?Math.max(1,Math.round(100*g.hp/g.max)):0;
@@ -183,7 +183,11 @@ function move(a,x,z,speed,dt){
 function hurt(s,a,n){
  if(a.hp<=0)return;
  heat(s,a.squad);a.hp-=n;
- if(a.hp<=0){a.fell=s.time;s.score[a.team]--;}
+ if(a.baseHp){
+  const left=Math.max(0,Math.ceil(a.hp/a.baseHp));
+  s.score[a.team]-=a.weight-left;a.weight=left;
+ }else if(a.hp<=0)s.score[a.team]--;
+ if(a.hp<=0)a.fell=s.time;
 }
 function strike(s,a,b,ranged){
  a.angle=Math.atan2(b.x-a.x,b.z-a.z);
@@ -191,8 +195,8 @@ function strike(s,a,b,ranged){
  if(a.cool>0||ranged&&!s.release[a.squad])return;
  heat(s,a.squad);a.swing=.43;
  a.cool=ranged?1.15:1.32+a.id%7*.083;
- if(ranged)s.arrows.push({squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:arrowDamage(a.team?18:25,b)});
- else{hurt(s,b,a.high?12:(a.team?20:27)+(kind(a.squad)===1?3:0));s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
+ if(ranged)s.arrows.push({squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:arrowDamage((a.team?18:25)*(a.damage||1)*(a.weight||1),b)});
+ else{hurt(s,b,(a.high?12:(a.team?20:27)+(kind(a.squad)===1?3:0))*(a.damage||1)*(a.weight||1));s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
 // GUESS. Engines advance with an active assault. Tower weapons defend their own ward.
 function battery(){
@@ -425,7 +429,7 @@ function openFight(s,a,enemies,marked,dt){
   const r=(a.x-b.x)**2+(a.z-b.z)**2;
   if(r<d){target=b;d=r;}
  }
- const reach=a.bow?range:1.9;
+ const reach=a.bow?bowRange(a):1.9;
  if(target&&d<=reach*reach){strike(s,a,target,a.bow);return;}
  if(hold)return;
  if(dest){move(a,dest.x+a.dx,dest.z+(a.team?-1:1)*a.rank,3.6,dt);return;}
@@ -524,6 +528,11 @@ function tick(s,dt){
    else if(!a.bow)breakGate(s,a,a.zone-1,-1,dt);
    continue;
   }
+  if(s.campaign&&a.bow&&!a.team&&!sides[0].some(u=>!u.bow)){
+   if(!s.gates[a.zone]&&a.zone<2&&!sides[1].some(u=>u.zone===a.zone||u.high&&u.zone===a.zone+1)){
+    cross(a,a.zone,1,dt);continue;
+   }
+  }
   if(a.stage==='field'&&!dest&&a.bow&&!s.engaged[a.squad]){
    if(!move(a,lane+a.dx*1.2,10+a.rank*1.2+(a.squad===7?4:0),3.5,dt))continue;
   }else if(a.stage==='field'&&!dest&&!a.bow&&lane){
@@ -565,6 +574,7 @@ function tick(s,dt){
   }
   if(a.bow&&(!dest||a.zone===dest.zone)){
    if(target&&best<=bowRange(a)**2)strike(s,a,target,!(a.high&&target.y>=4.9&&best<3));
+   else if(s.campaign&&a.zone&&!a.team&&target)move(a,target.x,target.z,3,dt);
    continue;
   }
   if(target&&best<1.9**2)strike(s,a,target,false);
@@ -615,17 +625,17 @@ function tick(s,dt){
  else s.control=Math.max(0,s.control-10*dt);
  const front=Math.max(0,...sides[0].map(a=>a.zone));
  s.phase=s.control?'Taking the keep':front===2?'Final stand':front?'Inner ward':!s.gates[0]?'Breach':s.ladders.some(Boolean)?'Scaling walls':'Advance';
- if(s.control>=100)s.winner='Keep captured';
- else if(s.pending?!s.pending.some(r=>!r.team)&&!sides[0].some(a=>a.hp>0&&!a.bow):!sides[0].some(a=>a.hp>0&&!a.bow)||s.time>=179.999)s.winner='Defenders hold';
+ if(s.control>=100||s.campaign&&!s.score[1]&&s.score[0]>0)s.winner='Keep captured';
+ else if(s.campaign?!s.score[0]||s.time>=300:s.pending?!s.pending.some(r=>!r.team)&&!sides[0].some(a=>a.hp>0&&!a.bow):!sides[0].some(a=>a.hp>0&&!a.bow)||s.time>=179.999)s.winner='Defenders hold';
 }
 function breakGate(s,a,k,dir,dt){
  if(k&&s.inner&&s.inner!=='gate')return;
  const z=gates[k];
  if(!move(a,a.dx*.87,z+dir*(1.95+a.rank*.93),3.3,dt))return;
  a.angle=dir===1?Math.PI:0;
- if(a.rank<2&&a.cool<=0){
+ if((a.rank<2||s.campaign)&&a.cool<=0){
   heat(s,a.squad);a.swing=.44;a.cool=1.2+a.id%4*.08;
-  s.gates[k]=Math.max(0,s.gates[k]-(kind(a.squad)===1?1.15:1)*(s.pending?(k?.46:.375):(k?.92:.75))/fronts[s.side].armor);
+  s.gates[k]=Math.max(0,s.gates[k]-(a.siegeMul||1)*(a.weight||1)*(kind(a.squad)===1?1.15:1)*(s.pending?(k?.46:.375):(k?.92:.75))/fronts[s.side].armor);
   s.flashes.push({x:a.x,z:z+dir*.76,y:1.4,t:.13});
  }
 }

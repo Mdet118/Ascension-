@@ -30,6 +30,7 @@ game/art/realm-thornwood.webp
 game/art/realm-vellmark.webp
 game/art/town-atlas.js
 game/art/town-atlas.webp
+game/audio/battle.mp3
 game/banners.js
 game/battle-fx.js
 game/building-sprites.js
@@ -60,6 +61,14 @@ game/rival-lords.js
 game/rival-lore.js
 game/scouts.js
 game/sfx.js
+game/siege/campaign.js
+game/siege/defense.js
+game/siege/encounter.js
+game/siege/index.html
+game/siege/settlement.js
+game/siege/siege.js
+game/siege/three.min.js
+game/siege/view.js
 game/treaties.js
 index.html
 sim-core.js
