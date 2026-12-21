@@ -38,7 +38,9 @@ with sync_playwright() as p:
  assert js('slice.S.places.find(p=>p.id===pid).owner==="you"')
  assert js('slice.S.armies.find(a=>a.owner==="you").count')==survivors
  print('Village captured, survivors',survivors)
+ village_id=js('window.pid')
  pg.reload(wait_until='domcontentloaded');pg.tap('#continueGame')
+ pg.evaluate('id=>{window.pid=id}',village_id)
  pg.wait_for_function('window.slice && window.CampaignBattle && !document.querySelector("#hall")')
  assert js('slice.S.places.find(p=>p.id===pid).owner==="you"')
  print('Save restored')
