@@ -151,12 +151,19 @@ function house(x,z,w,h,l){
  cube(x,h*.78,z,w+.1,.15,l+.13,oak);cube(x+w*.25,h+.78,z-l*.24,.56,2.52,.66,stone);
 }
 // Build the appropriate curtain afresh on a change of settlement.
-function stoneWard(){
+function stoneWard(fort){
 for(let side=0;side<4;side++){
  turn=side*pi/2;
  ring(74,0,-148,false);
  for(const a of [-1,1]){
-  for(let i=0;i<7;i++)for(let j=0;j<3;j++){
+  if(fort){
+   for(const d of [28,50]){
+    const x=a*d;
+    cube(x,2,-18,13,4,7,oak);
+    for(const sign of [-1,1])cube(x,5,-18+sign*2,14,.6,5,0x594338,sign*.52);
+    for(let j=-2;j<=2;j++)cube(x+j*2,2,-14.4,.8,1.5,.2,0x201e1c);
+   }
+  }else for(let i=0;i<7;i++)for(let j=0;j<3;j++){
    if(i===6&&j>0)continue;
    house(a*(20+i*6.6),-13-j*6.9,4.5+rand(),2.8+rand()*3.4+side*.45,4.9+rand());
   }
@@ -211,9 +218,11 @@ const worldMap=Terrain.generate(7,192),examples=Encounter.samples(worldMap);
 for(const biome of ['forest','desert','plains','snow','hills','swamp','badlands','coast','mountain','tundra','river']){
  if(examples[biome])sources.push({label:'Field · '+biome[0].toUpperCase()+biome.slice(1),location:examples[biome]});
 }
-for(const kind of ['village','town','hub','city','fort'])sources.push({label:kind==='fort'?'Fort · sample layout':'Siege · '+kind,city:City.create(kind,7)});
+for(const kind of ['village','town','hub','city','fort'])sources.push({label:kind==='fort'?'Fort · military garrison':'Siege · '+kind,city:City.create(kind,7)});
+const params=new URLSearchParams(location.search);
 let openTile=null;
 sources.forEach((entry,i)=>$('source').add(new Option(entry.label,String(i))));
+if(!campaign&&params.get("site")==="fort")$("source").value=String(sources.length-1);
 const worldParts=[blocks,towers,lights,spires,shadows],counts=worldParts.map(m=>m.count);
 const templateSeed=seed;
 function drawCity(side){
@@ -221,7 +230,7 @@ function drawCity(side){
  seed=templateSeed;
  worldParts.forEach((m,i)=>m.count=counts[i]);
  rural=sources[+$('source').value].city.kind==='village';
- if(rural)timberWard();else stoneWard();
+ if(rural)timberWard();else stoneWard(sources[+$('source').value].city.kind==='fort');
  for(const b of Settlement.layout(sources[+$('source').value].city,0)){
   let {x,z}=b;
   if(rural&&(b.wall||b.t==='gate'||b.t==='tower'))continue;
@@ -457,7 +466,7 @@ function soldiers(s){
  for(const v of s.arrows){
   const a=v.life/v.total,b=v.b,dx=b.x-v.x,dz=b.z-v.z;
   // Three tapered segments trace the projectile arc at tactical zoom.
-  const scale=T.MathUtils.clamp(dist/80,.7,2.6),enemy=v.squad>=8&&v.squad<16;
+  const scale=T.MathUtils.clamp(dist/80,.7,2.6),enemy=v.team===1;
   const lift=Math.min(38,Math.hypot(dx,dz)*1.28);
   for(let k=0;k<3;k++){
    const t=Math.max(0,a-k*.043),width=(.22-k*.047)*scale;
@@ -593,7 +602,7 @@ function role(d){
   $('planTitle').textContent='Choose your ground';
   $('deploy').textContent='Deploy · '+(d?'Ravenhost':'Merrow');return;
  }
- $('siegeTitle').textContent=sources[+$('source').value].label.startsWith('Saved')?sources[+$('source').value].label:'Siege of Varnholt';
+ $('siegeTitle').textContent=sources[+$('source').value].label.startsWith('Saved')?sources[+$('source').value].label:sources[+$('source').value].city?.kind==='fort'?'Fort · military garrison':'Siege of Varnholt';
  if(rural)$('siegeTitle').textContent='Village · Timber palisade';
  $('planTitle').textContent=d?'Defend your city':'Choose your approach';
  $('deploy').textContent=(d?'Defend · ':'Deploy from ')+Siege.fronts[approach].name;
@@ -889,7 +898,21 @@ let queueSide=0;
 function drawQueue(){
  $('queueTitle').textContent='Reinforcements';
  $('queue').querySelector('small').textContent=campaign?campaign.names[queueSide]:queueSide?'Ravenhost':'Merrow';
- const rows=$('rows');rows.replaceChildren();
+ const actions=$('dispatch');
+ const available=campaign?state.available.filter(r=>r.team===queueSide):[];
+ if(actions.side!==queueSide||actions.state!==state||actions.childElementCount!==available.length){
+  actions.side=queueSide;actions.state=state;actions.replaceChildren();
+  for(const r of available){
+   const btn=document.createElement('button');
+   btn.textContent='Send '+r.name+' · '+r.count+' troops · '+r.eta+'s';
+   btn.onclick=()=>{CampaignBattle.send(state,r);drawQueue();};
+   actions.append(btn);
+  }
+ }
+ const rows=$('rows');
+ const key=JSON.stringify(state.pending?.filter(r=>r.team===queueSide).map(r=>[r.name,r.count,Math.ceil(r.at-state.time)]));
+ if(rows.key===key)return;
+ rows.key=key;rows.replaceChildren();
  for(const r of state.pending||[])if(r.team===queueSide){
   const p=document.createElement('p'),b=document.createElement('b');
   p.textContent=r.name;b.textContent=r.count+' troops · '+Math.ceil(r.at-state.time)+'s';
@@ -1068,7 +1091,23 @@ function refresh(){
  if($('tactical').offsetWidth)mini();
 }
 let lastClose=false,last=0,acc=0,ui=0,elapsed=0;
+const meter=params.has('perf')?document.createElement('output'):null;
+let prevFrame=0;
+const intervals=[];
+if(meter){
+ meter.style.cssText='position:fixed;top:22%;left:4px;background:#07121edb;color:white;padding:6px;pointer-events:none;z-index:100;font:12px monospace';
+ document.body.append(meter);
+}
 function render(now){
+ if(meter&&running){
+  if(prevFrame)intervals.push(now-prevFrame);
+  prevFrame=now;
+  if(intervals.length>=20){
+   const fps=20000/intervals.reduce((a,b)=>a+b,0);
+   meter.textContent=fps.toFixed(1)+' FPS · p95 '+Math.round(intervals.sort((a,b)=>a-b)[18])+' ms';
+   intervals.length=0;
+  }
+ }else prevFrame=0;
  const dt=Math.min(.12,(now-last)/1000);last=now;
  if(!dirty&&!running){
   if(until&&now>=until){until=0;refresh();}
