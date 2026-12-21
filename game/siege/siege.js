@@ -195,7 +195,7 @@ function strike(s,a,b,ranged){
  if(a.cool>0||ranged&&!s.release[a.squad])return;
  heat(s,a.squad);a.swing=.43;
  a.cool=ranged?1.15:1.32+a.id%7*.083;
- if(ranged)s.arrows.push({squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:arrowDamage((a.team?18:25)*(a.damage||1)*(a.weight||1),b)});
+ if(ranged)s.arrows.push({team:a.team,squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:arrowDamage((a.team?18:25)*(a.damage||1)*(a.weight||1),b)});
  else{hurt(s,b,(a.high?12:(a.team?20:27)+(kind(a.squad)===1?3:0))*(a.damage||1)*(a.weight||1));s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
 // GUESS. Engines advance with an active assault. Tower weapons defend their own ward.
@@ -348,7 +348,22 @@ function trial(s){
 }
 function arrive(s){
  while(s.pending.length&&s.pending[0].at<=s.time){
-  const {team,count,i}=s.pending.shift();
+  const march=s.pending.shift(),{team,count,i}=march;
+  if(s.campaign){
+   march.joined=true;
+   const base=create(s.side).units[0];
+   for(const [type,k] of [['infantry',0],['archers',3],['cavalry',2]]){
+    const total=march.troops[type],n=Math.min(total,12),squad=100+10*march.index+k;
+    for(let j=0;j<n;j++){
+     const weight=Math.floor((j+1)*total/n)-Math.floor(j*total/n),dx=j%6-2.5,rank=Math.floor(j/6)+k*2;
+     const x=(march.index%2?-1:1)*(team?45:29)+dx;
+     const z=team&&!s.field?16+rank:(team?-1:1)*(76+rank);
+     s.units.push({...base,squad,team,id:s.units.length,ally:true,march:march.index,type,x,z,dx,rank,
+      stage:team&&!s.field?'relief':'field',angle:team?0:Math.PI,bow:k===3,lane:0,weight,baseHp:110,hp:110*weight});
+     s.capacity[squad]=(s.capacity[squad]||0)+110*weight;
+    }
+   }
+  }else
   for(const u of create(s.side).units){
    if(team?u.squad!==13:s.field?u.squad!==0:u.team)continue;
    const squad=30+i*10+(team?0:u.squad);
@@ -445,6 +460,7 @@ function tick(s,dt){
   const offset=volleyTime[q];
   s.release[q]=Math.floor((previous-offset)/4)<Math.floor((s.time-offset)/4);
  }
+ for(const m of s.marches||[])s.release[103+m.index*10]=s.release[3];
  s.release[43]=s.release[63]=s.release[3];
  s.flashes=s.flashes.filter(v=>(v.t-=dt)>0);
  s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;hurt(s,v.b,v.damage);return false;});
@@ -493,7 +509,7 @@ function tick(s,dt){
     const d=Math.hypot(a.x-u.x,a.z-u.z);if(d<r){r=d;mark=u;}
    }
    if(mark){
-    if(a.bow||r<1.9)strike(s,a,mark,a.bow);
+    if(a.bow?r<=bowRange(a):r<1.9)strike(s,a,mark,a.bow);
     else move(a,mark.x,mark.z,3.6,dt);
     continue;
    }
