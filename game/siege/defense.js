@@ -10,9 +10,9 @@ function posts(s){
  for(let side=0;side<4;side++){
   const c=[1,0,-1,0][side],d=[0,1,0,-1][side];
   const edge=(x,h,span)=>add(c*x+d*74,c*74-d*x-74,h,1,!!(side%2),span);
-  edge(74,12);
+  if(!s.village)edge(74,12);
   for(const sign of [-1,1]){
-   for(const [x,h] of [[7.35,12],[41,10],[59,11]])edge(sign*x,h);
+   for(const [x,h] of (s.village?[[41,7]]:[[7.35,12],[41,10],[59,11]]))edge(sign*x,h);
    for(const x of [15,26,35,50,66])edge(sign*x,5,x===26?11:7);
   }
  }
@@ -41,7 +41,7 @@ function assign(s,q,key){
  group.forEach((a,i)=>{
   const along=(i%cols-(Math.min(cols,group.length-Math.floor(i/cols)*cols)-1)/2)*(tower?.8:Math.min(.96,p.span/cols));
   const across=(Math.floor(i/cols)-(rows-1)/2)*(tower?.8:Math.min(.88,2.3/rows));
-  Object.assign(a,{post:key,x:p.x+(p.vertical?across:along),z:p.z+(p.vertical?along:across),y:p.y,zone:p.zone,angle:Math.atan2(p.x,p.z+74)});
+  Object.assign(a,{stage:"guard",high:true,post:key,x:p.x+(p.vertical?across:along),z:p.z+(p.vertical?along:across),y:p.y,zone:p.zone,angle:Math.atan2(p.x,p.z+74)});
  });
  return true;
 }
@@ -49,7 +49,7 @@ function init(s,plan={}){
  if(s.time||s.winner)return false;
  s.posts=posts(s);s.pins={};
  for(const a of s.units)if(a.team&&!a.ally){
-  if(!a.home)a.home={x:a.x,z:a.z,y:a.y,zone:a.zone,angle:a.angle};
+  if(!a.home)a.home={stage:a.stage,high:a.high,x:a.x,z:a.z,y:a.y,zone:a.zone,angle:a.angle};
   Object.assign(a,a.home);delete a.post;
  }
  for(const q of [8,9])if(assign(s,q,plan?.[q]))s.pins[q]=plan[q];

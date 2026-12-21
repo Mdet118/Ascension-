@@ -34,14 +34,21 @@ function layout(city,side){
  return result;
 }
 function initialize(s,city){
- s.city=layout(city,s.side);
+ s.city=layout(city,s.side);s.village=city.kind==="village";
  const barrier=s.city.find(b=>Math.abs(b.z+36)<2&&Math.abs(b.x)<b.width/2&&(b.wall||b.t==='gate'));
  s.inner=barrier?.t||'open';
  s.gates[1]=barrier?Math.round(100*(1-Math.max(0,Math.min(.9,barrier.wear||0)))):0;
+ // GUESS: villages have one timber curtain and a lighter gate.
+ if(s.village){
+  s.gates=[Math.round(55*(1-Math.min(.9,barrier?.wear||0))),0];s.inner='open';
+  s.city=s.city.filter(b=>!b.wall&&b.t!=='tower'&&b.t!=='gate');
+  for(const e of s.engines)if(e.team)e.removed=true;
+ }
+ s.gateMax=[s.village?55:100,100];
  s.platforms=s.engines.filter(e=>e.team).map(e=>({building:'Siege platform',id:e.id,x:e.x,z:e.z,type:e.type}));
 }
 function build(s,id,type){
- if(s.time||s.round!==1||!['bolt','stone',null].includes(type))return false;
+ if(s.village||s.time||s.round!==1||!['bolt','stone',null].includes(type))return false;
  const site=s.platforms.find(p=>p.id===id);
  if(!site)return false;
  site.type=type;const e=s.engines[id];e.removed=!type;
