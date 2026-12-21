@@ -1,9 +1,12 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),T=THREE,cv=$('world');
+const host=window.frameElement?.encounter?window.frameElement:null;
+const campaign=host?.encounter;
+if(host)window.addEventListener('error',()=>host.failed(),{once:true});
 let renderer;
 try{renderer=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});}
-catch{document.body.textContent='This siege requires WebGL. Try opening the link in Safari or Chrome with graphics acceleration enabled.';return;}
+catch{host?.failed();document.body.textContent='This siege requires WebGL. Try opening the link in Safari or Chrome with graphics acceleration enabled.';return;}
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(47,1,.3,410),pi=Math.PI;
 const sky=0xd2dcd4;
 scene.background=new T.Color(sky);scene.fog=new T.FogExp2(sky,.0036);
@@ -147,6 +150,8 @@ function house(x,z,w,h,l){
  }
  cube(x,h*.78,z,w+.1,.15,l+.13,oak);cube(x+w*.25,h+.78,z-l*.24,.56,2.52,.66,stone);
 }
+// Build the appropriate curtain afresh on a change of settlement.
+function stoneWard(){
 for(let side=0;side<4;side++){
  turn=side*pi/2;
  ring(74,0,-148,false);
@@ -164,18 +169,63 @@ for(let side=0;side<4;side++){
 }
 }
 turn=0;
+}
+let rural=false;
+function timberWard(){
+ for(let side=0;side<4;side++){
+  turn=side*pi/2;
+  for(const sign of [-1,1]){
+   for(let x=4.5;x<74;x+=.92){
+    if(x>=20&&x<32)continue;
+    const h=4.9+rand()*.52;
+    cube(sign*x,h/2,0,.89,h,1.2,rand()<.52?0x805233:0x67422b);
+    put(spires,sign*x,h+.42,0,1.1,1,1.25,0xad8251);
+   }
+   for(const [x,len] of [[12,16],[53,42]]){
+    cube(sign*x,4.8,-.8,len,.4,2.8,0x715033);
+    for(const y of [1,3.6])cube(sign*x,y,.73,len,.33,.26,0x4a301d);
+   }
+   for(const k of [-2,2])cube(sign*41+k,3.5,-1,.65,7,.65,oak);
+   cube(sign*41,6.7,0,6,.6,5.6,0xa06c40);
+   cube(sign*41,7.6,2.5,6,1.3,.4,oak);
+   cube(sign*3.95,3,0,1,6,1.5,oak);
+   for(const [x,z] of [[24,-13],[42,-26],[55,-44]]){
+    house(sign*(x+rand()*4),z-rand()*4,5,3,6);
+   }
+   for(const [x,z] of [[30,19],[51,13],[59,-22]]){
+    cube(x*sign,.045,z,14,.08,16,0x845a2f);
+    for(let i=-6;i<=6;i++)cube(x*sign+i,.32,z,.65,.54,15,rand()<.5?0xe6b653:0xb58a3e);
+    for(const a of [-1,1])cube(x*sign,.75,z+a*8,14,.26,.22,oak);
+   }
+  }
+  cube(0,5.1,0,9.3,.74,1.65,oak);
+ }
+ turn=0;
+}
 // Preserve the campaign core inside the test's fortified outer ward.
 let raw=null;
 try{raw=localStorage.getItem('ascension-redesign-save');}catch{}
 const sources=Settlement.sources(raw);
+if(campaign?.city)sources.unshift({label:'Saved · '+campaign.id,city:campaign.city});
+const worldMap=Terrain.generate(7,192),examples=Encounter.samples(worldMap);
+for(const biome of ['forest','desert','plains','snow','hills','swamp','badlands','coast','mountain','tundra','river']){
+ if(examples[biome])sources.push({label:'Field · '+biome[0].toUpperCase()+biome.slice(1),location:examples[biome]});
+}
+for(const kind of ['village','town','hub','city','fort'])sources.push({label:kind==='fort'?'Fort · sample layout':'Siege · '+kind,city:City.create(kind,7)});
+let openTile=null;
 sources.forEach((entry,i)=>$('source').add(new Option(entry.label,String(i))));
 const worldParts=[blocks,towers,lights,spires,shadows],counts=worldParts.map(m=>m.count);
 const templateSeed=seed;
 function drawCity(side){
+ if(openTile)return;
  seed=templateSeed;
  worldParts.forEach((m,i)=>m.count=counts[i]);
+ rural=sources[+$('source').value].city.kind==='village';
+ if(rural)timberWard();else stoneWard();
  for(const b of Settlement.layout(sources[+$('source').value].city,0)){
   let {x,z}=b;
+  if(rural&&(b.wall||b.t==='gate'||b.t==='tower'))continue;
+  if(rural&&b.t==='keep'){house(x,z,12,6,10);continue;}
   const angle=side*pi/2;
   const localX=x*Math.cos(angle)-(z+74)*Math.sin(angle);
   const localZ=x*Math.sin(angle)+(z+74)*Math.cos(angle)-74;
@@ -222,8 +272,9 @@ for(const mesh of [blocks,towers,lights,spires,shadows]){
 }
 renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.needsUpdate=true;
-const portal=batch(box,150),stairs=batch(box,100),effects=batch(cone,150,lit),smoke=batch(new T.IcosahedronGeometry(.5),150,new T.MeshBasicMaterial({transparent:true,opacity:.35,depthWrite:false}));
+const portal=batch(box,340),stairs=batch(box,100),effects=batch(cone,150,lit),smoke=batch(new T.IcosahedronGeometry(.5),150,new T.MeshBasicMaterial({transparent:true,opacity:.35,depthWrite:false}));
 function scenery(s,t){
+ if(openTile)return;
  for(let i=planning?0:1;i<4;i++){
   turn=i*pi/2;
   for(const z of [0])put(portal,0,2.26,z,9,4.55,1,oak);
@@ -234,6 +285,11 @@ function scenery(s,t){
    if(!planning&&!i&&s.walls?.find(w=>w.x===x&&!w.hp)){
     for(let j=-5;j<=5;j++)put(portal,x+j,.18,j%2,.96,.46,1.7,stone,0,j,.15);
    }else{
+    if(rural){
+     for(let j=-5.5;j<6;j++)put(portal,x+j,2.5,0,.98,5,1.2,j%2>0?0x84532f:0x69442b);
+     for(const y of [1,3.6])put(portal,x,y,.73,12,.33,.26,oak);
+     put(portal,x,4.8,-.8,12,.4,2.8,oak);continue;
+    }
     put(portal,x,2.5,0,12,5,2.5,stone);
     for(let j=-5;j<=5;j+=2)put(portal,x+j,5.43,.96,1,.9,.58,stone);
     put(portal,x,2.48,-3.5,3,.44,8.65,0x867568,-.62);
@@ -246,8 +302,8 @@ function scenery(s,t){
   if(k===1&&s.inner==="open")return;
   if(k===1&&s.inner!=="gate"&&s.gates[k]){put(portal,0,2.5,z,9,5,2,stone);return;}
   if(s.gates[k]){
-   for(let i=-4;i<=4;i++)put(portal,i,2.26,z+.2,.97,4.55,.91,i%2?0x683817:0x7d4826);
-   for(const y of [.62,2,3.9])put(portal,0,y,z+.71,9,.28,.18,0x343136);
+   for(let i=rural?-3:-4;i<=(rural?3:4);i++)put(portal,i,2.26,z+.2,.97,4.55,.91,i%2?0x683817:0x7d4826);
+   for(const y of [.62,2,3.9])put(portal,0,y,z+.71,rural?7:9,.28,.18,0x343136);
   }else for(let i=-4;i<=4;i++)put(portal,i,.1,z+i%3,.87,.24,2.5,oak,0,i*.35);
  });
  for(let side of [-1,1]){
@@ -270,6 +326,7 @@ function scenery(s,t){
   put(men,bx+.77,by+3.35,bz+.055,.48,.48,.15,chosen(q)?gold:0xdce6ee,0,0,.785);
  }
  for(let j=0;j<8;j++){
+  if(rural&&j!==6)continue;
   if(j>=6&&s.gates[j-6])continue;
   const x=[-20,26,-39,39,21,-21,4,-4][j],z=[-13,-27,-47,-13,-52,-59,1,-35][j],h=j>=6?.1:6;
 
@@ -293,7 +350,7 @@ function showBattery(s){
   const {x,z,y,angle:a}=e,c=Math.cos(a),sn=Math.sin(a);
   const beam=(i,j,k,w,h,l,col,r=0,b=0)=>put(machinery,x+i*c+k*sn,y+j,z-i*sn+k*c,w,h,l,col,r,a+b);
   const team=e.team?0xb52b20:0x2961dd;
-  if(e.team){
+  if(e.team&&!s.field){
    put(machinery,x,(y-2)/2,z,5.4,y-2,5.4,stone);
    for(const h of [1,y-4,y-2])put(machinery,x,h,z,6,.6,6,0x736658);
    put(machinery,x,y-1.85,z,7.5,.55,7.5,oak);
@@ -430,7 +487,14 @@ const circles=[3,7,8,9].map(q=>{
 const rangeRing=new T.Mesh(new T.RingGeometry(.99,1,128),new T.MeshBasicMaterial({color:gold,depthTest:false,transparent:true,opacity:.85}));
 rangeRing.rotation.x=-pi/2;rangeRing.renderOrder=5;scene.add(rangeRing);
 function overlays(){
- zone.visible=border.visible=!planning&&!started&&!defending;
+ zone.visible=border.visible=!planning&&!started;
+ const outside=defending&&!state.field;
+ zone.scale.y=outside?16/42:state.field?50/42:1;
+ zone.position.z=outside?10:state.field?(defending?-57:57):71;
+ zone.material.color.set(defending?0xff981c:0x479bff);
+ zone.material.opacity=outside?.46:.18;
+ border.material.color.set(outside?0xffdf80:0x9ae5ff);
+ border.scale.copy(zone.scale);border.position.copy(zone.position);
  const engine=pickedEngine();
  const mark=state.focus?.[selected];
  if(mark!=null){
@@ -442,7 +506,7 @@ function overlays(){
  }
  rangeRing.visible=!!engine&&!planning;
  if(engine){rangeRing.position.set(engine.x,.18,engine.z);rangeRing.scale.setScalar(engine.range);}
- if(defending&&!planning&&!started&&state.modeDefense!=='Automatic'&&category(selected)===3){
+ if(!state.field&&defending&&!planning&&!started&&state.modeDefense!=='Automatic'&&category(selected)===3){
   for(const p of state.posts){
    const occupant=state.units.find(a=>a.post===p.key);
    const size=p.y>5?3.1:2.7;
@@ -455,13 +519,68 @@ function overlays(){
   if(!ring.visible)return;
   let x=0,z=0;
   for(const a of archers){x+=a.x;z+=a.z;}
+  ring.scale.setScalar(Siege.bowRange(archers[0])/ring.userData.range);
   ring.position.set(x/archers.length,.16,z/archers.length);
  });
 }
 let defending=false;
 const platformNames=['Outer left','Inner left','Outer right','Inner right'];
+const woods=batch(cone,3200),wood=batch(box,1400),crags=batch(new T.IcosahedronGeometry(.5,0),1500);
+const baseTexture=ctx.getImageData(0,0,1024,1024);
+function landscape(p){
+ renderer.shadowMap.needsUpdate=true;
+ fortress.visible=terrain.visible=treeShade.visible=trees.visible=!p;
+ for(const m of [wood,woods,crags]){m.visible=!!p;m.count=0;}
+ ctx.putImageData(baseTexture,0,0);tex.needsUpdate=true;
+ scene.background.set(sky);scene.fog.color.set(sky);
+ if(!p)return;
+ const r=Terrain.rng(p.seed),b=p.biome,dry=['badlands','desert'].includes(b),cold=['snow','tundra'].includes(b);
+ const water=['river','coast','swamp'].includes(b);
+ scene.background.set(dry?0xf6d49d:cold?0xd6e6fe:0xc0d0bc);scene.fog.color.copy(scene.background);
+ ctx.fillStyle=p.color;ctx.fillRect(0,0,1024,1024);
+ for(let i=0;i<26000;i++){
+  ctx.fillStyle=r()<.5?'#fff4cb18':'#1f170c18';const n=r()**5*23+1;
+  ctx.fillRect(r()*1024,r()*1024,n,n*.5);
+ }
+ for(let i=0;i<700;i++){
+  const x=r()*250-125,z=r()*250-125;
+  if(Math.abs(x)<(dry?63:56)&&Math.abs(z)<(dry?94:85)||water&&x< -56)continue;
+  const h=4+r()*9;
+  if(dry||b==='mountain'||r()>(b==='forest'?1:b==='plains'?.1:.45)){
+   const size=dry?4+r()*12:2+r()*9;
+   put(crags,x,-.5,z,size,b==='mountain'?size*2:dry?size*.46:size*.55,size*1.3,dry?(b==='badlands'?0xac4f2e:0xd89549):cold?0xb1bec5:0x7d8071,0,r()*pi);
+  }else{
+   put(wood,x,h*.22,z,.55,h*.46,.55,oak);
+   for(let j=0;j<3;j++)put(woods,x,h*(.42+j*.2),z,h*(.72-j*.11),h*.68,h*(.72-j*.11),cold&&j>0?0xe5eff4:[0x203f33,0x335738,0x4d7647][j]);
+  }
+ }
+ if(water)put(wood,-117,.01,0,114,.05,300,b==='swamp'?0x486960:0x4c91aa);
+ for(let i=0;i<620;i++){
+  const x=r()*111-55,z=r()*160-80;
+  put(crags,x,0,z,.25+r()*.55,.14+r()*.43,.44,dry?0x9e6739:cold?0xd2d4cf:0x556939);
+ }
+ for(const m of [wood,woods,crags]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+}
+function mapTile(p){
+ openTile=p;landscape(p);
+ $('source').value=String(sources.findIndex(item=>item.location?.biome===p.biome));dirty=rebuild=true;
+ const c=$('atlas').getContext('2d');
+ for(let k=0;k<worldMap.biome.length;k++){c.fillStyle=Encounter.colors[worldMap.biome[k]];c.fillRect(k%192,Math.floor(k/192),1,1);}
+ c.strokeStyle='#291909';c.lineWidth=4;c.beginPath();c.arc(p.x,p.y,5,0,pi*2);c.stroke();c.lineWidth=2;c.strokeStyle='#ffe496';c.stroke();
+ $('stock').textContent='Tap the map to choose ground';
+ $('detail').textContent=p.biome.toUpperCase()+' · '+p.x+', '+p.y;
+}
+$('atlas').onclick=e=>{
+ const r=e.target.getBoundingClientRect(),p=Encounter.location(worldMap,Math.floor(192*(e.clientX-r.left)/r.width),Math.floor(192*(e.clientY-r.top)/r.height));
+ if(p)mapTile(p);else $('stock').textContent='Choose passable land or a ford';
+};
 function preview(){
  const sel=sources[+$('source').value];
+ document.body.classList.toggle('openland',!!sel.location);
+ if(sel.location){mapTile(sel.location);return;}
+ openTile=null;landscape(null);
+ $('detail').textContent=Siege.fronts[approach].detail;
+ $('build').hidden=sel.city.kind==='village';
  $('stock').textContent=sel.city.tiles.filter(t=>t.building).length+' city tiles · Trial copy';
  drawCity(0);orient(0);
 }
@@ -469,7 +588,13 @@ $('source').onchange=()=>{preview();role(defending);};
 function role(d){
  defending=d;
  $('attack').setAttribute('aria-pressed',String(!d));$('defend').setAttribute('aria-pressed',String(d));
+ if(openTile){
+  $('siegeTitle').textContent='Open battlefield';
+  $('planTitle').textContent='Choose your ground';
+  $('deploy').textContent='Deploy · '+(d?'Ravenhost':'Merrow');return;
+ }
  $('siegeTitle').textContent=sources[+$('source').value].label.startsWith('Saved')?sources[+$('source').value].label:'Siege of Varnholt';
+ if(rural)$('siegeTitle').textContent='Village · Timber palisade';
  $('planTitle').textContent=d?'Defend your city':'Choose your approach';
  $('deploy').textContent=(d?'Defend · ':'Deploy from ')+Siege.fronts[approach].name;
 }
@@ -510,10 +635,12 @@ $('overview').onclick=()=>{
  tell('Gold posts · Pinch to zoom');
 };
 function prepare(){
+ if(openTile){state=Siege.field(openTile);if(campaign)CampaignBattle.populate(state,campaign,Siege);return;}
  state=Siege.trial(Siege.create(approach));Settlement.initialize(state,sources[+$('source').value].city);
  for(const input of $('sites').querySelectorAll('select'))Settlement.build(state,+input.dataset.id,input.value||null);
  let plan={};
  try{plan=JSON.parse(localStorage.getItem(planKey())||'{}');}catch{}
+ if(campaign)CampaignBattle.populate(state,campaign,Siege);
  Siege.loadDefense(state,plan);
  drawCity(approach);orient(approach);
 }
@@ -537,7 +664,7 @@ const directions=Array.from(document.querySelectorAll('#compass button'));
 function choose(i){
  approach=i;
  directions.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
- $('detail').textContent=Siege.fronts[i].detail;
+ if(!openTile)$('detail').textContent=Siege.fronts[i].detail;
  role(defending);
 }
 directions.forEach((b,k)=>b.onclick=()=>choose(k));
@@ -551,6 +678,7 @@ function orient(side){
 $('deploy').onclick=()=>{
  planning=false;document.body.className='placing';
  prepare();selected=defending?8:1;
+ if(campaign&&!state.units.some(u=>u.squad===selected))selected=state.units.find(u=>u.team===+defending)?.squad??selected;
  orient(approach);auto=true;deployment();until=0;beginCountdown();refresh();
 };
 $('change').onclick=()=>{clearInterval(timer);
@@ -559,7 +687,7 @@ $('change').onclick=()=>{clearInterval(timer);
 
 let aimY=1;
 let yaw=.14,pitch=.52,dist=112,tx=0,tz=4;
-function deployment(){aimY=1;yaw=defending?pi:0;pitch=defending?1.13:.77;dist=camera.aspect<1?Math.max(128,94/camera.aspect):128;tx=0;tz=defending?-23:67;}
+function deployment(){if(state.field){aimY=0;yaw=defending?pi:0;pitch=1;dist=camera.aspect<1?Math.max(106,82/camera.aspect):112;tx=0;tz=defending?-48:48;return;}aimY=1;yaw=defending?pi:0;pitch=defending?1.13:.77;dist=camera.aspect<1?Math.max(128,94/camera.aspect):128;tx=0;tz=defending?-23:67;}
 function resize(){
  dirty=true;
  renderer.setPixelRatio(Math.min(innerWidth<innerHeight?1:1.2,devicePixelRatio,Math.sqrt(1100000/(innerWidth*innerHeight))));
@@ -615,9 +743,9 @@ function command(e){
   if(dist<nearest){nearest=dist;which=q;}
  }
  if(defending&&!started&&state.modeDefense==='Automatic'){tell('Choose Hybrid or Custom to edit');return;}
- const wallPost=defending&&!started&&category(selected)===3;
+ const wallPost=!state.field&&defending&&!started&&category(selected)===3;
  if(wallPost){
-  let post=null,best=22;
+  let post=null,best=p.z>=2&&p.z<=18?11:22;
   for(const candidate of state.posts){
    v.set(candidate.x,candidate.y+.85,candidate.z).project(camera);
    if(Math.abs(v.z)>1)continue;
@@ -632,15 +760,20 @@ function command(e){
  for(const a of state.engines)if(!a.removed&&a.team===Number(defending)&&a.hp>0)hit(a.x,a.y,a.z,a.id+20);
  if(which>=0){pick(which);return;}
  if(started){delete state.focus[selected];if(engine)delete engine.wall;}
+ if(state.field&&!started&&engine){
+  if(Math.abs(p.x)<=52&&(engine.team?-p.z:p.z)>=32&&Math.abs(p.z)<=82){engine.x=p.x;engine.z=p.z;tell('Engine placed');}
+  else tell('Choose your deployment zone');return;
+ }
+ if(state.field&&!engine){tell(Siege.direct(state,selected,p.x,p.z,!started)?started?'Rally point set':'Formation placed':'Choose open ground inside your zone');return;}
  if(engine){
-  if(defending&&!started){tell('Fixed platform · Tap Start to fire');return;}
+  if(defending&&!started){tell('Fixed platform · Fires at battle start');return;}
   tell(Siege.aim(state,engine.id,p.x,p.z)?started?'Target marked':'Engine placed':started?'Outside firing range':'Choose the blue zone');return;
  }
  if(defending){
   if(!started){
    const ok=Siege.placeGuard(state,selected,p.x,p.z);
-   tell(ok?wallPost?'Archers posted':'Garrison placed':wallPost?'Choose a free wall section':'Choose a courtyard');
-  }else if(category(selected)===3)tell('Wall archers guard their post');
+   tell(ok?p.z>1?'Outside guard posted':wallPost?'Archers posted':'Garrison placed':wallPost?'Choose a free wall section':'Choose a courtyard');
+  }else if(category(selected)===3&&state.units.some(a=>a.squad===selected&&a.high))tell('Wall archers guard their post');
   else tell(Siege.guardOrder(state,selected,p.x,p.z)?'Rally point set':'Choose a reachable courtyard');
   return;
  }
@@ -732,7 +865,7 @@ const buttons=Siege.names.map((n,i)=>{
   if(!ids.length)return;
   select(ids[(ids.indexOf(selected)+1)%ids.length]);
   if(i>=4){
-   const e=pickedEngine();if(started&&!defending)look(0,18,85,1.05);else look(e.x,e.z,defending?61:68,.86);aimY=e.y; yaw=defending?pi:0;
+   const e=pickedEngine();if(started&&!defending&&!state.field)look(0,18,85,1.05);else look(e.x,e.z,defending?61:68,.86);aimY=e.y; yaw=defending?pi:0;
   }
  };
  $('cards').append(b);return b;
@@ -755,7 +888,7 @@ $('sound').onclick=async()=>{
 let queueSide=0;
 function drawQueue(){
  $('queueTitle').textContent='Reinforcements';
- $('queue').querySelector('small').textContent=queueSide?'Ravenhost':'Merrow';
+ $('queue').querySelector('small').textContent=campaign?campaign.names[queueSide]:queueSide?'Ravenhost':'Merrow';
  const rows=$('rows');rows.replaceChildren();
  for(const r of state.pending||[])if(r.team===queueSide){
   const p=document.createElement('p'),b=document.createElement('b');
@@ -781,7 +914,7 @@ const flags=[],tags=[],projected=new T.Vector3();
 function drawBars(){
  const layer=$('tags');layer.hidden=planning||!!state.winner||defending&&!started&&category(selected)===3;
  if(layer.hidden)return;
- [...Siege.gates.map((z,i)=>({x:0,z,hp:state.gates[i]})),...state.walls].forEach(({x,z,hp},i)=>{
+ [...Siege.gates.map((z,i)=>({x:0,z,hp:state.gates[i]*100/(state.gateMax?.[i]||100)})),...state.walls].forEach(({x,z,hp},i)=>{
   const el=damage[i]||(damage[i]=document.createElement('div'));
   if(!el.parentNode){el.className='damage';el.append(document.createElement('i'));layer.append(el);}
   projected.set(x,x?7:12,z).project(camera);
@@ -826,7 +959,7 @@ function drawBars(){
   tag.dataset.hp=g.percent;
  }
 }
-function reset(){clearInterval(timer);preview();lens=-1;planning=true;document.body.className="planning";orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=defending?8:1;$('end').hidden=true;refresh();}
+function reset(){clearInterval(timer);lens=-1;planning=true;document.body.className='planning';preview();orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=defending?8:1;$('end').hidden=true;refresh();}
 $('again').onclick=reset;
 $('engine').onclick=()=>{
  state.mode=({both:'bolt',bolt:'stone',stone:'both'})[state.mode];refresh();
@@ -878,7 +1011,7 @@ function refresh(){
  $('autoPosts').textContent=state.modeDefense||'Hybrid';
  $('objective').textContent=(!started?Siege.fronts[s.side].name+' · Tap blue ground to deploy':s.phase+' · '+(s.control?'Keep '+Math.ceil(s.control)+'%':s.gates[0]?'Outer gate '+Math.ceil(s.gates[0])+'%':s.gates[1]?'Inner gate '+Math.ceil(s.gates[1])+'%':'Capture the keep'));
 
- for(const id of ['overview','autoPosts','savePosts'])$(id).hidden=started||!defending;
+ for(const id of ['overview','autoPosts','savePosts'])$(id).hidden=started||!defending||!!s.field;
  $('hold').hidden=!started&&defending;
  const k=category(selected),e=pickedEngine();
  buttons.forEach((b,i)=>{
@@ -907,8 +1040,12 @@ function refresh(){
  $('unit').textContent=name;$('orders').textContent=status;
  $('guide').textContent=performance.now()<until?notice:name+' · '+status+' · '+hp+'% HP';
  if(!started&&defending&&category(selected)===3&&performance.now()>=until)$('guide').textContent=name+' · Tap a gold wall or tower';
- if(!planning&&!started&&defending&&performance.now()>=until&&selected<20){
-  $('guide').textContent=name+' · '+(state.modeDefense==='Automatic'?'Auto · Tap Automatic to edit':state.pins[selected]?'Pinned':category(selected)===3?'Tap a gold post':'Tap a courtyard');
+ if(!s.field&&!planning&&!started&&defending&&performance.now()>=until&&selected<20){
+  $('guide').textContent=name+' · '+(state.modeDefense==='Automatic'?'Auto · Tap Automatic to edit':state.pins[selected]?'Pinned':category(selected)===3?'Gold post or amber strip':'Courtyard or amber strip');
+ }
+ if(s.field){
+  if(performance.now()>=until)$('guide').textContent=name+' · '+(!started?'Tap tinted ground':held?'Holding':s.hot[selected]>s.time?'Engaging':e?'Range '+e.range:k===3?'Range 32':assigned?'Moving':'Advance');
+  if(started)$('wave').textContent=s.field.biome;
  }
  $('score').classList.toggle('reverse',defending);
  if(s.winner){
@@ -917,6 +1054,15 @@ function refresh(){
   $('result').textContent=s.surrendered?s.winner:defending?(s.winner==='Keep captured'?'City lost':'City defended'):s.winner;
   $('summary').textContent=s.score[0]+' attackers left · '+s.score[1]+' defenders left';
   $('losses').textContent='Gate strength '+s.gates.map(Math.ceil).join('% / ')+'% · '+s.engines.filter(e=>e.team&&!e.removed&&e.hp>0).length+' of '+s.engines.filter(e=>e.team&&!e.removed).length+' platforms intact';
+  $('again').textContent='New battle';$('end').querySelector('small').textContent=s.field?'Field trial':'Siege trial';
+  if(s.field){$('result').textContent=s.surrendered?(defending?'Ravenhost surrendered':'Merrow surrendered'):s.winner;$('losses').textContent='Field battle · '+s.field.biome;}
+  if(campaign){
+   const outcome=CampaignBattle.result(s,campaign);
+   $('result').textContent=outcome.won?'Victory':'Defeat';
+   $('again').textContent='Return to campaign';
+   $('again').onclick=()=>host.complete(outcome);
+   $('end').querySelector('small').textContent=campaign.kind||'Field battle';
+  }
   $('end').hidden=false;
  }
  if($('tactical').offsetWidth)mini();
@@ -940,7 +1086,9 @@ function render(now){
  if(running){
   acc+=dt;
   while(acc>=1/30){Siege.tick(state,1/30);acc-=1/30;}
-  if(auto&&defending){
+  if(auto&&state.field){
+   tz+=(0-tz)*dt*1.2;dist+=((camera.aspect<1?Math.max(98,62/camera.aspect):116)-dist)*dt;
+  }else if(auto&&defending){
    const z=state.units.some(u=>!u.team&&u.hp>0&&u.zone===2)?-48:state.units.some(u=>!u.team&&u.hp>0&&u.zone===1)?-18:4;tz+=(z-tz)*dt;
   }else if(auto){
    const t=state.time;
@@ -973,8 +1121,19 @@ function render(now){
  }
  if(!running&&!planning){if($('tactical').offsetWidth)mini();$('follow').setAttribute('aria-pressed',String(auto));}
  if(running&&(now-ui>160||state.winner)){ui=now;refresh();}
- scene.fog.density=planning||defending&&!started?.0008:.0036;
+ scene.fog.density=planning||defending&&!started?.0008:state.field?.0017:.0036;
  renderer.render(scene,planning?overhead:camera);drawBars();requestAnimationFrame(render);
 }
-preview();refresh();requestAnimationFrame(render);
+if(campaign){
+ $('back').hidden=true;$('change').disabled=true;
+ for(const [i,id] of ['ourQueue','theirQueue'].entries())$(id).querySelector('small').textContent=campaign.names[i].slice(0,11);
+ if(campaign.city){$('source').value='0';preview();}
+ else{
+  const {x,y,biome}=campaign;
+  mapTile(Encounter.location(worldMap,x,y)||examples[biome]||examples.plains);
+ }
+ defending=campaign.defending;approach=campaign.side;
+ $('deploy').click();host.ready();
+}else{preview();refresh();}
+requestAnimationFrame(render);
 })();
