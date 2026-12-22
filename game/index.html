@@ -19,6 +19,7 @@ html,body{margin:0;height:100%;background:#1b1a14;color:#f1e6c8;font-family:syst
 }
 @media(max-width:380px){#top>b{flex:1 1 60px!important}#topbtns{gap:3px!important}#clock{gap:2px 7px!important}}
 @media(max-height:500px){#tilepanel{max-height:58vh!important;z-index:10!important}}
+@media(max-height:500px) and (orientation:landscape){#tilepanel{left:auto!important;right:calc(8px + env(safe-area-inset-right))!important;width:min(50vw,430px)!important;max-height:calc(100vh - 76px)!important;box-sizing:border-box}}
 </style></head><body>
 <div id="wrap"><canvas id="c"></canvas></div>
 <div id="top"><b>Ascension</b><span id="clock">day 1</span><span id="spd"></span></div>
@@ -33,7 +34,7 @@ if(location.hash==='#choose'||location.pathname.endsWith('/')){
   document.body.classList.add('choosing');
   document.write('<link rel="stylesheet" href="lord-entry.css">');
   for(const file of ['lore','banners','portraits','sfx','lord-cues','lord-stage','lord-entry'])
-    document.write('<script src="'+file+'.js?r=20261222e"><\/script>');
+    document.write('<script src="'+file+'.js?r=20261222f"><\/script>');
 }else document.write('<script src="game.js"><\/script>');
 </script>
 </body></html>

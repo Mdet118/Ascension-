@@ -63,6 +63,7 @@ function storage(k){let s=BASE_STORE;for(const b of allBuildings(k))if(ready(b)&
 function rates(k){const r={food:0,wood:0,stone:0,iron:0,gold:0},mm=moraleMult(k);
   for(const b of allBuildings(k)){if(!ready(b))continue;const mk=BUILDINGS[b.building].makes;if(!mk)continue;for(const x in mk)r[x]+=mk[x]*PACE*(1+(b.bonus||0))*TIER_OUT[bTier(b)-1]*(1+.1*techLevel(k,TECH_FOR[x]))*mm*mod(k,x)}
   r.gold+=k.tax*Math.min(popOf(k),housing(k)+10)*24*(1+post(k,'treasurer'))*mod(k,'gold');        // tax: gold per person per hour (GUESS)
+  for(const x in (k.mods&&k.mods.plus)||{})r[x]+=k.mods.plus[x];                                // what the villages and towns you hold send in (lands.js)
   const men=soldierCount(k);for(const x in SOLDIER_UPKEEP)r[x]-=men*SOLDIER_UPKEEP[x];
   return r}
 const soldierCount=k=>(k.soldiers||0)+(k.fielded||0)+Object.values(k.reserve||{}).reduce((a,b)=>a+b,0);
