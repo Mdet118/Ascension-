@@ -44,6 +44,7 @@ game/economy.js
 game/entry-landscape.svg
 game/fog.js
 game/game.js
+game/gl3.js
 game/goals.js
 game/ground.js
 game/home.js
@@ -82,6 +83,8 @@ game/story.js
 game/town3d.js
 game/treaties.js
 game/world-plan.js
+game/world3d-land.js
+game/world3d.js
 index.html
 sim-core.js
 slice/art/archer-mask.webp
