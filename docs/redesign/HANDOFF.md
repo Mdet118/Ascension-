@@ -2,6 +2,12 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## 2026-12-22, new music (the owner heard the demos and approved the release)
+- Six pieces in `game/audio` (see its README for style, sources and how to render them again with `tools/music`). Victory and defeat are new and play after battles you watch; the map or town waits until they were heard.
+- `soundtrack` in `game/sfx.js` changes scenes on the beat and goes on where a piece was left. `lord-entry.js` calls `SFX.tick()` and notices the end of a battle.
+- Tests: `tests/crown-score.cjs`, `tests/music-scenes.py` (whole game in a browser; not in the GitHub run). `tests/sfx.py` failed before this change too (it expects an older `settings()`).
+- Not known: how it sounds and how fast it unpacks on a real iPhone. The six files are 5.3 MB, loaded after the map appears.
+
 ## 2026-12-22, armies in towns, army screen, builder (asked by the owner with screenshots of Kingdom Maker)
 - Multiplayer: the owner wants single player finished first; multiplayer only if the game is a success.
 - `a.in` = the place an army is inside, `a.into` = where it will go in on arrival. `garrisonTick`, `enterTown`, `marchOut`, `askTown` in game.js. Test `tests/garrison.py`.

@@ -120,7 +120,7 @@ Stop and check before building more.
 - [x] 84. **Spies**: wire `spies.js` once rivals and the council work. **Done 2026-12-22:** four jobs in the game menu: listen, steal, bribe gatekeepers, rumours, with the risk shown.
 
 ## I. Look and sound
-- [x] 85. **Sound for big moments** in play: war horn, victory, letter arriving. **Done 2026-12-22:** horn, victory, defeat and coin sounds follow the messages.
+- [x] 85. **Sound for big moments** in play: war horn, victory, letter arriving. **Done 2026-12-22:** horn, victory, defeat and coin sounds follow the messages. New music for the title, map, towns, battles, victory and defeat came the same day.
 - [ ] 86. **One art style.** The title is painted, the map is painted relief, the city is dark and the 3D battles are plain low-poly. Bring colour and light closer together. **Partly done 2026-12-22:** battle buildings use the same materials as the 3D town of that empire. Ground and light still differ.
 - [x] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map. **Done 2026-12-22:** the 3D town has daylight, night, people and chimney smoke.
 - [ ] 88. **Each empire looks different**: buildings, banners and soldiers. **Partly done 2026-12-22:** each empire's town has its own walls, roofs and tower tops in 3D. Soldiers and the battles do not yet. battles now use the stone, plaster, roofs and towers of the empire whose place it is. Soldiers still look alike.
