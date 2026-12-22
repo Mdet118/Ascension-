@@ -442,11 +442,12 @@
     launch.textContent='Opening the realm…';
     root.inert=true;
     const finishOpening=opening();
+    window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
     script.src='game.js';
     script.onload=()=>{
       if(!window.slice){fail();return;}
-      const combat=document.createElement('script');combat.src='siege/campaign.js';document.head.append(combat);
+      for(const file of ['siege/rules','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','story-ui']){const part=document.createElement('script');part.async=false;part.src=file+'.js';document.head.append(part);}
       if(slice.K.playerLordId!==selected.id){
         LordCues.bind(slice,selected,returning);
         if(!slice.saveGame('lord selection')) slice.toast('Progress could not be saved on this device.');

@@ -1,0 +1,165 @@
+# Ascension master plan
+
+Written 2026-12-21 after a full review, at the owner's request. **This is the only current task list.** It replaces FUN-PLAN.md and wins over older "NEXT" notes in HANDOFF.md.
+
+**How to use it:** take the first unticked task. Tick it only when it is built and tested, and add the PR number. "Wire" means the module exists and has tests but the game does not load it. Tasks marked for the owner cannot be done by an agent: skip them and say so. Do not enlarge the map before milestone J. New balance numbers are guesses until play-tested.
+
+**Basis:** the live build was played in a phone-sized browser from the title screen, the code and notes were read, and battles were simulated. It was not tried on a real phone and nobody else has play-tested it.
+
+## Game structure (owner decision, 2026-12-21)
+- **Act 1, short to mid game: become leader of your kingdom.** Noble ambitions are the way there. Finishing them, reuniting your own empire and winning the council vote gives the crown. This is a real victory with its own ending screen.
+- **Act 2, long game: reunite the whole map.** The same save continues; the player now rules an empire and brings the other seven under one crown.
+- **Confirmed by the owner (2026-12-21): empires can be united both by war and peacefully** (marriage, alliance, vassalage, council vote). Both routes must be able to reach the final ending.
+- Proposed: players may stop at the Act 1 victory.
+
+## A. Fix the start and make the base safe
+Every later task depends on this.
+- [x] 1. **Each lord starts in their own place (owner bug report).** Every lord starts at the same castle. Cause: `HOME` in `game/game.js` is a fixed point (about 138,192 on the 384 map), and `lord-entry.js` loads game.js without passing on the chosen lord; `LordCues.bind` only swaps the commander and stores ids afterwards. Fix: pass the chosen lord in before the world is set up. A clan head starts at the clan seat (`clan.seat` in lore.js, placed by `world-plan.js`), using that place itself, not an extra "Your castle" beside it. Name, camera, army, starting neighbours and fog all follow it. Special cases: House Merrow and House Varn share Kingsward, because Varnholt is Varn's lost seat. Free-clan leaders need a start too if they are pickable. *Done when:* a test starts all 48 clan heads and gets 48 valid, reachable starts in the right empire, with no two clans on the same place. **Done 2026-12-21:** game/home.js, tests/home.cjs (all 192 lords) and tests/home-start.py (10 picks through the title screen).
+- [x] 2. **Starts for lords who are not clan head.** Lore gives 44 of 48 clans one place and 4 clans two, so most clans need another place for their other lords. Give each one a lore village or castle of the same empire, never another clan's seat. *Done when:* all four lords of a clan start in different, sensible places. **Done 2026-12-21:** same files. Each lord of a clan gets a different place; two clans of one empire may share a village, since only one lord is played. Gap: a village home still looks and fights like a castle.
+- [x] 3. **Your own empire is not your enemy.** Your empire is currently run as a rival realm: in the review Aveline's seat, Kingsward, belonged to rival k1. Fellow clans start friendly or neutral, and your seat is yours. *Done when:* no fresh start has your own empire hostile or holding your seat. **Done 2026-12-21:** your empire is marked as kin: friendly at 40, never raids you, no contact prompts.
+- [x] 4. **Existing saves.** Keep a current save where it is. Offer a new game to get the correct start; never move or erase a save silently. *Done when:* an old save loads unchanged in a test. **Done 2026-12-21:** a save keeps its own start; an older save opens unchanged (tested).
+- [x] 5. **Stop repeated contact prompts.** In a sped-up idle test the same 160-strong army prompted again and again. *Done when:* after Hold or a timeout, the same army does not ask again unless something changes. **Done 2026-12-21:** tested in home-start.py.
+- [x] 6. **Realms list knows your world.** With fog off by default, the panel still shows eight rows of "An unknown kingdom", including your own. Show your empire first, then known neighbours, then the rest. **Done 2026-12-21:** your empire first, then by distance; with the fog on, unmet realms stay unknown.
+- [ ] 7. **One way into the game.** `game/index.html` opened directly skips the title and does not load the 3D campaign battles, so most browser tests exercise the old battle view. Test the path players use. *Done when:* the main browser tests start from the title screen.
+- [ ] 8. **Safer saves.** Wire `save-migrate.js` / `adapt-save.js`: keep a backup copy, recover from a damaged save, and offer export and import. Saves live only on one device today.
+- [ ] 9. **Automatic tests on every pull request** (free GitHub Actions), and fix or retire the flaky and failing ones: `realms.py`, `art-buildings.py` (10 old failures), fog timing.
+- [ ] 10. **Clean up old work.** About 30 open issues describe the old game. List which still apply and ask the owner before closing any.
+
+## B. Battles worth fighting
+The part players do most.
+- [x] 11. **Write one rules table** (health, damage, speed, range, counters, morale) read by both the 3D battle (`game/siege/siege.js`) and auto-resolve (`slice/squads.js`). **Done 2026-12-21:** game/siege/rules.js. The old squad battle remains only as a fallback when the siege files are not loaded.
+- [x] 12. **Make auto-resolve agree with 3D.** Now 200 infantry beat 200 archers easily in 3D and lose badly in auto-resolve. Best option: auto-resolve runs the 3D rules without drawing. *Done when:* the same armies with no orders give the same winner and similar losses in both, across a set of test fights. **Done 2026-12-21:** skipped fights run the 3D battle without pictures (CampaignBattle.resolve). Gap: about 0.5 to 1.5 s of work on a computer, not timed on a phone; raids while the page is hidden still use the short formula.
+- [x] 13. **Fair sides.** The attacker hits harder (27 against 20 in melee, 25 against 18 for arrows). Remove this, or make it a visible rule. *Done when:* mirrored fights split about evenly over many seeds. **Done 2026-12-21:** same numbers and same blocks for both sides in the open; no siege engines in field battles. Mirror fights: attacker won 44 of 80.
+- [x] 14. **Commander morale skills work in 3D.** `campaign.js` passes damage, armour, range and siege, but not morale, so Inspiring does nothing. Pass every active skill and unique. **Done 2026-12-21:** morale, floor and charge skills are passed in and tested.
+- [ ] 15. **Clear counters**, shown on the unit cards: infantry beat cavalry, cavalry beat archers, archers beat infantry. **Partly done 2026-12-21:** the triangle works 8 of 8 each way; still to do: show it on the unit cards.
+- [x] 16. **Flank and rear attacks** do more damage and more morale harm. **Done 2026-12-21:** side x1.25, rear x1.5.
+- [x] 17. **Morale**: steady, wavering, routing. Fear spreads; squads rally when safe. **Done 2026-12-21:** steady, wavering, routing and rallying, with fear spreading. Squads inside walls fight on.
+- [x] 18. **Cavalry charge** with impact, then pull back and charge again. **Done 2026-12-21:** x2.2 after a run-up; infantry standing firm in front blunt it.
+- [ ] 19. **Terrain**: high ground, woods and fords change the fight.
+- [x] 20. **One lord ability per battle** (rally, charge, shield wall or volley), drawn from the lord's skill. **Done 2026-12-21:** Rally, Charge, Shield wall or Volley, once per battle, from the leading commander's first skill.
+- [ ] 21. **Enemy lords fight by personality**: bold ones charge, cautious ones hold, cunning ones flank. No cheating bonuses. **Partly done 2026-12-21:** bold, careful and cunning plans in open battles; still to do: sieges, and careful is the weakest of the three.
+- [ ] 22. **Simple battle controls on a phone**: drag to move and face, double-tap to select all of a type, pause and give orders, 1x and 2x speed.
+- [ ] 23. **Defending is as good as attacking**: place squads on walls and gates, with a sensible default layout. Defenders start in a fixed column by the hall in the old view.
+- [ ] 24. **Battle feel**: hit reactions, a horn when a side breaks, a short slow-down on the rout, and a results screen naming the best squad.
+- [x] 25. **Skill check test.** *Done when:* in even fights good orders clearly beat no orders, and no single trick wins every time. **Done 2026-12-21:** tests/battle-rules.cjs: good orders won 23 of 24 even fights, no orders 10 of 24. Scripted orders, not people.
+
+## C. The first 15 minutes
+A new player knows who they are and what they want.
+- [x] 26. **Opening scene**: who you are, what you lost, what you want, in three short cards with your lord's portrait. **Done 2026-12-21:** three short cards from the lore for every lord, skippable.
+- [x] 27. **A goal always on screen**, with a marker on the map. Tapping it moves the view there. **Done 2026-12-21:** goal box and map marker; tap to go there, one more tap on the place marches the army.
+- [x] 28. **The Varnholt opening** for Aldmere lords: Ulric Varn asks for help, you march, you fight the Ravenhost. This needs Varnholt held by the Ravenhost, as in the lore; the review found it neutral. **Done 2026-12-21:** works for all 192 lords; Aldmere lords near it get Varnholt from the Ravenhost. Gap: the defenders are not drawn as the Ravenhost.
+- [x] 29. **The first big choice**: return Varnholt to House Varn or keep it. Ulric remembers, and it changes what he does later. **Done 2026-12-21:** give it or keep it; it changes relations, gold and that clan's council vote.
+- [ ] 30. **Teach by doing.** Wire `tutorial-script.js` and `adapt-tutorial.js`: move, fight, build, train, one step at a time, skippable.
+- [ ] 31. **Tune the first fight**: winnable, but careless play costs real losses (the review won 195 of 200 with no orders). **Partly done 2026-12-21:** first garrison is 70: with no orders 133 of 200 lived in the test; still needs real players.
+- [x] 32. **A shared fallback opening** for any lord without a personal one: win back a named lost place of your clan. **Done 2026-12-21:** nearest free place of the lord's own empire.
+
+## D. Clear menus and touch controls
+Make it readable before strangers test it.
+- [x] 33. **Top bar fits long names.** "Merrow" breaks as "Merro / w" at 390 px. *Done when:* the longest lord name reads cleanly at 390x844 and 844x390. **Done 2026-12-21:** one line; tested at three sizes.
+- [x] 34. **Smaller top bar in portrait.** It takes about 145 of 844 px. Show what matters now; tap for the rest. **Done 2026-12-21:** 78 px at 390 wide (was about 145). Tap the stores for rates, morale and builders.
+- [ ] 35. **Bigger buttons.** Many are under the 44 px target: close is 33x25, troop buttons are 42x29. Fix every panel. **Partly done 2026-12-21:** all panels, the top bar and prompts are at least 44 px; the old squad battle and siege buttons were not checked.
+- [ ] 36. **Split the Hall panel.** Upgrade, tax, morale, troops and forming armies share one long scroll. Give building, taxes and troops their own views.
+- [ ] 37. **Bigger map labels**: names and garrisons are very small at the starting zoom. Hide the less important ones until you zoom in.
+- [ ] 38. **Plain icons, not emoji**, using the finished `icons.js`, so they look the same on every phone.
+- [ ] 39. **Landscape layout**: put panels at the side so they do not cover half the city.
+- [ ] 40. **Hints that match the screen.** In the review the city hint was still showing on the world map after leaving by script; check the Leave button too.
+- [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion.
+- [ ] 42. **Owner check: drag and pinch on a real iPhone** (old issue #67). All four drag directions and pinch worked in emulated touch on 2026-12-21.
+
+## E. A rival with a face
+- [x] 43. **Pick your rival** from the chosen lord's written enemies in `lore.js` bonds, with a fallback. **Done 2026-12-21:** lore enemy or rival from another empire, else the hardest neighbour.
+- [ ] 44. **The rival introduces themselves** early, with portrait and their own lines (wire `dialogue.js`). **Partly done 2026-12-21:** a letter with his own line; situation lines from dialogue.js are not used yet.
+- [x] 45. **A first attack within about 10 minutes**, with warning and time to prepare. Now there is a 15-minute grace period, and after it only Aggressive rulers or realms at war march on you. **Done 2026-12-21:** first attack about 8 to 9 minutes in, with a 75 second warning.
+- [ ] 46. **Idle test.** *Done when:* a player who does nothing for 20 game minutes has been contacted and attacked.
+
+## TEST 1. Is the start fun?
+Stop and check before building more.
+- [ ] 47. **Private play log on the device** (wire `playlog.js`): time to first fight, first capture, and where people stop. Nothing is sent anywhere.
+- [ ] 48. **Real-phone check by the owner**: speed, heat, touch, text size.
+- [ ] 49. **Five people play 20 minutes with no help.** Only a person can do this. Ask: what was your goal, what was confusing, do you want to know what happens next?
+- [ ] 50. **Fix the top three problems, then repeat 7.3.**
+
+## F. Act 1: win your crown
+- [ ] 51. **Lord ambitions**: turn each lord's written wants into trackable goals (wire `goals.js`); hand-check all 192 lords. **Partly done 2026-12-21:** two ambitions per lord with checkable finish lines, all generated from the lore labels; nobody has hand-checked all 192.
+- [ ] 52. **Rewards**: each goal pays renown, influence or a follower. **Partly done 2026-12-21:** 100 gold per goal, 150 for the gift.
+- [ ] 53. **Renown perks work.** The Kingdom tab says rank perks are not active yet.
+- [ ] 54. **Steady pressure**: all ruler styles threaten a weak or rich neighbour in their own way.
+- [ ] 55. **Rivals remember and return.** Opinions change with what you do; a beaten rival returns changed. Use our own opinion system, not the patented Nemesis mechanics. **Partly done 2026-12-21:** returns up to 4 times with more men and a line by personality.
+- [ ] 56. **Capture, ransom, release or recruit** beaten lords. No endless escapes.
+- [ ] 57. **Fellow clans act**: they ask for help, answer yours, and compete for places.
+- [x] 58. **Reunite the empire**: progress bar, and the approved finish line of 80% of its towns and castles. **Done 2026-12-21:** 6 of 7 towns and castles counted for Aldmere; box shows progress.
+- [ ] 59. **The council**: wire `council.js`; vote on war, peace, land and trade. **Partly done 2026-12-21:** the other five clans vote on the crown with a reason each. council.js (war, peace, laws) is not wired.
+- [x] 60. **Win the crown** by council vote, with an ending screen that tells your story. Then continue or start again. **Done 2026-12-21:** works from title to crown in tests/act-one.py; ending card with a short summary. No illustration yet.
+- [ ] 61. **Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally.
+- [ ] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on.
+- [ ] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore.
+- [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today.
+- [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today.
+
+## G. City and economy with real choices
+- [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min. **Partly done 2026-12-21:** build tiers now take 30 s, 2, 12, 30 and 60 minutes, and research 1 minute to 2 hours (issue #66 ranges). Costs and income are unchanged, so gathering is now the slow part (tasks 67 and 68).
+- [ ] 67. **Clearer city choices**: fewer obvious builds, more either/or decisions.
+- [ ] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000.
+- [ ] 69. **Things worth spending gold on**: mercenaries, gifts, bribes, feasts, grand buildings.
+- [ ] 70. **Taxes and laws that matter**: real consequences for high tax, and a few either/or laws.
+- [ ] 71. **Places specialise**: a mine town, a farm village and a fort should each play a different role.
+- [ ] 72. **Clan strengths and flaws**: wire `clan-traits.js` so clans play differently.
+- [ ] 73. **Commander skills that say "coming"**: finish or remove Field Surgeon and Plunderer, and check Siege Engineer and Scout everywhere.
+- [ ] 74. **Veterans and gear**: wire `veterancy.js` and `gear.js` if TEST 1 shows armies need more attachment.
+
+## H. A living world
+- [ ] 75. **Events**: wire `events.js`. It has only 8; write at least 40, with real trade-offs and named lords in them.
+- [ ] 76. **Quest chains**: wire the 7 in `quests.js`, one at a time, each playable to its end.
+- [ ] 77. **Seasons**: wire `seasons.js` so winter changes marching and food.
+- [ ] 78. **"While you were away" ends with one decision to make.**
+- [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing.
+- [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam.
+- [ ] 81. **Trade routes you can protect or raid**, shown on the map.
+- [ ] 82. **The land matters**: volcano, canyons and frozen lakes affect travel or battle, or they are only scenery and say so.
+- [ ] 83. **Fog of war decision.** It is off at the owner's request. Test it on again once scouting matters; owner decides.
+- [ ] 84. **Spies**: wire `spies.js` once rivals and the council work.
+
+## I. Look and sound
+- [ ] 85. **Sound for big moments** in play: war horn, victory, letter arriving.
+- [ ] 86. **One art style.** The title is painted, the map is painted relief, the city is dark and the 3D battles are plain low-poly. Bring colour and light closer together.
+- [ ] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map.
+- [ ] 88. **Each empire looks different**: buildings, banners and soldiers.
+- [ ] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close.
+- [ ] 90. **Damage shows**: buildings break and burn in sieges.
+- [ ] 91. **Weather and season looks**: wire `atmosphere.js`.
+
+## TEST 2. Is winning the crown fun?
+- [ ] 92. **Five people play Act 1 to the end** over several days. Record where they stop and why.
+- [ ] 93. **Long-run balance test**: many simulated campaigns, checking no empire always wins and none stalls.
+- [ ] 94. **Go or no-go.** If at least four of five want to keep playing, start milestone J. If not, improve milestones B, E and F and test again.
+
+## J. Act 2: reunite the whole map
+- [ ] 95. **The crown changes play**: as ruler you give orders to lords and set wars and laws instead of leading every fight.
+- [ ] 96. **Whole empires join at once.** Beat or win over the ruler and most clans follow, so the end is not 150 separate sieges.
+- [ ] 97. **Peaceful ways to unite**: marriage, alliance, vassalage, council vote. *Done when:* a test campaign can reach the final ending mostly by peace, and another mostly by war.
+- [ ] 98. **Rival empires respond**: they ally against a player who grows too strong.
+- [ ] 99. **Trouble at home**: unhappy clans plot, break away or back another claimant.
+- [ ] 100. **Ruler ambitions**: new goals per empire united, so there is always a next step.
+- [ ] 101. **The final ending**: one crown over the map, plus an early finish when the outcome is certain.
+- [ ] 102. **Bigger map decision**: only if Act 2 feels cramped. 512 is planned but untested in a browser.
+
+## K. Speed and phone release
+Store fees need the owner's yes first.
+- [ ] 103. **Measure on real phones**: 30 fps or better, heat, battery, memory. Every number so far comes from a computer.
+- [ ] 104. **Split up `game.js`** (about 240 KB in one file) so changes are safer and two helpers can work at once. Do it in small steps alongside other work.
+- [ ] 105. **Load faster**: a new player downloads about 2.9 MB before reaching the map. Load battle art and music when needed.
+- [ ] 106. **Play offline**: add the planned offline worker.
+- [ ] 107. **Catch-up that is fair**: marching armies stand still while you are away; decide what continues and make sure you never lose a castle unseen.
+- [ ] 108. **Wrap it as an app**, Android test version first.
+- [ ] 109. **Privacy page, age rating, real screenshots and store text.**
+- [ ] 110. **Achievements**: wire `achievements.js`.
+- [ ] 111. **Business model decision by the owner.** No pay-to-win and no paid timer skips.
+
+## L. Multiplayer (proposed; owner has not confirmed)
+Only after TEST 2.
+- [ ] 112. **Goals ready for multiplayer**: point values, public or secret.
+- [ ] 113. **Same result on every device**: replay checks and fixed maths.
+- [ ] 114. **A server that runs the match.** Any monthly cost needs the owner's yes.
+- [ ] 115. **Quick duel with a friend**, about 15 minutes.
+- [ ] 116. **Crown race for 4 to 8 players**, with AI taking over anyone who leaves.
+- [ ] 117. **Long campaign with friends** using Act 2.

@@ -7,6 +7,7 @@ with sync_playwright() as p:
  pg.set_default_timeout(125000)
  errors=[]
  pg.on('pageerror',lambda e:(print('ERROR',e),errors.append(str(e))))
+ pg.add_init_script('window.__noStory=true')   # tests/act-one.py covers the story
  pg.add_init_script("""window.addEventListener('DOMContentLoaded',()=>{
   if(!window.Siege)return;
   const tick=Siege.tick;

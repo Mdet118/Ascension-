@@ -18,7 +18,7 @@ function findSpaced(biome,near,rad,kind,chosen){let best=null,bd=1e9;
 const chosen=[];const pick=(biome,near,rad,kind)=>{const p=findSpaced(biome,near,rad,kind,chosen);chosen.push({x:p.x,y:p.y,kind});return p};
 // where the game starts: your castle on the central plains, with the same neighbours at the same distances on every world size (offsets in cells)
 const HOME=BIGW?{x:N*.36,y:N*.5}:{x:N*.35,y:N*.55},by=(u,v)=>BIGW?{x:castle.x+(u-.35)*192,y:castle.y+(v-.55)*192}:{x:N*u,y:N*v};
-const castle=pick('plains',HOME,0,'castle'),village=pick('plains',by(.6,.48),BIGW?0:10,'village'),hub=pick('plains',by(.2,.32),0,'hub'),
+let castle=pick('plains',HOME,0,'castle');const village=pick('plains',by(.6,.48),BIGW?0:10,'village'),hub=pick('plains',by(.2,.32),0,'hub'),
   town=pick('plains',by(.76,.3),0,'town'),village2=pick('plains',by(.58,.7),0,'village'),camp=pick('forest',by(.42,.8),0,'camp');
 T.connect(w,castle,village);T.connect(w,castle,camp);T.connect(w,castle,hub);T.connect(w,castle,town);T.connect(w,castle,village2);
 S.places=[{id:ids.make('place'),kind:'castle',x:castle.x,y:castle.y,owner:'you',name:'Your castle'},
@@ -31,23 +31,33 @@ S.places[1].name='Ashford';for(const pl of S.places)Places.init(pl);S.places[0].
 // things to find in the fog (game/discoveries.js): monster dens are places (fought like a camp), ruins are searched by parking an army beside them
 // the eight empires' towns, castles and villages from the lore, each in its own land (game/world-plan.js)
 const PLAN=BIGW?WorldPlan.layout(w.seed,N,{w,taken:S.places,home:castle,minHome:46,gap:11,step:2}).places:[];
+// the lord picked at the title decides where you start (game/home.js). A save remembers its own answer, so a game begun before this keeps its old castle.
+const START=(()=>{try{const d=JSON.parse(localStorage.getItem('ascension-redesign-save'));if(d&&d.S&&d.K&&d.N===N)return d.start||null}catch(e){}return window.ASCENSION_LORD||null})();
+const HOMEP=BIGW&&START&&window.Home&&window.RivalLore?Home.homeOf(RivalLore,PLAN,START):null;
+if(HOMEP){castle={x:HOMEP.x,y:HOMEP.y};Object.assign(S.places[0],{x:HOMEP.x,y:HOMEP.y,name:HOMEP.name,homeName:HOMEP.name,empire:HOMEP.empire})}
+// dry ground beside the home for the first army (seats stand on rivers, hills and coasts)
+function besideHome(){const R=T.regions(w),at=(x,y)=>x>=0&&y>=0&&x<N&&y<N?R[y*N+x]:-1,home=at(castle.x,castle.y);let best=null,bd=1e9;
+  for(let y=castle.y-7;y<=castle.y+7;y++)for(let x=castle.x-7;x<=castle.x+7;x++){const far=Math.hypot(x-castle.x,y-castle.y),d=Math.hypot(x-castle.x-4,y-castle.y-3);if(far<3.2||d>=bd||at(x,y)<0||at(x,y)!==home||T.cellSpeed(w,x,y)<=0)continue;bd=d;best={x,y}}
+  return best||{x:castle.x+4,y:castle.y+3}}
 const BASE_PLACES=S.places.concat(PLAN).map(p=>({x:p.x,y:p.y}));   // spacing is judged against the starting places only, so a destroyed camp never changes where dens are
 function freshDiscoveries(){return Discoveries.generate(w,T,castle,BASE_PLACES,w.seed)}
 {const D=freshDiscoveries();for(const d of D.dens){Places.init(d);S.places.push(d)}S.sites=D.ruins}
 // rival AI kingdoms (game/kingdoms.js): each holds a capital town and two villages far from your castle; placed from the world seed
-function freshKingdoms(){if(BIGW)return Kingdoms.fromPlan(PLAN,Object.fromEntries(RivalLore.empires.map(e=>[e.id,RivalLords.shortName(e)])));
+function freshKingdoms(){if(BIGW){const G=Kingdoms.fromPlan(PLAN,Object.fromEntries(RivalLore.empires.map(e=>[e.id,RivalLords.shortName(e)])));return HOMEP?Home.adopt(G,HOMEP,START):G}
   return Kingdoms.generate(w,T,castle,BASE_PLACES.concat(S.places.filter(p=>p.kind==='den'),S.sites||[]).map(p=>({x:p.x,y:p.y})),w.seed)}
 S.kingdoms=Kingdoms.state();{const G=freshKingdoms();S.kingdoms.kingdoms=G.kingdoms;for(const p of G.places){Places.init(p);S.places.push(p)}}
 // individual lords: every rival kingdom takes a lore empire and a roster of named lords, one per army (old saves get one too)
-function giveLords(){if(window.RivalLords&&window.RivalLore)RivalLords.assign(S.kingdoms,RivalLore,w.seed,{rename:!BIGW,places:S.places})}
+function giveLords(){if(window.RivalLords&&window.RivalLore)RivalLords.assign(S.kingdoms,RivalLore,w.seed,{rename:!BIGW,places:S.places});if(HOMEP)for(const k of S.kingdoms.kingdoms)if(k.kin)Home.withoutPlayer(k,START)}
 giveLords();
 const lordLine=k=>!k.lords?'':k.lords.map(l=>(l.ruler?'\u265B ':'')+l.name+(S.armies.some(a=>a.role==='kingdom'&&a.lord===l.id&&a.kid===k.id)?' \u2694':'')).join(' \u00b7 ');
 // more places and resource sites (game/landmarks.js): placed from the world seed after everything else, so nothing else moves
 function freshLandmarks(){return Landmarks.generate(w,T,castle,S.places.map(p=>({x:p.x,y:p.y})).concat((S.sites||[]).map(p=>({x:p.x,y:p.y}))),w.seed)}
 {const G=freshLandmarks();for(const p of G.places){Places.init(p);S.places.push(p)}S.nodes=G.nodes}
 const kingOf=id=>S.kingdoms.kingdoms.find(k=>k.id===id)||null;
-S.armies=[{id:ids.make('army'),owner:'you',x:castle.x+4,y:castle.y+3,count:200,troops:{infantry:84,archers:66,cavalry:50},path:null,prog:null},
-  {id:ids.make('army'),owner:'foe',x:camp.x,y:camp.y,count:160,path:null,prog:null,home:camp}];
+const FIRST=HOMEP?besideHome():{x:castle.x+4,y:castle.y+3},
+  LAIR=HOMEP?S.places.filter(p=>p.kind==='camp').sort((a,b)=>Math.hypot(a.x-castle.x,a.y-castle.y)-Math.hypot(b.x-castle.x,b.y-castle.y))[0]||camp:camp;   // the first bandit band comes from the camp nearest to you
+S.armies=[{id:ids.make('army'),owner:'you',x:FIRST.x,y:FIRST.y,count:200,troops:{infantry:84,archers:66,cavalry:50},path:null,prog:null},
+  {id:ids.make('army'),owner:'foe',x:LAIR.x,y:LAIR.y,count:160,path:null,prog:null,home:{x:LAIR.x,y:LAIR.y}}];
 const BASE=.9;
 S.life=Life.state();S.scouts=Scouts.state();
 let rebakeSoon=false;
@@ -76,6 +86,10 @@ function offerDefence(army,pl){const k=kingOf(army.kid),t=defenceTroops(pl),n=TR
   el.querySelector('[data-c=enter]').textContent='Defend it';el.querySelector('[data-c=auto]').textContent='Let them fight';el.querySelector('[data-c=enter]').style.display='';el.querySelector('[data-c=auto]').style.display='';
   info('Your '+n+' defenders at '+pl.name+' face '+army.count+'. Enter to place your squads behind the walls.');toast((k?k.name:'A rival')+' attacks '+pl.name+'!','\u2694')}
 // your squads start inside the walls next to the hall; the attackers form up outside the gate (west)
+// a fight you do not enter runs by the same rules as the one you would have seen (siege/campaign.js); the old squad battle is the fallback when those files are not loaded
+function playOut(){const b=battle,CB=window.CampaignBattle;let r=null;if(CB&&CB.resolve&&window.Siege)try{r=CB.resolve(window.slice,b)}catch(e){console.warn('battle rules failed, using the squad battle',e);b.over=null}
+  if(r){CB.conclude(window.slice,b,r);return}
+  while(!b.over&&b.t<600)Squads.step(b,.1);finishBattle()}
 function startDefence(o,enter){const pl=o.defend,blocks=siegeLayout(pl),keep=blocks.find(r=>r.t==='keep'),inX=keep?Math.max(20,Math.min(36,keep.x-2.5)):30;
   battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,blocks,{mode:'engage',siege:true,attacker:'foe',auto:enter?['foe']:['foe','you'],youX:inX,foeX:5});
   for(const q of battle.squads)if(q.side==='you'&&!q.onWall){const sp=Squads.freeSpot?Squads.freeSpot(battle,q.x,q.y):null;if(sp){q.x=sp.x;q.y=sp.y}}
@@ -84,7 +98,7 @@ function startDefence(o,enter){const pl=o.defend,blocks=siegeLayout(pl),keep=blo
   {const cmA=defendersAt(pl).find(a=>commanderOf(a)),cm=cmA&&commanderOf(cmA);if(cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;q.wallMul=m.wall;if(q.type==='cavalry'){q.chargeMul=m.charge;q.charges=m.charges}if(m.moraleFloor)q.moraleFloor=m.moraleFloor}battle.cmd=cm}}
   if(enter)toastBox.replaceChildren();   // the attack toast is said; keep the battle header clear
   if(enter)info('Defend '+pl.name+': your archers man the walls. Place your squads, then hold the gate. The enemy will batter it and pour in through any breach.');
-  if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
+  if(!enter)playOut()}
 function finishDefence(b){const pl=b.defend,army=b.foe,won=b.over&&b.over.winner==='you',left=Squads.total(b,'you'),keep=b.startYou>0?Math.max(0,Math.min(1,left/b.startYou)):0,k=kingOf(army.kid);
   {const c=cityOf(pl);if(c)for(const r of b.blocks)if(r.t==='gate'&&r.ti!=null&&c.tiles[r.ti]){const wr=r.max>0?Math.min(.9,1-r.hp/r.max):0;c.tiles[r.ti].gateWear=Math.max(c.tiles[r.ti].gateWear||0,wr)}}
   // losses fall on everyone who defended, in the same share
@@ -103,11 +117,11 @@ function finishDefence(b){const pl=b.defend,army=b.foe,won=b.over&&b.over.winner
 // back if you retake it). Losing the castle also loses the soldiers waiting in its keep and the Barracks queue there.
 function lostPlace(pl,kid){const k=kingOf(kid),c=S.cities[pl.id],kn=k?k.name:'the rival';Places.capture(pl,kid);pl.kingdom=kid;pl.troops=null;rebakeSoon=true;
   if(c)K.cities=K.cities.filter(x=>x!==c);
-  if(isCastle(pl)){K.reserve={infantry:0,archers:0,cavalry:0};K.training=[];pl.name='Fallen castle';
+  if(isCastle(pl)){K.reserve={infantry:0,archers:0,cavalry:0};K.training=[];if(!pl.homeName)pl.name='Fallen castle';
     for(const a of S.armies)if(a.owner==='you'&&!a.path&&Math.hypot(a.x-pl.x,a.y-pl.y)<5){const h=homeBase();if(h)order(a,{x:h.x+3,y:h.y+2})}
     const left=S.places.filter(p=>p.owner==='you').length,arms=S.armies.filter(a=>a.owner==='you').length;
-    info('Your castle has fallen to '+kn+'! The soldiers in its keep are lost and its buildings no longer work for you. '+(left?'Fall back to your other places and retake it with an army.':arms?'You hold no place now: retake the castle with your army.':'Your kingdom has fallen. Start a new game from the \u2699 menu.'));
-    toast('Your castle has fallen to '+kn+'!','\u{1F525}')}
+    info((pl.homeName||'Your castle')+' has fallen to '+kn+'! The soldiers in its keep are lost and its buildings no longer work for you. '+(left?'Fall back to your other places and retake it with an army.':arms?'You hold no place now: retake the castle with your army.':'Your kingdom has fallen. Start a new game from the \u2699 menu.'));
+    toast((pl.homeName||'Your castle')+' has fallen to '+kn+'!','\u{1F525}')}
   else{info('You lost '+pl.name+' to '+kn+'. Retake it with an army.');toast('Lost '+pl.name+' to '+kn,'\u{1F525}')}
   hud()}
 // where a beaten or withdrawing army of yours goes: the castle if you hold it, else the nearest place you hold
@@ -318,12 +332,12 @@ atlasUI.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap
 document.body.append(atlasUI);
 function atlasPanelSync(){const sel=$('atlasRealm'),opts=[];
   for(const m of atlasMarks())if(m.seat||m.p.kind==='town'||m.p.kind==='hub')opts.push([m.p.id,(m.seat?'\u2691 ':'')+(m.label||m.p.name)+(m.seat&&m.p.owner!=='you'?' \u00b7 '+m.p.name:'')]);
-  for(const k of S.kingdoms.kingdoms)if(!k.met)opts.push(['',k.fallen?'A fallen kingdom':'An unknown kingdom']);
+  for(const k of S.kingdoms.kingdoms)if(!knownKingdom(k))opts.push(['',k.fallen?'A fallen kingdom':'An unknown kingdom']);
   const html=opts.map(([v,t])=>'<option value="'+v+'"'+(v===''?' disabled':'')+(v&&v===atlasSel?' selected':'')+'>'+t.replace(/</g,'&lt;')+'</option>').join('');if(sel.innerHTML!==html)sel.innerHTML=html;if(!atlasSel&&opts[0])atlasSel=opts[0][0]}
 $('atlasRealm').addEventListener('change',e=>{atlasSel=e.target.value;const p=S.places.find(q=>q.id===atlasSel);if(p){atlas.x=p.x+.5;atlas.y=p.y+.5;atlasClamp()}});
 $('atlasLocate').addEventListener('click',()=>{const p=S.places.find(q=>q.id===atlasSel)||S.places[0];leaveAtlas(p.x+.5,p.y+.5,null);info(p.name+'.')});
 $('atlasFit').addEventListener('click',()=>{if(atlas)atlasFit()});
-$('atlasCap').addEventListener('click',()=>{const c=S.places[0];leaveAtlas(c.x+.5,c.y+.5,null);info('Your castle.')});
+$('atlasCap').addEventListener('click',()=>{const c=S.places[0];leaveAtlas(c.x+.5,c.y+.5,null);info((c.homeName||'Your castle')+'.')});
 function atlasSync(){const on=!!atlas;atlasUI.style.display=on?'block':'none';if(!on)return;
   const wide=innerWidth>innerHeight*1.2&&innerWidth>=700;   // wide screens: legend top right beside the chart; phones: a strip above the info bar
   if(wide){atlasUI.style.top=(barY()+8)+'px';atlasUI.style.bottom='';atlasUI.style.left='';atlasUI.style.width=''}else{atlasUI.style.top='';atlasUI.style.bottom=($('info').getBoundingClientRect().height+18)+'px';atlasUI.style.left='10px';atlasUI.style.width='calc(100vw - 20px)';atlasUI.style.maxWidth='none'}
@@ -639,11 +653,11 @@ function frame(now){ctSync();if(atlas&&(battle||inside||offer||contact))leaveAtl
   // an army that stops beside a place it does not own has to beat the garrison
   for(const me0 of S.armies.filter(a=>a.owner==='you')){                    // every one of your armies: stopping beside a place you do not own starts its fight
    if(!contact&&!offer&&!battle&&S.time>(S.coolUntil||0)&&S.time>2&&(!me0.path||(me0.prog&&me0.prog.done))){
-     const pl=S.places.find(q=>q.owner!=='you'&&Math.hypot(q.x-me0.x,q.y-me0.y)<2.8);
+     const pl=S.places.find(q=>q.owner!=='you'&&!(q.kingdom&&peaceful(kingOf(q.kingdom)))&&Math.hypot(q.x-me0.x,q.y-me0.y)<2.8);   // standing at an ally's or a fellow clan's gate is a visit, not an attack: declare war first
      if(pl&&pl.garrison>=1){me0.attack=null;offerBattle(me0,{id:'garrison-'+pl.id,owner:'foe',x:pl.x,y:pl.y,count:Math.max(10,Math.round(pl.garrison)),place:pl,path:null})}}}
   if(S.time>2)Life.tick(lifeEnv(),S.life,dt,!!(contact||offer||battle));
   if(S.time>2){Kingdoms.tick(kingEnv(),S.kingdoms,dt,!!(contact||offer||battle));if(rebakeSoon&&!battle&&!inside){rebakeSoon=false;rebake()}}
-  for(const a of S.armies){if(a.owner==='foe'&&!a.role&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:{x:S.places[1].x,y:S.places[1].y};
+  for(const a of S.armies){if(a.owner==='foe'&&!a.role&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:HOMEP&&a.home?{x:a.home.x,y:a.home.y}:{x:S.places[1].x,y:S.places[1].y};
       const p=T.findPath(w,{x:a.x,y:a.y},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
     if(a.path&&a.prog&&!a.prog.done&&!(contact||offer||battle)){const px=a.x,py=a.y,r=T.advance(w,a.path,a.prog,dt,BASE*(a.owner==='foe'?(a.speed||.8):1)*(a.slow>0?.55:1)*(a.rush?2.2:1)*(a.owner==='you'&&typeof commanderOf==='function'&&commanderOf(a)?Commanders.mods(commanderOf(a)).speed:1),ROAD);a.prog=r;if(r.done)a.rush=false;a.x=r.x;a.y=r.y;if(Math.hypot(a.x-px,a.y-py)>1e-4)a.heading={x:a.x-px,y:a.y-py}}
     if(a.slow>0)a.slow=Math.max(0,a.slow-dt)}
@@ -654,7 +668,7 @@ function frame(now){ctSync();if(atlas&&(battle||inside||offer||contact))leaveAtl
   if(!prey){hunter.attack=null;continue}
   if(!offer&&!battle){hunter.rep=(hunter.rep||0)+dt;if(hunter.rep>1){hunter.rep=0;const p=T.findPath(w,{x:hunter.x,y:hunter.y},{x:prey.x,y:prey.y},undefined,{snapTo:true});if(p){hunter.path=p;hunter.path[0]={x:hunter.x,y:hunter.y};hunter.prog={seg:0,f:0}}}
     if(Math.hypot(hunter.x-prey.x,hunter.y-prey.y)<2.6){hunter.attack=null;hunter.path=null;offerBattle(hunter,prey)}}}
-  let me=null,foe=null;for(const a of S.armies)if(a.owner==='you')for(const f of S.armies)if(f.owner==='foe'&&f.role!=='caravan'&&!(f.role==='kingdom'&&kingOf(f.kid)&&Kingdoms.statusOf(kingOf(f.kid))==='Ally')&&!me&&Math.hypot(a.x-f.x,a.y-f.y)<2.6){me=a;foe=f}  // the first of your armies an enemy army reaches
+  let me=null,foe=null;for(const a of S.armies)if(a.owner==='you')for(const f of S.armies)if(f.owner==='foe'&&f.role!=='caravan'&&!(f.role==='kingdom'&&peaceful(kingOf(f.kid)))&&!leftAlone(a,f)&&!me&&Math.hypot(a.x-f.x,a.y-f.y)<2.6){me=a;foe=f}  // the first of your armies an enemy army reaches
   if(me&&foe&&!contact&&!offer&&!battle&&S.time>(S.coolUntil||0)&&Math.hypot(me.x-foe.x,me.y-foe.y)<2.6&&S.time>2)startContact(me,foe);
   if(contact){contact.left-=dt/Math.max(S.speed,1)*(S.speed?1:0);$('ctime').textContent=Math.max(0,Math.ceil(contact.left))+' s';if(contact.left<=0)resolveContact(null)}
   if(offer){offer.left-=dt/Math.max(S.speed,1);$('ctime').textContent=Math.max(0,Math.ceil(offer.left))+' s';if(offer.left<=0)endOffer(false)}
@@ -666,12 +680,16 @@ function frame(now){ctSync();if(atlas&&(battle||inside||offer||contact))leaveAtl
 // with the frame time (up to 80 ms); otherwise a view would take far longer to fill in on exactly the devices that need it soonest.
 function paintGround(now){const last=paintGround.t;paintGround.t=now;if(!last){GR.flush(cam,cv.width,cv.height,600);return}GR.step(cam,cv.width,cv.height,4,Math.max(14,Math.min(80,(now-last)*.6)))}
 function describeFoe(f){if(f.role==='kingdom'){const k=kingOf(f.kid);return(f.lordName?f.lordName+' \u00b7 ':'')+(k?k.name:'Rival')+' army ('+f.count+')'}return Life.describe(f)}
+const passed=new Set(),passKey=(a,f)=>a.id+'|'+f.id;   // armies you chose to leave alone: no new question until they have been out of reach
+function leftAlone(a,f){const k=passKey(a,f);if(!passed.has(k))return false;if(Math.hypot(a.x-f.x,a.y-f.y)>5){passed.delete(k);return false}return true}
+const peaceful=k=>!!k&&(Kingdoms.statusOf(k)==='Ally'||k.kin&&Kingdoms.statusOf(k)!=='War');
 function startContact(me,foe){contact={left:10,me,foe,cool:0};$('cmsg').textContent=''+describeFoe(foe)+' is in reach. What do you do?';$('contact').style.display='block'}
 function resolveContact(choice){const c=contact;$('contact').style.display='none';
   if(choice==='attack')offerBattle(c.me,c.foe);
   else if(choice==='withdraw'){const h=homeBase(c.me);if(h){info('You pull back toward '+(isCastle(h)?'the castle':h.name)+'.');order(c.me,{x:h.x+4,y:h.y+3})}else{info('You have no place to fall back to. You hold position.');c.me.path=null}}
   else if(choice==='hold'){info('You hold position.');c.me.path=null}
   else info('No decision made. The armies move past each other.');
+  if(choice!=='attack')passed.add(passKey(c.me,c.foe));
   contact=null;S.coolUntil=S.time+8;
   // the foe keeps its own decision: it walks on, so it leaves reach on its own
   setTimeout(()=>{},0)}
@@ -689,7 +707,7 @@ function offerBattle(me,foe){offer={me,foe,left:10};{const kv=foe.role==='kingdo
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'||b.dataset.c==='auto'?'none':''});
   const o=offer;offer=null;if(o.defend){startDefence(o,enter);return}battle=o.foe.place?Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,siegeLayout(o.foe.place),(o.foe.place.kind!=='camp'&&o.foe.place.kind!=='den')?{mode:'engage',siege:true,attacker:'you',auto:enter?['foe']:['foe','you']}:{mode:'engage'}):Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),FIELD,undefined,Object.assign({},FIELD_OPTS,{mode:'engage'}));battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(battle.site&&cityOf(o.foe.place)){battle.roads=organic(o.foe.place,false).roads;if(enter&&battle.siege)info('Siege of '+o.foe.place.name+': place your squads, then select one and tap the gate or a wall to batter it. Archers can shoot the defenders on the walls.')}if(!battle.site){setupField(battle,o.me,o.foe);fitBattle(battle,false);if(enter)info('Drag the ground to look around · pinch or wheel to zoom · ⤢ whole field')}else{const fs=battle.squads.filter(q=>q.side==='foe'&&!q.onWall),hall=(battle.blocks||[]).find(r=>r.t==='keep');fs.forEach((q,i)=>{const tx=hall?hall.x-3.2:28,ty=(hall?hall.y+hall.h/2:12)+(i-(fs.length-1)/2)*3.4,o=Squads.openNear(battle,tx,ty);q.x=o.x;q.y=o.y})}
   {const cm=commanderOf(o.me);if(o.me.owner==='you'&&cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;q.siegeMul=m.siege;q.wallMul=m.wall;if(q.type==='cavalry'){q.chargeMul=m.charge;q.charges=m.charges}if(m.moraleFloor)q.moraleFloor=m.moraleFloor}battle.cmd=cm}}
-  if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
+  if(!enter)playOut()}
 // ---- the big open battlefield: 96 x 56 units with its own camera (drag empty ground to look around, pinch or wheel to zoom, ⤢ to see it all)
 const WS=.175,FIELD={w:96,h:56},FIELD_OPTS={youX:34,foeX:62,gap:6,deployMax:46};
 const BZ_MIN=1,BZ_MAX=5;
@@ -1073,7 +1091,7 @@ function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}save
   if(pl){ // a garrison fight: win and the place is yours, lose and the garrison keeps what it has left
     if(won&&pl.kind==='den'){const r=Discoveries.clearDen(pl,S.time),got=grantLoot(r.pay);info('Victory! The '+pl.name+' is cleared'+(got?'. Loot: '+got+(r.share<.99?' ('+Math.round(r.share*100)+'% of its strength had returned)':'')+'.':'. It had not recovered enough to hold any loot.')+' It will fill up again slowly.');if(got)toast('Loot from the '+pl.name+': '+got,'🏆')}
     else if(won&&pl.kind==='camp'){S.places=S.places.filter(z=>z!==pl);S.ruins=(S.ruins||[]).concat([{x:pl.x,y:pl.y}]);info('Victory! The '+pl.name+' is destroyed. Bandits will not rebuild it.');setTimeout(rebake,60)}
-    else if(won){const was=pl.owner;Places.capture(pl,'you');pl.kingdom=undefined;pl.takenAt=S.time;if(isCastle(pl)){pl.name='Your castle';toast('You retook your castle!','\u{1F451}')}addCity(pl);info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
+    else if(won){const was=pl.owner;Places.capture(pl,'you');pl.kingdom=undefined;pl.takenAt=S.time;if(isCastle(pl)){pl.name=pl.homeName||'Your castle';toast('You retook '+(pl.homeName||'your castle')+'!','\u{1F451}')}addCity(pl);info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
     else{pl.garrison=Math.max(1,Math.round(b.squads.filter(q=>q.side==='foe'&&!q.dead).reduce((n,q)=>n+q.count,0)));
       const hb=homeBase(lost)||{x:lost.x,y:lost.y};if(left>=1){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:hb.x+4,y:hb.y+3},chase:true},{tick:Math.floor(S.time)});lost.slow=0}else S.armies=S.armies.filter(a=>a!==lost);
       info('Defeat at '+pl.name+'. '+(left?'Your survivors ('+left+') fall back.':'Your army was broken.'))}
@@ -1186,9 +1204,10 @@ function addCity(pl){const c=cityOf(pl);if(!c)return;c.id=pl.id;if(!K.cities.inc
 addCity(S.places[0]);
 const fmtN=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e4?(v/1e3).toFixed(0)+'k':a>=1e3?(v/1e3).toFixed(1)+'k':String(Math.floor(v))};
 function fmtTime(sec){sec=Math.ceil(sec);if(sec<60)return sec+'s';if(sec<3600)return Math.ceil(sec/60)+'m';const h=sec/3600;return h<48?(Math.round(h*10)/10)+'h':Math.round(h/24*10)/10+'d'}
-const hudEl=$('clock');hudEl.style.cssText='display:flex;gap:10px;flex-wrap:wrap;font-size:13px';
+const hudEl=$('clock');hudEl.addEventListener('click',e=>{if(!e.target.closest('#armiesbtn'))$('top').classList.toggle('full')});   // a narrow screen shows the stores; tap them for the rates, morale and builders
+hudEl.style.cssText='display:flex;gap:10px;flex-wrap:wrap;font-size:13px';
 function hud(){const r=Object.assign({},Economy.rates(K)),nr=nodeRates();for(const x in nr)r[x]=(r[x]||0)+nr[x];const cap=Economy.storage(K),ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'};
-  hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span title="Soldiers in your armies and at the Barracks">⚔ '+fmtN(Economy.soldierCount(K))+'</span><span id="armiesbtn" role="button" tabindex="0" style="cursor:pointer;text-decoration:underline dotted" title="Armies: one for your castle plus one per place you hold. Tap to manage them">⚑ '+myArmies().length+'/'+armyCap()+'</span><span>Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
+  hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span class="more" title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span title="Soldiers in your armies and at the Barracks">⚔ '+fmtN(Economy.soldierCount(K))+'</span><span id="armiesbtn" role="button" tabindex="0" style="cursor:pointer;text-decoration:underline dotted" title="Armies: one for your castle plus one per place you hold. Tap to manage them">⚑ '+myArmies().length+'/'+armyCap()+'</span><span class="more">Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
 // the tile panel: tap a tile in a city to build, upgrade, or open the Town Hall and Academy
 let sel=null;const panel=document.createElement('div');panel.id='tilepanel';panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:#20180e;border:2px solid #c9a24a;font-size:14px;display:none;z-index:8';document.body.append(panel);
 const costStr=c=>Object.entries(c).map(([k,v])=>fmtN(v)+' '+k).join(', ');
@@ -1352,6 +1371,7 @@ function rosterPanel(){const st=panel.scrollTop;rosterOpen=true;sel=null;panel.i
 // ---- realms: diplomacy with the rival kingdoms (relations, envoys, trade, war). Rules follow the live game's factions.js.
 let realmOpen=false;const RSTAT={Ally:'#4caf6a',Neutral:'#b9a77a',War:'#d24a3c'};
 function metKingdom(k){if(!k.met&&(S.places.some(p=>p.owner===k.id&&Fog.explored(FG,p.x,p.y))||S.armies.some(a=>a.kid===k.id&&Fog.visible(FG,a.x,a.y)))){k.met=true;toast('You have met '+k.name+' ('+k.style.toLowerCase()+' ruler)','\u{1F3F3}')}return!!k.met}
+const knownKingdom=k=>metKingdom(k)||!!k.kin||!fogOn;   // with the fog off every realm is on the map already
 function treatyDay(){return Math.floor(S.time/Kingdoms.TREATY_DAY)}
 function signPact(k,kind){const o=Kingdoms.pactOffer(k,kind,K.res.gold);if(!o.ok){info(o.reason);return false}K.res.gold-=o.cost;const day=treatyDay();k.pact=AdaptTreaties.propose(k,kind,day);Object.assign(k,AdaptTreaties.step(k,day,'accept',k.id).patch);
   info(k.name+' signs a '+Kingdoms.PACTS[kind].label.toLowerCase()+' with you for '+(k.pact.until-day)+' days. '+Kingdoms.PACTS[kind].what+'.');toast(Kingdoms.PACTS[kind].label+' with '+k.name,'\u{1F4DC}');hud();return true}
@@ -1363,12 +1383,13 @@ function realmPanel(){const st=panel.scrollTop;realmOpen=true;rosterOpen=false;s
   const al=S.kingdoms.kingdoms.filter(k=>!k.fallen&&Kingdoms.statusOf(k)==='Ally').length;
   const sm=Kingdoms.summary(S.kingdoms);
   h('<b data-realm>Realms</b> \u00b7 <span style="color:#4caf6a">'+sm.allies+(sm.allies===1?' ally':' allies')+'</span> \u00b7 <span style="color:#d24a3c">'+sm.wars+' at war</span>'+(sm.fallen?' \u00b7 '+sm.fallen+' fallen':'')+(sm.income?' \u00b7 \u{1FA99} +'+Math.round(sm.income)+'/min from allies':'')+'<br><small>Relations run from -100 (war at '+Kingdoms.WAR_AT+') to 100 (ally at '+Kingdoms.ALLY_AT+'). Each envoy adds '+Kingdoms.ENVOY_GAIN+'. Feelings drift slowly back to each ruler\'s nature ('+Kingdoms.BASE_REL.Good+' good, 0 neutral, '+Kingdoms.BASE_REL.Evil+' evil).</small>');
-  for(const k of S.kingdoms.kingdoms){const card=document.createElement('div'),met=metKingdom(k),stt=Kingdoms.statusOf(k),r=k.relation||0,col='rgb('+k.color.join(',')+')';
+  const farOf=k=>Math.hypot(k.capital.x-S.places[0].x,k.capital.y-S.places[0].y);
+  for(const k of S.kingdoms.kingdoms.slice().sort((a,b)=>(b.kin?1:0)-(a.kin?1:0)||farOf(a)-farOf(b))){const card=document.createElement('div'),met=knownKingdom(k),stt=Kingdoms.statusOf(k),r=k.relation||0,col='rgb('+k.color.join(',')+')';
     card.style.cssText='border:1px solid #6b5530;border-left:6px solid '+(met?col:'#555')+';border-radius:10px;padding:8px 10px;margin:6px 0;background:rgba(0,0,0,.18)';
     if(!met){card.innerHTML='<b>An unknown kingdom</b><br><small>Explore the map to meet it.</small>';panel.append(card);continue}
     const held=Kingdoms.heldBy(S.places,k).length,arms=Kingdoms.myArmies(S.armies,k).length,wars=S.kingdoms.kingdoms.filter(o=>o!==k&&!o.fallen&&Kingdoms.relBetween(k,o)<=Kingdoms.WAR_AT&&o.met).map(o=>o.name);
     const sg=Kingdoms.strength(k,S.places,S.armies),pen='<span aria-hidden="true" style="float:right;width:34px;height:44px;margin:0 0 4px 8px;background:'+col+';clip-path:polygon(0 0,100% 0,100% 78%,50% 100%,0 78%);border-top:3px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:18px;text-shadow:0 1px 2px #000">'+Kingdoms.STYLE_ICON[k.style]+'</span>';
-    card.innerHTML=pen+'<b style="color:'+col+'">'+k.name+'</b> <span style="background:'+RSTAT[stt]+';color:#111;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700">'+(k.fallen?'Fallen':stt)+'</span>'+(Kingdoms.pactActive(k)?' <span style="background:#c9a24a;color:#111;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700">'+Kingdoms.PACTS[k.pact.kind].label+' \u00b7 '+Kingdoms.pactDaysLeft(k,treatyDay())+' days left</span>':'')+'<br><small>'+k.style+' ruler \u00b7 '+k.alignment+' \u00b7 '+held+' place'+(held===1?'':'s')+(sg.capital?'':' (capital lost)')+' \u00b7 '+arms+' arm'+(arms===1?'y':'ies')+(wars.length?' \u00b7 at war with '+wars.join(', '):'')+'</small><br><small>\u2694 '+sg.soldiers+' soldiers in the field \u00b7 \u{1F6E1} '+sg.garrison+' in garrisons \u00b7 \u{1FA99} treasury '+Math.round(k.gold)+'</small>'+(k.lords&&k.lords.length?'<br><small>Lords: '+lordLine(k)+'</small>':'')+
+    card.innerHTML=pen+'<b style="color:'+col+'">'+(k.kin?'Your empire \u00b7 ':'')+k.name+'</b> <span style="background:'+RSTAT[stt]+';color:#111;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700">'+(k.fallen?'Fallen':stt)+'</span>'+(Kingdoms.pactActive(k)?' <span style="background:#c9a24a;color:#111;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700">'+Kingdoms.PACTS[k.pact.kind].label+' \u00b7 '+Kingdoms.pactDaysLeft(k,treatyDay())+' days left</span>':'')+'<br><small>'+k.style+' ruler \u00b7 '+k.alignment+' \u00b7 '+held+' place'+(held===1?'':'s')+(sg.capital?'':' (capital lost)')+' \u00b7 '+arms+' arm'+(arms===1?'y':'ies')+(wars.length?' \u00b7 at war with '+wars.join(', '):'')+'</small><br><small>\u2694 '+sg.soldiers+' soldiers in the field \u00b7 \u{1F6E1} '+sg.garrison+' in garrisons \u00b7 \u{1FA99} treasury '+Math.round(k.gold)+'</small>'+(k.lords&&k.lords.length?'<br><small>Lords: '+lordLine(k)+'</small>':'')+
       '<div style="position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#7a2a22 0%,#7a2a22 35%,#5a5040 35%,#5a5040 80%,#2f6a3c 80%);margin:6px 0 2px"><div style="position:absolute;top:-3px;left:calc('+((r+100)/2)+'% - 3px);width:6px;height:16px;border-radius:3px;background:#fff"></div></div><small>Relations '+r+' \u00b7 '+Kingdoms.outlook(k)+'</small>';
     if(!k.fallen){const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:6px';
       const btn=(t,ok,fn,why)=>{const b=document.createElement('button');b.textContent=t;b.disabled=!ok;b.title=why||'';b.style.cssText='flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:9px;border:2px solid #c9a24a;background:'+(ok?'#5b3b1a':'#3a3226')+';color:'+(ok?'#fff':'#998')+';font-size:14px';b.onclick=fn;row.append(b);return b};
@@ -1439,7 +1460,7 @@ function econTick(dt){const b=econSnap();Economy.tick(K,dt);for(const e of econE
 const SAVE_KEY='ascension-redesign-save',SAVE_V=2,AUTOSAVE_S=15;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function saveData(){const cities={};for(const id in S.cities)cities[id]=S.cities[id];
-  return{v:SAVE_V,N,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],sites:S.sites||[],nodes:S.nodes||[],coolUntil:S.coolUntil||0,life:S.life,kingdoms:S.kingdoms,scouts:S.scouts},fog:Fog.encode(FG),K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
+  return{v:SAVE_V,N,start:START||undefined,savedAt:Date.now(),ids:ids.save(),S:{time:S.time,speed:S.speed,places:S.places,armies:S.armies,cities,ruins:S.ruins||[],sites:S.sites||[],nodes:S.nodes||[],coolUntil:S.coolUntil||0,life:S.life,kingdoms:S.kingdoms,scouts:S.scouts},fog:Fog.encode(FG),K:Object.assign({},K,{cities:undefined,cityIds:K.cities.map(c=>c.id)})}}
 let lastSave=0;
 function saveGame(why){if(battle||offer||contact||window.__noSave)return false;/* __noSave: tests that edit the stored save by hand */try{const ok=store.set(SAVE_KEY,JSON.stringify(saveData()));if(ok)lastSave=Date.now();return ok}catch(e){return false}}
 // a destroyed camp leaves the list shorter, and a save from before dens/ruins has none: both are fine
@@ -1478,7 +1499,7 @@ let newGame=false;
 {const gb=document.createElement('button');gb.id='gbtn';gb.textContent='⚙';gb.title='Game: save, new game';gb.setAttribute('aria-label','Game menu');gb.style.cssText='margin-left:auto;flex:none;min-width:44px;min-height:40px;padding:4px 10px;border-radius:10px;border:2px solid #c9a24a;background:#3a2a18;color:#fff;font-size:20px';
   gb.onclick=()=>{if(panel.style.display==='block'&&panel.querySelector('b')&&panel.querySelector('b').textContent==='Game')panel.style.display='none';else gameMenu()};
   const cb=document.getElementById('cbtn'),box=document.createElement('div');box.id='topbtns';cb.before(box);const rb=document.getElementById('rbtn');box.append(gb,cb);if(rb){box.append(rb);rb.style.marginLeft='0'}gb.style.marginLeft='0';cb.style.marginLeft='0';
-  const lay=()=>{const narrow=innerWidth<560;box.style.cssText='margin-left:auto;flex:none;display:flex;gap:6px;flex-direction:'+(narrow?'column':'row');for(const b of[gb,cb,rb].filter(Boolean)){b.style.minHeight='40px';b.style.minWidth='44px';b.style.fontSize=narrow?'18px':'20px';b.style.padding=narrow?'2px 8px':'4px 10px'}};lay();addEventListener('resize',lay)}
+  const lay=()=>{const narrow=innerWidth<560;box.style.cssText='margin-left:auto;flex:none;display:flex;gap:6px;flex-direction:row';for(const b of[gb,cb,rb].filter(Boolean)){b.style.minHeight='40px';b.style.minWidth='44px';b.style.fontSize=narrow?'18px':'20px';b.style.padding=narrow?'2px 8px':'4px 10px'}};lay();addEventListener('resize',lay)}
 setInterval(()=>{if(!newGame)saveGame('auto')},AUTOSAVE_S*1000);
 addEventListener('pagehide',()=>{if(!newGame)saveGame('leave')});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&!newGame)saveGame('hidden')});
 {const r=loadGame();if(r&&r.bad)setTimeout(()=>info(r.full?'Your old save does not fit this version, and there is no room on this device to set it aside. It has been left untouched; this game will not be saved.':r.old?'The world is four times bigger now, with eight empires, so a new game has started. Your old kingdom is kept safe on this device.':'Your save could not be read, so a new game has started. (The old save is kept on this device.)'),50);
@@ -1543,6 +1564,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={GR,atlasBuild,miniCv,groundFlush:ms=>GR.flush(cam,cv.width,cv.height,ms),signPact,breakPact,tickPacts,treatyDay,cityTab,ctSync,ctRefresh,armiesPanel,splitArmy,handOverTo,armyName,keepOfArmy,ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,hAt:(x,y)=>{GR.ensure(x,y);return hAt(x,y)},miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={kingEnv,rebakeTerritory:()=>{rebakeSoon=true},holdMark:null,GR,atlasBuild,miniCv,groundFlush:ms=>GR.flush(cam,cv.width,cv.height,ms),signPact,breakPact,tickPacts,treatyDay,cityTab,ctSync,ctRefresh,armiesPanel,splitArmy,handOverTo,armyName,keepOfArmy,ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,hAt:(x,y)=>{GR.ensure(x,y);return hAt(x,y)},miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();
