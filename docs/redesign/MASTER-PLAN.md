@@ -187,3 +187,11 @@ A working test is at `/game/lab3d/`: the real world and the owner's own castle i
 - [x] Rival lords count, chase, avoid, gather, turn and tire; faults you can use; the insult
 - [x] Smarter plans in battle, also for your side in a fight you skip
 - [ ] Fire raids on stores and camps, cut supply lines, double agents
+
+## P. Battles that are fun to play (owner, 2026-12-22)
+- [x] Slower fights, a camera that follows, impact, dust, sounds
+- [x] One skill per squad after its weapon, warnings before the enemy uses his
+- [x] Draw a march with your finger
+- [ ] A second skill for high ranks
+- [ ] Your lord on the field with his banner, duels
+- [ ] Battlefields with hills, fords, weather and night

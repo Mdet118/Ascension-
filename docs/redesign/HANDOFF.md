@@ -21,6 +21,15 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-22, battles in the hand (seventh release)
+- `game/siege/skills.js` (pure): one skill per squad after its weapon (`kindFor`), `use`, `deal` (what a skill changes in a blow), `judge` (when the other lord uses his; he always shows it first, `LIST[..].warn`), `tick`. `s.skill`, `s.rain` (volleys in the air), `s.fx` (what the picture and the sounds react to).
+- Pace: `Rules.PACE` (blows in the open), `ARROW_PACE`, `SIEGE_PACE`. They change how long a fight lasts, not who wins. In `spill` the scaling is done once; scaling again per man would leave men who never die.
+- `Siege.route` and `follow`: a drawn march, bend by bend. `knock`: men thrown down.
+- `view.js`: `frame` (where the camera looks), `moment` (hold, slow, lean in), `events` (dust, sounds), `show` (volleys, warnings on the ground, standards), path drawing (`grow`, `send`), skill buttons (`paintSkills`), lighter effects (`lite`, by itself on a slow phone, or in the roster window).
+- `game/sfx.js` has eight battle sounds made of shaped noise. `play(name, seed, gain)`.
+- Tests: `squad-skills.cjs`, `battle-skills.py`.
+- Not done: a second skill for high ranks, your lord on the field and duels, ground inside one battle (fords, slopes), weather and night.
+
 ## 2026-12-22, The Art of War: smarter empires that fight differently (sixth release)
 - `game/warbook.js` holds the rules (pure): `DOCTRINE` (each empire's strength and its price, the same for you), `faultOf` (the five faults, from the lore scores), `march` (tired men), `value`/`relief` (what a target is worth, who can help it), `counsel` (advice line), `provoke` (the insult). The table of ideas is in `docs/redesign/ART-OF-WAR.md`.
 - `game/kingdoms.js`: `think` runs while an army marches (chase, avoid, turn to a weaker place, go home, realm against realm in the field), `muster` joins two armies (`a.host`, up to 280 men), `weary` ends long wars, `anger` is the answer to an insult.

@@ -6,7 +6,7 @@ srv=subprocess.Popen([sys.executable,'-m','http.server','8776'],stdout=-3,stderr
 def ok(c,m):print(('ok   ' if c else 'FAIL ')+m,flush=True);bad.append(m) if not c else None
 try:
   with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=C,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);cx=b.new_context(viewport={'width':390,'height':700},has_touch=True);cx.add_init_script("localStorage.setItem('ascension-map','flat')");pg=cx.new_page();pg.set_default_timeout(90000);errs=[];pg.on('pageerror',lambda x:errs.append(str(x)));E=pg.evaluate
+    b=p.chromium.launch(executable_path=C,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);cx=b.new_context(viewport={'width':390,'height':700},has_touch=True);cx.add_init_script("localStorage.setItem('ascension-map','flat');localStorage.setItem('ascension-drawn','1')");pg=cx.new_page();pg.set_default_timeout(90000);errs=[];pg.on('pageerror',lambda x:errs.append(str(x)));E=pg.evaluate
     shot=lambda n:SHOT and pg.screenshot(path=os.path.join(SHOT,'L_w_%s.png'%n))
     pg.goto('http://localhost:8776/game/')
     for q in ['#guest','#newCampaign']:pg.click(q)

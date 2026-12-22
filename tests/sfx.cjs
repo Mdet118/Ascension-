@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),s=require('../game/sfx');
-assert.equal(s.effects.length,11);
+assert.equal(s.effects.length,19);
 for(const key of ['start','play','loop','stop','mute','setVolume','settings']) assert.equal(typeof s[key],'function');
 for(const name of s.effects) assert.equal(s.play(name),false);
 assert.equal(s.loop('map'),false);
