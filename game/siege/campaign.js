@@ -1,6 +1,7 @@
 // Adapter for manually entered campaign battles. Unattended fights keep the synchronous resolver.
 (function(root){
 'use strict';
+const Rules=typeof module!=='undefined'?require('./rules'):root.BattleRules;
 // GUESS: at most two support armies per side within 90 battle seconds.
 function routes(game,b,site){
  if(!game.S?.armies||!game.T)return [];
@@ -55,6 +56,13 @@ function settle(game,r){
   if(m.lost&&m.path.length>1){a.path=m.path.slice().reverse();a.prog={seg:0,f:0};a.rush=true;}
  }
 }
+// Who leads the other side decides how it fights in the open: bold charges, careful waits for you, cunning goes round.
+function styleOf(game,b){
+ const f=b.foe,k=f.kid&&game.kingOf?.(f.kid),lord=k?.lords?.find(l=>l.id===f.lord),p=lord?.personality;
+ if(p)return p.C>=4?'cunning':p.B>=4?'bold':p.B<=2?'careful':'bold';
+ return f.role==='kingdom'?({Aggressive:'bold',Defensive:'careful',Expansionist:'cunning'})[k?.style]||'bold':'bold';
+}
+function abilityFor(b,R){return b.cmd&&R?R.abilityOf(b.cmd.skills?.[0]):null;}
 function encounter(game,b){
  const place=b.defend||b.foe.place,defending=!!b.defend;
  const x=Math.round(place?.x??(b.me.x+b.foe.x)/2),y=Math.round(place?.y??(b.me.y+b.foe.y)/2);
@@ -65,11 +73,21 @@ function encounter(game,b){
  const names=defending?[enemy,'You']:['You',enemy];
  return {support:routes(game,b,{x,y}),defending,city,side,names,x,y,biome:b.biome,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>({index,team:Number((q.side==='you')===defending),type:q.type,
-   count:Math.round(q.count),damage:q.mult||1,armor:q.armor||1,range:q.rangeMul||1,siege:q.siegeMul||1}))};
+   count:Math.round(q.count),damage:q.mult||1,armor:q.armor||1,range:q.rangeMul||1,siege:q.siegeMul||1,morale:q.moraleMul||1,floor:q.moraleFloor||0,charge:q.chargeMul||1})),
+  ability:abilityFor(b,Rules),style:styleOf(game,b)};
+}
+// In the open both armies stand in the same six blocks, face to face, so neither side starts with a better formation.
+const TWIN={0:10,1:11,2:12,3:8,4:13,5:14};
+function mirror(s){
+ const ours=s.units.filter(u=>!u.team);
+ s.units=ours.concat(ours.map((u,i)=>({...u,id:ours.length+i,team:1,squad:TWIN[u.squad],x:-u.x,z:-u.z,dx:-u.dx,angle:0,stage:'field',lane:0})));
 }
 // Bound render cost by grouping large formations. The sum of the stacks equals the real roster.
 function populate(s,c,S){
+ if(s.field){mirror(s);for(const e of s.engines)e.removed=true;}   // siege engines stay at sieges
  const original=s.units;s.units=[];s.pending=[];s.capacity={};s.score=[0,0];s.campaign=true;
+ s.morale={};s.nerve={};s.rout={};s.struck={};s.breaks=[];s.spent=[false,false];s.focus=s.focus||{};s.style=c.style||null;
+ s.lords=[null,null];s.lords[+!!c.defending]=c.ability||null;
  for(const g of c.groups){
   if(!g.count)continue;
   const slots=original.filter(u=>u.team===g.team&&(u.bow?'archers':S.kind(u.squad)===2?'cavalry':'infantry')===g.type);
@@ -78,8 +96,9 @@ function populate(s,c,S){
   for(let i=0;i<n;i++){
    const u=slots[Math.floor((i+.5)*slots.length/n)];
    const weight=Math.floor((i+1)*g.count/n)-Math.floor(i*g.count/n);
-   const hp=u.hp*weight*g.armor;
-   s.units.push({...u,id:s.units.length,group:g.index,weight,baseHp:hp/weight,hp,damage:g.damage,rangeMul:g.range,siegeMul:g.siege});
+   const hp=(S.Rules?S.Rules.HP:u.hp)*weight*g.armor;
+   s.units.push({...u,id:s.units.length,group:g.index,weight,baseHp:hp/weight,hp,damage:g.damage,rangeMul:g.range,siegeMul:g.siege,charge:g.charge||1});
+   s.nerve[u.squad]=(g.morale||1)*(1+(g.floor||0));s.morale[u.squad]=(S.Rules?S.Rules.START:80)*(g.morale||1);
    s.capacity[u.squad]=(s.capacity[u.squad]||0)+hp;s.score[u.team]+=weight;
   }
  }
@@ -92,7 +111,7 @@ function populate(s,c,S){
 function result(s,c){
  const counts=c.groups.map(()=>0);
  for(const u of s.units)if(u.hp>0&&u.group!=null)counts[u.group]+=u.weight;
- const attackerWon=s.surrendered?c.defending:s.field?s.score[1]===0:s.winner==='Keep captured';
+ const attackerWon=s.surrendered?c.defending:s.field?s.winner==='Merrow wins':s.winner==='Keep captured';
  const marches=s.marches.map(m=>{
   const left={infantry:0,archers:0,cavalry:0};
   for(const u of s.units)if(u.march===m.index&&u.hp>0)left[u.type]+=u.weight;
@@ -110,6 +129,35 @@ function apply(b,r){
   if(gate)gate.hp=Math.min(gate.hp,gate.max*Math.max(0,r.gate)/100);
  }
  b.over={winner:r.won?'you':'foe'};return true;
+}
+// A fight nobody watches: the same battle, the same rules, without the pictures. Returns the result, or null when it cannot run.
+function resolve(game,b,E){
+ E=E||{S:root.Siege,L:root.Settlement};
+ if(!E.S||!E.L)return null;
+ const S=E.S,c=encounter(game,b),mine=+c.defending;let s;
+ if(c.city){s=S.trial(S.create(c.side));E.L.initialize(s,c.city);populate(s,c,S);S.loadDefense(s,{});}
+ else{s=S.field({biome:c.biome||'plains'});populate(s,c,S);}
+ for(let i=0;i<6000&&!s.winner;i++){
+  S.tick(s,1/15);
+  if(i%15===0&&s.lords[mine]&&!s.spent[mine]&&s.time>12){                      // the lord uses his one order when the line starts to give
+   const m=Object.entries(s.lines||{}).filter(([,g])=>g.team===mine).map(([q])=>s.morale[q]);
+   if(m.length&&m.reduce((x,y)=>x+y,0)/m.length<60)S.power(s,mine);
+  }
+ }
+ if(!s.winner)s.winner=s.field?(s.score[0]>s.score[1]?'Merrow wins':'Ravenhost wins'):'Defenders hold';
+ const r=result(s,c);r.time=s.time;
+ return apply(b,r)?r:null;
+}
+// Hand the result to the campaign, then place the armies that marched in.
+function conclude(game,b,r){
+ // The campaign owns XP, gate wear, ownership, retreats and casualties.
+ game.finishBattle();
+ // The base resolver floors victorious armies at one. A surviving support army
+ // can win even when the original contingent was completely destroyed.
+ const winner=r.won?b.me:b.foe;
+ if(r.marches.some(m=>m.joined&&!m.lost)&&!b.squads.some(q=>q.side===b.over.winner&&q.count))
+  game.S.armies=game.S.armies.filter(a=>a!==winner);
+ settle(game,r);
 }
 function install(game){
  const engine=game.Squads,step=engine.step,legacy=new WeakSet();
@@ -131,20 +179,13 @@ function install(game){
     if(active!==frame||game.battle!==b)return;
     if(!apply(b,r)){fallback();return;}
     detach();
-    // The campaign owns XP, gate wear, ownership, retreats and casualties.
-    game.finishBattle();
-    // The base resolver floors victorious armies at one. A surviving support army
-    // can win even when the original contingent was completely destroyed.
-    const winner=r.won?b.me:b.foe;
-    if(r.marches.some(m=>m.joined&&!m.lost)&&!b.squads.some(q=>q.side===b.over.winner&&q.count))
-     game.S.armies=game.S.armies.filter(a=>a!==winner);
-    settle(game,r);game.saveGame('battle');
+    conclude(game,b,r);game.saveGame('battle');
    };
    frame.src='siege/index.html?campaign=13';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }
-const api={routes,send,settle,encounter,populate,result,apply,install};
+const api={resolve,conclude,routes,send,settle,encounter,populate,result,apply,install};
 if(typeof module!=='undefined')module.exports=api;
 else{root.CampaignBattle=api;if(root.slice&&root===root.top)install(root.slice);}
 })(globalThis);

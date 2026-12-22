@@ -17,7 +17,7 @@ try:
       ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2);pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
       pg.goto('http://localhost:8811/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1200)
       E=lambda js,a=None:pg.evaluate(js,a) if a is not None else pg.evaluate(js)
-      E("()=>{window.__noSave=true;window.__autoRaids=true}")
+      E("()=>{window.__noSave=true;window.__autoRaids=true;slice.fogOn=true}")   # with the fog off every realm is known from the start (tests/home-start.py)
       bb=E("()=>{const r=document.getElementById('rbtn').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}")
       check(label+': the Realms button is on screen and big enough to tap',bb[0]>=0 and bb[2]<=vw and bb[3]-bb[1]>=38 and bb[2]-bb[0]>=40)
       pg.click('#rbtn');pg.wait_for_timeout(300)

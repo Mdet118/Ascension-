@@ -86,6 +86,10 @@ function offerDefence(army,pl){const k=kingOf(army.kid),t=defenceTroops(pl),n=TR
   el.querySelector('[data-c=enter]').textContent='Defend it';el.querySelector('[data-c=auto]').textContent='Let them fight';el.querySelector('[data-c=enter]').style.display='';el.querySelector('[data-c=auto]').style.display='';
   info('Your '+n+' defenders at '+pl.name+' face '+army.count+'. Enter to place your squads behind the walls.');toast((k?k.name:'A rival')+' attacks '+pl.name+'!','\u2694')}
 // your squads start inside the walls next to the hall; the attackers form up outside the gate (west)
+// a fight you do not enter runs by the same rules as the one you would have seen (siege/campaign.js); the old squad battle is the fallback when those files are not loaded
+function playOut(){const b=battle,CB=window.CampaignBattle;let r=null;if(CB&&CB.resolve&&window.Siege)try{r=CB.resolve(window.slice,b)}catch(e){console.warn('battle rules failed, using the squad battle',e);b.over=null}
+  if(r){CB.conclude(window.slice,b,r);return}
+  while(!b.over&&b.t<600)Squads.step(b,.1);finishBattle()}
 function startDefence(o,enter){const pl=o.defend,blocks=siegeLayout(pl),keep=blocks.find(r=>r.t==='keep'),inX=keep?Math.max(20,Math.min(36,keep.x-2.5)):30;
   battle=Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,blocks,{mode:'engage',siege:true,attacker:'foe',auto:enter?['foe']:['foe','you'],youX:inX,foeX:5});
   for(const q of battle.squads)if(q.side==='you'&&!q.onWall){const sp=Squads.freeSpot?Squads.freeSpot(battle,q.x,q.y):null;if(sp){q.x=sp.x;q.y=sp.y}}
@@ -94,7 +98,7 @@ function startDefence(o,enter){const pl=o.defend,blocks=siegeLayout(pl),keep=blo
   {const cmA=defendersAt(pl).find(a=>commanderOf(a)),cm=cmA&&commanderOf(cmA);if(cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;q.wallMul=m.wall;if(q.type==='cavalry'){q.chargeMul=m.charge;q.charges=m.charges}if(m.moraleFloor)q.moraleFloor=m.moraleFloor}battle.cmd=cm}}
   if(enter)toastBox.replaceChildren();   // the attack toast is said; keep the battle header clear
   if(enter)info('Defend '+pl.name+': your archers man the walls. Place your squads, then hold the gate. The enemy will batter it and pour in through any breach.');
-  if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
+  if(!enter)playOut()}
 function finishDefence(b){const pl=b.defend,army=b.foe,won=b.over&&b.over.winner==='you',left=Squads.total(b,'you'),keep=b.startYou>0?Math.max(0,Math.min(1,left/b.startYou)):0,k=kingOf(army.kid);
   {const c=cityOf(pl);if(c)for(const r of b.blocks)if(r.t==='gate'&&r.ti!=null&&c.tiles[r.ti]){const wr=r.max>0?Math.min(.9,1-r.hp/r.max):0;c.tiles[r.ti].gateWear=Math.max(c.tiles[r.ti].gateWear||0,wr)}}
   // losses fall on everyone who defended, in the same share
@@ -703,7 +707,7 @@ function offerBattle(me,foe){offer={me,foe,left:10};{const kv=foe.role==='kingdo
 function endOffer(enter){const el=$('contact');el.style.display='none';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'||b.dataset.c==='auto'?'none':''});
   const o=offer;offer=null;if(o.defend){startDefence(o,enter);return}battle=o.foe.place?Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),undefined,siegeLayout(o.foe.place),(o.foe.place.kind!=='camp'&&o.foe.place.kind!=='den')?{mode:'engage',siege:true,attacker:'you',auto:enter?['foe']:['foe','you']}:{mode:'engage'}):Squads.create(lineup(o.me,'you'),lineup(o.foe,'foe'),FIELD,undefined,Object.assign({},FIELD_OPTS,{mode:'engage'}));battle.me=o.me;battle.foe=o.foe;battle.view=enter;battle.sel=null;battle.biome=T.NAMES[w.biome[Math.round(o.me.y)*N+Math.round(o.me.x)]];battle.site=o.foe.place?o.foe.place.kind:null;if(battle.site&&cityOf(o.foe.place)){battle.roads=organic(o.foe.place,false).roads;if(enter&&battle.siege)info('Siege of '+o.foe.place.name+': place your squads, then select one and tap the gate or a wall to batter it. Archers can shoot the defenders on the walls.')}if(!battle.site){setupField(battle,o.me,o.foe);fitBattle(battle,false);if(enter)info('Drag the ground to look around · pinch or wheel to zoom · ⤢ whole field')}else{const fs=battle.squads.filter(q=>q.side==='foe'&&!q.onWall),hall=(battle.blocks||[]).find(r=>r.t==='keep');fs.forEach((q,i)=>{const tx=hall?hall.x-3.2:28,ty=(hall?hall.y+hall.h/2:12)+(i-(fs.length-1)/2)*3.4,o=Squads.openNear(battle,tx,ty);q.x=o.x;q.y=o.y})}
   {const cm=commanderOf(o.me);if(o.me.owner==='you'&&cm){const m=Commanders.mods(cm);for(const q of battle.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale;if(q.type==='archers')q.rangeMul=m.range;q.siegeMul=m.siege;q.wallMul=m.wall;if(q.type==='cavalry'){q.chargeMul=m.charge;q.charges=m.charges}if(m.moraleFloor)q.moraleFloor=m.moraleFloor}battle.cmd=cm}}
-  if(!enter){while(!battle.over&&battle.t<600)Squads.step(battle,.1);finishBattle()}}
+  if(!enter)playOut()}
 // ---- the big open battlefield: 96 x 56 units with its own camera (drag empty ground to look around, pinch or wheel to zoom, ⤢ to see it all)
 const WS=.175,FIELD={w:96,h:56},FIELD_OPTS={youX:34,foeX:62,gap:6,deployMax:46};
 const BZ_MIN=1,BZ_MAX=5;
