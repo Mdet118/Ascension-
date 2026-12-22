@@ -1,11 +1,5 @@
-const assert=require('node:assert/strict');
-const X=require('../game/icons');
-assert.equal(Object.keys(X.shapes).length,60);
-assert.equal(new Set(Object.values(X.shapes)).size,60);
-for(const id in X.shapes) for(const size of [24,48]){
- const svg=X.svg(id,size);
- assert.match(svg,/^<svg [^>]+><title>\w+<\/title>(<path [^>]+\/>){2}<\/svg>$/);
- assert.ok(svg.includes('width="'+size+'"')&&svg.includes('<title>'+id+'</title>'));
-}
-assert.throws(()=>X.svg('bad'));
-
+// Every picture sign the game writes has a drawing of its own in game/art/icons.woff2, and every screen asks for that font.
+const A=require('node:assert/strict'),fs=require('node:fs'),src=fs.readFileSync('tools/art/icon-font.py','utf8'),have=new Set([...src.matchAll(/^\s*'(\p{Emoji}|\p{So})':|'(\p{So})':/gmu)].map(m=>m[1]||m[2]));A(have.size>70,'drawn: '+have.size);A(fs.statSync('game/art/icons.woff2').size<30000);
+const entry=fs.readFileSync('game/lord-entry.js','utf8'),index=fs.readFileSync('game/index.html','utf8'),used=new Set();for(const f of fs.readdirSync('game').filter(f=>f.endsWith('.js')&&!/lore/.test(f))){const n=f.slice(0,-3);if(!(entry.includes("'"+n+"'")||index.includes('"'+f+'"')||n==='game'))continue;const s=fs.readFileSync('game/'+f,'utf8').replace(/\\u\{([0-9a-f]+)\}/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/\\u([0-9a-f]{4})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+ for(const m of s.matchAll(/\p{Extended_Pictographic}/gu))used.add(m[0]);A(!/[^,\w-]system-ui/.test(s.replace(/\/\/.*/g,'')),f+' uses a font list without the icons');A(!s.includes('\ufe0f'),f)}
+const plain=new Set(['\u2194','\u2197','\u2922','\u00a9']),miss=[...used].filter(c=>!have.has(c)&&!plain.has(c));A.deepEqual(miss,[],'no drawing for');for(const f of['game/index.html','game/siege/index.html'])A(fs.readFileSync(f,'utf8').includes('icons.woff2'),f);console.log('icons OK',have.size,'drawn,',used.size,'used');

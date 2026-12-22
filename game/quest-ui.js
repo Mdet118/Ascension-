@@ -3,13 +3,15 @@
 'use strict';
 const G=window.slice,Q=window.QuestLines;if(!G||!Q||window.__noStory)return;const{S,K}=G,E=G.Economy,panel=G.panel;
 const x=()=>({S,K,E,flags:{entered:K.entered}}),IC=window.CityPlan.IC,pay=q=>Object.keys(q.pay).map(r=>'+'+q.pay[r]+' '+IC[r]).join(' ');
-const css=document.createElement('style');css.textContent=`#quest{position:fixed;z-index:7;left:8px;display:none;max-width:min(330px,calc(100vw - 178px));border:2px solid #7fa05a;border-radius:12px;background:rgba(24,30,16,.94);color:#eef1dc;box-shadow:0 3px 10px rgba(0,0,0,.4);min-height:44px;padding:6px 12px;font:14px/1.3 system-ui;text-align:left}
-#quest.town{max-width:min(420px,calc(100vw - 16px))}#quest b{color:#cfe8a0}#quest small{color:#c2caa8;font-size:12.5px}
+const css=document.createElement('style');css.textContent=`#quest{position:fixed;z-index:7;left:8px;display:none;max-width:min(330px,calc(100vw - 178px));border:2px solid #7fa05a;border-radius:12px;background:rgba(24,30,16,.94);color:#eef1dc;box-shadow:0 3px 10px rgba(0,0,0,.4);min-height:44px;padding:6px 12px;font:14px/1.3 AscIcons,system-ui;text-align:left}
+#goal.slim br{display:none}#goal.slim small::before{content:'  '}#goal.slim button{min-height:44px;white-space:pre;overflow:hidden;text-overflow:ellipsis}#quest.town{max-width:min(420px,calc(100vw - 16px))}#quest b{color:#cfe8a0}#quest small{color:#c2caa8;font-size:12.5px}
 #questpanel .ql{border:1px solid #6b5530;border-radius:12px;padding:8px 10px;margin:8px 0;background:rgba(0,0,0,.2)}#questpanel .bar{height:6px;border-radius:3px;background:#2a2113;margin:6px 0}#questpanel .bar i{display:block;height:6px;border-radius:3px;background:#9ac46a}#questpanel small{color:#cbbd98}`;document.head.append(css);
 const strip=document.createElement('button');strip.id='quest';document.body.append(strip);
 const front=()=>Q.LINES.find(l=>l.id===(K.quests&&K.quests.follow)&&Q.current(K,l))||(!Q.state(K).off.learn&&Q.current(K,Q.line('learn'))?Q.line('learn'):null);
 let last='';
-function paint(){const l=front(),q=l&&Q.current(K,l),busy=G.battle||G.atlas||G.offer||G.contact||G.place||(G.inside&&(G.inside.intro||panel.style.display==='block'||+document.getElementById('info').style.opacity!==0))||document.getElementById('letter');strip.style.display=q&&!busy?'block':'none';if(!q||busy)return;
+function paint(){const l=front(),q=l&&Q.current(K,l),busy=G.battle||G.atlas||G.offer||G.contact||G.place||(G.inside&&(G.inside.intro||panel.style.display==='block'||+document.getElementById('info').style.opacity!==0))||document.getElementById('letter');{
+  // one thing at a time: on the map your first conquest comes before any lesson, and while a lesson is on the map the goal keeps to one line
+  const first=!G.inside&&K.story&&K.story.step==='first'&&!(K.quests&&K.quests.follow),on=!!q&&!busy&&!first,g=document.getElementById('goal');strip.style.display=on?'block':'none';if(g)g.classList.toggle('slim',on&&!G.inside);if(!on)return}
   const goal=document.getElementById('goal'),town=!!G.inside,top=document.getElementById('top').getBoundingClientRect().bottom;strip.className=town?'town':'';strip.style.top=town?'auto':(goal&&goal.style.display==='block'?goal.getBoundingClientRect().bottom+6:top+8)+'px';strip.style.bottom=town?'calc(64px + env(safe-area-inset-bottom))':'auto';
   const n=Q.progress(q,x()),t=l.icon+' <b>'+q.title+'</b><br><small>'+(q.need>1?n+' of '+q.need+' \u00b7 ':'')+(town?q.how:'<u>Show me</u>')+'</small>';if(t!==last){strip.innerHTML=t;last=t}
   const ts=document.getElementById('toasts');if(ts&&!town)ts.style.top=(strip.getBoundingClientRect().bottom+8)+'px'}

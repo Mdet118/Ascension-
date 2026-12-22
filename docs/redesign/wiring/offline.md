@@ -23,6 +23,7 @@ game/art/b-atlas.js
 game/art/b-dmg.webp
 game/art/b-ok.webp
 game/art/b-ruin.webp
+game/art/icons.woff2
 game/art/realm-aldmere.webp
 game/art/realm-emberfell.webp
 game/art/realm-fenmoor.webp

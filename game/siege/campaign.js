@@ -188,7 +188,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=23';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=24';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

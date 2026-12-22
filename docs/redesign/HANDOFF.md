@@ -15,6 +15,10 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-22, drawn icons, one hint at a time (fifth release)
+- `game/art/icons.woff2` (10 KB, COLR colour font, own drawings, made by tools/art/icon-font.py) replaces the look of 77 emoji and signs everywhere, canvas included. The code still writes the emoji. Font lists start with `AscIcons`. Test: icons.cjs.
+- On the map only the goal shows until the first conquest; after that a lesson may show and the goal keeps to one line (`#goal.slim`). "Keep on screen" in the quest list always wins. The news line at the bottom goes away after nine seconds.
+
 ## 2026-12-22, clearing land, soldiers per empire, trade routes (fourth release)
 - `docs/AI-GUIDE.md` is the short way in for a new helper: a review of the game and a working guide.
 - Clearing: `clear` and `clearStop` commands, `CLEAR` in economy.js (tree 8 s for 3 wood, rock 14 s for 4 stone, one crew, no builder needed). `Builder.clear()` paints, the axe beside a building clears the ground under it first.
