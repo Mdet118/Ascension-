@@ -4,6 +4,7 @@
 const Defense=typeof module!=='undefined'?require('./defense'):window.Defense;
 const Rules=typeof module!=='undefined'?require('./rules'):window.BattleRules;
 const Skills=typeof module!=='undefined'?require('./skills'):window.SquadSkills;
+const Land=typeof module!=='undefined'?require('./field'):window.BattleField,Hero=typeof module!=='undefined'?require('./hero'):window.BattleHero;
 const names=['Swordsmen','Axemen','Cavalry','Archers','Ballista','Catapult'];
 function kind(q){
  if(q>=30)return kind(q%10);
@@ -84,7 +85,7 @@ const fronts=[
  {name:'West',detail:'Reinforced gates · exposed guards',armor:1.14,guards:77}
 ];
 const range=32,wallRange=40,wallProtection=.30;
-const bowRange=a=>(a.high?wallRange:range)*(a.rangeMul||1);
+const bowRange=a=>(a.high?wallRange:range)*(a.rangeMul||1)*(a.land||1);
 const arrowDamage=(base,target)=>target.high?base*(1-wallProtection):base;
 // A squad releases together every four seconds, with alternating flanks.
 const volleyTime={3:1.35,7:2.05,8:.8,9:1.55};
@@ -199,6 +200,8 @@ function blow(s,a,b,ranged){
  if(ranged&&typeOf(b)==='cavalry')n*=Rules.ARROW_AT_HORSE;
  const side=ranged||b.high||a.high?1:Rules.facing(a,b);n*=side;
  const charge=!ranged&&t==='cavalry'&&(a.run||0)>=Rules.RUN_UP,extra={};
+ if(s.land)n*=Land.blow(s.land,a,b,ranged,charge);
+ n*=Hero.zeal(s,a.squad);
  if(s.field)n*=ranged?Rules.ARROW_PACE:Rules.PACE;
  if(s.skill)n*=Skills.deal(s,a,b,ranged,charge,side,extra);
  if(charge)n*=typeOf(b)==='infantry'&&side===1&&!b.moving?Rules.BRACED:Math.max(1,Rules.CHARGE*(a.charge||1)*(land?land.charge:1));
@@ -276,6 +279,7 @@ function command(s){
 }
 // One side's orders in the open. The other lord uses it, and so does your own captain in a fight you do not enter (deputy).
 function lead(s,team,style){
+ const clock=s.time*Rules.STRIDE;                                                // plans are made in marching time
  const wait=team?s.fixed:s.held,go=team?s.guards:s.targets,sg=team?1:-1,free=q=>{if(team)delete go[q];else go[q]=null;};
  const g=formations(s).filter(x=>x&&x.alive).map(x=>({...x,z:x.z*sg})),mine=g.filter(x=>x.team===team),all=g.filter(x=>x.team!==team),foes=all.filter(x=>!s.rout[x.q]).length?all.filter(x=>!s.rout[x.q]):all;if(!foes.length||!mine.length)return;
  const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),near=q=>Math.min(...foes.map(f=>gap(f,q))),T=q=>Rules.TYPE[kind(q)];
@@ -286,6 +290,9 @@ function lead(s,team,style){
  const pick=(q,within)=>foes.filter(f=>gap(q,f)<within).sort((a,b)=>appeal(q,b)-appeal(q,a))[0];
  const threat=bows.length?foes.filter(f=>kind(f.q)===2&&bows.some(b=>gap(b,f)<30)).sort((a,b)=>Math.min(...bows.map(x=>gap(x,a)))-Math.min(...bows.map(x=>gap(x,b))))[0]:null;
  const keeper=threat&&foot.slice().sort((a,b)=>gap(a,threat)-gap(b,threat))[0];
+ // a careful lord takes the hill on his own side and waits there
+ if(style==='careful'&&s.land&&s.land.hills.length&&clock<17&&up.every(q=>near(q)>19)){const h=s.land.hills.filter(m=>m.z*sg<0).sort((a,b)=>Math.abs(a.x)-Math.abs(b.x))[0];if(h){const l=[...foot,...bows];l.forEach((q,i)=>{wait[q.q]=false;go[q.q]={x:h.x+(i-(l.length-1)/2)*7,z:h.z+sg*(kind(q.q)===3?-4:3),zone:0};});for(const q of up)if(kind(q.q)===2)wait[q.q]=true;plan.hill=true;return;}}
+ if(plan.hill){plan.hill=false;for(const q of up)free(q.q);}
  for(const q of mine){
   if(s.rout[q.q])continue;const k=kind(q.q);
   if(k===3){                                                                      // bows: foot first, and never the squad that is already running
@@ -297,7 +304,7 @@ function lead(s,team,style){
    const prey=foes.filter(f=>kind(f.q)===3).sort((a,b)=>b.hp-a.hp)[0];
    if(!prey||near(q)<9&&!s.trapped?.[q.q]){free(q.q);delete s.focus[q.q];continue;}
    const wing=(q.x<0?-1:1)*46;
-   if(style!=='bold'&&s.time<14&&near(q)>14){wait[q.q]=true;continue;}       // the horse is the reserve: it rides when the lines are locked
+   if(style!=='bold'&&clock<14&&near(q)>14){wait[q.q]=true;continue;}       // the horse is the reserve: it rides when the lines are locked
    wait[q.q]=false;
    if(q.z<prey.z-14&&Math.abs(q.x-wing)>6&&!s.wheeled?.[q.q]){go[q.q]={x:wing,z:sg*Math.min(prey.z-10,q.z+12),zone:0};continue;}
    (s.wheeled=s.wheeled||{})[q.q]=1;free(q.q);s.focus[q.q]=prey.q;continue;
@@ -305,12 +312,12 @@ function lead(s,team,style){
   // foot: one squad turns on the riders that go for the bows
   if(q===keeper&&gap(q,threat)<34){wait[q.q]=false;s.focus[q.q]=threat.q;continue;}
   // the weaker army, and the careful lord, let them come to the bows and stay close together
-  if((style==='careful'||odds<.72&&bows.length)&&s.time<13&&near(q)>12&&men(bows)>.12*men(up)){wait[q.q]=true;delete s.focus[q.q];continue;}
+  if((style==='careful'||odds<.72&&bows.length)&&clock<13&&near(q)>12&&men(bows)>.12*men(up)){wait[q.q]=true;delete s.focus[q.q];continue;}
   // the cunning lord shows one squad, and draws it back when you come for it: who runs after it runs into the bows and the others
-  if(style==='cunning'&&odds<1.8&&foot.length>1&&bows.length&&s.time<16){
+  if(style==='cunning'&&odds<1.8&&foot.length>1&&bows.length&&clock<16){
    if(plan.bait==null)plan.bait=foot.slice().sort((a,b)=>b.z-a.z)[0].q,plan.home=q.z;
    const b=mine.find(m=>m.q===plan.bait);
-   if(!plan.sprung&&(!b||s.rout[plan.bait]||s.time>14||foot.some(f=>f.q!==plan.bait&&near(f)<13)))plan.sprung=true;
+   if(!plan.sprung&&(!b||s.rout[plan.bait]||clock>14||foot.some(f=>f.q!==plan.bait&&near(f)<13)))plan.sprung=true;
    if(!plan.sprung){
     if(q.q===plan.bait){const n=near(q);wait[q.q]=false;if(n<17&&n>4&&!plan.back)plan.back=true;const back=Math.min(...bows.map(x=>x.z))+4;go[q.q]={x:q.x,z:sg*(plan.back?back:Math.min(-14,q.z+8)),zone:0};if(plan.back&&q.z<back+3){plan.sprung=true;free(q.q);}}
     else wait[q.q]=true;
@@ -321,7 +328,7 @@ function lead(s,team,style){
   const f=pick(q,12);if(f)s.focus[q.q]=f.q;else delete s.focus[q.q];
  }
  const hurtNow=mine.reduce((n,q)=>n+(s.morale[q.q]??80),0)/Math.max(1,mine.length);
- if(s.time>10&&hurtNow<(style==='bold'?64:58))power(s,team);
+ if(clock>10&&hurtNow<(style==='bold'?64:58))power(s,team);
 }
 const siegePace=s=>s.campaign&&!s.field?Rules.SIEGE_PACE:1;
 function hurt(s,a,n,shake,exact){
@@ -649,6 +656,7 @@ function tick(s,dt){
  const live=s.units.filter(a=>a.hp>0);
  if(s.campaign){
   steady(s,live,dt);command(s);follow(s);
+  if(s.heroes)Hero.tick(s,dt,{live,stride:Rules.STRIDE,pace:h=>s.land?Land.pace(s.land,h,true):1,hurt:(u,n,shake)=>hurt(s,u,n,shake)});
   Skills.tick(s,dt,kind,(u,n,terror)=>{const land=s.field&&Rules.GROUND[s.field.biome];hurt(s,u,n*Rules.ARROW*(s.field?Rules.ARROW_PACE:1)*(land?land.arrow:1)*(typeOf(u)==='cavalry'?Rules.ARROW_AT_HORSE*1.5:typeOf(u)==='infantry'?Rules.COUNTER:1)*(u.high?1-wallProtection:1),terror);});
   if(s.volleys&&s.time>=s.volleys.at){for(const u of live)if(u.bow&&u.team===s.volleys.team){s.release[u.squad]=true;u.cool=0;}s.volleys.at=s.time+1.2;if(--s.volleys.left<=0)s.volleys=null;}
  }
@@ -666,8 +674,9 @@ function tick(s,dt){
   if(a.hp<=0)continue;
   a.cool-=dt;a.swing=Math.max(0,a.swing-dt);a.moving=false;
   if(s.campaign){
-   a.haste=(a.pace||1)*Skills.pace(s,a)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
-   if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
+   if(s.land){a.y=Land.height(s.land,a.x,a.z);a.land=a.bow?Land.reach(s.land,a):1;}
+   a.haste=Rules.STRIDE*(s.land?Land.pace(s.land,a,kind(a.squad)===2):1)*(a.pace||1)*Skills.pace(s,a)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
+   if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25*Rules.STRIDE;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
   }
   if(a.stun>s.time)continue;
   const dest=s.targets[a.squad],lane=laneOf(s,a.lane);
@@ -898,7 +907,7 @@ function togglePin(s,q){
  }else s.pins[q]=snapshot(s)[q];
  return true;
 }
-const api={Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+const api={Land,Hero,Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
