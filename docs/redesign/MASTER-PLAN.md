@@ -22,7 +22,7 @@ Every later task depends on this.
 - [x] 6. **Realms list knows your world.** With fog off by default, the panel still shows eight rows of "An unknown kingdom", including your own. Show your empire first, then known neighbours, then the rest. **Done 2026-12-21:** your empire first, then by distance; with the fog on, unmet realms stay unknown.
 - [ ] 7. **One way into the game.** `game/index.html` opened directly skips the title and does not load the 3D campaign battles, so most browser tests exercise the old battle view. Test the path players use. *Done when:* the main browser tests start from the title screen.
 - [x] 8. **Safer saves.** Wire `save-migrate.js` / `adapt-save.js`: keep a backup copy, recover from a damaged save, and offer export and import. Saves live only on one device today. **Done 2026-12-22:** a second copy is kept each session and used if the save is damaged; the menu saves to a file and loads from one (a wrong file is refused).
-- [ ] 9. **Automatic tests on every pull request** (free GitHub Actions), and fix or retire the flaky and failing ones: `realms.py`, `art-buildings.py` (10 old failures), fog timing.
+- [ ] 9. **Automatic tests on every pull request** (free GitHub Actions), and fix or retire the flaky and failing ones: `realms.py`, `art-buildings.py` (10 old failures), fog timing. **Partly done 2026-12-22:** `.github/workflows/tests.yml` runs all rule tests and five browser tests on every pull request. The old failing tests (art-buildings) still need fixing or retiring.
 - [ ] 10. **Clean up old work.** About 30 open issues describe the old game. List which still apply and ask the owner before closing any.
 
 ## B. Battles worth fighting
@@ -63,7 +63,7 @@ Make it readable before strangers test it.
 - [ ] 38. **Plain icons, not emoji**, using the finished `icons.js`, so they look the same on every phone.
 - [ ] 39. **Landscape layout**: put panels at the side so they do not cover half the city.
 - [ ] 40. **Hints that match the screen.** In the review the city hint was still showing on the world map after leaving by script; check the Leave button too.
-- [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion.
+- [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion. **Partly done 2026-12-22:** larger text (game menu), and rain respects reduced motion. Colour-blind patterns on the map are still to do.
 - [ ] 42. **Owner check: drag and pinch on a real iPhone** (old issue #67). All four drag directions and pinch worked in emulated touch on 2026-12-21.
 
 ## E. A rival with a face
@@ -74,7 +74,7 @@ Make it readable before strangers test it.
 
 ## TEST 1. Is the start fun?
 Stop and check before building more.
-- [ ] 47. **Private play log on the device** (wire `playlog.js`): time to first fight, first capture, and where people stop. Nothing is sent anywhere. **Partly done 2026-12-22:** reports list every battle and capture with its time, but there is no private play log yet.
+- [x] 47. **Private play log on the device** (wire `playlog.js`): time to first fight, first capture, and where people stop. Nothing is sent anywhere. **Done 2026-12-22:** "Your game so far" in the game menu: first battle, win, capture and crown, visits and time, only on the device, with a copy button.
 - [ ] 48. **Real-phone check by the owner**: speed, heat, touch, text size.
 - [ ] 49. **Five people play 20 minutes with no help.** Only a person can do this. Ask: what was your goal, what was confusing, do you want to know what happens next?
 - [ ] 50. **Fix the top three problems, then repeat 7.3.**
@@ -90,7 +90,7 @@ Stop and check before building more.
 - [x] 58. **Reunite the empire**: progress bar, and the approved finish line of 80% of its towns and castles. **Done 2026-12-21:** 6 of 7 towns and castles counted for Aldmere; box shows progress.
 - [ ] 59. **The council**: wire `council.js`; vote on war, peace, land and trade. **Partly done 2026-12-21:** the other five clans vote on the crown with a reason each. council.js (war, peace, laws) is not wired.
 - [x] 60. **Win the crown** by council vote, with an ending screen that tells your story. Then continue or start again. **Done 2026-12-21:** works from title to crown in tests/act-one.py; ending card with a short summary. No illustration yet.
-- [ ] 61. **Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally.
+- [x] 61. **Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally. **Done 2026-12-22:** when everything is lost, a relative finds you and a village takes you in with a small band (game/realm-life.js).
 - [ ] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on.
 - [ ] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore.
 - [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today. **Partly done 2026-12-22:** your empire and allies at 40 relations or better answer a call to arms: one of their lords brings men who obey you for 15 minutes. Allies do not yet come unasked, and there are no joint hosts.
@@ -109,24 +109,24 @@ Stop and check before building more.
 
 ## H. A living world
 - [x] 75. **Events**: wire `events.js`. It has only 8; write at least 40, with real trade-offs and named lords in them. **Done 2026-12-22:** 40 written decisions with real prices, some risky, some with a consequence later, some only in one season (game/court.js). They wait while someone marches on you.
-- [ ] 76. **Quest chains**: wire the 7 in `quests.js`, one at a time, each playable to its end.
+- [x] 76. **Quest chains**: wire the 7 in `quests.js`, one at a time, each playable to its end. **Done 2026-12-22:** the seven mysteries arrive by letter from the 15th minute, nearest first; steps need an army near a place; two endings each (game/deeds.js).
 - [x] 77. **Seasons**: wire `seasons.js` so winter changes marching and food. **Done 2026-12-22:** a year is one hour: harvest, marching and the look of the land change (game/court.js, world3d.js, town3d.js). seasons.js itself is not used.
-- [ ] 78. **"While you were away" ends with one decision to make.**
-- [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing.
+- [x] 78. **"While you were away" ends with one decision to make.** **Done 2026-12-22:** after time away, a decision follows the summary.
+- [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing. **Partly done 2026-12-22:** captures by other realms, wars and leagues are in the reports. Personal letters between lords are still to do.
 - [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam.
 - [ ] 81. **Trade routes you can protect or raid**, shown on the map.
 - [ ] 82. **The land matters**: volcano, canyons and frozen lakes affect travel or battle, or they are only scenery and say so.
 - [ ] 83. **Fog of war decision.** It is off at the owner's request. Test it on again once scouting matters; owner decides.
-- [ ] 84. **Spies**: wire `spies.js` once rivals and the council work.
+- [x] 84. **Spies**: wire `spies.js` once rivals and the council work. **Done 2026-12-22:** four jobs in the game menu: listen, steal, bribe gatekeepers, rumours, with the risk shown.
 
 ## I. Look and sound
-- [ ] 85. **Sound for big moments** in play: war horn, victory, letter arriving.
+- [x] 85. **Sound for big moments** in play: war horn, victory, letter arriving. **Done 2026-12-22:** horn, victory, defeat and coin sounds follow the messages.
 - [ ] 86. **One art style.** The title is painted, the map is painted relief, the city is dark and the 3D battles are plain low-poly. Bring colour and light closer together.
 - [ ] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map. **Partly done 2026-12-21:** daylight in the town, bigger buildings, names, timers and harvest signs. The full answer is the 3D town (milestone M).
 - [ ] 88. **Each empire looks different**: buildings, banners and soldiers. **Partly done 2026-12-22:** each empire's town has its own walls, roofs and tower tops in 3D. Soldiers and the battles do not yet.
 - [ ] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close.
 - [ ] 90. **Damage shows**: buildings break and burn in sieges.
-- [ ] 91. **Weather and season looks**: wire `atmosphere.js`. **Partly done 2026-12-22:** autumn leaves and winter snow on the 3D map and town; no rain or storms yet.
+- [ ] 91. **Weather and season looks**: wire `atmosphere.js`. **Partly done 2026-12-22:** autumn leaves and winter snow on the 3D map and town; no rain or storms yet. rain in spring and autumn. Storms are still to do.
 
 ## TEST 2. Is winning the crown fun?
 - [ ] 92. **Five people play Act 1 to the end** over several days. Record where they stop and why.
@@ -152,7 +152,7 @@ Store fees need the owner's yes first.
 - [ ] 107. **Catch-up that is fair**: marching armies stand still while you are away; decide what continues and make sure you never lose a castle unseen.
 - [ ] 108. **Wrap it as an app**, Android test version first.
 - [ ] 109. **Privacy page, age rating, real screenshots and store text.**
-- [ ] 110. **Achievements**: wire `achievements.js`.
+- [x] 110. **Achievements**: wire `achievements.js`. **Done 2026-12-22:** 27 honours with a list in the game menu.
 - [ ] 111. **Business model decision by the owner.** No pay-to-win and no paid timer skips.
 
 ## L. Multiplayer (proposed; owner has not confirmed)
