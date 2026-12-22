@@ -2,6 +2,11 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## 2026-12-22, Act 2
+- `game/reunion.js` (rules) and `game/reunion-ui.js` (letters, panel, goal box) start once `K.crown` exists. State: `K.reunion`. Tests: `tests/reunion.cjs`, `tests/act-two.py`.
+- Battles: pause and double speed (`#pace`), squad deeds (`s.deeds`), ground effects (`GROUND` in `game/siege/rules.js`), siege files are at v=17.
+- Towns: `LOOK` in `game/town3d.js` gives each empire its own materials.
+
 ## DO THIS NEXT (owner, 2026-12-21)
 Follow `docs/redesign/MASTER-PLAN.md`: take the first unticked task, starting with the first one still open. It is the only current task list and wins over older "NEXT" notes, the stage plan and the order-of-work list below. The first-hour work is no longer deferred. Tick tasks and add PR numbers there. Do not enlarge the map before milestone J.
 

@@ -1050,8 +1050,9 @@ function refresh(){
   const nerve=i<4&&count?Siege.moraleState(s,id):'';b.dataset.nerve=nerve;
   b.querySelector('small').textContent=!count?'—':nerve?(nerve==='Routing'?'⚑ ':'▼ ')+nerve:hot?'⚔ Engaging':holding?'◆ Holding':s.guards[id]||s.targets[id]?'↗ Moving':s.focus?.[id]!=null?'◎ Target':'◇ Ready';
   b.querySelector('strong').textContent=count;
-  b.querySelector('i').style.width=hp+'%';
-  b.querySelector('i').classList.toggle('low',hp<=30);
+  const foe=s.campaign&&i<4&&Siege.Rules.BEATS[Siege.Rules.TYPE[i]];if(foe&&!b.dataset.vs){b.dataset.vs=1;const v=document.createElement('i');v.className='vs';v.textContent='beats '+foe;b.querySelector('em').append(v);}
+  b.querySelector('.track i').style.width=hp+'%';
+  b.querySelector('.track i').classList.toggle('low',hp<=30);
   b.disabled=!ids.length;b.setAttribute('aria-pressed',String(active));
   b.setAttribute('aria-label',Siege.names[i]+', '+ids.length+' groups, '+hp+'% health');
  });
@@ -1063,7 +1064,7 @@ function refresh(){
  const status=!hp?'Defeated':s.hot?.[selected]>s.time?'Engaging':held?'Holding':e?e.aim?'Target marked':'Range '+e.range:s.engaged[selected]?'Engaging':assigned?'Moving':k===3?defending?'Wall · 40':'Range 32':defending?'Guarding':Siege.routes[s.orders[selected]];
  const side=+defending,gift=s.campaign&&s.lords[side];$('ability').hidden=!gift||!started;
  if(gift){const a=Siege.Rules.ABILITY[gift];$('ability').textContent=s.spent[side]?a.label+' used':'♛ '+a.label;$('ability').disabled=s.spent[side];}
- for(;(s.breaks?.length||0)>seenBreaks;seenBreaks++){const k=s.breaks[seenBreaks],own=k.team===side;until=performance.now()+2600;notice=((own?'Your ':'Enemy ')+Siege.names[Siege.kind(k.q)].toLowerCase()+(own?' break and run!':' break and run!'));}
+ for(;(s.breaks?.length||0)>seenBreaks;seenBreaks++){const k=s.breaks[seenBreaks],own=k.team===side;until=performance.now()+2600;slow=performance.now()+700;horn();notice=((own?'Your ':'Enemy ')+Siege.names[Siege.kind(k.q)].toLowerCase()+(own?' break and run!':' break and run!'));}
  $('hold').disabled=!hp;$('hold').textContent=held?'Engage':'Hold';
  $('hold').setAttribute('aria-pressed',String(!!held));
  $('unit').textContent=name;$('orders').textContent=status;
@@ -1088,6 +1089,9 @@ function refresh(){
   if(campaign){
    const outcome=CampaignBattle.result(s,campaign);
    $('result').textContent=outcome.won?'Victory':'Defeat';
+   const d=CampaignBattle.deeds(s,campaign),many={infantry:'Infantry',archers:'Archers',cavalry:'Cavalry'};
+   $('summary').textContent=Object.keys(d.kinds).map(k=>many[k]+' '+d.kinds[k].left+' of '+d.kinds[k].from).join(' · ');
+   $('losses').textContent=[d.best?'Best squad: '+Siege.names[Siege.kind(d.best.squad)].toLowerCase()+', '+d.best.felled+' enemies down':'',d.broke?d.broke+(d.broke>1?' enemy squads broke':' enemy squad broke')+' and ran':'',d.ran?d.ran+' of yours ran':''].filter(Boolean).join(' · ');
    $('again').textContent='Return to campaign';
    $('again').onclick=()=>host.complete(outcome);
    $('end').querySelector('small').textContent=campaign.kind||'Field battle';
@@ -1097,6 +1101,11 @@ function refresh(){
  if($('tactical').offsetWidth)mini();
 }
 $('ability').onclick=()=>{if(Siege.power(state,+defending))tell(Siege.Rules.ABILITY[state.lords[+defending]].say);};
+// pause, normal and double speed: orders can be given while the fight stands still
+let pace=1,slow=0;
+function setPace(n){pace=n;for(const b of $('pace').children)b.setAttribute('aria-pressed',String(+b.dataset.pace===n));dirty=true;refresh();}
+for(const b of $('pace').children)b.onclick=()=>setPace(+b.dataset.pace);
+function horn(){try{const p=JSON.parse(localStorage.getItem('ascension-sound')||'{}');if(p.muted)return;const A=window.AudioContext||window.webkitAudioContext,c=horn.c||(horn.c=new A()),t=c.currentTime,g=c.createGain();g.connect(c.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.12);g.gain.setValueAtTime(.16,t+.8);g.gain.linearRampToValueAtTime(0,t+1.3);for(const[f,k]of[[147,'sawtooth'],[220,'triangle']]){const o=c.createOscillator();o.type=k;o.frequency.setValueAtTime(f*.94,t);o.frequency.linearRampToValueAtTime(f,t+.15);o.connect(g);o.start(t);o.stop(t+1.35)}}catch{}}
 let lastClose=false,last=0,acc=0,ui=0,elapsed=0;
 const meter=params.has('perf')?document.createElement('output'):null;
 let prevFrame=0;
@@ -1121,7 +1130,7 @@ function render(now){
   requestAnimationFrame(render);return;
  }
  dirty=false;
- if(running)elapsed+=dt;
+ if(running)elapsed+=dt*pace;
  if(planning){
   const span=$('compass').getBoundingClientRect().width;
   const scale=180/Math.max(1,span);
@@ -1130,8 +1139,8 @@ function render(now){
   overhead.updateProjectionMatrix();
  }
  if(running){
-  acc+=dt;
-  while(acc>=1/30){Siege.tick(state,1/30);acc-=1/30;}
+  acc+=dt*(performance.now()<slow?.3:pace);
+  while(acc>=1/30&&!state.winner){Siege.tick(state,1/30);acc-=1/30;}
   if(auto&&state.field){
    tz+=(0-tz)*dt*1.2;dist+=((camera.aspect<1?Math.max(98,62/camera.aspect):116)-dist)*dt;
   }else if(auto&&defending){

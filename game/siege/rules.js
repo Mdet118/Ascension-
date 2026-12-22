@@ -14,8 +14,10 @@ const ABILITY={
  'volley':{label:'Volley',say:'Loose! Loose again!',span:0}};
 // which ability a commander brings, from his first skill
 const abilityOf=skill=>({'Inspiring':'rally','Guard Master':'shield','Shieldwall Captain':'shield','Horse Lord':'charge','Pathfinder':'charge','Bowmaster':'volley','Scout':'volley'})[String(skill||'').replace('~','')]||'rally';
+// The land changes a fight in the open, the same for both sides: arrow = arrow damage, charge = the horse charge, speed = how fast men move.
+const GROUND={forest:{arrow:.7,charge:.65,speed:1,say:'Woods: arrows and horse charges are weaker'},swamp:{arrow:1,charge:.55,speed:.85,say:'Bog: slow going, weak charges'},hills:{arrow:1.12,charge:.85,speed:.95,say:'Hills: archers see far'},mountain:{arrow:1.15,charge:.6,speed:.9,say:'Rocks: bad for horses, good for archers'},snow:{arrow:.95,charge:.85,speed:.88,say:'Snow: everyone is slow'},tundra:{arrow:1,charge:.9,speed:.93,say:'Frozen ground: a little slower'},desert:{arrow:1.05,charge:1.05,speed:.95,say:'Open sand: good for archers and horses'},river:{arrow:1.05,charge:.75,speed:.92,say:'Wet ground: charges bog down'},plains:{arrow:1,charge:1.1,speed:1,say:'Open field: horses charge hardest here'},badlands:{arrow:1.05,charge:.8,speed:.97,say:'Broken ground: poor charges'}};
 // 1 in front, FLANK from the side, REAR from behind. angle: where the target faces.
 function facing(a,b){let d=Math.abs(Math.atan2(a.x-b.x,a.z-b.z)-b.angle)%(2*Math.PI);if(d>Math.PI)d=2*Math.PI-d;return d>2.1?REAR:d>1.15?FLANK:1}
-const api={TYPE,BEATS,COUNTER,HP,MELEE,WALL_MELEE,ARROW,FLANK,REAR,CHARGE,BRACED,ARROW_AT_HORSE,RUN_UP,START,ROUT,WAVER,RALLY,LOSS,SHOCK,SHOCK_AT,RECOVER,CALM,SAFE,SPENT,WAVER_DMG,ABILITY,abilityOf,facing};
+const api={TYPE,BEATS,COUNTER,HP,MELEE,WALL_MELEE,ARROW,FLANK,REAR,CHARGE,BRACED,ARROW_AT_HORSE,RUN_UP,START,ROUT,WAVER,RALLY,LOSS,SHOCK,SHOCK_AT,RECOVER,CALM,SAFE,SPENT,WAVER_DMG,ABILITY,GROUND,abilityOf,facing};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BattleRules=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

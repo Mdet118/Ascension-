@@ -959,7 +959,7 @@ function introOverlay(e,tnow){const W=cv.width,H=cv.height,k=devicePixelRatio,cl
 let flatTown=false;try{flatTown=localStorage.getItem('ascension-town')==='flat'}catch(e){}
 const D3=()=>!!(inside&&!flatTown&&window.Town3D&&Town3D.ready());
 function model3(){const pl=inside.pl,c=cityOf(pl),key=pl.id+'|'+c.tiles.map(t=>t.building?t.building[0]+t.building[1]+(t.level||1)+(t.weapon||'')+(t.remaining>0&&!t.quick?'*':''):'').join(','),m=inside.m3;if(m&&m.key===key)return m;const R=City.roads(c),k=S.kingdoms.kingdoms.find(k=>k.kin),col=k&&k.color;
-  return inside.m3={key,city:c,roads:R.paths,road:new Set(R.cells),inTown:i=>CityPlan.inTown(c,i),homes:c.tiles.filter(t=>t.building==='House').length,realm:col?(col[0]*.72<<16|col[1]*.72<<8|col[2]*.72):0,biome:T.NAMES[w.biome[Math.round(pl.y)*N+Math.round(pl.x)]],paved:Economy.keepTier(K)>=3}}
+  return inside.m3={key,city:c,roads:R.paths,road:new Set(R.cells),inTown:i=>CityPlan.inTown(c,i),homes:c.tiles.filter(t=>t.building==='House').length,realm:col?(col[0]*.72<<16|col[1]*.72<<8|col[2]*.72):0,biome:T.NAMES[w.biome[Math.round(pl.y)*N+Math.round(pl.x)]],paved:Economy.keepTier(K)>=3,empire:pl.empire||K.playerEmpireId||'aldmere'}}
 // where a tile is on the screen, in canvas pixels, at a height above the ground
 function spotAt(i,B,h,fwd){const k=devicePixelRatio;if(D3()){const q=Town3D.screen(cityOf(inside.pl),i,h||0,fwd||0);return[q[0]*k,q[1]*k]}const q=City.tileCenter(cityOf(inside.pl),i,{upright:upright()});return[B.ox+q.x*B.u,B.oy+q.y*B.u]}
 let touched=0;function drawTown3(){const k=devicePixelRatio,now=performance.now(),pl=inside.pl;if(now-touched>4000&&(drawTown3.odd=!drawTown3.odd))return;   // half the pictures while nobody touches it: a cooler phone and a longer battery
