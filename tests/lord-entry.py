@@ -152,7 +152,7 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             other.wait_for_function('window.slice && !document.querySelector("#hall")',timeout=60000)
             assert other.evaluate("slice.K.playerEmpireId==='vellmark' && slice.K.commanders[0].xp!==37 && !localStorage.getItem('ascension-redesign-save-replacement')")
             assert other.evaluate("arrivals[0][0].endsWith('realm-vellmark.webp')")
-            other.route('**/game/game.js',lambda route:route.abort())
+            other.route('**/game/game.js*',lambda route:route.abort())
             other.reload()
             other.tap('#continueGame')
             other.wait_for_function("continueGame.textContent==='Reload'")

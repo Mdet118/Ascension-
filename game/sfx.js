@@ -4,10 +4,11 @@
   const effects=['sword','arrows','charge','horn','march','impact','building','coin','tap','victory','defeat'];
   const key='ascension-sound';
   let ctx,master,music,timer,next,mode,step,random;
-  let volume=0.45,muted=false;
+  const usual=0.85;                                             // GUESS: loud enough on a phone speaker
+  let volume=usual,muted=false;
   try{
     const prefs=JSON.parse(root.localStorage.getItem(key));
-    if(Number.isFinite(prefs?.volume)) volume=Math.max(0,Math.min(1,prefs.volume));
+    if(Number.isFinite(prefs?.volume)&&prefs.volume!==0.45) volume=Math.max(0,Math.min(1,prefs.volume));
     muted=prefs?.muted===true;
   }catch{}
   function apply(){
@@ -21,6 +22,8 @@
     if(!Audio||!ctx&&root.navigator?.userActivation?.isActive===false) return false;
     try{
       if(!ctx){
+        // iPhones treat game sound like a ringtone, so the silent switch mutes it. This plays it like music instead. Other browsers ignore it.
+        try{if(root.navigator?.audioSession) root.navigator.audioSession.type='playback';}catch{}
         ctx=new Audio();
         master=ctx.createGain();
         master.gain.value=muted?0:volume;
@@ -163,13 +166,13 @@
         source.onended=()=>{source.disconnect();gain.disconnect();};
         const now=audio.currentTime;
         gain.gain.setValueAtTime(0,now);
-        gain.gain.linearRampToValueAtTime(name==='menu' ? .33 : .52,now+.7);
+        gain.gain.linearRampToValueAtTime(({menu:.6,map:.8,battle:.75,city:1})[name],now+.7);
         source.start(now);
         retire(current,.7);
         current={source,gain,name};
       }catch{
-        // Keep an existing cue if a scene is not cached. Retry on the next scene change.
-        if(id===generation&&!current) target=null;
+        // Keep an existing cue if a scene is not cached. The caller asks again.
+        if(id===generation) target=current?.name||null;
       }
     }
     return {stop,select,playing:()=>current?.name||null};
