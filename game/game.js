@@ -57,7 +57,7 @@ const kingOf=id=>S.kingdoms.kingdoms.find(k=>k.id===id)||null;
 const FIRST=HOMEP?besideHome():{x:castle.x+4,y:castle.y+3},
   LAIR=HOMEP?S.places.filter(p=>p.kind==='camp').sort((a,b)=>Math.hypot(a.x-castle.x,a.y-castle.y)-Math.hypot(b.x-castle.x,b.y-castle.y))[0]||camp:camp;   // the first bandit band comes from the camp nearest to you
 S.armies=[{id:ids.make('army'),owner:'you',x:FIRST.x,y:FIRST.y,count:200,troops:{infantry:84,archers:66,cavalry:50},path:null,prog:null},
-  {id:ids.make('army'),owner:'foe',x:LAIR.x,y:LAIR.y,count:160,path:null,prog:null,home:{x:LAIR.x,y:LAIR.y}}];
+  {id:ids.make('army'),owner:'foe',x:LAIR.x,y:LAIR.y,count:HOMEP?70:160,path:null,prog:null,home:{x:LAIR.x,y:LAIR.y}}];
 const BASE=.9;
 S.life=Life.state();S.scouts=Scouts.state();
 let rebakeSoon=false;

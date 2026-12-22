@@ -12,6 +12,7 @@ for(const l of L.lords){const {S,K:k}=world(l),st=St.begin(L,G.goalsFor(l.id),S,
   p.owner='you';assert(St.now(L,S,k,st,1).done);St.advance(L,S,k,st);assert.equal(st.step,'choice');St.advance(L,S,k,st);
   while(st.step.startsWith('ambition')){const n=St.now(L,S,k,st,1);assert(n.title.length>5&&n.need>0,l.id);assert(!n.done,l.id+': "'+st.trial.want+'" ('+st.trial.kind+') is not done before it starts');kinds[st.trial.kind]=(kinds[st.trial.kind]||0)+1;St.advance(L,S,k,st)}
   assert.equal(st.step,'reunite');assert(!St.now(L,S,k,st,1).done)}
+{const ul={id:'lore-ulfstad',name:'Ulfstad'};assert(St.heldText(L,ul)==='Ulfstad is in the hands of Jarl Skadi Ironbrow.',St.heldText(L,ul));assert(St.heldText(L,{id:'lore-varnholt',name:'Varnholt'}).includes('Varnholt is in the hands of the Ravenhost'))}
 console.log('ambitions by kind',kinds,'farthest first goal',Math.round(far),'cells');assert(far<75);
 // Aveline's story is the one in the lore
 {const {S,K:k}=world(L.lords.find(l=>l.id==='aveline-merrow')),st=St.begin(L,G.goalsFor('aveline-merrow'),S,k,'aveline-merrow');assert.equal(S.places.find(p=>p.id===st.target).name,'Varnholt');assert.equal(st.friend,'ulric-varn');
