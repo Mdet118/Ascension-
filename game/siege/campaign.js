@@ -117,7 +117,7 @@ function result(s,c){
   for(const u of s.units)if(u.march===m.index&&u.hp>0)left[u.type]+=u.weight;
   return {...m,left,elapsed:s.time-m.sent,joined:!!m.joined,lost:!!m.team===attackerWon};
  });
- return {counts,marches,won:attackerWon!==c.defending,gate:s.village?s.gates[0]*100/55:s.gates[1],side:s.side};
+ return {counts,marches,won:attackerWon!==c.defending,gate:s.village?s.gates[0]*100/55:s.gates[1],side:s.side,usedPower:!!(s.spent&&s.spent[+!!c.defending])};
 }
 function apply(b,r){
  if(b.over||typeof r?.won!=='boolean'||!Array.isArray(r.counts)||r.counts.length!==b.squads.length||
@@ -178,10 +178,10 @@ function install(game){
    frame.complete=r=>{
     if(active!==frame||game.battle!==b)return;
     if(!apply(b,r)){fallback();return;}
-    detach();
+    detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=14';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=15';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

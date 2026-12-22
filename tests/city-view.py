@@ -56,7 +56,8 @@ try:
         const cx=innerWidth/2,cy=innerHeight*.55;ev('down',1,cx-80,cy);ev('down',2,cx+80,cy);for(let i=1;i<=6;i++){ev('move',1,cx-80+i*10,cy);ev('move',2,cx+80-i*10,cy)}ev('up',1,cx-20,cy);ev('up',2,cx+20,cy)}""")
       z2=cam(pg)[0];check(label+': a two-finger pinch zooms out (%.2f -> %.2f)'%(z1,z2),z2<z1)
       check(label+': zoom never shows past the edge of the land',pg.evaluate("()=>{const B=slice.insideBox();return B.ox<=1&&B.ox+B.VS.w*B.u>=B.A.w-1}"))
-      # the small city map: tapping it moves the view there
+      # the small city map (on a phone it shows once you have zoomed in): tapping it moves the view there
+      pg.evaluate("()=>{slice.insideCam.z=slice.fitTown().z*1.6;slice.clampCam(slice.insideCam)}");pg.wait_for_timeout(150)
       M=pg.evaluate("()=>{const m=slice.miniRect(),k=devicePixelRatio;return {x:m.x/k,y:m.y/k,w:m.w/k,h:m.h/k}}")
       want=pg.evaluate("(M)=>{const s=slice,VS=s.peaceView(s.S.places[0]).VS,c=Object.assign({},s.insideCam,{cx:.2*VS.w,cy:.85*VS.h});s.clampCam(c);return [c.cx,c.cy]}",M)
       pg.mouse.click(M['x']+M['w']*.2,M['y']+M['h']*.85);pg.wait_for_timeout(200);c3=cam(pg)

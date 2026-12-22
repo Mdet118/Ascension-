@@ -3,7 +3,7 @@
   // GUESS: balance values and tuning weights are provisional.
   const mix={muted:false,master:0.8,ui:0.5,battle:0.75,economy:0.6,orders:0.65,music:0.35};
   const groups={
-   ui:{tap:'tap select open close back confirm cancel zoom panEnd atlas locate fitWorld capital fog setSpeed pause resume save load newGame settings mute volume guest kingdom clan lord research setTax scout inspect enterCity leaveCity skip'},
+   ui:{tap:'tap select open close back confirm cancel zoom panEnd atlas locate fitWorld capital fog setSpeed pause resume save load newGame settings mute volume guest kingdom clan lord research setTax scout inspect enterCity leaveCity skip collect move demolish'},
    orders:{march:'move halt drawPath reroute patrol withdraw retreat reinforce sendScout rush',
    horn:'assign formArmy leadArmy declareWar rally muster startBattle intercept siege defend'},
    economy:{coin:'hire trade envoy pay tribute raid loot buy sell',

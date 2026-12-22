@@ -1,0 +1,59 @@
+// Quest lines beside the main story: a tutorial that teaches the whole game one real action at a time, and side lines you can follow in any order.
+// Pure code. A quest is done when the game shows it is done, never by pressing a button. GUESS: rewards.
+(function(root){
+'use strict';
+const blds=(E,k,n)=>E.allBuildings(k).filter(b=>(!n||b.building===n)&&!(b.remaining>0)),wins=k=>((k.renownLedger&&k.renownLedger.ids)||[]).length,held=S=>S.places.filter(p=>p.owner==='you'&&p.kind!=='camp').length;
+const Q=(id,title,how,go,have,need,pay)=>({id,title,how,go,have,need:need||1,pay});
+const LINES=[
+ {id:'learn',name:'Learn to rule',icon:'\u{1F393}',about:'Every part of the game, one step at a time.',quests:[
+  Q('enter','Visit your home','Tap your castle on the map, then Enter.','home',x=>x.flags.entered?1:0,1,{wood:100}),
+  Q('mill','Build a Lumbermill','In town: Build, then Resources. The gold spots beside a forest give more wood.','build:Lumbermill',x=>blds(x.E,x.K,'Lumbermill').length,1,{wood:150}),
+  Q('quarry','Build a Quarry','Build, Resources, Quarry. Rock beside it helps.','build:Quarry',x=>blds(x.E,x.K,'Quarry').length,1,{stone:150}),
+  Q('collect','Collect a harvest','Tap the round sign above a farm, mill or mine. It fills again by itself.','home',x=>x.K.collected||0,3,{food:150}),
+  Q('move','Move a building','Tap a building, then Move. It is free, so try a better spot.','home',x=>x.K.moved||0,1,{gold:50}),
+  Q('mine','Dig for iron','Build a Mine. Soldiers need iron.','build:Mine',x=>blds(x.E,x.K,'Mine').length,1,{iron:80}),
+  Q('keep2','Raise your keep to tier 2','Tap the keep in the middle of town. Other buildings can only grow as high as the keep.','hall',x=>x.E.keepTier(x.K),2,{gold:150}),
+  Q('upgrade','Upgrade any other building','Tap a building with a green arrow.','home',x=>blds(x.E,x.K).filter(b=>b.building!=='Hall'&&(b.level||1)>1).length,1,{wood:200,stone:200}),
+  Q('post','Give a relative a post','Tap the keep, then Family. Each one is good at something else.','family',x=>Object.keys(x.K.posts||{}).length,1,{gold:100}),
+  Q('tax','Set your tax','People tab in town. High tax brings gold and costs happiness.','citizens',x=>x.K.taxSet?1:0,1,{gold:50}),
+  Q('train','Train 10 soldiers','Tap the Barracks.','barracks',x=>x.K.trained||0,10,{food:200,iron:40}),
+  Q('fill','Put soldiers in your army','They wait in the keep. Tap Keep in town, pick them, add them to an army standing there.','keep',x=>x.K.filled?1:0,1,{food:150}),
+  Q('fight','Win a battle','Try a small village or a bandit band first. Enter the battle to give orders.','map',x=>wins(x.K),1,{gold:150}),
+  Q('order','Use your lord\u2019s order in battle','The button with the crown, once per battle.','map',x=>x.K.powerUsed?1:0,1,{gold:100}),
+  Q('scout','Send a scout','Tap your army, then Scout, then a far spot.','map',x=>x.K.scouted?1:0,1,{food:100}),
+  Q('tavern','Build a Tavern','Commanders come here to be hired.','build:Tavern',x=>blds(x.E,x.K,'Tavern').length,1,{gold:250}),
+  Q('hire','Hire a second commander','Tap the Tavern. A second commander can lead a second army.','tavern',x=>(x.K.commanders||[]).length,2,{gold:150}),
+  Q('study','Start research','Build an Academy and pick a subject.','build:Academy',x=>Object.keys(x.K.tech||{}).length+(x.K.researching||[]).length,1,{gold:100,iron:40}),
+  Q('envoy','Send an envoy','The white flag at the top. Friends trade with you and leave you alone.','realms',x=>x.K.envoys||0,1,{gold:60}),
+  Q('second','Hold two places','Each place you hold lets you raise one more army.','map',x=>held(x.S),2,{gold:200,wood:300,stone:300})]},
+ {id:'builder',name:'Master builder',icon:'\u{1F3D7}',about:'Grow a village into a city.',quests:[
+  Q('b10','Own 20 finished buildings','Walls and towers do not count.','home',x=>blds(x.E,x.K).filter(b=>!['Wall','Gate','Watchtower'].includes(b.building)).length,20,{wood:300,stone:300}),
+  Q('happy','Reach 90% happiness','Wells, gardens and a lower tax.','citizens',x=>Math.round(x.E.morale(x.K)*100),90,{gold:200}),
+  Q('sites','Have 5 buildings on good spots','Look for the gold spots when you place or move.','home',x=>blds(x.E,x.K).filter(b=>b.bonus>0).length,5,{gold:250}),
+  Q('keep3','Raise your keep to tier 3','It turns to stone.','hall',x=>x.E.keepTier(x.K),3,{gold:400}),
+  Q('t3','Have three tier 3 buildings','','home',x=>blds(x.E,x.K).filter(b=>(b.level||1)>=3).length,3,{iron:300,gold:300})]},
+ {id:'war',name:'Warlord',icon:'\u2694',about:'Make your name on the field.',quests:[
+  Q('w3','Win 3 battles','','map',x=>wins(x.K),3,{gold:200}),
+  Q('camp','Destroy a bandit camp','','map',x=>(x.S.ruins||[]).length,1,{gold:250}),
+  Q('w10','Win 10 battles','','map',x=>wins(x.K),10,{gold:500,iron:200}),
+  Q('army300','Command 300 soldiers','','barracks',x=>Math.floor(x.E.soldierCount(x.K)),300,{food:600}),
+  Q('p5','Hold 5 places','','map',x=>held(x.S),5,{gold:800})]},
+ {id:'explore',name:'Pathfinder',icon:'\u{1F9ED}',about:'See what the Long Winter left behind.',quests:[
+  Q('r1','Search a ruin','Stop an army beside one.','map',x=>(x.S.sites||[]).filter(s=>s.searched).length,1,{gold:100}),
+  Q('den','Clear a monster den','','map',x=>x.K.dens||0,1,{gold:200}),
+  Q('node','Hold a resource site','Stop an army beside an iron deposit or harbor.','map',x=>(x.S.nodes||[]).filter(n=>n.owner==='you').length,1,{iron:200}),
+  Q('r5','Search 5 ruins','','map',x=>(x.S.sites||[]).filter(s=>s.searched).length,5,{gold:400})]},
+ {id:'friends',name:'Silver tongue',icon:'\u{1F91D}',about:'Win without a fight.',quests:[
+  Q('e3','Send 3 envoys','','realms',x=>x.K.envoys||0,3,{gold:150}),
+  Q('pact','Sign a treaty','','realms',x=>x.S.kingdoms.kingdoms.some(k=>k.pact&&k.pact.status==='active')?1:0,1,{gold:200}),
+  Q('ally','Make an ally','Relations of 60 or more.','realms',x=>x.S.kingdoms.kingdoms.filter(k=>!k.fallen&&(k.relation||0)>=60).length,1,{gold:400})]}];
+const state=K=>K.quests=K.quests||{at:{},done:0,off:{}};
+const line=id=>LINES.find(l=>l.id===id);
+function current(K,l){return l.quests[state(K).at[l.id]||0]||null}
+function progress(q,x){return Math.max(0,Math.min(q.need,Math.floor(q.have(x))))}
+// one step: which lines have a quest that is now finished? The caller pays and calls claim.
+const ready=(K,x)=>LINES.filter(l=>!state(K).off[l.id]).filter(l=>{const q=current(K,l);return q&&progress(q,x)>=q.need});
+function claim(K,l){const q=current(K,l);if(!q)return null;for(const r in q.pay)K.res[r]=(K.res[r]||0)+q.pay[r];const s=state(K);s.at[l.id]=(s.at[l.id]||0)+1;s.done++;return q}
+const API={LINES,state,line,current,progress,ready,claim};
+if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.QuestLines=API;
+})(typeof globalThis!=='undefined'?globalThis:this);

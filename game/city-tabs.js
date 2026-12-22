@@ -15,7 +15,7 @@ function economyRows(E,k){const r=E.rates(k),cap=E.storage(k);
 const moodWord=m=>m>=.95?'Cheerful':m>=.8?'Content':m>=.6?'Uneasy':m>=.4?'Unhappy':'Angry';
 // Citizens tab: people against housing, mood and the tax trade-off, with plain advice.
 function citizens(E,k){const housing=E.housing(k),cap=housing+10,pop=Math.min(cap,k.pop!=null?k.pop:cap),m=E.morale(k),mult=E.moraleMult(k),tax=k.tax,
-    civ=(k.tech&&k.tech.Civics)||0,taxGold=tax*pop*6,penalty=Math.max(0,tax-.2)*(0.9-.06*civ),advice=[];
+    civ=(k.tech&&k.tech.Civics)||0,taxGold=tax*pop*24,penalty=Math.max(0,tax-.2)*(0.9-.06*civ),advice=[];
   if(pop>=cap)advice.push('Every home is full. Build Houses so the town can grow.');
   if(m<.6)advice.push('Mood is low and trims output by '+Math.round((1-mult)*100)+'%. Lower the tax, or build a Well or Garden.');
   if(penalty>.25)advice.push('The tax costs '+Math.round(penalty*100)+' points of mood. Gold from tax: '+Math.round(taxGold)+' an hour.');

@@ -49,7 +49,7 @@ A new player knows who they are and what they want.
 - [x] 27. **A goal always on screen**, with a marker on the map. Tapping it moves the view there. **Done 2026-12-21:** goal box and map marker; tap to go there, one more tap on the place marches the army.
 - [x] 28. **The Varnholt opening** for Aldmere lords: Ulric Varn asks for help, you march, you fight the Ravenhost. This needs Varnholt held by the Ravenhost, as in the lore; the review found it neutral. **Done 2026-12-21:** works for all 192 lords; Aldmere lords near it get Varnholt from the Ravenhost. Gap: the defenders are not drawn as the Ravenhost.
 - [x] 29. **The first big choice**: return Varnholt to House Varn or keep it. Ulric remembers, and it changes what he does later. **Done 2026-12-21:** give it or keep it; it changes relations, gold and that clan's council vote.
-- [ ] 30. **Teach by doing.** Wire `tutorial-script.js` and `adapt-tutorial.js`: move, fight, build, train, one step at a time, skippable.
+- [ ] 30. **Teach by doing.** Wire `tutorial-script.js` and `adapt-tutorial.js`: move, fight, build, train, one step at a time, skippable. **Partly done 2026-12-21:** the "Learn to rule" quest line (game/quest-lines.js, 20 steps) teaches every part of the game with real actions and stays on the screen. Orders inside the 3D battle are only named, not shown step by step.
 - [ ] 31. **Tune the first fight**: winnable, but careless play costs real losses (the review won 195 of 200 with no orders). **Partly done 2026-12-21:** first garrison is 70: with no orders 133 of 200 lived in the test; still needs real players.
 - [x] 32. **A shared fallback opening** for any lord without a personal one: win back a named lost place of your clan. **Done 2026-12-21:** nearest free place of the lord's own empire.
 
@@ -98,8 +98,8 @@ Stop and check before building more.
 
 ## G. City and economy with real choices
 - [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min. **Partly done 2026-12-21:** build tiers now take 30 s, 2, 12, 30 and 60 minutes, and research 1 minute to 2 hours (issue #66 ranges). Costs and income are unchanged, so gathering is now the slow part (tasks 67 and 68).
-- [ ] 67. **Clearer city choices**: fewer obvious builds, more either/or decisions.
-- [ ] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000.
+- [ ] 67. **Clearer city choices**: fewer obvious builds, more either/or decisions. **Partly done 2026-12-21:** good spots (gold, up to +50%), farms and mines outside the walls, free moving, and family posts give real choices. Either/or buildings are still to do.
+- [ ] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000. **Partly done 2026-12-21:** yields are five times higher, tax four times, plus harvests you tap to collect. Needs a check over a long game.
 - [ ] 69. **Things worth spending gold on**: mercenaries, gifts, bribes, feasts, grand buildings.
 - [ ] 70. **Taxes and laws that matter**: real consequences for high tax, and a few either/or laws.
 - [ ] 71. **Places specialise**: a mine town, a farm village and a fort should each play a different role.
@@ -122,7 +122,7 @@ Stop and check before building more.
 ## I. Look and sound
 - [ ] 85. **Sound for big moments** in play: war horn, victory, letter arriving.
 - [ ] 86. **One art style.** The title is painted, the map is painted relief, the city is dark and the 3D battles are plain low-poly. Bring colour and light closer together.
-- [ ] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map.
+- [ ] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map. **Partly done 2026-12-21:** daylight in the town, bigger buildings, names, timers and harvest signs. The full answer is the 3D town (milestone M).
 - [ ] 88. **Each empire looks different**: buildings, banners and soldiers.
 - [ ] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close.
 - [ ] 90. **Damage shows**: buildings break and burn in sieges.
@@ -163,3 +163,21 @@ Only after TEST 2.
 - [ ] 115. **Quick duel with a friend**, about 15 minutes.
 - [ ] 116. **Crown race for 4 to 8 players**, with AI taking over anyone who leaves.
 - [ ] 117. **Long campaign with friends** using Act 2.
+
+## M. The whole game in 3D (owner asked for a feasibility study 2026-12-21; report: docs/redesign/3D-REPORT.md)
+
+A working test is at `/game/lab3d/`: the real world and the owner's own castle in one 3D scene. Nothing below starts until the owner has seen the speed on his phone and says yes.
+
+- [x] 118. **Feasibility test** in the real game world, with a speed test. **Done 2026-12-21:** game/lab3d.
+- [ ] 119. **3D town** in place of the painted one: same tiles, same cards and taps, buildings that grow by tier, people, day and night.
+- [ ] 120. **3D world map** behind the same rules: land, rivers, fog, borders, places, armies that march, tap and drag orders.
+- [ ] 121. **One scene**: zoom from the world into the town and into a battle without a loading screen; share models with the 3D battles.
+- [ ] 122. **Fallback**: phones that cannot run it keep the painted map.
+- [ ] 123. **Retire the painted map** only when the 3D one passes every test the painted one passes.
+
+## N. Owner requests, 2026-12-21 late evening
+
+- [x] 124. **Reports list**: every battle, letter, city and world message, filters, unread badge, Show on the map, saved. **Done 2026-12-21:** game/reports.js.
+- [x] 125. **City revamp, first part**, after a comparison with Kingdom Maker: picture cards in three groups, tap to place, good spots, harvests, move, remove, family posts, names and timers on the town. **Done 2026-12-21:** game/city-plan.js.
+- [ ] 126. **City revamp, second part**: walls and towers you place yourself, more defences, looks for each tier, town for each empire's style.
+- [x] 127. **Quest lines**: main story, tutorial and four side lines in one list. **Done 2026-12-21:** game/quest-lines.js, game/quest-ui.js.

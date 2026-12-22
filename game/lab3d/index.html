@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ascension · 3D test</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#20180e;color:#f1e6c8;font:15px/1.4 system-ui;overflow:hidden;touch-action:none}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.box{position:fixed;background:rgba(32,24,14,.92);border:2px solid #c9a24a;border-radius:12px;padding:8px 12px}#top{left:10px;top:calc(10px + env(safe-area-inset-top));font-variant-numeric:tabular-nums}#top b{color:#ffd978}
+#bar{position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap}#bar button{flex:1 1 auto;min-height:48px;border-radius:12px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font:600 15px system-ui}
+#load{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:min(300px,80vw)}iframe{position:fixed;left:-2000px;top:0;width:390px;height:700px;border:0}
+.name{position:fixed;left:0;top:0;padding:2px 7px;border-radius:8px;background:rgba(28,20,10,.75);font:600 11px system-ui;color:#f4e8c6;pointer-events:none;white-space:nowrap}</style></head><body>
+<canvas id="c"></canvas><div id="names"></div><div id="top" class="box" hidden></div><div id="load" class="box">Raising the mountains…</div>
+<div id="bar" hidden><button data-v="world">World</button><button data-v="land">Countryside</button><button data-v="town">Your castle</button><button data-v="test">Speed test</button></div>
+<script src="../siege/three.min.js"></script><script src="../../slice/terrain.js"></script><script src="lab.js"></script></body></html>
