@@ -1,7 +1,7 @@
 // Call start() directly from a tap handler. No audio nodes are built at import.
 // Pitch and timing are musical choices. All mix levels are GUESS values.
 (function(root){
-  const effects=['sword','arrows','charge','horn','march','impact','building','coin','tap','victory','defeat'];
+  const effects=['sword','arrows','charge','horn','march','impact','building','coin','tap','victory','defeat','clash','hooves','thud','crash','patter','loose','shields','shout'];
   const key='ascension-sound';
   let ctx,master,music,timer,next,mode,step,random;
   const usual=0.85;                                             // GUESS: loud enough on a phone speaker
@@ -48,9 +48,31 @@
     source.start(time);
     source.stop(time+duration);
   }
-  function play(effect,seed=1){
+  // Battle sounds are made of shaped noise: steel, hooves, wood, falling arrows. gain: how near and how many.
+  let hiss;
+  function burst(bus,time,hz,q,duration,level,type='bandpass',end=hz){
+    if(!hiss){hiss=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=hiss.getChannelData(0),r=seeded(7);for(let i=0;i<d.length;i++) d[i]=r()*2-1;}
+    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+    source.buffer=hiss;source.loop=true;filter.type=type;filter.Q.value=q;
+    filter.frequency.setValueAtTime(hz,time);filter.frequency.exponentialRampToValueAtTime(end,time+duration);
+    gain.gain.setValueAtTime(0,time);gain.gain.linearRampToValueAtTime(level,time+Math.min(.012,duration/4));gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    source.connect(filter).connect(gain).connect(bus);source.start(time,(hz*.0137)%.7);source.stop(time+duration+.02);
+  }
+  function battle(effect,rng,t,gain){
+    const bus=ctx.createGain();bus.gain.value=Math.max(0,Math.min(1,gain));bus.connect(master);root.setTimeout(()=>bus.disconnect(),3500);
+    if(effect==='clash'){const f=1500+rng()*1900;burst(bus,t,f*1.4,3,.05,.32);for(const m of [1,1.47,2.09]) note(bus,t,f*m,.12+rng()*.2,.035,'sine');}
+    else if(effect==='hooves') for(let i=0;i<3;i++){const at=t+i*.062+rng()*.015;burst(bus,at,190+rng()*90,1.4,.07,.5,'lowpass',80);note(bus,at,84+rng()*20,.06,.16,'sine',46);}
+    else if(effect==='thud'){burst(bus,t,420,.8,.12,.5,'lowpass',90);note(bus,t,110,.16,.3,'sine',42);}
+    else if(effect==='crash'){note(bus,t,95,.5,.55,'sine',28);burst(bus,t,900,.6,.35,.6,'lowpass',110);for(let i=0;i<7;i++){const at=t+rng()*.38;burst(bus,at,700+rng()*2600,4,.06,.28);note(bus,at,900+rng()*2200,.18,.03,'sine');}}
+    else if(effect==='loose'){for(let i=0;i<5;i++){const at=t+i*.035+rng()*.02;note(bus,at,210+rng()*60,.09,.09,'triangle',120);}burst(bus,t+.05,2600,1.2,.75,.16,'bandpass',900);}
+    else if(effect==='patter') for(let i=0;i<14;i++) burst(bus,t+rng()*.42,500+rng()*900,2.2,.045,.32);
+    else if(effect==='shields') for(let i=0;i<4;i++){const at=t+i*.05+rng()*.03;burst(bus,at,340+rng()*160,2,.09,.5);note(bus,at,170,.08,.15,'triangle',90);}
+    else for(let i=0;i<5;i++){const at=t+rng()*.09,f=150+rng()*90;note(bus,at,f,.55,.05,'sawtooth',f*.72,.06);burst(bus,at,700+rng()*500,3,.5,.07);}
+  }
+  function play(effect,seed=1,gain=1){
     if(!ctx||muted||!effects.includes(effect)) return false;
     const rng=seeded(seed),t=ctx.currentTime;
+    if(effects.indexOf(effect)>10){battle(effect,rng,t,gain);return true;}
     const hit=(offset,...args)=>note(master,t+offset,...args);
     const drum=at=>hit(at,145,0.32,0.38,'sine',42);
     switch(effect){

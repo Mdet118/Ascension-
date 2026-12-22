@@ -3,6 +3,7 @@
 'use strict';
 const Defense=typeof module!=='undefined'?require('./defense'):window.Defense;
 const Rules=typeof module!=='undefined'?require('./rules'):window.BattleRules;
+const Skills=typeof module!=='undefined'?require('./skills'):window.SquadSkills;
 const names=['Swordsmen','Axemen','Cavalry','Archers','Ballista','Catapult'];
 function kind(q){
  if(q>=30)return kind(q%10);
@@ -197,27 +198,29 @@ function blow(s,a,b,ranged){
  if(ranged&&b.high)n*=1-wallProtection;
  if(ranged&&typeOf(b)==='cavalry')n*=Rules.ARROW_AT_HORSE;
  const side=ranged||b.high||a.high?1:Rules.facing(a,b);n*=side;
- const charge=!ranged&&t==='cavalry'&&(a.run||0)>=Rules.RUN_UP;
+ const charge=!ranged&&t==='cavalry'&&(a.run||0)>=Rules.RUN_UP,extra={};
+ if(s.field)n*=ranged?Rules.ARROW_PACE:Rules.PACE;
+ if(s.skill)n*=Skills.deal(s,a,b,ranged,charge,side,extra);
  if(charge)n*=typeOf(b)==='infantry'&&side===1&&!b.moving?Rules.BRACED:Math.max(1,Rules.CHARGE*(a.charge||1)*(land?land.charge:1));
  if(charge&&b.brace&&side===1)n*=b.brace;                                         // a wall of spears (warbook.js)
  a.run=0;
  n*=s.trapped?.[a.squad]?Rules.DESPERATE:1;
  if(s.morale[a.squad]<Rules.WAVER)n*=Rules.WAVER_DMG;
  n*=boost(s,a.team)?.dmg||1;n*=boost(s,b.team)?.take||1;
- return {n,shake:side*(charge?1.5:1)};
+ return {n,shake:side*(charge?1.5:1)*(extra.shake||1),push:extra.push,back:extra.back};
 }
 // One figure can stand for several men, so what a blow has left after its first target goes on to the next men of the same block.
 function spill(s,b,n,shake,reach){
- const first=Math.min(n,Math.max(0,b.hp));hurt(s,b,first,shake);n-=first;
+ n*=siegePace(s);const first=Math.min(n,Math.max(0,b.hp));hurt(s,b,first,shake,1);n-=first;
  if(n<=0)return;
  for(const u of s.files[b.squad]||[]){
   if(u.hp<=0||u===b||u.zone!==b.zone||u.high!==b.high||Math.hypot(u.x-b.x,u.z-b.z)>reach)continue;
-  const m=Math.min(n,u.hp);hurt(s,u,m,shake);n-=m;if(n<=0)return;
+  const m=Math.min(n,u.hp);hurt(s,u,m,shake,1);n-=m;if(n<=0)return;
  }
 }
 function shaken(s,b,n,shake){
  const q=b.squad;if(s.morale[q]==null)return;
- s.morale[q]-=Rules.LOSS*n/s.capacity[q]*(shake||1)/(s.nerve[q]||1);s.struck[q]=s.time;
+ s.morale[q]-=Rules.LOSS*(s.field?.78:1)*n/s.capacity[q]*(shake||1)/(s.nerve[q]||1);s.struck[q]=s.time;
 }
 // Inside walls there is nowhere to run: only squads in the open can break.
 const canRun=(s,u)=>s.field||!u.team&&u.zone===0&&!u.high&&u.stage==='field';
@@ -232,7 +235,7 @@ function steady(s,live,dt){
  for(const [q,g] of Object.entries(groups)){
   if(s.morale[q]==null)s.morale[q]=Rules.START;
   let near=Infinity;for(const o of Object.values(groups))if(o.team!==g.team)near=Math.min(near,Math.hypot(o.x-g.x,o.z-g.z));
-  if(s.time-(s.struck[q]??-9)>Rules.CALM)s.morale[q]=Math.min(Rules.START*(s.nerve[q]||1),s.morale[q]+Rules.RECOVER*(s.rout[q]?2:1)*dt);
+  if(s.time-(s.struck[q]??-9)>Rules.CALM)s.morale[q]=Math.min(Rules.START*(s.nerve[q]||1),s.morale[q]+Rules.RECOVER*(s.field?.55:1)*(s.rout[q]?2:1)*dt);
   // men with no way out do not run, they fight to the end (Sun Tzu, chapter 7: leave an outlet). Enemies on three sides, close by
   if(g.run&&!s.rout[q]){let around=0;for(const [p,o] of Object.entries(groups))if(o.team!==g.team&&!s.rout[p]&&Math.hypot(o.x-g.x,o.z-g.z)<Rules.CLOSE)around|=Math.abs(o.x-g.x)>Math.abs(o.z-g.z)?(o.x>g.x?1:2):(o.z>g.z?4:8);
    const t=(around&1)+(around>>1&1)+(around>>2&1)+(around>>3&1)>=3;if(t&&!s.trapped[q])s.traps.push({q:+q,team:g.team,at:s.time});if(t)s.trapped[q]=1;else delete s.trapped[q];}
@@ -320,9 +323,11 @@ function lead(s,team,style){
  const hurtNow=mine.reduce((n,q)=>n+(s.morale[q.q]??80),0)/Math.max(1,mine.length);
  if(s.time>10&&hurtNow<(style==='bold'?64:58))power(s,team);
 }
-function hurt(s,a,n,shake){
+const siegePace=s=>s.campaign&&!s.field?Rules.SIEGE_PACE:1;
+function hurt(s,a,n,shake,exact){
  if(a.hp<=0)return;
- if(s.campaign)shaken(s,a,Math.min(n,a.hp),shake);
+ if(!exact)n*=siegePace(s);
+ if(s.campaign){const m=Math.min(n,a.hp);shaken(s,a,m,shake);Skills.warm(s,a.squad,m/s.capacity[a.squad]);if(s.by!=null)Skills.warm(s,s.by,m/(s.capacity[s.by]||1e9));}
  heat(s,a.squad);a.hp-=n;
  if(a.baseHp){
   const left=Math.max(0,Math.ceil(a.hp/a.baseHp));
@@ -330,6 +335,15 @@ function hurt(s,a,n,shake){
   s.score[a.team]-=a.weight-left;a.weight=left;
  }else if(a.hp<=0)s.score[a.team]--;
  if(a.hp<=0)a.fell=s.time;
+}
+// a horse or an axe throws men back and down for a moment
+function knock(s,a,b,power){
+ const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;
+ for(const u of s.files[b.squad]||[]){
+  if(u.high||u.zone!==b.zone||(u.id+b.id)%2&&u!==b||Math.hypot(u.x-b.x,u.z-b.z)>1.1+power*.9)continue;
+  u.stun=s.time+.45+power*.25;u.thrown={at:s.time,dx:dx/l,dz:dz/l,power};
+  if(s.field){u.x+=dx/l*power*.7;u.z+=dz/l*power*.7;}
+ }
 }
 function strike(s,a,b,ranged){
  a.angle=Math.atan2(b.x-a.x,b.z-a.z);
@@ -339,7 +353,7 @@ function strike(s,a,b,ranged){
  a.cool=ranged?1.15:1.32+a.id%7*.083;
  const hit=s.campaign&&blow(s,a,b,ranged);
  if(ranged)s.arrows.push({team:a.team,squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,terror:a.terror||1,damage:hit?hit.n:arrowDamage((a.team?18:25)*(a.damage||1)*(a.weight||1),b)});
- else if(hit){s.by=a.squad;spill(s,b,hit.n,hit.shake,3.2);s.by=null;s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
+ else if(hit){s.by=a.squad;spill(s,b,hit.n,hit.shake,3.2);s.by=null;if(hit.push)knock(s,a,b,hit.push);if(hit.back)hurt(s,a,hit.back*(s.field?Rules.PACE*1.5:1),1.5);s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
  else{hurt(s,b,(a.high?12:(a.team?20:27)+(kind(a.squad)===1?3:0))*(a.damage||1)*(a.weight||1));s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
 // GUESS. Engines advance with an active assault. Tower weapons defend their own ward.
@@ -363,7 +377,7 @@ function artillery(s,dt){
     Object.assign(a,{high:false,y:0,z:-4});hurt(s,a,35);
    }
   }
-  if(v.gate!==undefined&&(rock||!v.gate||!s.inner||s.inner==='gate'))s.gates[v.gate]=Math.max(0,s.gates[v.gate]-10*(s.gateScale||1)/fronts[s.side].armor);
+  if(v.gate!==undefined&&(rock||!v.gate||!s.inner||s.inner==='gate'))s.gates[v.gate]=Math.max(0,s.gates[v.gate]-10*siegePace(s)*(s.gateScale||1)/fronts[s.side].armor);
   if(v.engine!==undefined){
    const target=s.engines[v.engine];heat(s,20+target.id);target.hp=Math.max(0,target.hp-25);
   }
@@ -523,6 +537,7 @@ function arrive(s){
 }
 function stance(s,q,hold){
  if(s.winner)return false;
+ if(s.ways)delete s.ways[q];
  if(q>=20&&q<26){
   const e=s.engines[q-20];if(!e.hp||e.removed)return false;
   e.held=hold;e.aim=null;delete e.wall;
@@ -582,6 +597,26 @@ function direct(s,q,x,z,placing){
  }
  return true;
 }
+// a line you drew: the squad walks it bend by bend, then goes for the enemy at its end
+function route(s,q,points,foe){
+ if(!s.field||s.winner||!points.length)return false;
+ const u=s.units.find(a=>!a.ally&&a.hp>0&&a.squad===q);if(!u||s.rout?.[q])return false;
+ const way=points.map(p=>({x:clamp(p.x,-55,55),z:clamp(p.z,-82,82),zone:0}));
+ stance(s,q,false);(s.ways=s.ways||{})[q]={way:way.slice(1),foe:foe==null?null:foe};
+ (u.team?s.guards:s.targets)[q]=way[0];return true;
+}
+function follow(s){
+ if(!s.ways)return;
+ for(const q in s.ways){
+  const w=s.ways[q],l=s.units.filter(a=>a.squad===+q&&a.hp>0);if(!l.length||s.rout[q]){delete s.ways[q];continue;}
+  const book=l[0].team?s.guards:s.targets,to=book[q];
+  if(!to){delete s.ways[q];continue;}                                             // met the enemy, or you gave another order
+  const x=l.reduce((n,a)=>n+a.x-a.dx,0)/l.length,z=l.reduce((n,a)=>n+a.z-(a.team?-1:1)*a.rank,0)/l.length;
+  if(Math.hypot(x-to.x,z-to.z)>(w.way.length?4:2))continue;
+  if(w.way.length)book[q]=w.way.shift();
+  else{if(w.foe!=null){if(l[0].team)delete book[q];else book[q]=null;s.focus[q]=w.foe;}delete s.ways[q];}
+ }
+}
 function openFight(s,a,enemies,marked,dt){
  const q=a.squad,hold=a.team?s.fixed[q]:s.held[q],dest=a.team?s.guards[q]:s.targets[q];
  let target,d=Infinity;
@@ -613,7 +648,8 @@ function tick(s,dt){
  artillery(s,dt);
  const live=s.units.filter(a=>a.hp>0);
  if(s.campaign){
-  steady(s,live,dt);command(s);
+  steady(s,live,dt);command(s);follow(s);
+  Skills.tick(s,dt,kind,(u,n,terror)=>{const land=s.field&&Rules.GROUND[s.field.biome];hurt(s,u,n*Rules.ARROW*(s.field?Rules.ARROW_PACE:1)*(land?land.arrow:1)*(typeOf(u)==='cavalry'?Rules.ARROW_AT_HORSE*1.5:typeOf(u)==='infantry'?Rules.COUNTER:1)*(u.high?1-wallProtection:1),terror);});
   if(s.volleys&&s.time>=s.volleys.at){for(const u of live)if(u.bow&&u.team===s.volleys.team){s.release[u.squad]=true;u.cool=0;}s.volleys.at=s.time+1.2;if(--s.volleys.left<=0)s.volleys=null;}
  }
  const sides=[live.filter(a=>!a.team),live.filter(a=>a.team)];
@@ -630,9 +666,10 @@ function tick(s,dt){
   if(a.hp<=0)continue;
   a.cool-=dt;a.swing=Math.max(0,a.swing-dt);a.moving=false;
   if(s.campaign){
-   a.haste=(a.pace||1)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
+   a.haste=(a.pace||1)*Skills.pace(s,a)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
    if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
   }
+  if(a.stun>s.time)continue;
   const dest=s.targets[a.squad],lane=laneOf(s,a.lane);
   if(s.field||a.stage==='sortie'){openFight(s,a,sides[1-a.team],marks[a.squad],dt);continue;}
   if(a.stage==='gate'){
@@ -808,7 +845,7 @@ function breakGate(s,a,k,dir,dt){
  a.angle=dir===1?Math.PI:0;
  if((a.rank<2||s.campaign)&&a.cool<=0){
   heat(s,a.squad);a.swing=.44;a.cool=1.2+a.id%4*.08;
-  s.gates[k]=Math.max(0,s.gates[k]-(a.siegeMul||1)*(a.weight||1)*(kind(a.squad)===1?1.15:1)*(s.pending?(k?.46:.375):(k?.92:.75))/fronts[s.side].armor);
+  s.gates[k]=Math.max(0,s.gates[k]-siegePace(s)*(a.siegeMul||1)*(a.weight||1)*(kind(a.squad)===1?1.15:1)*(s.pending?(k?.46:.375):(k?.92:.75))/fronts[s.side].armor);
   s.flashes.push({x:a.x,z:z+dir*.76,y:1.4,t:.13});
  }
 }
@@ -861,7 +898,7 @@ function togglePin(s,q){
  }else s.pins[q]=snapshot(s)[q];
  return true;
 }
-const api={Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+const api={Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();

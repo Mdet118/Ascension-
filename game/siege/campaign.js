@@ -106,7 +106,7 @@ function populate(s,c,S){
    s.capacity[u.squad]=(s.capacity[u.squad]||0)+hp;s.score[u.team]+=weight;
   }
  }
- s.initial=s.score.slice();
+ s.initial=s.score.slice();if(S.Skills)S.Skills.setup(s,c.looks,S.kind);
  // the garrison stands together: behind the second wall when there is one, else behind the gate
  if(s.front)for(const u of s.units)if(u.team&&!u.high&&u.stage==='guard'){const to=s.front.second?2:1;if(u.zone!==to){u.z+=to===2?-34:30;u.zone=to;}}
  // a big army must not run through a drawn wall in a blink: its gates count in time, not in points (200 attackers is the measure)
@@ -144,7 +144,8 @@ function resolve(game,b,E){
  if(!E.S||!E.L)return null;
  const S=E.S,c=encounter(game,b),mine=+c.defending;let s;
  if(c.city){s=S.trial(S.create(c.side));E.L.initialize(s,c.city);populate(s,c,S);S.loadDefense(s,{});}
- else{s=S.field({biome:c.biome||'plains'});populate(s,c,S);if(c.style)s.deputy=b.cmd?'careful':'bold';}                  // a commander gives the orders you are not there to give; without one the men just go at them
+ else{s=S.field({biome:c.biome||'plains'});populate(s,c,S);}                  // a commander gives the orders you are not there to give; without one the men just go at them
+ if(c.style)s.deputy=b.cmd?'careful':'bold';
  for(let i=0;i<6000&&!s.winner;i++){
   S.tick(s,1/15);
   if(i%15===0&&s.lords[mine]&&!s.spent[mine]&&s.time>12){                      // the lord uses his one order when the line starts to give
@@ -189,7 +190,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=25';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=26';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

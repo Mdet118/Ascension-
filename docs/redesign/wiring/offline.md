@@ -91,6 +91,7 @@ game/siege/index.html
 game/siege/rules.js
 game/siege/settlement.js
 game/siege/siege.js
+game/siege/skills.js
 game/siege/three.min.js
 game/siege/view.js
 game/story-ui.js

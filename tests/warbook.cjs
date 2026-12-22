@@ -5,8 +5,8 @@ for(const e of Lore.empires)A(W.DOCTRINE[e.id],e.id+' has a way of fighting');
 // ---- every empire can win: a round of equal armies, each against each. Nobody sweeps and nobody is hopeless
 const T=['infantry','archers','cavalry'],E=Object.keys(W.DOCTRINE),win={},n={};
 function field(a,b,style){let i=0;const g=[];for(const team of[0,1])T.forEach((type,k)=>{const m=W.mods([a,b][team],type,'plains');g.push({index:i++,team,type,count:[84,66,50][k],damage:m.damage||1,armor:m.armor||1,range:m.range||1,siege:1,morale:m.morale||1,charge:m.charge||1,pace:m.pace,brace:m.brace,terror:m.terror})});return C.populate(S.field({x:1,y:1,biome:'plains',seed:1}),{groups:g,support:[],style},S)}
-const run=s=>{while(!s.winner&&s.time<400)S.tick(s,1/15);return s.winner==='Merrow wins'};
-for(const a of E)for(const b of E)if(a!==b){const x=+run(field(a,b));win[a]=(win[a]||0)+x;win[b]=(win[b]||0)+1-x;n[a]=(n[a]||0)+1;n[b]=(n[b]||0)+1}
+const run=s=>{while(!s.winner&&s.time<300)S.tick(s,1/15);return s.winner==='Merrow wins'};
+for(const a of E)for(const b of E)if(a!==b){const f=field(a,b,'bold');f.deputy='bold';S.Skills.setup(f,[a,b],S.kind);const x=+run(f);win[a]=(win[a]||0)+x;win[b]=(win[b]||0)+1-x;n[a]=(n[a]||0)+1;n[b]=(n[b]||0)+1}
 console.log(E.map(e=>e+' '+win[e]+'/'+n[e]).join('  '));for(const e of E)A(win[e]>=2&&win[e]<=12,e+' is neither hopeless nor unbeatable: '+win[e]);
 // ---- the traits reach the soldiers through a campaign battle, for you and for them
 {const k={id:'k',empire:'kharaz',lords:[]},b={me:{x:4,y:5,count:200},foe:{x:4,y:3,kid:'k',role:'kingdom',count:200,tired:1},biome:'plains',squads:T.flatMap(type=>['you','foe'].map(side=>({side,type,count:60,start:60})))},c=C.encounter({K:{playerEmpireId:'highcairn'},kingOf:()=>k,cityOf:()=>null},b),of=(t,type)=>c.groups.find(g=>g.team===t&&g.type===type);
