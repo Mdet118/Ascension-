@@ -87,4 +87,44 @@ function sim(seconds,opts={}){const places=base().concat(JSON.parse(JSON.stringi
     for(const k of g.kingdoms){const mine=g.places.filter(p=>p.owner===k.id);ok(mine.length===5,k.id+' holds capital + 4 villages on seed '+seed+' (got '+mine.length+')');
       for(const p of mine.slice(1)){ok(Math.hypot(p.x-k.capital.x,p.y-k.capital.y)<=26,p.id+' stays near its capital');ok(!!T.findPath(W,k.capital,{x:p.x,y:p.y}),p.id+' reachable')}}
     for(const p of g.places)for(const q of g.places)if(p!==q)ok(Math.hypot(p.x-q.x,p.y-q.y)>=11,'places keep apart')}}
+// ---- Realms panel helpers
+{const k={id:'k1',relation:0,gold:100,fallen:false,style:'Aggressive'};
+  ok(K.envoysTo(k,K.ALLY_AT)===6&&K.envoysTo({relation:55},K.ALLY_AT)===1&&K.envoysTo({relation:90},K.ALLY_AT)===0,'envoysTo counts whole envoys');
+  ok(/6 envoys \(240 gold\)/.test(K.outlook(k)),'outlook: 6 envoys to ally');
+  ok(/1 envoy \(40 gold\)/.test(K.outlook({relation:55,gold:0})),'outlook singular');
+  ok(/would end the war/.test(K.outlook({relation:-50}))&&/^3 envoys/.test(K.outlook({relation:-50})),'outlook at war: -50 needs 3 envoys to pass -30');
+  ok(/pays you/.test(K.outlook({relation:70})),'outlook for an ally');ok(/fallen/.test(K.outlook({relation:0,fallen:true})),'outlook fallen');
+  ok(/Needs relations 20.*2 envoys/.test(K.tradeBlock(k,500)),'trade blocked below 20 explains envoys');
+  ok(K.tradeBlock({relation:-40,gold:99},99)==='Not while at war.','trade blocked at war');
+  ok(/treasury/.test(K.tradeBlock({relation:30,gold:10},500)),'trade blocked by their treasury');
+  ok(/60 food/.test(K.tradeBlock({relation:30,gold:100},10)),'trade blocked by your food');
+  ok(K.tradeBlock({relation:30,gold:100},500)==='','trade open gives no reason');
+  const L={kingdoms:[{id:'k1',relation:70},{id:'k2',relation:-60},{id:'k3',relation:0,fallen:true},{id:'k4',relation:0}]},sm=K.summary(L);
+  ok(sm.allies===1&&sm.wars===1&&sm.fallen===1&&sm.income===K.ALLY_GOLD_PER_MIN,'summary counts allies, wars, fallen and income per minute');
+  const places=[{id:'k1-capital',owner:'k1',garrison:20},{id:'k1-village1',owner:'k1',garrison:10.4},{id:'x',owner:'you',garrison:99}],armies=[{role:'kingdom',kid:'k1',count:70},{role:'kingdom',kid:'k1',count:30},{role:'kingdom',kid:'k2',count:9},{owner:'you',count:50}];
+  const g=K.strength({id:'k1'},places,armies);ok(g.places===2&&g.armies===2&&g.soldiers===100&&g.garrison===30&&g.capital===true,'strength adds places, armies, soldiers, garrisons');
+  ok(K.strength({id:'k9'},places,armies).places===0&&K.strength({id:'k9'},places,armies).capital===false,'strength of a kingdom with nothing');
+  for(const st of K.STYLES)ok(!!K.STYLE_ICON[st],'icon for '+st)}
+// ---- treaties with you
+{const X=require('../game/adapt-treaties.js'),mk=r=>({id:'k1',relation:r,gold:100,fallen:false});
+  ok(!K.pactActive(mk(0)),'no pact at first');
+  ok(K.pactOffer(mk(0),'truce',999).reason==='A truce is only for war.','truce is for war only');
+  ok(K.pactOffer(mk(-50),'truce',999).ok&&K.pactOffer(mk(-50),'truce',999).cost===60,'a truce can be bought at war (60)');
+  ok(!K.pactOffer(mk(-90),'truce',999).ok&&/envoy/.test(K.pactOffer(mk(-90),'truce',999).reason),'they refuse a truce at -90 and name the envoys');
+  ok(!K.pactOffer(mk(-50),'peace',999).ok&&/truce first/.test(K.pactOffer(mk(-50),'peace',999).reason),'no peace pact while at war');
+  ok(!K.pactOffer(mk(-10),'peace',999).ok&&K.pactOffer(mk(0),'peace',999).ok,'peace needs relations 0');
+  ok(!K.pactOffer(mk(10),'trade-pact',999).ok&&K.pactOffer(mk(20),'trade-pact',999).ok,'trade pact needs relations 20');
+  ok(/Costs 120/.test(K.pactOffer(mk(5),'peace',50).reason),'price is explained');
+  ok(!K.pactOffer({...mk(0),fallen:true},'peace',999).ok,'fallen realms sign nothing');
+  const k=mk(-50);k.pact=X.propose(k,'truce',10);Object.assign(k,X.step(k,10,'accept','k1').patch);
+  ok(K.pactActive(k)&&K.pactDaysLeft(k,12)===5&&k.pact.until===17,'truce lasts 7 days');
+  ok(!K.pactOffer(k,'truce',999).ok,'one treaty at a time');ok(K.tradeBonus(k)===1,'no trade bonus from a truce');
+  Object.assign(k,X.step(k,17).patch);ok(!K.pactActive(k)&&k.pact.status==='expired','truce expires on day 17');
+  const t=mk(30);t.pact=X.propose(t,'trade-pact',0);Object.assign(t,X.step(t,0,'accept','k1').patch);ok(K.tradeBonus(t)===1.5,'trade pact pays +50%');
+  const b=mk(30);b.pact=X.propose(b,'peace',0);Object.assign(b,X.step(b,0,'accept','k1').patch);Object.assign(b,X.step(b,1,'attack','you').patch);ok(!K.pactActive(b)&&b.relation<30,'attacking breaks it and costs relations ('+b.relation+')');
+  // a raid is held back by a treaty
+  const places=[{id:'k1-capital',kind:'town',x:10,y:10,owner:'k1',capitalOf:'k1',garrison:20,max:40},{id:'y',kind:'village',x:14,y:10,owner:'you',garrison:3,max:20}];
+  const kk={id:'k1',style:'Aggressive',relation:-60,gold:0,alignment:'Neutral',num:1},army={x:10,y:10,count:140},env={places,time:5000,isHeld:p=>p.owner==='you',kingdoms:[kk]};
+  ok(K.pickTarget(kk,env,army)&&K.pickTarget(kk,env,army).id==='y','at war an aggressive ruler targets your village');
+  kk.pact={status:'active',kind:'truce',until:99};ok(K.pickTarget(kk,env,army)===null,'under a truce it does not');}
 console.log('game-kingdoms: '+n+' checks passed');

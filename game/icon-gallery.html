@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ascension · Icons</title><style>
+body{max-width:960px;margin:24px auto;padding:0 16px;background:#112524;color:#f8e8c9;font:15px system-ui}
+h1{font:32px Georgia}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+article{text-align:center;border:1px solid #41534c;padding:14px 0;background:#1d3432;border-radius:10px}
+svg{vertical-align:middle;margin:0 6px 10px}
+</style><h1>Ascension · Icons</h1><p>60 symbols in bronze and gold · 24 and 48 px</p><main></main>
+<script src="icons.js"></script><script>
+for(const id in Icons.shapes)document.querySelector('main').insertAdjacentHTML('beforeend','<article>'+Icons.svg(id)+Icons.svg(id,48)+'<br>'+id+'</article>');
+</script></html>

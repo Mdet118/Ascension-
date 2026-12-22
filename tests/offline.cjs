@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+const fs=require('fs'),path=require('path'),root=path.resolve(__dirname,'..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const manifest=read('docs/redesign/wiring/offline.md').split('~~~')[1].trim().split('\n');
+const html=read('game/index.html');
+const files=new Set(['index.html','game/index.html']);
+for(const [,src] of html.matchAll(/(?:src|href)="([^"']+\.(?:js|css))"/g))
+ files.add(path.join('game',src));
+for(const name of html.match(/file of \[([^\]]+)/)[1].replaceAll("'","").split(',')) files.add('game/'+name+'.js');
+for(const [,src] of read('game/lord-entry.css').matchAll(/url\(([^)]+)\)/g)) files.add('game/'+src);
+for(const [,src] of read('game/lord-entry.js').matchAll(/\.src='([^']+)'/g)) files.add('game/'+src);
+files.add('game/siege/index.html');
+for(const [,src] of read('game/siege/index.html').matchAll(/src="([^"?]+)(?:\?[^"]*)?"/g))
+ files.add(path.join('game/siege',src));
+for(const dir of ['game/art','slice/art']) for(const name of fs.readdirSync(path.join(root,dir))) files.add(dir+'/'+name);
+for(const f of [...files].sort()){
+ assert.ok(fs.statSync(path.join(root,f)).size>0,f);
+ console.log('offline asset',f);
+}
+assert.deepEqual([...files].sort(),manifest);
+

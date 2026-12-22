@@ -25,9 +25,14 @@ try:
       check(label+': the panel opens and lists kingdoms you have not met as unknown',txt.count('An unknown kingdom')==E("()=>slice.S.kingdoms.kingdoms.length"))
       E("()=>{slice.Fog.revealAll(slice.FG);slice.fogSnap=true;for(const k of slice.S.kingdoms.kingdoms)slice.metKingdom(k);slice.realmPanel()}")
       txt=E("()=>document.querySelector('[data-realm]').parentElement.parentElement.textContent")
-      check(label+': met kingdoms show name, style, alignment and relations','Ash League' in txt and 'Aggressive ruler' in txt and 'Relations 0' in txt)
+      check(label+': met kingdoms show name, style, alignment and relations',E("()=>slice.S.kingdoms.kingdoms[0].name") in txt and 'Aggressive ruler' in txt and 'Relations 0' in txt)
       check(label+': meeting them is announced',sum('You have met' in t['text'] for t in E("()=>slice.toastLog"))>=3)
       check(label+': good and evil rivals are shown at war with each other','at war with' in txt)
+      card=E("()=>document.querySelector('[data-realm]').parentElement.parentElement.textContent")
+      check(label+': cards show strength, treasury, what an envoy buys and why trade is shut','soldiers in the field' in card and 'treasury' in card and 'would make them an ally' in card and 'Trade: Needs relations 20' in card)
+      check(label+': the header counts allies and wars','ally' in card and 'at war' in card)
+      ov=E("()=>{const pn=document.getElementById('tilepanel');return pn.scrollWidth<=pn.clientWidth+1}")
+      check(label+': the panel does not scroll sideways',ov)
       # envoy until allied
       g0=E("()=>{slice.K.res.gold=1000;return slice.K.res.gold}")
       for i in range(6):
@@ -38,10 +43,10 @@ try:
       if SHOTS:
         os.makedirs(SHOTS,exist_ok=True);pg.screenshot(path=os.path.join(SHOTS,'realms-'+label.replace(' ','-')+'.png'))
       # trade
-      dis=E("()=>{for(const k of slice.S.kingdoms.kingdoms)k.gold=500;slice.realmPanel();return [...document.querySelectorAll('button')].filter(b=>b.textContent.startsWith('Trade')).map(b=>b.disabled)}")
+      dis=E("()=>{for(const k of slice.S.kingdoms.kingdoms)k.gold=500;slice.realmPanel();return [...document.querySelectorAll('button')].filter(b=>(b.textContent.startsWith('Trade')&&!b.textContent.startsWith('Trade pact'))).map(b=>b.disabled)}")
       check(label+': trade is open with the ally and closed with rivals below 20',dis[0]==False and all(dis[1:]))
       f0=E("()=>{slice.K.res.food=500;return slice.K.res.gold}")
-      t=E("()=>{const k=slice.S.kingdoms.kingdoms[0];k.gold=500;const b=[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Trade')&&!b.disabled);b.click();return {f:slice.K.res.food,g:slice.K.res.gold,kg:k.gold}}")
+      t=E("()=>{const k=slice.S.kingdoms.kingdoms[0];k.gold=500;const b=[...document.querySelectorAll('button')].find(b=>(b.textContent.startsWith('Trade')&&!b.textContent.startsWith('Trade pact'))&&!b.disabled);b.click();return {f:slice.K.res.food,g:slice.K.res.gold,kg:k.gold}}")
       check(label+': trade sells 60 food for 40 gold from their treasury',abs(t['f']-440)<2 and abs(t['g']-(f0+40))<2 and abs(t['kg']-460)<1)
       # ally income
       g1=E("()=>slice.K.res.gold");pg.wait_for_timeout(2000);E("()=>{slice.S.coolUntil=1e12;slice.S.speed=20}");pg.wait_for_timeout(2000);E("()=>{slice.S.speed=1}")
@@ -63,7 +68,7 @@ try:
       # save keeps relations
       E("()=>{window.__noSave=false;slice.S.armies=slice.S.armies.filter(a=>a.role!=='kingdom');localStorage.setItem(slice.SAVE_KEY,JSON.stringify(slice.saveData()))}")
       pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(800)
-      check(label+': relations and meetings are saved',E("()=>slice.S.kingdoms.kingdoms[0].relation===-50&&slice.S.kingdoms.kingdoms.every(k=>k.met)&&slice.S.kingdoms.kingdoms[0].rel&&slice.S.kingdoms.kingdoms[0].rel.k3===-40"))
+      check(label+': relations and meetings are saved',E("()=>slice.S.kingdoms.kingdoms[0].relation===-50&&slice.S.kingdoms.kingdoms.every(k=>k.met)&&slice.S.kingdoms.kingdoms[0].rel&&slice.S.kingdoms.kingdoms[0].rel[slice.S.kingdoms.kingdoms.find(k=>k.empire==='thornwood').id]===-40"))
       check(label+': no page errors',len(errs)==0)
       if errs:print(errs)
       ctx.close()

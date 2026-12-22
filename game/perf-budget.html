@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ascension · Performance</title>
+<style>
+body{margin:8vh auto;padding:0 20px;max-width:600px;background:#122929;color:#f7edd6;font:16px/1.55 system-ui}
+h1{font:36px Georgia;margin:8px 0}small{letter-spacing:3px;color:#edc783}p{color:#c4d6cb}
+div{display:flex;justify-content:space-between;border-bottom:1px solid #476360;padding:14px 0}
+strong{color:#f4ce83;font-variant-numeric:tabular-nums}button{background:#ecc57f;border:0;padding:14px 22px;margin-top:24px;border-radius:6px;font:bold 16px system-ui;color:#172e2c}
+</style>
+<small>ASCENSION / QA</small><h1>Performance budget</h1><p>Seed 7 · Browser timings in milliseconds</p>
+<section id="results" aria-live="polite"></section><button>Run again</button>
+<p>Phone targets · Playable under 3 seconds and 60 frames per second. These isolated timings exclude rendering.</p>
+<script>const start=performance.now()</script>
+<script src="../slice/terrain.js"></script><script src="../slice/squads.js"></script>
+<script src="lore.js"></script><script src="opinions.js"></script><script src="perf-budget.js"></script>
+<script>
+const load=performance.now()-start;
+function bench(){
+ const box=document.querySelector('section');
+ box.replaceChildren();
+ for(const r of [{name:'Initial module load',ms:load},...PerfBudget.run(7,()=>performance.now())]){
+  const row=document.createElement('div'),value=document.createElement('strong');
+  value.textContent=r.ms.toFixed(1);
+  row.append(r.name,value);
+  box.append(row);
+ }
+}
+document.querySelector('button').onclick=bench;
+bench();
+</script></html>

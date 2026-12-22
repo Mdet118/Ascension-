@@ -3,6 +3,7 @@
 const KINDS={ // garrison = full strength, radius = territory reach in map cells
   castle:{label:'Castle',garrison:200,radius:13,regrow:.06},
   city:{label:'City',garrison:160,radius:14,regrow:.06},
+  fort:{label:'Castle',garrison:95,radius:10,regrow:.05},   // a lore castle: small, high walls, soldiers and few townsfolk
   town:{label:'Town',garrison:80,radius:11,regrow:.05},
   village:{label:'Village',garrison:40,radius:8,regrow:.04},
   hub:{label:'Trade hub',garrison:60,radius:9,regrow:.04},
@@ -45,7 +46,7 @@ function layout(p,W=40,H=24){const blocks=[],r=(()=>{let a=hash(p.id||p.name||p.
   add('keep',34,gate-2,3.6,4);                                                              // the town hall/keep: where the townsfolk run
   const xs=[17.2,21.8,31.2],slots=[];
   for(const x of xs)slots.push([x,3.4],[x,15.6]);
-  const want={village:4,hub:5,town:6,castle:6,city:6}[p.kind]||5;
+  const want={village:4,fort:3,hub:5,town:6,castle:6,city:6}[p.kind]||5;
   if(p.kind==='town'||p.kind==='city'||p.kind==='castle'){add('house',34.4,3.6,2.2,1.9);add('house',34.4,18.4,2.2,1.9)}
   if(p.kind==='city'){add('house',34.4,7,2.2,1.9);add('house',34.4,15.2,2.2,1.9)}
   slots.slice(0,want).forEach(([sx,sy],i)=>{add('plot',sx,sy,4.2,4.2,true);const k=r();

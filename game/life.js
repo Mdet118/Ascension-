@@ -7,10 +7,11 @@
 'use strict';
 const CARAVAN_MAX=3,CARAVAN_EVERY=75,FIRST_CARAVAN=25;   // GUESS: up to 3 on the road, a new one about every 75 s of game time
 const CARAVAN_SPEED=.7,PATROL_SPEED=.85;                 // share of the base walking speed
-const CARAVAN_MIN_TRIP=12,STOP_SECONDS=8;                // routes are at least 12 cells; a caravan rests 8 s at each stop
+const CARAVAN_MAX_TRIP=110,   // GUESS: about two minutes at speed 1; on a big world merchants trade with their region, not the far coast
+  CARAVAN_MIN_TRIP=12,STOP_SECONDS=8;                // routes are at least 12 cells; a caravan rests 8 s at each stop
 const PATROL_MAX=2,PATROL_EVERY=100,FIRST_PATROL=35,PATROL_RANGE=16,PATROL_PAUSE=[4,12]; // GUESS: 2 per camp, wander up to 16 cells out
 const TRADE_FEE=.4;                                      // GUESS: a caravan arriving at your place pays 40% of its gold as a fee
-const TRADE_KINDS=['village','town','hub'];
+const TRADE_KINDS=['village','town','hub','fort'];
 
 const state=()=>({n:0,nextCaravan:FIRST_CARAVAN,nextPatrol:{}});
 const isTrade=p=>TRADE_KINDS.includes(p.kind)&&p.owner!=='bandit';
@@ -24,7 +25,7 @@ function cargoFor(dist,r){const k=Math.max(.6,Math.min(2.2,dist/30)),j=()=>.85+r
 const guardsFor=(dist,r)=>Math.round((14+dist*.35)*(.9+r()*.2));       // GUESS: 18 to about 40 guards
 
 // pick a destination: a trade place that is not here, at least CARAVAN_MIN_TRIP away, with a walkable route
-function pickRoute(env,from,r){const opts=tradePlaces(env.places).filter(p=>p!==from&&Math.hypot(p.x-from.x,p.y-from.y)>=CARAVAN_MIN_TRIP);
+function pickRoute(env,from,r){const opts=tradePlaces(env.places).filter(p=>p!==from&&Math.hypot(p.x-from.x,p.y-from.y)>=CARAVAN_MIN_TRIP&&Math.hypot(p.x-from.x,p.y-from.y)<=CARAVAN_MAX_TRIP);
   for(let i=0;i<opts.length;i++){const to=opts.splice(Math.floor(r()*opts.length),1)[0],path=env.T.findPath(env.w,{x:from.x,y:from.y},{x:to.x,y:to.y});
     if(path){path[0]={x:from.x,y:from.y};return{to,path,dist:Math.hypot(to.x-from.x,to.y-from.y)}}}
   return null}
