@@ -68,7 +68,7 @@ try:
       # save keeps relations
       E("()=>{window.__noSave=false;slice.S.armies=slice.S.armies.filter(a=>a.role!=='kingdom');localStorage.setItem(slice.SAVE_KEY,JSON.stringify(slice.saveData()))}")
       pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(800)
-      check(label+': relations and meetings are saved',E("()=>slice.S.kingdoms.kingdoms[0].relation===-50&&slice.S.kingdoms.kingdoms.every(k=>k.met)&&slice.S.kingdoms.kingdoms[0].rel&&slice.S.kingdoms.kingdoms[0].rel.k3===-40"))
+      check(label+': relations and meetings are saved',E("()=>slice.S.kingdoms.kingdoms[0].relation===-50&&slice.S.kingdoms.kingdoms.every(k=>k.met)&&slice.S.kingdoms.kingdoms[0].rel&&slice.S.kingdoms.kingdoms[0].rel[slice.S.kingdoms.kingdoms.find(k=>k.empire==='thornwood').id]===-40"))
       check(label+': no page errors',len(errs)==0)
       if errs:print(errs)
       ctx.close()

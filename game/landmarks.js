@@ -13,8 +13,9 @@ const MIN_FROM_CASTLE=16,SITE_GAP=14,PLACE_GAP=11,CAMP_GAP=18;
 const CLAIM_RADIUS=2.2,RAID_SECONDS=20,TIER_STEP=22,MAX_TIER=4;
 // income per real hour at tier 1; a tier-t site pays t times this (tier rises with distance from the castle)
 const PAYS={iron:{iron:20},harbor:{gold:12,food:18}};       // GUESS
-const IRON_BIOMES={mountain:1,hills:1,badlands:1},NAMES={iron:['Ironvein','Red Seam','Blackrock','Deep Lode','Ember Pit','Cinder Cut','Slate Dig'],harbor:['Gull Cove','Saltmoor Quay','Tern Landing','Driftwood Pier','Lantern Wharf']};
-const VNAMES=['Thornby','Ashmere','Wickham','Harrow','Elderwick','Fenwick','Oakley','Marlow','Stonebridge','Dunmore'],TNAMES=['Highmarch','Kingsford'],HNAMES=['Crossroads Market','Wayfarers Rest'],CNAMES=['Raider hideout','Cutthroat camp','Outlaw den'];
+const IRON_BIOMES={mountain:1,hills:1,badlands:1},NAMES={iron:['Ironvein','Red Seam','Blackrock','Deep Lode','Ember Pit','Cinder Cut','Slate Dig','Rustwater','Hammerfall','Old Shaft','Magpie Seam','Coldiron','Pit of Horns','Greyledge','Bellbottom','Oxblood','Stonejaw','Low Drift','Kestrel Cut','Widows Lode'],harbor:['Gull Cove','Saltmoor Quay','Tern Landing','Driftwood Pier','Lantern Wharf','Herring Steps','Broken Mast','Seal Rock','Quiet Water','Cormorant Quay','Net Loft','Ebb Landing']};
+const VNAMES=['Thornby','Ashmere','Wickham','Harrow','Elderwick','Fenwick','Oakley','Marlow','Stonebridge','Dunmore'],TNAMES=['Highmarch','Kingsford'],HNAMES=['Crossroads Market','Wayfarers Rest','Pedlars Cross','Kings Fair','Copper Bazaar','Old Tollhouse','Wagonyard','Salters Halt','Drovers Market','Lantern Fair'],
+  CNAMES=['Raider hideout','Cutthroat camp','Outlaw den','Broken Oar camp','Redhand hideout','Gallows den','Crows Rest camp','Deserters camp','Wolfshead den','Black Kettle camp','Nettle hideout','Dry Bones den','Smugglers camp','Hollow Hill den','Two Knives camp','Ragged Banner hideout','Toll Robbers den','Masterless camp'];
 const tierAt=d=>Math.max(1,Math.min(MAX_TIER,1+Math.floor((d-MIN_FROM_CASTLE)/TIER_STEP)));
 
 // w: the world, T: Terrain, castle: {x,y}, taken: [{x,y}] everything placed already (places, dens, ruins). Returns {places, nodes}.
@@ -27,7 +28,8 @@ function generate(w,T,castle,taken,seed){const N=w.N,R=T.rng((seed==null?w.seed:
       if(d<MIN_FROM_CASTLE||!okB(B(x,y))||!free(x,y,gap)||(extra&&!extra(x,y))||!reachable(x,y))continue;all.push({x,y,gap});return{x,y,d}}return null};
   const kinds=[['hub',HNAMES],['town',TNAMES],['village',VNAMES],['camp',CNAMES]],used={};
   const AREA=(N/128)*(N/128),cnt=k=>Math.round(k*AREA);   // counts were set for a 128 x 128 map; a bigger map gets proportionally more
-  for(const[kind,names]of kinds){for(let i=0;i<cnt(EXTRA[kind]);i++){const gap=kind==='camp'?CAMP_GAP:PLACE_GAP,s=spot(kind==='camp'?(b=>b==='forest'||b==='hills'):(b=>b==='plains'),gap);if(!s)continue;
+  for(const[kind,names]of kinds){if(N>256&&(kind==='village'||kind==='town'))continue;   // a big world gets its villages and towns from the lore (game/world-plan.js)
+    for(let i=0;i<cnt(EXTRA[kind]);i++){const gap=kind==='camp'?CAMP_GAP:PLACE_GAP,s=spot(kind==='camp'?(b=>b==='forest'||b==='hills'):(b=>b==='plains'),gap);if(!s)continue;
     used[kind]=(used[kind]||0)+1;
     places.push({id:'extra-'+kind+'-'+used[kind],kind,x:s.x,y:s.y,owner:kind==='camp'?'bandit':'neutral',name:names[(used[kind]-1)%names.length]})}}
   const nIron=cnt(IRON_COUNT);for(let i=0;i<nIron;i++){const s=spot(b=>IRON_BIOMES[b],SITE_GAP);if(!s)break;const tier=tierAt(s.d);

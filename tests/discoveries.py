@@ -16,7 +16,7 @@ try:
     b=p.chromium.launch(**({'executable_path':CHROME} if CHROME else {}))
     for vw,vh,label in [(1000,640,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
       ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2);pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-      pg.goto('http://localhost:8797/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1200)
+      pg.goto('http://localhost:8797/game/index.html?fog=1');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1200)
       E=lambda js,a=None:pg.evaluate(js,a) if a is not None else pg.evaluate(js)
       nd=E("()=>slice.S.places.filter(p=>p.kind==='den').length");nr=E("()=>slice.S.sites.length")
       check(label+': the world has dens and ruins ('+str(nd)+' dens, '+str(nr)+' ruins)',nd>=5 and nr>=5)

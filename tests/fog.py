@@ -14,13 +14,13 @@ try:
     b=p.chromium.launch(**({'executable_path':CHROME} if CHROME else {}))
     for vw,vh,label in [(1000,640,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
       ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2);pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-      pg.goto('http://localhost:8792/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1200)
+      pg.goto('http://localhost:8792/game/index.html?fog=1');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1200)
       st=lambda x,y:pg.evaluate("([x,y])=>slice.Fog.state(slice.FG,x,y)",[x,y])
       cx,cy=pg.evaluate("()=>[slice.S.places[0].x,slice.S.places[0].y]")
       check(label+': your castle and its surroundings are in sight at the start',st(cx,cy)==2 and st(cx+8,cy)==2)
       check(label+': far land is hidden at the start',st(cx+40,cy)==0 and st(10,10)==0)
-      n0=pg.evaluate("()=>slice.Fog.exploredCount(slice.FG)");check(label+': only a small part of the map is explored at the start ('+str(n0)+' of 16384)',200<n0<2000)
-      check(label+': the villages and the camp are not seen yet',pg.evaluate("()=>slice.S.places.filter(p=>p.owner!=='you').every(p=>!slice.seePlace(p))"))
+      n0=pg.evaluate("()=>slice.Fog.exploredCount(slice.FG)");check(label+': only a small part of the map is explored at the start ('+str(n0)+' of 147456)',200<n0<2000)
+      check(label+': the villages and the camp are not seen yet',pg.evaluate("()=>slice.S.places.filter(p=>p.owner!=='you'&&(p.kind==='village'||p.kind==='camp')).every(p=>!slice.seePlace(p))"))
       # enemy armies
       foes=pg.evaluate("()=>slice.S.armies.filter(a=>a.owner==='foe').length")
       pg.evaluate("()=>{const a=slice.S.armies.find(a=>a.owner==='foe');if(a){a.x=slice.S.places[0].x+30;a.y=slice.S.places[0].y;a.path=null;a.prog=null}}")
@@ -57,7 +57,7 @@ try:
       # the mist canvas: alpha over hidden land vs land in sight (read straight from the projected mist picture)
       pg.evaluate("()=>{slice.S.armies.filter(a=>a.owner==='you').forEach(a=>{a.x=slice.S.places[0].x+3;a.y=slice.S.places[0].y+3});slice.fogSnap=true;slice.fogTick(0,true)}")
       al=pg.evaluate("""()=>{const c=slice.fgC.getContext('2d'),W=c.canvas.width,H=c.canvas.height,d=c.getImageData(0,0,W,H).data;let opaque=0,clear=0,half=0;for(let i=3;i<d.length;i+=4){const a=d[i];if(a>200)opaque++;else if(a<8)clear++;else half++}return{opaque,clear,half,tot:W*H}}""")
-      check(label+': the mist picture has hidden, remembered and clear areas ('+str(al)+')',al['opaque']>al['tot']*.3 and al['clear']>al['tot']*.02 and al['half']>al['tot']*.01)
+      check(label+': the mist picture has hidden, remembered and clear areas ('+str(al)+')',al['opaque']>al['tot']*.3 and al['clear']>al['tot']*.005 and al['half']>al['tot']*.002)
       # cost of redrawing the mist, and of a frame with the mist on the map
       ms=pg.evaluate("()=>{const t=performance.now();for(let i=0;i<20;i++)slice.fogBuild();return(performance.now()-t)/20}")
       check(label+': redrawing the mist is cheap ('+str(round(ms,1))+' ms)',ms<25)

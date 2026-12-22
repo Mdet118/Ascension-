@@ -62,9 +62,12 @@
     emberfell:[.8,.8,'badlands','hills','desert'],kharaz:[.5,.83,'desert','badlands'],
     fenmoor:[.21,.79,'swamp','coast','forest','plains'],saltreach:[.16,.5,'coast','plains']
   };
-  function layout(seed,N=384){
+  // opts (the game passes them; the defaults plan an empty world): w = the world to use, taken = [{x,y}] spots already used, home = {x,y} the player's castle
+  // with minHome = the least distance from it to a rival capital, gap = least distance between settlements, step = look at every step-th cell (faster).
+  function layout(seed,N=384,opts={}){
+    const gap=opts.gap||9,step=opts.step||1;
     if(N!==384&&N!==512) throw new RangeError('Expected 384 or 512');
-    const w=T.generate(seed,N),labels=T.regions(w),sizes=[];
+    const w=opts.w||T.generate(seed,N),labels=T.regions(w),sizes=[];
     for(const r of labels) if(r>=0) sizes[r]=(sizes[r]||0)+1;
     const mainland=sizes.indexOf(Math.max(...sizes));
     const centres=chooseCentres(w,labels,mainland);
@@ -73,6 +76,7 @@
     for(let i=0;i<labels.length;i++){
       if(labels[i]!==mainland||w.river[i]||w.stream[i]) continue;
       const x=i%N,y=Math.floor(i/N),b=w.biomeAt(x,y);
+      if(step>1&&(x%step||y%step)) continue;
       if(x<3||y<3||x>=N-3||y>=N-3||['ocean','mountain','river'].includes(b)) continue;
       const id=zone(x,y,centres),c=anchors[id];
       let river=0;
@@ -80,7 +84,9 @@
         if(w.river[i+d]||w.river[i-d]||w.river[i+N*d]||w.river[i-N*d]) river=0.32;
       }
       const central=Math.hypot(x-c.x,y-c.y)/N;
-      groups[id].push({x,y,b,central,fit:affinity(id,b)+river,near:Infinity});
+      // sailors want the sea: the sandy ring of an inland lake is not a harbour
+      const pond=id==='saltreach'&&b==='coast'&&w.lakes.some(l=>Math.hypot(l.x-x,l.y-y)<l.r*2.6+3);
+      groups[id].push({x,y,b,central,fit:pond?0.3:affinity(id,b)+river,near:Infinity});
     }
     // Stock mountains often occur only in the north. Reserve a southeastern
     // scenic cone on high dry land in that case, without carving terrain.
@@ -92,6 +98,9 @@
     const volcano={x:natural?.x??site.x,y:natural?.y??site.y,proposed:!natural};
     const places=[],marshes=[];
     const blocked=new Uint8Array(N*N);
+    const block=(x,y,r)=>{for(let j=-r+1;j<r;j++) for(let i=-r+1;i<r;i++)
+      if(i*i+j*j<r*r&&w.inside(x+i,y+j)) blocked[(y+j)*N+x+i]=1;};
+    for(const t of opts.taken||[]) block(Math.round(t.x),Math.round(t.y),Math.max(gap,11));
     for(const e of L.empires){
       const candidates=groups[e.id];
       const roster=L.places.filter(p=>p.empire===e.id&&p.kind!=='ruin')
@@ -102,6 +111,7 @@
         for(const p of candidates){
           if(blocked[p.y*N+p.x]) continue;
           if(last) p.near=Math.min(p.near,(p.x-last.x)**2+(p.y-last.y)**2);
+          if(record.capital&&opts.home&&Math.hypot(p.x-opts.home.x,p.y-opts.home.y)<(opts.minHome||0)) continue;
           let score=p.fit*1.6-6*p.central+(p.fit>=1?0.5:0); // GUESS
           if(!record.capital) score=p.fit*1.4+Math.min(1,p.near/(N*.083)**2)-p.central; // GUESS
           if(e.id==='emberfell'){
@@ -117,8 +127,7 @@
         places.push({...record,x,y,biome:b,plannedBiome});
         if(e.id==='fenmoor'&&b!=='swamp') marshes.push({x,y});
         last=best;
-        for(let j=-8;j<=8;j++) for(let i=-8;i<=8;i++)
-          if(i*i+j*j<81&&w.inside(x+i,y+j)) blocked[(y+j)*N+x+i]=1;
+        block(x,y,gap);
       }
     }
     // Mean suitability of actual settlement cells, excluding proposed scenery.
@@ -130,8 +139,8 @@
     }
     return {places,centres,fitScores,volcano,marshes};
   }
-  const api={zone,layout,plan:(seed,N)=>layout(seed,N).places};
+  const api={zone,layout,EMPIRES:Object.keys(prefs),plan:(seed,N)=>layout(seed,N).places};
   if(typeof window!=='undefined') window.WorldPlan=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof module!=='undefined'?require('../slice/terrain'):window.Terrain,
-   typeof module!=='undefined'?require('./lore'):window.Lore);
+   typeof module!=='undefined'?require('./lore'):window.RivalLore||window.Lore);

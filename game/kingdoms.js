@@ -13,11 +13,19 @@
 'use strict';
 const NAMES=['Ash','Silver','Iron','Dawn','Storm','Jade','Ember','Frost','Moon','Thorn'],TITLES=['League','Crown','Order','Clans','Dominion','Pact','Circle','Host','Houses','Empire'];
 const STYLES=['Aggressive','Defensive','Expansionist','Economic'],ALIGN=['Good','Neutral','Evil'];
-const COLORS=[[218,72,62],[196,120,40],[150,70,190],[40,160,150],[200,60,130]];   // territory/flag colour per kingdom
+const SETTLE=300,HOLD_AFTER=30;   // GUESS: seconds a place just taken is left alone by rivals (it would otherwise flip back and forth every few seconds), and seconds an army stays to hold it
+const EXPAND_REST=480;   // GUESS: on a big world a realm that takes a FREE place needs 8 minutes before it goes for another, so the free towns last long enough for you to claim some
+const resting=(k,env)=>env.w&&env.w.N>256&&k.expandAt!=null&&env.time<k.expandAt;
+const BORDER_REACH=30;   // GUESS: besides its reach from the capital, an army will act against anything this close to a place its realm holds
+const nearLand=(p,mine)=>mine.some(m=>dist(m,p)<=BORDER_REACH);
+const settling=(p,time)=>p.takenAt!=null&&time-p.takenAt>=0&&time-p.takenAt<SETTLE;
+const ROUTES_PER_TICK=1,REFILL_BELOW=.75;   // REFILL_BELOW (GUESS): an army with nothing it can beat goes home to recruit once it is under this share of full size
+
+const COLORS=[[218,72,62],[196,120,40],[150,70,190],[40,160,150],[200,60,130],[226,196,70],[110,140,60],[120,150,190]];   // territory/flag colour per kingdom
 const MIX={Aggressive:{infantry:.38,archers:.18,cavalry:.44},Defensive:{infantry:.5,archers:.5,cavalry:0},Expansionist:{infantry:.47,archers:.23,cavalry:.3},Economic:{infantry:.33,archers:.67,cavalry:0}}; // from ai-armies.js (rams, mages folded in)
 const KINGDOMS=3,MIN_FROM_CASTLE=42,MIN_APART=34,VILLAGES=2,THINK=6,GRACE=900;   // GUESS: 3 rivals, 15 minutes before an aggressive ruler raids you
 const INCOME_PER_PLACE=.5,ARMY_COST=1.6,ARMY_MIN=60,ARMY_MAX=150,REARM=90;           // GUESS: gold per second per place; gold per soldier; army size; seconds before a lost army is replaced
-const WALLED={castle:1.3,city:1.3,town:1.25,hub:1.1,village:1.05};                   // defenders behind walls hit harder
+const WALLED={fort:1.35,castle:1.3,city:1.3,town:1.25,hub:1.1,village:1.05};                   // defenders behind walls hit harder
 
 
 // bigger worlds give each realm more land: 2 villages on 128, 3 on 160, 4 on 192 (GUESS, tune in play)
@@ -52,6 +60,23 @@ function generate(w,T,castle,taken,seed,count){const N=w.N,R=T.rng((seed==null?w
       places.push({id:id+'-village'+v,kind:'village',x,y,owner:id,kingdom:id,name:k.name+' village '+v})}}
   return{kingdoms,places}}
 
+// The eight lore empires on a big world (map expansion). plan = WorldPlan.layout(...).places: every settlement with its place on the map. Each empire is one
+// kingdom; the long war has broken them, so each starts with its capital, its nearest castle and its three nearest villages (5 places, as on the smaller map)
+// and the rest of its old lands are free towns: anyone may take them, you too. Ruler styles, tempers and old grudges are GUESSES read from the lore texts.
+const EMPIRE={aldmere:['Expansionist','Good',[198,62,116]],vellmark:['Aggressive','Neutral',[150,168,186]],highcairn:['Defensive','Good',[70,160,92]],thornwood:['Defensive','Neutral',[150,104,52]],
+  emberfell:['Economic','Neutral',[222,84,44]],kharaz:['Aggressive','Neutral',[232,184,62]],fenmoor:['Expansionist','Neutral',[112,72,156]],saltreach:['Economic','Good',[36,170,166]]};
+const GRUDGES=[['aldmere','thornwood',-40],['emberfell','kharaz',-45],['fenmoor','saltreach',-40],['vellmark','aldmere',-35],['vellmark','highcairn',30],['saltreach','aldmere',10]];
+const START_HELD={fort:1,village:3};
+function fromPlan(plan,names){const kingdoms=[],places=[],ids=[...new Set(plan.map(p=>p.empire))];
+  ids.forEach((e,i)=>{const [style,alignment,color]=EMPIRE[e]||[styleOf(i),alignOf(i),COLORS[i%COLORS.length]],id='k'+(i+1),mine=plan.filter(p=>p.empire===e),cap=mine.find(p=>p.capital)||mine[0],nm=(names&&names[e])||e;
+    kingdoms.push({id,num:i+1,empire:e,name:nm,style,alignment,color,gold:60,power:20+i%17,relation:0,armyId:null,rearmAt:0,nextThink:3+i*2,fallen:false,capital:{x:cap.x,y:cap.y}});
+    const left=Object.assign({},START_HELD);
+    for(const p of mine.slice().sort((a,b)=>Math.hypot(a.x-cap.x,a.y-cap.y)-Math.hypot(b.x-cap.x,b.y-cap.y))){const kind=p.kind==='castle'?'fort':p.kind,q={id:p===cap?id+'-capital':'lore-'+p.id,kind,x:p.x,y:p.y,owner:'neutral',name:p.name,empire:e};
+      if(p===cap){q.owner=id;q.kingdom=id;q.capitalOf=id}else if(left[kind]>0){left[kind]--;q.owner=id;q.kingdom=id}
+      places.push(q)}});
+  for(const[a,b,v]of GRUDGES){const A=kingdoms.find(k=>k.empire===a),B=kingdoms.find(k=>k.empire===b);if(A&&B){(A.rel=A.rel||{})[B.id]=v;(B.rel=B.rel||{})[A.id]=v}}
+  return{kingdoms,places}}
+
 const state=()=>({kingdoms:[],log:[]});
 
 // ---- diplomacy (rules from the live game's factions.js: relations 0..100, an envoy +10, trade needs 20, 60 or more is an ally who
@@ -79,8 +104,8 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 // choose a target for an army of this kingdom; returns a place or null
 function pickTarget(k,env,army){const style=army.style||k.style,mine=heldBy(env.places,k),home=mine.find(p=>p.capitalOf===k.id)||mine[0];if(!home)return null;
-  const live=p=>p.kind!=='den'&&p.kind!=='camp'&&p.owner!==k.id,neutral=env.places.filter(p=>live(p)&&p.owner==='neutral'&&['village','town','hub'].includes(p.kind)),
-    yours=env.places.filter(p=>live(p)&&env.isHeld(p)),near=(list,max)=>list.filter(p=>dist(p,home)<=max).sort((a,b)=>dist(a,army)-dist(b,army));
+  const live=p=>p.kind!=='den'&&p.kind!=='camp'&&p.owner!==k.id&&!settling(p,env.time),neutral=resting(k,env)?[]:env.places.filter(p=>live(p)&&p.owner==='neutral'&&['village','town','hub','fort'].includes(p.kind)),
+    yours=env.places.filter(p=>live(p)&&env.isHeld(p)),near=(list,max)=>list.filter(p=>dist(p,home)<=max||nearLand(p,mine)).sort((a,b)=>dist(a,army)-dist(b,army));
   const weak=list=>list.filter(p=>army.count>defenceOf(p)*1.15);                      // never march on something it cannot beat (GUESS margin 15%)
   const st=statusOf(k),atWar=st==='War',mayHitYou=st!=='Ally'&&!pactActive(k)&&(atWar||(style==='Aggressive'&&env.time>=GRACE));
   const foes=(env.kingdoms||[]).filter(o=>o!==k&&!o.fallen&&relBetween(k,o)<=WAR_AT).map(o=>o.id),rivalPlaces=env.places.filter(p=>live(p)&&foes.includes(p.owner));
@@ -109,7 +134,7 @@ function pickByLord(k,env,army){if(!lordApi)return null;const mine=heldBy(env.pl
   const threat=p=>env.armies.some(o=>o!==army&&((o.owner==='you'&&st==='War'&&!pact)||(o.role==='kingdom'&&o.kid!==k.id&&foesOf((env.kingdoms||[]).find(x=>x.id===o.kid))))&&dist(o,p)<=LORD_THREAT);
   const ok=opts.filter(o=>{if(o.army!==army.id||!o.place||!(o.kind==='defend'||o.kind==='attack'||o.kind==='expand'))return false;const p=env.places.find(x=>x.id===o.place);if(!p||p.kind==='den')return false;
     if(o.kind==='defend')return p.owner===k.id&&dist(army,p)>3&&dist(home,p)<=LORD_DEFEND&&threat(p);
-    if(p.owner===k.id||army.count<=defenceOf(p)*1.15||dist(p,home)>lordReach(k,o.kind,p,env,army.style))return false;
+    if(p.owner===k.id||settling(p,env.time)||(p.owner==='neutral'&&resting(k,env))||army.count<=defenceOf(p)*1.15||dist(p,home)>lordReach(k,o.kind,p,env,army.style)&&!(lordReach(k,o.kind,p,env,army.style)>0&&nearLand(p,mine)))return false;
     if(env.isHeld(p))return st==='War'&&!pact;                                                          // you are only hit while at war and with no treaty in force
     return true});
   ok.sort((a,b)=>b.score-a.score||dist(army,env.places.find(x=>x.id===a.place))-dist(army,env.places.find(x=>x.id===b.place)));
@@ -127,6 +152,7 @@ function spawnArmy(k,env,home){const size=Math.max(ARMY_MIN,Math.min(ARMY_MAX,Ma
 function tick(env,L,dt,fight){
   if(!env.kingdoms)env.kingdoms=L.kingdoms;initRelations(L);
   L.drift=(L.drift||0)+dt;if(L.drift>=DRIFT_EVERY){L.drift-=DRIFT_EVERY;for(const k of L.kingdoms){const b=BASE_REL[k.alignment]||0,r=k.relation||0;if(r!==b)k.relation=r+(b>r?1:-1)}}   // feelings cool off toward the ruler's nature
+  let routes=0;   // a new march needs a route search and a look at every place: at most ROUTES_PER_TICK a tick, the rest wait for the next one (a big world has dozens of armies)
   for(const k of L.kingdoms){
     k.fallen=!isCapital(k,env.places)&&!heldBy(env.places,k).length;
     const mine=heldBy(env.places,k);if(!mine.length){k.fallen=true}
@@ -136,7 +162,7 @@ function tick(env,L,dt,fight){
     const armies=myArmies(env.armies,k);if(k.armyId&&!armies.some(a=>a.id===k.armyId)){k.armyId=null;k.rearmAt=env.time+REARM}
     const cap=k.lords&&k.lords.length?Math.min(k.lords.length,1+Math.floor(mine.length/3)):mine.length>=4?2:1;   // each army needs its own lord: one more per 3 places held (GUESS)
     if(armies.length<cap&&k.gold>=ARMY_MIN*ARMY_COST&&env.time>=k.rearmAt&&isCapital(k,env.places)){const home=mine.find(p=>p.capitalOf===k.id);if(home)spawnArmy(k,env,home)}
-    if(fight)continue;
+    if(fight)continue;let queued=false;
     for(const a of myArmies(env.armies,k)){
       const idle=!a.path||!a.prog||a.prog.done;if(!idle)continue;
       if(a.held)continue;                                                          // waiting outside your place while you fight the defence (the game releases it)
@@ -145,19 +171,24 @@ function tick(env,L,dt,fight){
       if(tgt&&dist(a,tgt)<2.8){                                                  // arrived: fight it
         a.target=null;
         if(tgt.owner===k.id){a.wait=10;continue}
+        if(settling(tgt,env.time)){a.wait=6;continue}                                       // someone else got there first
         if(env.isHeld(tgt)&&pactActive(k)){a.target='home';a.wait=6;continue}                      // a treaty holds: turn back
         if(env.isHeld(tgt)){hostile(k,RAID_HIT);const r=env.attackYou(a,tgt);if(r===null){a.held=tgt.id;continue}           // null: the game turned it into a playable defence; it will release the army
           if(r&&r.attWins){a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,armyStyle(a,k))}else if(r){env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM}
           if(a.count>0&&env.armies.includes(a)){a.target='home';a.wait=6}continue}
         const r=resolve(a.count,defenceOf(tgt));
-        if(r.attWins){const was=tgt.owner,victim=(env.kingdoms||[]).find(o=>o.id===was);if(victim)rivalsHostile(k,victim,TAKE_HIT);env.capture(tgt,k.id);tgt.kingdom=k.id;a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,armyStyle(a,k));a.wait=8;env.onEvent&&env.onEvent({type:'taken',kingdom:k,place:tgt,from:was})}
+        if(r.attWins){const was=tgt.owner,victim=(env.kingdoms||[]).find(o=>o.id===was);if(victim)rivalsHostile(k,victim,TAKE_HIT);env.capture(tgt,k.id);tgt.kingdom=k.id;tgt.takenAt=env.time;if(was==='neutral')k.expandAt=env.time+EXPAND_REST;a.count=Math.max(1,r.attLeft);a.troops=troopsFor(a.count,armyStyle(a,k));a.wait=HOLD_AFTER;env.onEvent&&env.onEvent({type:'taken',kingdom:k,place:tgt,from:was})}
         else{tgt.garrison=Math.max(1,r.defLeft/(WALLED[tgt.kind]||1));env.armies.splice(env.armies.indexOf(a),1);k.armyId=null;k.rearmAt=env.time+REARM;env.onEvent&&env.onEvent({type:'repelled',kingdom:k,place:tgt})}
         continue}
       if(a.target==='home'){const h=mine.find(p=>p.capitalOf===k.id)||mine[0];if(dist(a,h)<2.5){a.target=null;a.wait=12;{const add=Math.max(0,Math.min(ARMY_MAX-a.count,Math.floor(k.gold/ARMY_COST)));a.count+=add;k.gold-=add*ARMY_COST;a.troops=troopsFor(a.count,armyStyle(a,k))}}else if(!setPath(env,a,h))a.wait=8;continue}
-      if(env.time<k.nextThink){continue}
+      if(env.time<k.nextThink)continue;
+      if(routes>=ROUTES_PER_TICK){queued=true;continue}                             // its turn comes on a later tick: the realm keeps thinking until every idle army has had one
+      routes++;
       const lp=pickByLord(k,env,a),t=lp?lp.place:pickTarget(k,env,a);if(t&&setPath(env,a,t)){a.target=t.id;a.why=lp?lp.reason:armyStyle(a,k)+' · long-standing aim';if(env.isHeld(t)&&env.onEvent){let len=0;const pp=a.path;for(let i=1;i<pp.length;i++)len+=Math.hypot(pp[i].x-pp[i-1].x,pp[i].y-pp[i-1].y);env.onEvent({type:'incoming',kingdom:k,army:a,place:t,eta:len/(.9*(a.speed||.85))})}}
-      else a.wait=THINK+k.num}
-    if(env.time>=k.nextThink)k.nextThink=env.time+THINK}
+      else{const h=mine.find(p=>p.capitalOf===k.id)||mine[0];      // nothing it can beat: a worn-down army marches home and fills its ranks from the treasury (without this every army ended up too small to act and the wars stopped)
+        if(h&&a.count<ARMY_MAX*REFILL_BELOW&&k.gold>=ARMY_COST*20){if(dist(a,h)<2.5){const add=Math.max(0,Math.min(ARMY_MAX-a.count,Math.floor(k.gold/ARMY_COST)));a.count+=add;k.gold-=add*ARMY_COST;a.troops=troopsFor(a.count,armyStyle(a,k));a.wait=12}else{a.target='home';a.why='falling back to recruit'}}
+        else a.wait=THINK+k.num}}
+    if(env.time>=k.nextThink&&!queued)k.nextThink=env.time+THINK}
 }
 
 // ---- Realms panel helpers (pure, so the panel text is testable). What an envoy does, why a button is shut, how strong a rival looks.
@@ -184,6 +215,6 @@ function pactOffer(k,kind,gold){const d=PACTS[kind];if(!d)return{ok:false,reason
 const tradeBonus=k=>pactActive(k)&&k.pact.kind==='trade-pact'?1.5:1;
 const pactDaysLeft=(k,day)=>pactActive(k)?Math.max(0,k.pact.until-day):0;
 
-const Kingdoms={TREATY_DAY,PACTS,pactActive,pactOffer,tradeBonus,pactDaysLeft,STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,villagesFor,state,tick,pickTarget,pickByLord,useLord,heldBy,isCapital,myArmies,spawnArmy};
+const Kingdoms={TREATY_DAY,PACTS,pactActive,pactOffer,tradeBonus,pactDaysLeft,STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,fromPlan,EMPIRE,GRUDGES,START_HELD,ROUTES_PER_TICK,REFILL_BELOW,SETTLE,HOLD_AFTER,EXPAND_REST,BORDER_REACH,settling,villagesFor,state,tick,pickTarget,pickByLord,useLord,heldBy,isCapital,myArmies,spawnArmy};
 if(typeof module!=='undefined'&&module.exports)module.exports=Kingdoms;else root.Kingdoms=Kingdoms;
 })(typeof globalThis!=='undefined'?globalThis:this);

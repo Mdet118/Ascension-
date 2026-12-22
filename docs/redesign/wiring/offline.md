@@ -71,6 +71,7 @@ game/siege/siege.js
 game/siege/three.min.js
 game/siege/view.js
 game/treaties.js
+game/world-plan.js
 index.html
 sim-core.js
 slice/art/archer-mask.webp
@@ -86,4 +87,3 @@ slice/sprites.js
 slice/squads.js
 slice/terrain.js
 ~~~
-
