@@ -14,7 +14,7 @@ try:
       L='%dx%d: '%(vw,vh);cx=b.new_context(viewport={'width':vw,'height':vh},has_touch=True);pg=cx.new_page();errs=[];pg.on('pageerror',lambda x:errs.append(str(x)));E=pg.evaluate
       shot=lambda n:OUT and pg.screenshot(path=os.path.join(OUT,'town_%d_%s.png'%(vw,n)))
       box=lambda q:pg.locator(q).bounding_box()
-      pg.goto('http://localhost:'+PORT+'/game/')
+      pg.add_init_script("localStorage.setItem('ascension-town','flat')");pg.goto('http://localhost:'+PORT+'/game/')
       for q in ['#guest','#newCampaign','[data-id=aldmere]','[data-id=house-merrow]','#enterGame']:pg.click(q)
       pg.wait_for_function('()=>window.slice&&window.QuestUI&&!document.querySelector("#hall")',timeout=60000)
       for _ in range(3):pg.wait_for_selector('#letter button');pg.locator('#letter button').first.click();pg.wait_for_timeout(250)
@@ -28,7 +28,7 @@ try:
       pg.click('#tabpanel [data-group=civic]');check(L+'People holds the House card',pg.locator('.bcard[data-name=House]').count()==1);pg.click('#tabpanel [data-group=work]')
       pg.click('.bcard[data-name=Lumbermill]');pg.wait_for_timeout(300);check(L+'placing shows gold spots',E("()=>slice.place.spots.some(s=>s.bonus>0)"));shot('place')
       # tap a gold spot that is clear of the panel and the buttons
-      xy=E("""()=>{const s=slice,c=s.cityOf(s.S.places[0]),B=s.insideBox(),k=devicePixelRatio;for(const q of s.place.spots.filter(q=>q.bonus>0)){const t=s.City.tileCenter(c,q.i,{upright:s.upright()}),x=(B.ox+t.x*B.u)/k,y=(B.oy+t.y*B.u)/k;if(document.elementFromPoint(x,y)===document.getElementById('c'))return [x,y,q.i]}}""");check(L+'a gold spot can be tapped',bool(xy))
+      xy=E("""()=>{const s=slice,c=s.cityOf(s.S.places[0]),B=s.insideBox(),k=devicePixelRatio;for(const q of s.place.spots.filter(q=>q.bonus>0)){const t=s.spotAt(q.i,B),x=t[0]/k,y=t[1]/k;if(document.elementFromPoint(x,y)===document.getElementById('c'))return [x,y,q.i]}}""");check(L+'a gold spot can be tapped',bool(xy))
       if xy:pg.touchscreen.tap(xy[0],xy[1]);pg.wait_for_timeout(300);check(L+'the mill is being built there with its bonus',E("i=>{const t=slice.cityOf(slice.S.places[0]).tiles[i];return t.building==='Lumbermill'&&t.bonus>0&&t.remaining>0}",xy[2]))
       E("()=>slice.Economy.tick(slice.K,40)");pg.wait_for_function("()=>slice.K.quests.at.learn>=2",timeout=9000);check(L+'the lesson moves on when it is really built',True)
       # harvest

@@ -237,3 +237,10 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - `game/lab3d/` is a test page, not part of the game. It reads the save through a hidden copy that may not save.
 - Tests: `city-plan.cjs`, `raid-time.cjs`, `city-revamp.py`, `lab3d.py`.
 
+## State after the night of 2026-12-22 (3D town, buildable defences, mountains)
+- `game/town3d.js` draws the town on `#town3d`, behind the 2D canvas, which keeps signs, names and touches. `D3()` in game.js says which picture is on; `spotAt(tile)` gives a tile's screen place on either. Loaded only through the title screen, like the story. It falls back to the painted town when WebGL is missing or lost, and hands its memory back when a battle opens.
+- Walls, gates, towers and platforms: `CityPlan.DEFENCE`, `t.quick` (four seconds, no builder), `t.weapon` on platforms. In a battle up to four built platforms fight from their tile; the row nearest the attack decides whether the inner line is closed.
+- The battle's OUTER curtain wall and its four engines are still a fixed set for every stone town.
+- `game/lab3d/` now has mountains and a fourth speed-test stop. Its terrain code is the start of the 3D world map (task 120).
+- Tests: `defences.cjs`, `town-3d.py`.
+
