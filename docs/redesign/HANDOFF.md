@@ -10,6 +10,8 @@ Follow `docs/redesign/MASTER-PLAN.md`: take the first unticked task, starting wi
 - `game/rival-lore.js` is generated: run `node tools/rival-lore.cjs` after changing `game/lore.js`.
 - The story runs only when the game is opened from the title screen. Tests that do not want its cards set `window.__noStory=true` first.
 - Goals the game cannot measure exactly are turned into something it can (`trial()` in story.js). "Find the poisoner" is "search 3 ruins" until the quest chains are wired.
+- Every release: change `release` in `game/lord-entry.js` (and `?v=` in `game/siege/index.html` when siege files change), so returning players do not mix old and new files.
+- Live check 2026-12-21: played on the public site to the rival's first letter. The test browser had no WebGL, so the 3D battle itself was only tested in headless Chrome.
 - Not checked: a real phone, real players, and how long a skipped siege takes on a phone (0.5 to 1.5 s on a computer).
 
 ## Rules (from the owner, Matthew)
