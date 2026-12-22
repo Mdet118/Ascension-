@@ -71,7 +71,7 @@ function encounter(game,b){
  const side=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?0:2);
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy];
- return {support:routes(game,b,{x,y}),defending,city,side,names,x,y,biome:b.biome,id:place?.id,kind:place?.kind,
+ return {support:routes(game,b,{x,y}),defending,city,side,names,x,y,biome:b.biome,empire:place?.empire,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>({index,team:Number((q.side==='you')===defending),type:q.type,
    count:Math.round(q.count),damage:q.mult||1,armor:q.armor||1,range:q.rangeMul||1,siege:q.siegeMul||1,morale:q.moraleMul||1,floor:q.moraleFloor||0,charge:q.chargeMul||1})),
   foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
@@ -181,7 +181,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=18';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=19';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

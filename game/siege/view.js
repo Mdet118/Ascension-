@@ -15,7 +15,10 @@ const sun=new T.DirectionalLight(0xffe0aa,2.2);sun.position.set(-72,110,63);scen
 let seed=616;
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const box=new T.BoxGeometry(),cone=new T.ConeGeometry(.5,1,7),round=new T.CylinderGeometry(.5,.5,1,12);
-const d=new T.Object3D(),paint=new T.Color(),stone=0x9d9280,slate=0x414655,oak=0x573623,gold=0xf1b952;
+const d=new T.Object3D(),paint=new T.Color(),oak=0x573623,gold=0xf1b952;
+// the same materials each empire uses in its 3D town (LOOK in town3d.js): stone, plaster, roofs, tower tops
+const LOOK={vellmark:{stone:0x878b92,plaster:[0x8f6d48,0x7d5f40],roof:[0x5a4632,0x4a3a2c],spire:[0x2c2622,0x3b332c,0x4a4038]},highcairn:{stone:0x949da8,plaster:[0xb7b2a8,0xa29d94],roof:[0x5f6f80,0x4d5c6c],spire:[0x2b3947,0x394a5b,0x475a6c]},thornwood:{stone:0x838871,plaster:[0xa98f62,0x927a52],roof:[0x4f6a3a,0x5d6f38],spire:[0x25402a,0x335239,0x416348]},emberfell:{stone:0x675e5c,plaster:[0x9a6a52,0x835844],roof:[0x5a2a22,0x46251f],spire:[0x2a1d1c,0x3a2624,0x4b302c]},kharaz:{stone:0xcfb684,plaster:[0xe8d3a2,0xd6bd88],roof:[0xc98a4a,0xb87a3e],spire:[0x256260,0x327672,0x3f8a86]},fenmoor:{stone:0x7f8373,plaster:[0x9c9474,0x878063],roof:[0x5f5a42,0x6c6748],spire:[0x2d3a33,0x3c4b42,0x4c5c51]},saltreach:{stone:0xb9b9b1,plaster:[0xe6e4da,0xd2d1c6],roof:[0x3f6f96,0x2f5878],spire:[0x1f435e,0x2b5674,0x386a8a]}};
+const look0=Object.assign({stone:0x9d9280,plaster:[0xd8bd8c,0xb9a281],roof:[0x814332,0x594247],spire:[0x273548,0x36475d,0x44566b]},LOOK[campaign?.empire]),stone=look0.stone;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
@@ -95,7 +98,7 @@ function tower(x,z,h,w){
   return;
  }
  const roof=w*1.17;
- for(let j=0;j<3;j++)put(spires,x,h+roof*(.47+j*.12),z,w*(1.2-j*.26),roof*(1-j*.2),w*(1.2-j*.26),[0x273548,0x36475d,0x44566b][j]);
+ for(let j=0;j<3;j++)put(spires,x,h+roof*(.47+j*.12),z,w*(1.2-j*.26),roof*(1-j*.2),w*(1.2-j*.26),look0.spire[j]);
  put(towers,x,h+roof+.25,z,.56,.7,.56,gold);
  cube(x,h-3.4,z+w*.5,.98,3.68,.14,0xa52320);
  put(lights,x,h-3,z+w*.5+.1,.6,.6,.09,gold,0,0,.785);
@@ -139,9 +142,9 @@ function ring(w,z,back,inner){
 
 function house(x,z,w,h,l){
  shade(x+.9,z,w*1.68,l*1.42);
- cube(x,h*.5,z,w,h,l,rand()<.56?0xd8bd8c:0xb9a281);
+ cube(x,h*.5,z,w,h,l,look0.plaster[rand()<.56?0:1]);
  for(const a of [-1,1]){
-  const color=rand()<.65?0x814332:0x594247;
+  const color=look0.roof[rand()<.65?0:1];
   cube(x+a*w*.26,h+w*.165,z,w*.72,.26,l+.68,color,0,0,-a*.61);
   for(let v of [-1,1])cube(x+a*w*.38,h*.52,z+v*l*.37,.24,h,.23,oak);
   cube(x+a*w*.435,h/2,z,w*.075,h+.23,l+.16,oak);
@@ -721,6 +724,28 @@ function project(e){
 }
 function tell(t){notice=t;until=performance.now()+2200;dirty=rebuild=true;refresh();}
 function select(i){dirty=true;selected=i;until=0;refresh();}
+let group=null,drag=null,ordering=false;
+function marks(){buttons.forEach((b,i)=>b.classList.toggle('all',!!group&&category(group[0])===i));}
+// one order for the whole group: the squads stand side by side at the spot, or all go for the same enemy
+function orders(e){
+ if(!group||!started){command(e);return;}
+ const ids=group.filter(q=>state.units.some(u=>u.squad===q&&u.hp>0));const was=selected;group=null;ordering=true;       // own squads in the way do not catch the tap
+ for(const [i,q] of ids.entries()){
+  selected=q;const before=state.focus?.[q];
+  command({clientX:e.clientX,clientY:e.clientY});
+  if(state.focus?.[q]==null||state.focus[q]===before)command({clientX:e.clientX+(i-(ids.length-1)/2)*52,clientY:e.clientY});
+ }
+ ordering=false;group=ids;select(ids.includes(was)?was:ids[0]);tell(ids.length+' squads have your order');marks();
+}
+function tagAt(e){
+ for(const [q,tag] of tags.entries()){
+  if(!tag||tag.hidden)continue;const r=tag.getBoundingClientRect();
+  if(e.clientX>=r.left-4&&e.clientX<=r.right+4&&e.clientY>=r.top-4&&e.clientY<=r.bottom+4&&q<20&&state.units.some(u=>u.squad===q&&u.team===Number(defending)&&!u.ally&&u.hp>0))return q;
+ }
+ return null;
+}
+const line=document.createElement('div');line.style.cssText='position:fixed;height:4px;border-radius:2px;background:linear-gradient(90deg,#ffe78c55,#ffe78c);transform-origin:0 50%;pointer-events:none;z-index:4;display:none';document.body.append(line);
+function stretch(e){const dx=e.clientX-drag.x,dy=e.clientY-drag.y,l=Math.hypot(dx,dy);line.style.display=l>12?'block':'none';line.style.left=drag.x+'px';line.style.top=drag.y+'px';line.style.width=l+'px';line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';}
 function command(e){
  const p=project(e),v=new T.Vector3();
  if(!p)return;
@@ -739,7 +764,7 @@ function command(e){
   }else select(q);
  }
  for(const tag of tags){
-  if(!tag||tag.hidden||!started)continue;
+  if(!tag||tag.hidden||!started||ordering&&state.units.some(u=>u.squad===tags.indexOf(tag)&&u.team===Number(defending)))continue;
   const r=tag.getBoundingClientRect();
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){
    const q=tags.indexOf(tag);
@@ -767,8 +792,8 @@ function command(e){
    tell(Siege.placeGuard(state,selected,post.x,post.z)?'Archers posted · '+(post.y>5?'Tower':'Wall'):'Post occupied');return;
   }
  }
- for(const a of state.units)if((started&&a.team!==Number(defending)||!a.ally&&a.team===Number(defending))&&a.hp>0)hit(a.x,a.y+.9,a.z,a.squad);
- for(const a of state.engines)if(!a.removed&&a.team===Number(defending)&&a.hp>0)hit(a.x,a.y,a.z,a.id+20);
+ for(const a of state.units)if((started&&a.team!==Number(defending)||!ordering&&!a.ally&&a.team===Number(defending))&&a.hp>0)hit(a.x,a.y+.9,a.z,a.squad);
+ for(const a of state.engines)if(!ordering&&!a.removed&&a.team===Number(defending)&&a.hp>0)hit(a.x,a.y,a.z,a.id+20);
  if(which>=0){pick(which);return;}
  if(started){delete state.focus[selected];if(engine)delete engine.wall;}
  if(state.field&&!started&&engine){
@@ -799,10 +824,13 @@ cv.onpointerdown=e=>{
  if(planning)return;
  cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);
  origin=fingers.size===1&&e.button===0?e:null;lastSpan=0;
+ // press on one of your squads and pull: it marches to where you let go
+ line.style.display='none';drag=null;if(started&&origin){const q=tagAt(e);if(q!=null)drag={q,x:e.clientX,y:e.clientY};}
 };
 function zoom(f){dirty=true;dist=T.MathUtils.clamp(dist*f,15,Math.max(330,150/camera.aspect));}
 cv.onpointermove=e=>{
  const old=fingers.get(e.pointerId);if(!old)return;
+ if(drag&&fingers.size===1){stretch(e);return;}
  if(origin&&Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)<3)return;
  dirty=true;auto=false;origin=null;fingers.set(e.pointerId,e);
  if(fingers.size===1){
@@ -830,7 +858,9 @@ cv.onpointermove=e=>{
 };
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
  if(!fingers.delete(e.pointerId))return;
- if(origin&&e.type==='pointerup'&&Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)<3)command(e);
+ const pull=drag;drag=null;line.style.display='none';
+ if(pull&&e.type==='pointerup'&&Math.hypot(e.clientX-pull.x,e.clientY-pull.y)>12){group=null;marks();select(pull.q);ordering=true;command(e);ordering=false;origin=null;lastSpan=0;return;}
+ if(origin&&e.type==='pointerup'&&Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)<(pull?13:3))orders(e);
  origin=null;lastSpan=0;
 };
 cv.onwheel=e=>{if(planning)return;e.preventDefault();auto=false;zoom(Math.exp(e.deltaY*.001));};
@@ -874,6 +904,10 @@ const buttons=Siege.names.map((n,i)=>{
  b.onclick=()=>{
   const ids=rosterIds(i);
   if(!ids.length)return;
+  // two quick taps on a card take every squad of that kind; the next order goes to all of them
+  const twice=i<4&&performance.now()-(b.tapped||0)<350;b.tapped=performance.now();
+  if(twice&&started&&ids.length>1){group=ids.slice();tell(ids.length+' squads of '+Siege.names[i].toLowerCase()+' · give one order');marks();return;}
+  group=null;marks();
   select(ids[(ids.indexOf(selected)+1)%ids.length]);
   if(i>=4){
    const e=pickedEngine();if(started&&!defending&&!state.field)look(0,18,85,1.05);else look(e.x,e.z,defending?61:68,.86);aimY=e.y; yaw=defending?pi:0;
