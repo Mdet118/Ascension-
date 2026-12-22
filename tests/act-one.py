@@ -20,7 +20,7 @@ try:
     wait('You are Lady Aveline Merrow');shot('1');check('the game stands still while you read',E('slice.S.speed')==0);press('Go on');wait('is broken');shot('2');press('Go on');wait('Ulric Varn');shot('3');check('the letter names Varnholt and who holds it','Varnholt' in pg.inner_text('#letter') and 'Ravenhost' in pg.inner_text('#letter'));press()
     pg.wait_for_timeout(1500);shot('4');check('the goal is on screen','Take Varnholt' in pg.inner_text('#goal'));m=pg.locator('#goalmark').bounding_box();check('a marker stands on the map near the middle',m and 60<m['x']<330 and 200<m['y']<700)
     check('time runs again',E('slice.S.speed')>0)
-    g=pg.locator('#goal').bounding_box();mini=E("()=>{const r=[...document.querySelectorAll('canvas')].find(c=>c.id!=='c'&&c.getBoundingClientRect().width>60).getBoundingClientRect();return r.left}");check('the goal does not cover the small map',g['x']+g['width']<=mini+1)
+    g=pg.locator('#goal').bounding_box();mini=E("()=>{const r=slice.miniBox.getBoundingClientRect();return r.left}");check('the goal does not cover the small map',g['x']+g['width']<=mini+1)
     # one tap on the place marches the chosen army
     x,y=E("()=>{const p=slice.S.places.find(p=>p.name==='Varnholt');return slice.toScreen(p.x+.5,p.y+.5).map(v=>v/devicePixelRatio)}");pg.mouse.click(x,y);pg.wait_for_timeout(500);check('one tap on the marked place sends the army',E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return !!a.path}"))
     E("slice.S.speed=4");pg.wait_for_function('()=>!!slice.offer',timeout=60000);check('the fight there is offered',E("slice.offer.foe.place.name")=='Varnholt');E("slice.S.speed=1");E("slice.endOffer(false)")
