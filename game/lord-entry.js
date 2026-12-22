@@ -455,12 +455,12 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261222f';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261222g';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
       if(!window.slice){fail();return;}
-      for(const file of ['siege/rules','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','story-ui','quest-lines','quest-ui','gl3','town3d','world3d','court','court-ui','reunion','reunion-ui','quests','deeds','lands','realm-life']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
+      for(const file of ['siege/rules','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','story-ui','quest-lines','quest-ui','gl3','town3d','world3d','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','realm-life']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
       if(slice.K.playerLordId!==selected.id){
         LordCues.bind(slice,selected,returning);
         if(!slice.saveGame('lord selection')) slice.toast('Progress could not be saved on this device.');
