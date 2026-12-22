@@ -101,6 +101,7 @@ game/trade.js
 game/treaties.js
 game/units.js
 game/warband.js
+game/warbook.js
 game/world-plan.js
 game/world3d-land.js
 game/world3d.js

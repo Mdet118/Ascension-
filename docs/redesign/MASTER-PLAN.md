@@ -181,3 +181,9 @@ A working test is at `/game/lab3d/`: the real world and the owner's own castle i
 - [x] 125. **City revamp, first part**, after a comparison with Kingdom Maker: picture cards in three groups, tap to place, good spots, harvests, move, remove, family posts, names and timers on the town. **Done 2026-12-21:** game/city-plan.js.
 - [x] 126. **City revamp, second part**: walls and towers you place yourself, more defences, looks for each tier, town for each empire's style. **Done 2026-12-22:** walls are drawn with a finger, each empire has its own look, and in battle the attacked side shows exactly what was drawn (Fort.front, own() in settlement.js, curtain() in view.js). A better design holds bigger attacks: tests/own-walls.cjs. Then, the same day: 100 x 100 plots of open land for every town of yours, building without squares, walls that bend (tests/open-land.cjs).
 - [x] 127. **Quest lines**: main story, tutorial and four side lines in one list. **Done 2026-12-21:** game/quest-lines.js, game/quest-ui.js.
+
+## O. The Art of War (owner, 2026-12-22)
+- [x] Every empire fights in its own way, fair in equal armies
+- [x] Rival lords count, chase, avoid, gather, turn and tire; faults you can use; the insult
+- [x] Smarter plans in battle, also for your side in a fight you skip
+- [ ] Fire raids on stores and camps, cut supply lines, double agents
