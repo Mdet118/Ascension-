@@ -15,6 +15,12 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-22, clearing land, soldiers per empire, trade routes (fourth release)
+- `docs/AI-GUIDE.md` is the short way in for a new helper: a review of the game and a working guide.
+- Clearing: `clear` and `clearStop` commands, `CLEAR` in economy.js (tree 8 s for 3 wood, rock 14 s for 4 stone, one crew, no builder needed). `Builder.clear()` paints, the axe beside a building clears the ground under it first.
+- Soldiers: `DRESS` in siege/view.js (hat, shield, weapon, cape, horse per empire, and bandits), chosen by `looks` from `lookOf` in siege/campaign.js. The coat keeps the side's colour. Looks only: the numbers are the same for everybody.
+- Trade: `K.trade`. One route, plus one for every two places held (five at most). Robbers wait on the road every four to nine minutes; an army of yours within five cells, or guards you pay for, keeps the wagon safe. Robbing a realm's own caravans costs 12 relations. Tests: trade.cjs, trade.py. All numbers are GUESSES.
+
 ## 2026-12-22, Act 2
 - `game/reunion.js` (rules) and `game/reunion-ui.js` (letters, panel, goal box) start once `K.crown` exists. State: `K.reunion`. Tests: `tests/reunion.cjs`, `tests/act-two.py`.
 - Battles: pause and double speed (`#pace`), squad deeds (`s.deeds`), ground effects (`GROUND` in `game/siege/rules.js`), siege files are at v=17.

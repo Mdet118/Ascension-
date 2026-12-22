@@ -7,7 +7,7 @@
    orders:{march:'move halt drawPath reroute patrol withdraw retreat reinforce sendScout rush',
    horn:'assign formArmy leadArmy declareWar rally muster startBattle intercept siege defend'},
    economy:{coin:'hire trade envoy pay tribute raid loot buy sell',
-   building:'build upgrade train constructionDone researchDone trainingDone repair tavernRefresh'},
+   building:'build upgrade train constructionDone researchDone trainingDone repair tavernRefresh clear clearStop'},
    battle:{sword:'attack duel melee flank block',arrows:'volley',charge:'charge',
    impact:'gateHit wallHit breach',victory:'victory capture',defeat:'defeat rout'}
   };

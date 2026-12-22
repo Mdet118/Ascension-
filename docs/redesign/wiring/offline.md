@@ -95,6 +95,8 @@ game/siege/view.js
 game/story-ui.js
 game/story.js
 game/town3d.js
+game/trade-ui.js
+game/trade.js
 game/treaties.js
 game/units.js
 game/warband.js

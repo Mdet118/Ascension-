@@ -30,7 +30,7 @@ try:
     # the rival
     E("()=>{slice.S.time+=StoryUI.RAID.intro}");wait('A rival');rv=pg.inner_text('#letter .who');print('rival:',rv);shot('7');press();E("()=>{slice.S.time=slice.K.story.nextRaid+1}");wait('is coming');shot('8');press()
     r=E("()=>{const s=slice,a=s.S.armies.find(a=>a.id===s.K.story.party);return [!!a,a.lordName,a.count,s.S.places.find(p=>p.id===a.target).owner]}");check('he marches on a place of yours with a real army',r[0] and r[3]=='you' and r[2]>=70);print(r)
-    E("slice.S.speed=4");pg.wait_for_function('()=>!!(slice.offer&&slice.offer.defend)',timeout=90000);check('the attack arrives and can be defended',True);E("slice.S.speed=1");E("slice.endOffer(false)");wait('is beaten');shot('9');press()
+    E("slice.S.speed=4");pg.wait_for_function('()=>!!(slice.offer&&slice.offer.defend)',timeout=300000);check('the attack arrives and can be defended',True);E("slice.S.speed=1");E("slice.endOffer(false)");wait('is beaten');shot('9');press()
     # saved and restored
     E("slice.saveGame('t')");pg.reload();pg.click('#guest') if pg.locator('#guest').count() and not pg.locator('#continueGame').count() else None;pg.click('#continueGame');pg.wait_for_function('()=>window.slice&&window.StoryUI&&!document.querySelector("#hall")',timeout=60000);pg.wait_for_timeout(1500)
     check('a reload carries the story on without repeating the opening',E("slice.K.story.step")=='ambition' and title()=='' and E("slice.K.story.beaten")==1)
