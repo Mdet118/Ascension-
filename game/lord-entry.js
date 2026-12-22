@@ -128,7 +128,7 @@
   };
   $('replay').onclick=perform;
   // Enter is also a valid first audio gesture when no lord was previewed.
-  let inGame=false,lastScene=null;
+  let inGame=false,lastScene=null,tried=0;
   async function resumeScore(){
     if(!SFX.settings().muted&&await SFX.start()&&!document.hidden){
       if(inGame) updateScore();
@@ -138,7 +138,9 @@
   function updateScore(){
     if(!SFX.cue||!inGame||document.hidden||SFX.settings().muted) return;
     const name=SFX.scene(window.slice);
-    if(name!==lastScene&&SFX.cue(name)) lastScene=name;
+    // Ask again every few seconds when a track did not arrive (a slow or lost connection).
+    const silent=SFX.settings().playing!==name&&Date.now()-tried>5000;
+    if((name!==lastScene||silent)&&SFX.cue(name)){lastScene=name;tried=Date.now();}
   }
   function realmSound(){
     inGame=true;
@@ -175,7 +177,7 @@
   window.addEventListener('pagehide',stopAudio);
   window.addEventListener('pageshow',e=>{if(e.persisted) visibility();});
   // Some mobile browsers require another gesture after interruption.
-  document.addEventListener('click',()=>{
+  for(const gesture of ['click','touchend','pointerup']) document.addEventListener(gesture,()=>{
     if(!SFX.settings().muted&&(!SFX.running?.()||(!inGame&&!track))) resumeScore();
   });
   function choose(lord,preview=true){
@@ -444,7 +446,7 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261221b';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261221c';   // change with every release: browsers keep files for ten minutes
     script.src='game.js'+release;
     script.onload=()=>{
       if(!window.slice){fail();return;}
