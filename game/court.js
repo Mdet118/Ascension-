@@ -2,7 +2,7 @@
 // Pure rules: no screen, no clock of its own. Everything that changes income or happiness goes through mods(), which the economy reads as k.mods. GUESS: all numbers.
 (function(root){
 'use strict';
-const YEAR=3600,SEASONS=[{id:'spring',name:'Spring',icon:'\u{1F331}',food:1,march:1,say:'The snow is gone. Fields are sown.'},{id:'summer',name:'Summer',icon:'\u2600\uFE0F',food:1.15,march:1.05,say:'Dry roads: armies march faster.'},{id:'autumn',name:'Autumn',icon:'\u{1F342}',food:1.4,march:1,say:'Harvest time: farms give much more food.'},{id:'winter',name:'Winter',icon:'\u2744\uFE0F',food:.6,march:.85,say:'Little grows and snow slows every march. Live from your stores.'}];
+const YEAR=3600,SEASONS=[{id:'spring',name:'Spring',icon:'\u{1F331}',food:1,march:1,say:'The snow is gone. Fields are sown.'},{id:'summer',name:'Summer',icon:'\u2600',food:1.15,march:1.05,say:'Dry roads: armies march faster.'},{id:'autumn',name:'Autumn',icon:'\u{1F342}',food:1.4,march:1,say:'Harvest time: farms give much more food.'},{id:'winter',name:'Winter',icon:'\u2744',food:.6,march:.85,say:'Little grows and snow slows every march. Live from your stores.'}];
 const season=t=>SEASONS[Math.floor(((t%YEAR)+YEAR)%YEAR/(YEAR/4))],seasonAt=t=>((t%YEAR)+YEAR)%YEAR/YEAR;
 // ---- laws: three questions, two answers each, both with a price
 const LAWS=[

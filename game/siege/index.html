@@ -2,8 +2,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ascension · Siege of Varnholt</title><link rel="icon" href="data:,">
 <style>
+@font-face{font-family:AscIcons;src:url(../art/icons.woff2) format('woff2');font-display:swap}
+button,input,select{font-family:AscIcons,system-ui,sans-serif}
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#141b1e;color:#fff4d9;overflow:hidden;user-select:none;font:14px Georgia,serif;--line:#b99a60;--gold:#ffda8c;--panel:linear-gradient(170deg,#23292efa,#0c151ef7)}
+body{margin:0;background:#141b1e;color:#fff4d9;overflow:hidden;user-select:none;font:14px AscIcons,Georgia,serif;--line:#b99a60;--gold:#ffda8c;--panel:linear-gradient(170deg,#23292efa,#0c151ef7)}
 canvas{display:block;touch-action:none}#world{position:fixed;inset:0;width:100%;height:100%}
 button,.plate{background:var(--panel);box-shadow:0 3px 12px #0006,inset 0 0 0 2px #151820;border:1px solid var(--line);color:inherit;border-radius:5px}
 button{font:inherit;font-weight:bold;cursor:pointer;min-height:42px;min-width:43px;touch-action:manipulation}
@@ -11,11 +14,11 @@ button:hover,button[aria-pressed=true]{background:linear-gradient(#445569,#20334
 button:active{transform:translateY(1px)}
 button:disabled{opacity:.65;cursor:default}
 button.gold{background:linear-gradient(#ffe5a3,#d9a550);color:#26190c;box-shadow:inset 0 0 0 2px #93622d;border:1px solid #ffedbc;letter-spacing:.025em}
-small,.caps{font:700 10px system-ui;letter-spacing:.125em;text-transform:uppercase;color:var(--gold)}
+small,.caps{font:700 10px AscIcons,system-ui;letter-spacing:.125em;text-transform:uppercase;color:var(--gold)}
 #hud{position:fixed;inset:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));pointer-events:none}
 #hud button,#hud canvas{pointer-events:auto}
 #score{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(54%,540px);padding:8px 14px;display:grid;grid-template-columns:1fr 75px 1fr;align-items:center;gap:10px}
-#clock{font:700 19px Georgia;color:var(--gold);text-align:center;font-variant-numeric:tabular-nums}
+#clock{font:700 19px AscIcons,Georgia;color:var(--gold);text-align:center;font-variant-numeric:tabular-nums}
 .team{display:flex;justify-content:space-between;align-items:center;gap:5px}.team b{font-size:20px}
 .track{height:5px;margin-top:4px;background:#070c13;overflow:hidden;border-radius:2px}
 .track i{display:block;height:100%;background:#62b0ff}.red i{background:#e8604c;float:right}
@@ -30,13 +33,13 @@ small,.caps{font:700 10px system-ui;letter-spacing:.125em;text-transform:upperca
 #cards{padding:6px;background:var(--panel)}
 #cards button{width:clamp(95px,12vw,132px);padding:5px 7px;min-height:67px;text-align:left;position:relative}
 #cards button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffe094,0 0 8px #ffbf5555}
-#cards strong{font:700 18px Georgia;display:block;line-height:24px}
+#cards strong{font:700 18px AscIcons,Georgia;display:block;line-height:24px}
 #cards svg{height:25px;width:24px;vertical-align:middle;float:right;fill:#a4caef;stroke:#18324a;stroke-width:1}
-#cards em{font:600 12px system-ui;white-space:nowrap}
+#cards em{font:600 12px AscIcons,system-ui;white-space:nowrap}
 #routes{white-space:nowrap}
 #routes button{padding:0 13px;font-size:13px}
 #start{min-width:133px;padding:0 15px;font-size:17px}
-#guide{font:600 12px system-ui;background:#09121dd9;padding:5px 12px;border-radius:4px;text-align:center;white-space:nowrap}
+#guide{font:600 12px AscIcons,system-ui;background:#09121dd9;padding:5px 12px;border-radius:4px;text-align:center;white-space:nowrap}
 #end{position:fixed;inset:0;background:#06131b91;display:grid;place-items:center;z-index:4;text-align:center}
 #end[hidden]{display:none}
 #end section{padding:30px;width:min(360px,94vw)}h1{font-weight:400;color:var(--gold)}#end button{padding:0 20px}
@@ -67,10 +70,10 @@ small,.caps{font:700 10px system-ui;letter-spacing:.125em;text-transform:upperca
 
 #intel{position:absolute;top:58px;left:0;width:148px;padding:10px;line-height:1.45}
 #intel strong{display:block;color:#ffdf9c;font-size:17px;margin:5px 0 2px}
-#intel p{font:12px/1.45 system-ui;margin:4px 0;color:#e7e1ce}
-#intel span{font:600 11px system-ui;color:#9accff}
-#follow{min-width:44px;font:600 12px system-ui}
-#tools button,#views button{font-family:Georgia,serif}
+#intel p{font:12px/1.45 AscIcons,system-ui;margin:4px 0;color:#e7e1ce}
+#intel span{font:600 11px AscIcons,system-ui;color:#9accff}
+#follow{min-width:44px;font:600 12px AscIcons,system-ui}
+#tools button,#views button{font-family:AscIcons,Georgia,serif}
 @media(max-width:900px) and (orientation:landscape){#intel{width:130px;padding:6px;top:49px}#intel p{display:none}}
 @media(max-width:720px){#intel{display:none}}
 @media(max-width:380px){#routes{gap:2px}#routes button{padding-inline:3px;min-width:33px}#start{min-width:78px!important}#score{gap:4px;padding-inline:6px}.team small{letter-spacing:.05em}}
@@ -118,7 +121,7 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
  #plan h1{font-size:clamp(16px,2.65vw,30px)}
 }
 @media(max-width:360px){#compass button{min-width:70px}#plan footer{font-size:12px}}
-#wave{font:600 10px system-ui;text-align:center;color:#ffdb89;white-space:nowrap}
+#wave{font:600 10px AscIcons,system-ui;text-align:center;color:#ffdb89;white-space:nowrap}
 #change{padding:0 6px}#engine{position:absolute;left:60px;top:0;padding:0 5px;font-size:12px}
 #engine[hidden],#change[hidden]{display:none}
 #advance label{display:block;padding:8px}
@@ -139,12 +142,12 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 #score{width:min(55%,570px);padding:0;gap:0;grid-template-columns:1fr 66px 1fr;background:#101820;border:1px solid #ddbc76;border-radius:7px;overflow:hidden;box-shadow:0 3px 14px #0008}
 #score .wing{padding:5px 9px 6px;border:0;box-shadow:none;border-radius:0;--accent:#86daff;--side:#1b4866;background:linear-gradient(110deg,var(--side),#111e2a);color:#fff8e5}
 #score .enemy{--accent:#ff967f;--side:#672c2b;background:linear-gradient(-110deg,var(--side),#261a20)}
-#score small{font:700 10px system-ui;letter-spacing:.09em;color:#fff3d5}
-#score .team b{font:700 18px Georgia;font-variant-numeric:tabular-nums}
+#score small{font:700 10px AscIcons,system-ui;letter-spacing:.09em;color:#fff3d5}
+#score .team b{font:700 18px AscIcons,Georgia;font-variant-numeric:tabular-nums}
 #score .team{line-height:1}
 #score .track{height:4px;margin:2px 0 4px}
 #score .track i{background:var(--accent)}
-#score .res{display:block;font:650 11px system-ui;color:var(--accent);white-space:nowrap}
+#score .res{display:block;font:650 11px AscIcons,system-ui;color:var(--accent);white-space:nowrap}
 #score .res:after{content:' ▾';color:#ffda89}
 #time{padding:4px 0;background:linear-gradient(#212835,#0e1721);border-inline:1px solid #88744e}
 #score .wing:focus-visible{outline:2px solid gold;outline-offset:-3px}
@@ -152,7 +155,7 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 #tags{pointer-events:none;position:fixed;inset:0;overflow:hidden}
 .tag{position:absolute;top:0;left:0;display:flex;align-items:center;--tone:#68ccff;--base:#14426a;filter:drop-shadow(0 1px 2px #0009)}
 .tag.foe{--tone:#ff7960;--base:#872d28}
-.tag b{font:750 10px/16px system-ui;text-align:center;min-width:18px;height:18px;border:1px solid var(--tone);border-radius:4px 4px 8px 8px;background:var(--base);color:white}
+.tag b{font:750 10px/16px AscIcons,system-ui;text-align:center;min-width:18px;height:18px;border:1px solid var(--tone);border-radius:4px 4px 8px 8px;background:var(--base);color:white}
 .tag span{display:block;width:34px;background:#1e1416;border:1px solid #161620;height:7px;border-radius:1px;overflow:hidden;box-shadow:0 0 0 1px #fffa}
 .tag i{display:block;height:100%;background:linear-gradient(#fff4,transparent),var(--tone)}
 .tag.active b,.tag.active span{border-color:#ffdd86;box-shadow:0 0 0 1px #583508,0 0 5px #ffc54a}
@@ -167,16 +170,16 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 #cards em{letter-spacing:.01em}
 #queue{width:min(410px,93vw);max-height:90dvh;padding:16px 18px;color:#f7edde;background:linear-gradient(145deg,#203143,#0c141f 65%);border:1px solid #d7b36b;border-radius:10px;box-shadow:0 14px 56px #0009;overflow:auto}
 #queue::backdrop{background:#05121ac2}
-#queue h2{font:normal 24px Georgia;margin:5px 0 12px}
+#queue h2{font:normal 24px AscIcons,Georgia;margin:5px 0 12px}
 #queue header{display:flex;align-items:center;justify-content:space-between}
 #queue button{padding:0 12px}
-#queue p{font:13px/1.45 system-ui;color:#c8d3dc;margin:10px 0 0}
-.row{display:grid;grid-template-columns:1.2fr 1fr 1fr;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff20;font:600 13px system-ui}
+#queue p{font:13px/1.45 AscIcons,system-ui;color:#c8d3dc;margin:10px 0 0}
+.row{display:grid;grid-template-columns:1.2fr 1fr 1fr;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff20;font:600 13px AscIcons,system-ui}
 .row span:nth-child(2){color:#86daff;text-align:center}
 .row span:nth-child(3){color:#ff967f;text-align:right}
 .row label{display:flex;justify-content:end;align-items:center;gap:6px}
 .row input{accent-color:#edc36a;width:18px;height:18px}
-.row.head{font:700 10px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#f5d594}
+.row.head{font:700 10px AscIcons,system-ui;letter-spacing:.08em;text-transform:uppercase;color:#f5d594}
 @media(orientation:portrait){#score{width:100%}#objective{top:58px}#tools,#change,#engine,#tactical{top:88px}#views{top:190px;flex-direction:column}#cards button{width:min(28vw,118px)}}
 @media(max-height:520px){#score{width:52%;grid-template-columns:1fr 55px 1fr}#score .wing{padding:3px 7px}#score .team b{font-size:16px}#score small{font-size:9px}#score .res{font-size:10px}#objective{top:51px}#cards button{width:clamp(72px,12vw,115px)}}
 @media(max-width:370px){#score{grid-template-columns:1fr 50px 1fr}#score .wing{padding:4px}#score .team b{font-size:15px}#score small,#score .res{font-size:9px}}
@@ -184,8 +187,8 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 #tactical,#intel,#tools,#views,#objective,#change,#engine,#pause{display:none!important}
 #pace{position:absolute;right:0;top:92px;display:flex;flex-direction:column;gap:5px}#pace button{min-width:44px;min-height:44px;padding:0;font-size:12px;letter-spacing:-1px;opacity:.8}#pace button[aria-pressed=true]{opacity:1;border-color:#f5d594;color:#f5d594}body.planning #pace,body.placing #pace{display:none}
 #cards button.all{box-shadow:inset 0 0 0 2px #ffe094,0 0 10px #ffbf55aa}
-#cards em i.vs{display:block;font:600 9px system-ui;opacity:.75}
-#guide{display:block;min-height:22px;min-width:90%;font:600 12px system-ui;letter-spacing:.025em}
+#cards em i.vs{display:block;font:600 9px AscIcons,system-ui;opacity:.75}
+#guide{display:block;min-height:22px;min-width:90%;font:600 12px AscIcons,system-ui;letter-spacing:.025em}
 #routes{gap:8px}#routes button{min-width:90px;min-height:39px}
 #score.reverse #ourQueue{order:3}
 #score.reverse #time{order:2}
@@ -196,13 +199,13 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 #roles button[aria-pressed=true]{background:#ddb269;color:#1c1411}
 #plan header{pointer-events:auto;white-space:normal;width:min(85vw,340px)}
 #plan h1{font-size:clamp(17px,3.5vh,30px)}
-#source,#construction select{background:#142434;color:#ffdf9b;border:1px solid #b18d53;border-radius:4px;max-width:100%;font:14px Georgia;padding:7px}
+#source,#construction select{background:#142434;color:#ffdf9b;border:1px solid #b18d53;border-radius:4px;max-width:100%;font:14px AscIcons,Georgia;padding:7px}
 #plan footer{width:min(85vw,310px)}#plan footer div{font-size:12px;margin:4px}
-#build{margin:4px 0}#stock{font:11px system-ui;color:#fce6bb}
+#build{margin:4px 0}#stock{font:11px AscIcons,system-ui;color:#fce6bb}
 #construction{background:#14212e;color:#faeccb;border:1px solid #ceac69;border-radius:10px;width:min(92vw,380px);max-height:92dvh;overflow:auto}
 #construction::backdrop{background:#06141bbb}
 #sites label{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
-#construction h2{margin:4px 0}#construction p{font:13px/1.4 system-ui}
+#construction h2{margin:4px 0}#construction p{font:13px/1.4 AscIcons,system-ui}
 #finish{width:100%}
 #options{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;justify-content:center}
 #options button,#queue button{min-height:36px;font-size:13px;padding:0 9px}
@@ -230,7 +233,7 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 .waypoint:before{content:"";display:block;background:#ffd049;width:19px;height:12px;clip-path:polygon(0 0,100% 0,70% 50%,100% 100%,0 100%)}
 #stock{white-space:normal}
 #routes button{min-width:0;padding:0 9px}#routes [hidden],body.placing #allGo,body.placing #allHold{display:none!important}
-#cards small{display:block;font:600 10px system-ui;color:#abdfff;text-transform:none;letter-spacing:0}
+#cards small{display:block;font:600 10px AscIcons,system-ui;color:#abdfff;text-transform:none;letter-spacing:0}
 #cards button.hot{border-color:#ff675b;box-shadow:inset 0 0 0 1px #ff675b;background:linear-gradient(135deg,#6d2226,#241922)}
 #cards .hot small{color:#ffb5a9}.wing small:before{content:'⚑ ';color:#acf}.enemy small:before{color:#ffa493}
 .damage{position:absolute;width:50px;height:6px;border:1px solid #21150e;background:#301b18;box-shadow:0 0 0 1px #ffdfab}
@@ -240,9 +243,9 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 @media(max-width:380px){#routes button{padding:0 6px}.wing small{font-size:9px}}
 #defenseMenu{width:min(360px,92vw);max-height:82dvh;overflow:auto;background:#121f2e;color:#fff1d5;border:1px solid #dcb56f;border-radius:10px;padding:15px;touch-action:pan-y}
 #defenseMenu::backdrop{background:#06141b99}
-#defenseMenu h2{font:23px Georgia;margin:0 0 9px}
+#defenseMenu h2{font:23px AscIcons,Georgia;margin:0 0 9px}
 #defenseMenu button{display:block;width:100%;margin:5px 0;padding:6px 10px;text-align:left;font-size:15px}
-#defenseMenu small{display:block;font:12px system-ui;color:#bdd2e2}
+#defenseMenu small{display:block;font:12px AscIcons,system-ui;color:#bdd2e2}
 #defenseMenu [aria-pressed=true]{border-color:#ffda83;color:#ffda83}
 #defenseMenu [hidden]{display:none}
 #due{float:right;color:#ffca70}
@@ -284,4 +287,4 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
 <div id="rows"></div><div id="dispatch"></div><div id="options"><button id="home">Overview</button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/terrain.js"></script><script src="encounter.js?v=23"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=23"></script><script src="settlement.js?v=23"></script><script src="three.min.js"></script><script src="rules.js?v=23"></script><script src="defense.js?v=23"></script><script src="siege.js?v=23"></script><script src="campaign.js?v=23"></script><script src="view.js?v=23"></script></body></html>
+<script src="../../slice/terrain.js"></script><script src="encounter.js?v=24"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=24"></script><script src="settlement.js?v=24"></script><script src="three.min.js"></script><script src="rules.js?v=24"></script><script src="defense.js?v=24"></script><script src="siege.js?v=24"></script><script src="campaign.js?v=24"></script><script src="view.js?v=24"></script></body></html>

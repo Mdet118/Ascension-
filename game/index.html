@@ -1,7 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ascension</title><link rel="icon" href="data:,">
+<link rel="preload" href="art/icons.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-html,body{margin:0;height:100%;background:#1b1a14;color:#f1e6c8;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
+@font-face{font-family:AscIcons;src:url(art/icons.woff2) format('woff2');font-display:swap}
+button,input,select{font-family:AscIcons,system-ui,sans-serif}
+html,body{margin:0;height:100%;background:#1b1a14;color:#f1e6c8;font-family:AscIcons,system-ui,sans-serif;overflow:hidden;touch-action:none}
 #wrap{position:fixed;inset:0}canvas{position:absolute;inset:0;width:100%;height:100%}
 #top{position:fixed;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:linear-gradient(#3a2d1a,#2a2013);border-bottom:2px solid #c9a24a;display:flex;gap:14px;align-items:center;font-size:14px}
 #top b{color:#ffd978}
