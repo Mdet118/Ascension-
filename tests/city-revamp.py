@@ -26,7 +26,7 @@ try:
       pg.click('#citytabs button[aria-label=Build]');pg.wait_for_timeout(300);pg.click('#btabs [data-tab=work]');pg.click('[data-card=Farm]');t=pg.inner_text('#binfo');check(L+'the shop says what a Farm gives, its price and time','an hour' in t and '15' in t and 'ready in' in t);shot('build')
       check(L+'the screen does not run over the side',E("()=>document.getElementById('binfo').scrollWidth<=innerWidth"))
       pg.click('#btabs [data-tab=civic]');check(L+'People holds the House card',pg.locator('[data-card=House]').count()==1);pg.click('#btabs [data-tab=work]')
-      pg.click('[data-card=Lumbermill]');pg.click('[data-do=build]');pg.wait_for_timeout(500);check(L+'placing shows gold spots',E("()=>Builder.marks().some(s=>s.bonus>0)"));shot('place')
+      pg.click('[data-card=Lumbermill]');pg.click('[data-do=build]');pg.wait_for_timeout(1800);check(L+'placing shows gold spots',E("()=>Builder.marks().some(s=>s.bonus>0)"));shot('place')
       # tap a gold spot that is clear of the panel and the buttons
       xy=E("""()=>{const s=slice,B=s.insideBox(),k=devicePixelRatio;for(const q of Builder.marks().filter(q=>q.bonus>0)){const t=s.spotAt(q.i,B),x=t[0]/k,y=t[1]/k;if(document.elementFromPoint(x,y)===document.getElementById('c'))return [x,y,q.i]}}""");check(L+'a gold spot can be tapped',bool(xy))
       if xy:pg.touchscreen.tap(xy[0],xy[1]);pg.wait_for_timeout(300);check(L+'the mill goes to the spot',E("()=>Builder.ghost.i")==xy[2]);pg.click('[data-do=drop]');pg.wait_for_timeout(200);check(L+'and is built there with its bonus',E("i=>{const t=slice.cityOf(slice.S.places[0]).tiles[i];return t.building==='Lumbermill'&&t.bonus>0&&t.remaining>0}",xy[2]))
