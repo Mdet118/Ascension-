@@ -24,7 +24,7 @@ Written 2026-12-22 for any AI or developer who joins the project. Part 1 is an h
 | Battles | 6/10 | Fair rules, counters, terrain, commander abilities, and each empire's own soldiers. Enemy plans in sieges are simple |
 | World map | 7/10 | 384 x 384, about 160 places, 63 dens, rivals who really expand, trade routes to guard. The ground between places still looks empty |
 | Economy | 6/10 | Works and is readable. Few hard either/or choices, and long-run balance is unproven |
-| Clarity of screens | 5/10 | Useful but crowded: small text, emoji as icons, up to three hints at once |
+| Clarity of screens | 6/10 | One drawn icon set and one hint at a time. Panels still hold a lot of small text |
 | Sound | 4/10 | Generated music and effects. Works, does not carry mood yet |
 | Proof that it is fun | 2/10 | Nobody outside the project has been watched playing it |
 
@@ -39,7 +39,7 @@ Written 2026-12-22 for any AI or developer who joins the project. Part 1 is an h
 1. **No outside playtest.** This is the biggest risk. Everything about fun is still a guess.
 2. **Empires fight alike.** Their soldiers look different now, but the same three troop types with the same numbers stand behind every costume.
 3. **The map feels bare up close.** Trade wagons help, but little invites you off the path.
-4. **Too much text and emoji.** The first map view shows the main goal, a lesson and a hint together. Emoji look different on every phone.
+4. **Too much small text.** The town panels explain well, but in long lines of small print.
 5. **The start is slow in the town.** Wood, stone and iron all show +0 an hour and all homes are full. Clearing trees and rocks now gives early wood and stone, but the first minutes are still a list of repairs.
 6. **Three art styles.** Painted title, low-poly town and map, plainer battle ground.
 7. **`game/game.js` is about 295 KB in one file** with very long lines. It slows every change.
@@ -50,7 +50,7 @@ Written 2026-12-22 for any AI or developer who joins the project. Part 1 is an h
 2. ~~Soldiers you can tell apart.~~ Done 2026-12-22 (`DRESS` in `game/siege/view.js`).
 3. ~~Clear trees and rocks.~~ Done 2026-12-22 (`clear` command in `game/economy.js`).
 4. ~~Trade routes you protect or raid.~~ Done 2026-12-22 (`game/trade.js`, `game/trade-ui.js`).
-5. One hint at a time, and drawn icons instead of emoji (`game/icons.js` exists, unused).
+5. ~~One hint at a time, and drawn icons instead of emoji.~~ Done 2026-12-22 (`tools/art/icon-font.py`, `game/quest-ui.js`).
 6. Gentler first ten minutes in town: something producing wood and stone from the start.
 7. Zoom from map to town to battle without loading.
 8. Split `game.js` in small, tested steps.
@@ -183,6 +183,7 @@ GitHub runs all rule tests and thirteen browser tests on every pull request (`.g
 - `tests/art-buildings.py` has old failures. Several older tests have `/usr/bin/chromium` written in.
 
 ## 9. Traps
+- **Icons are a font.** The code writes ordinary emoji; `game/art/icons.woff2` draws them. Every font list must start with `AscIcons` (`AscIcons,system-ui`), on the canvas too. For a new sign add a drawing to `tools/art/icon-font.py` and run it. `tests/icons.cjs` checks this. Not yet seen on a real iPhone; if a browser cannot use the font, it shows its own emoji.
 - **Very long lines.** Edit by exact text replacement and check that the text occurs once.
 - **Rule files must not use `Math.random` or `Date.now`** (`tests/determinism.cjs`).
 - `window.Lore` is the full lore; `RivalLore` is a shortened copy without strengths and flaws.
