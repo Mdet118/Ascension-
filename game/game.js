@@ -1244,7 +1244,7 @@ function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}save
   if(won&&(lost.role==='caravan'||lost.role==='patrol')){const k0=ownerOfCaravan(lost);if(k0){k0.relation=Math.max(-100,(k0.relation||0)-12);toast(k0.name+' knows who robbed its merchants: \u221212 relations','\u{1F4DC}')}const loot=Life.lootOf(lost),got=loot?grantLoot(plunder(b,loot)):'';S.armies=S.armies.filter(a=>a!==lost);
     info(lost.role==='caravan'?'Victory! The caravan guards fall and you take the cargo'+(got?': '+got:'')+'.':'Victory! The bandit patrol is scattered'+(got?'. Loot: '+got:'')+'.');if(got)toast((lost.role==='caravan'?'Caravan cargo: ':'Patrol loot: ')+got,lost.role==='caravan'?'🛒':'🏴');
     battle=null;S.selected=null;return}
-  if(lost.role==='kingdom'){lost.target='home';lost.wait=0;lost.hunt=lost.join=null;if(won){const lk=kingOf(lost.kid);if(lk)lk.beaten=(lk.beaten||0)+1}if(won&&window.CourtUI)CourtUI.beaten(lost,left<1)}
+  if(lost.role==='kingdom'){lost.target='home';lost.wait=0;lost.hunt=lost.join=null;if(won){const lk=kingOf(lost.kid);if(lk)lk.beaten=(lk.beaten||0)+1}if(won&&window.CourtUI)CourtUI.beaten(lost,left<1||!!b.duel)}
   if(left>=1&&home){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:home.x+(lost.owner==='you'?4:0),y:home.y+(lost.owner==='you'?3:0)},chase:true},{tick:Math.floor(S.time)});lost.slow=0}
   else S.armies=S.armies.filter(a=>a!==lost);
   info(won?'Victory! '+(left?'The enemy falls back to its camp with '+left+'.':'The enemy army is destroyed.'):'Defeat. '+(left?'Your survivors ('+left+') fall back.':'Your army was broken.'));

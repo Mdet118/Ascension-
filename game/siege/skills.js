@@ -2,11 +2,12 @@
 // The same for both sides. The other lord has to show it first (a warning you can answer); you do not. Pure rules, no screen, no clock. GUESS: all numbers.
 (function(root){
 'use strict';
+const root_hero=typeof module!=='undefined'&&module.exports?require('./hero'):root.BattleHero;
 const LIST={
  wall:{name:'Shield wall',icon:'\u26E8',span:9,warn:.6,pace:.5,say:'Shields up: arrows bounce off, blows hit half as hard',danger:'raise a shield wall. Axes break it, or go round'},
  brace:{name:'Brace',icon:'\u21A5',span:9,warn:.7,pace:0,say:'Spears down: horses that ride in are broken',danger:'lower their spears. Keep your horses away'},
  swing:{name:'Wild swing',icon:'\u2694',span:3.6,warn:1.1,say:'Heavy blows: shields break and men fly',danger:'swing their axes. Pull back for a moment'},
- charge:{name:'Charge',icon:'\u265E',span:6,warn:2,pace:1.55,say:'Lances down!',danger:'are about to charge. Brace, or get out of the way'},
+ charge:{name:'Charge',icon:'\u265E',span:8,warn:2,pace:1.55,say:'Lances down!',danger:'are about to charge. Brace, or get out of the way'},
  volley:{name:'Volley',icon:'\u27B6',span:0,warn:.8,say:'Tap where the arrows shall fall',danger:'aim a volley. Move out of the red ring'},
  pierce:{name:'Piercing bolts',icon:'\u27B6',span:4.2,warn:1.5,say:'Bolts go straight through armour and shields',danger:'aim heavy bolts. Get out of reach'}};
 const START=.45,TIME=1/48,FIGHT=1.1;                                          // full after about 26 seconds the first time, sooner in the thick of it
@@ -26,7 +27,7 @@ function use(s,q,at,warn){if(!ready(s,q))return false;const k=s.skill[q],l=men(s
  if(k.kind==='volley'&&!at){at=densest(s,k.team,me,reach(l[0]));if(!at)return false}
  if(k.kind==='volley'){const d=Math.hypot(at.x-me.x,at.z-me.z),far=reach(l[0])+6;if(d>far){at={x:me.x+(at.x-me.x)*far/d,z:me.z+(at.z-me.z)*far/d}}}
  k.fill=0;k.uses++;k.cast={at:s.time+(warn||0),x:at&&at.x,z:at&&at.z};if(!warn)begin(s,q);return true}
-const reach=u=>(u.high?40:32)*(u.rangeMul||1);
+const reach=u=>(u.high?40:32)*(u.rangeMul||1)*(u.land||1);
 function begin(s,q){const k=s.skill[q],c=k.cast,l=men(s,q);k.cast=null;if(!l.length||s.rout[q])return;const d=LIST[k.kind],me=mid(l);k.until=s.time+d.span;note(s,k.kind,me.x,me.z,{team:k.team,q});
  if(k.kind==='volley'){let power=0;for(const u of l){power+=(u.damage||1)*(u.weight||1);u.swing=.43;u.cool=Math.max(u.cool,1.4)}s.rain.push({team:k.team,q,x:c.x,z:c.z,from:me,y:l[0].y,at:s.time+FALL,born:s.time,power,terror:l[0].terror||1})}
  if(k.kind==='pierce'||k.kind==='swing')for(const u of l)u.cool=Math.min(u.cool,.1+u.id%5*.05);
@@ -58,7 +59,7 @@ function judge(s,team,style,kind){const mine=squads(s,team).filter(g=>ready(s,g.
 // hurtAt(unit, damage, terror) is given by siege.js, so the men fall by the same rules as from every other arrow
 function tick(s,dt,kind,hurtAt){if(!s.skill)return;
  for(const q in s.skill){const k=s.skill[q];if(s.rout[q]){k.cast=null;k.until=Math.min(k.until,s.time);continue}if(k.cast){if(s.time>=k.cast.at)begin(s,+q)}else if(k.until<=s.time)k.fill=Math.min(1,k.fill+dt*TIME)}
- s.rain=s.rain.filter(r=>{if(s.time<r.at)return true;const hit=s.units.filter(u=>u.team!==r.team&&u.hp>0&&u.zone<2&&Math.hypot(u.x-r.x,u.z-r.z)<RAIN_R),w=hit.reduce((n,u)=>n+(u.weight||1),0);note(s,'rain',r.x,r.z,{team:r.team,hits:w});s.by=r.q;for(const u of hit)hurtAt(u,Math.min(1.5,r.power/Math.max(8,w))*RAIN*(u.id%3?.2:2.6)*(u.weight||1)*(on(s,u.squad)==='wall'?WALL_ARROW:1),r.terror);s.by=null;return false});
+ s.rain=s.rain.filter(r=>{if(s.time<r.at)return true;const hit=s.units.filter(u=>u.team!==r.team&&u.hp>0&&u.zone<2&&Math.hypot(u.x-r.x,u.z-r.z)<RAIN_R),w=hit.reduce((n,u)=>n+(u.weight||1),0);note(s,'rain',r.x,r.z,{team:r.team,hits:w});if(root_hero)root_hero.rain(s,r.team,r.x,r.z,RAIN_R);s.by=r.q;for(const u of hit)hurtAt(u,Math.min(1.5,r.power/Math.max(8,w))*RAIN*(u.id%3?.2:2.6)*(u.weight||1)*(on(s,u.squad)==='wall'?WALL_ARROW:1),r.terror);s.by=null;return false});
  if(s.time>=(s.judged||0)){s.judged=s.time+.4;if(s.style&&s.foe!=null)judge(s,s.foe,s.style,kind);if(s.deputy&&s.foe!=null)judge(s,1-s.foe,s.deputy,kind)}}
 const API={LIST,kindFor,titleFor,setup,on,use,ready,deal,pace,warm,tick,note,RAIN_R,FALL,START};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.SquadSkills=API;

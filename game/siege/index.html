@@ -254,6 +254,27 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 .openland #atlas{display:block}.openland #compass button,.openland #build{display:none!important}
 #source{width:100%;font-weight:bold}
 .openland #plan footer{max-width:90vw}
+/* the duel, like a film */
+body.duel #hud,body.duel #tags{display:none!important}
+#duel{position:fixed;inset:0;z-index:30;pointer-events:none;color:#fff3d6;text-align:center;font-family:AscIcons,Georgia,serif}#duel[hidden]{display:none}#duel button{pointer-events:auto}
+#duel.film{pointer-events:auto}
+#duel>[data-p=flash]{position:absolute;inset:0;opacity:0}
+#duel .bar{position:absolute;left:0;right:0;background:#050403;animation:bar .7s cubic-bezier(.2,.8,.2,1)}#duel .top{top:0;height:calc(11vh + env(safe-area-inset-top));--from:-100%}#duel .low{bottom:0;height:calc(11vh + env(safe-area-inset-bottom));--from:100%;transition:height .35s}
+#duel.turn .low{height:calc(178px + env(safe-area-inset-bottom))}#duel.ask .bar{animation:none;background:none}#duel.ask{background:#0a0603a8;pointer-events:auto}#duel.ask .low{height:36vh}
+@keyframes bar{from{transform:translateY(var(--from))}}
+#duel [data-p=hearts]{position:absolute;left:12px;right:12px;bottom:7px;display:flex;justify-content:space-between;gap:10px;font-size:14px;text-align:left}#duel [data-p=hearts] .foe{text-align:right}#duel [data-p=hearts] i{display:block;font-style:normal;font-size:21px;line-height:1;color:#ffcc55;letter-spacing:3px}#duel [data-p=hearts] em{color:#4a3a28;font-style:normal}#duel [data-p=hearts] .foe i{color:#ff6a4d}
+#duel [data-p=title]{position:absolute;left:14px;right:14px;bottom:calc(14vh + env(safe-area-inset-bottom));text-shadow:0 2px 10px #000,0 0 3px #000}#duel.turn [data-p=title]{bottom:calc(190px + env(safe-area-inset-bottom))}#duel.ask [data-p=title]{bottom:42vh}
+#duel [data-p=title] b{display:block;font-size:clamp(25px,7.4vw,46px);line-height:1.1;letter-spacing:.03em;animation:rise .55s}#duel small{text-transform:none;letter-spacing:.01em}#duel [data-p=title] small{display:block;font-size:17px;margin-top:5px;color:#f0dcb0}#duel [data-p=title] q{display:block;quotes:none;font:italic 700 clamp(20px,5.8vw,32px)/1.2 AscIcons,Georgia,serif;animation:rise .4s}#duel q.won{color:#ffe08a}#duel q.lost{color:#ff9c86}
+#duel .pic svg{width:104px;height:auto;border:2px solid #d8b25c;border-radius:8px;box-shadow:0 6px 24px #000c;margin-bottom:8px}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+#duel .moves,#duel .time,#duel .ask,#duel [data-p=leave]{display:none}#duel.turn .moves{display:flex;gap:8px;padding:14px 12px 9px;max-width:560px;margin:auto}#duel .moves button{flex:1;min-height:72px;border-radius:10px;border:2px solid #d8b25c;background:linear-gradient(#6a4520,#3d2710);color:#fff3d6}#duel .moves b{display:block;font-size:20px}#duel .moves small{font-size:12px;opacity:.85}
+#duel.turn .time{display:block;height:5px;margin:0 14px;background:#33281a;border-radius:3px;overflow:hidden}#duel .time i{display:block;height:100%;background:#ffcc55}
+#duel.turn [data-p=leave]{display:inline-block;margin-top:9px;min-height:44px;padding:0 18px;background:none;border:1px solid #6b5a3c;color:#d3c19a;border-radius:8px;font-size:14px}
+#duel.ask .ask{display:flex;gap:10px;justify-content:center;pointer-events:auto}#duel .ask button{min-height:52px;min-width:130px;font-size:18px}
+@media(prefers-reduced-motion:reduce){#duel *{animation:none!important}}
+@media(max-height:520px){#duel .moves button{min-height:48px}#duel.turn .low{height:140px}#duel.turn [data-p=title]{bottom:146px}#duel .pic svg{width:64px}}
+.lordtag{position:absolute;top:0;left:0;white-space:nowrap;font:700 12px AscIcons,Georgia,serif;color:#ffe9a8;text-shadow:0 1px 3px #000,0 0 2px #000;text-align:center}.lordtag.foe{color:#ffb7a4}.lordtag span{display:block;height:4px;background:#20140c;border-radius:2px;margin-top:1px}.lordtag i{display:block;height:100%;background:#ffcc55;border-radius:2px}.lordtag.foe i{background:#ff6a4d}.lordtag[hidden]{display:none}
+#challenge{border-color:#ffcc55!important;color:#ffe08a}
 /* the skill row */
 #cards button[hidden]{display:none}#cards.four{display:grid;grid-template-columns:repeat(4,1fr);width:min(100%,520px);box-sizing:border-box}#cards.four button{width:auto;min-width:0;max-width:none;overflow:hidden}#bottom{width:100%}
 #skills{display:flex;gap:5px;width:min(100%,520px)}#skills[hidden],#skills button[hidden]{display:none}
@@ -287,8 +308,10 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <div id="views"><button id="battery" aria-label="Inspect siege engines">⚙</button><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
 <div id="bottom">
 <div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
-<div id="routes"><button id="overview" hidden>Walls</button><button id="autoPosts" hidden>Hybrid</button><button id="savePosts" hidden>Save plan</button><button id="ability" hidden></button><button id="allHold">All hold</button><button id="allGo">All engage</button><button id="hold">Hold</button></div>
+<div id="routes"><button id="overview" hidden>Walls</button><button id="autoPosts" hidden>Hybrid</button><button id="savePosts" hidden>Save plan</button><button id="ability" hidden></button><button id="challenge" hidden></button><button id="allHold">All hold</button><button id="allGo">All engage</button><button id="hold">Hold</button></div>
 <div id="cards" class="plate"></div><div id="skills" hidden></div></div></div>
+<div id="duel" hidden><i data-p="flash"></i><div class="bar top"><div data-p="hearts"></div></div><div data-p="title"></div>
+<div class="bar low"><div class="moves"><button data-move="strike"><b>Strike</b><small>beats a feint</small></button><button data-move="guard"><b>Guard</b><small>beats a strike</small></button><button data-move="feint"><b>Feint</b><small>beats a guard</small></button></div><div class="time"><i data-p="clock"></i></div><button data-p="leave">Break off</button><div class="ask"><button data-p="yes" class="gold">Ride out</button><button data-p="no">Refuse</button></div></div></div>
 <div id="end" hidden><section class="plate"><small>Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><button id="again">New siege</button></section></div>
 <dialog id="defenseMenu"><h2><span id="due"></span>City Defense</h2>
 <button data-mode="Automatic">Automatic<small>Use the standard garrison for this approach.</small></button>
@@ -299,4 +322,4 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
 <div id="rows"></div><div id="dispatch"></div><div id="options"><button id="home">Overview</button><button id="effects"></button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/terrain.js"></script><script src="encounter.js?v=26"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=26"></script><script src="settlement.js?v=26"></script><script src="three.min.js"></script><script src="../warbook.js?v=26"></script><script src="rules.js?v=26"></script><script src="skills.js?v=26"></script><script src="defense.js?v=26"></script><script src="siege.js?v=26"></script><script src="campaign.js?v=26"></script><script src="view.js?v=26"></script></body></html>
+<script src="../../slice/terrain.js"></script><script src="encounter.js?v=27"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=27"></script><script src="settlement.js?v=27"></script><script src="three.min.js"></script><script src="../warbook.js?v=27"></script><script src="rules.js?v=27"></script><script src="field.js?v=27"></script><script src="hero.js?v=27"></script><script src="skills.js?v=27"></script><script src="defense.js?v=27"></script><script src="siege.js?v=27"></script><script src="campaign.js?v=27"></script><script src="view.js?v=27"></script></body></html>

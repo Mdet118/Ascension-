@@ -21,6 +21,14 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-22, lords on the field, duels like a film, ground and weather (eighth release)
+- Everybody walks a quarter slower in campaign battles: `Rules.STRIDE`. The plans in `lead` count in marching time (`clock`), so they still fit.
+- `game/siege/hero.js` (pure): `s.heroes[team]` (your commander, and the lord who leads the other army), heart for squads near him, `order`, `call`/`reply` (challenge), `play` (one exchange: strike beats feint, guard beats strike, feint beats guard), `yieldIt`. Dice are seeded. Only in open battles.
+- `view.js`, the duel: `stage` (phases intro, ready, clash, end on their own clock `cine.t`, while the battle runs at `cine.rate`), `pose2` (where the two are), `film` (camera), `lordRider` (the model), `endFilm` (back to the battle). HTML and css: `#duel` in `siege/index.html`.
+- A lord you beat in a duel can be taken prisoner if you win the battle (`b.duel`, game.js).
+- `game/siege/field.js` (pure): hills, river with fords or a bridge, woods and the sky, mirrored round the middle so both sides are equal. The seed is the place and the day (`groundOf` in campaign.js). `buildLand` and `weather` in view.js draw it.
+- Tests: `lords-field.cjs`, `lords-duel.py`.
+
 ## 2026-12-22, battles in the hand (seventh release)
 - `game/siege/skills.js` (pure): one skill per squad after its weapon (`kindFor`), `use`, `deal` (what a skill changes in a blow), `judge` (when the other lord uses his; he always shows it first, `LIST[..].warn`), `tick`. `s.skill`, `s.rain` (volleys in the air), `s.fx` (what the picture and the sounds react to).
 - Pace: `Rules.PACE` (blows in the open), `ARROW_PACE`, `SIEGE_PACE`. They change how long a fight lasts, not who wins. In `spill` the scaling is done once; scaling again per man would leave men who never die.

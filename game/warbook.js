@@ -6,14 +6,14 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 // ---- every empire has a strength and a price for it, the same for you and for the others. Numbers are factors: damage, armor, range, pace, charge, morale;
 // brace: how well foot stands against a charge (smaller is better); terror: how much an arrow shakes the men it hits
 const DOCTRINE={
- aldmere:{name:'Wall of spears',plus:'Spearmen stop a cavalry charge and stand firm',minus:'Archers hit a little softer',infantry:{armor:1.2,brace:.6},archers:{damage:.95}},
- vellmark:{name:'Axes first',plus:'Foot soldiers run at you and strike harder',minus:'Their archers are poor',infantry:{damage:1.21,pace:1.1},archers:{damage:.92}},
- highcairn:{name:'Hill bows',plus:'Archers shoot farther than anybody',minus:'Their arrows are lighter and cavalry is weak',archers:{range:1.15,damage:.965},cavalry:{damage:.85}},
- thornwood:{name:'Quick and quiet',plus:'Foot and archers move faster, and are at home in the woods',minus:'Foot soldiers wear little armour',infantry:{pace:1.12,armor:.92},archers:{pace:1.12,damage:.98},home:'forest'},
- emberfell:{name:'Iron men',plus:'Foot soldiers wear the best armour there is',minus:'They march slowly into a fight',infantry:{armor:1.17,pace:.9},archers:{damage:.97}},
- kharaz:{name:'Riders of the sand',plus:'Cavalry is faster and charges harder',minus:'Foot soldiers strike softer',cavalry:{pace:1.18,charge:1.2,damage:1.42,armor:1.25},infantry:{damage:.97},home:'desert'},
- fenmoor:{name:'Poisoned arrows',plus:'Their arrows break men\u2019s courage, and bog does not slow them',minus:'The arrows kill fewer, and cavalry is weak',archers:{terror:1.3,damage:.955},cavalry:{armor:.9},home:'swamp'},
- saltreach:{name:'Crossbows',plus:'Bolts hit much harder',minus:'They reach less far',archers:{damage:1.205,range:.93},cavalry:{damage:.97}}};
+ aldmere:{name:'Wall of spears',plus:'Spearmen stop a cavalry charge and stand firm',minus:'Archers hit a little softer',infantry:{armor:1.18,brace:.6},archers:{damage:.95}},
+ vellmark:{name:'Axes first',plus:'Foot soldiers run at you and strike harder',minus:'Their archers are poor',infantry:{damage:1.11,pace:1.1},archers:{damage:.92}},
+ highcairn:{name:'Hill bows',plus:'Archers shoot farther than anybody',minus:'Their arrows are lighter and cavalry is weak',archers:{range:1.15,damage:.955},cavalry:{damage:.85}},
+ thornwood:{name:'Quick and quiet',plus:'Foot and archers move faster, and are at home in the woods',minus:'Foot soldiers wear little armour',infantry:{pace:1.12,armor:.9},archers:{pace:1.12,damage:.98},home:'forest'},
+ emberfell:{name:'Iron men',plus:'Foot soldiers wear the best armour there is',minus:'They march slowly into a fight',infantry:{armor:1.285,pace:.9},archers:{damage:.97}},
+ kharaz:{name:'Riders of the sand',plus:'Cavalry is faster and charges harder',minus:'Foot soldiers strike softer',cavalry:{pace:1.18,charge:1.2,damage:1.42,armor:1.2},infantry:{damage:.97},home:'desert'},
+ fenmoor:{name:'Poisoned arrows',plus:'Their arrows break men\u2019s courage, and bog does not slow them',minus:'The arrows kill fewer, and cavalry is weak',archers:{terror:1.3,damage:.965},cavalry:{armor:.9},home:'swamp'},
+ saltreach:{name:'Crossbows',plus:'Bolts hit much harder',minus:'They reach less far',archers:{damage:1.25,range:.93},cavalry:{damage:.97}}};
 const NONE={};
 function mods(empire,type,biome){const d=DOCTRINE[empire];if(!d)return NONE;const o=Object.assign({},d[type]);if(d.home&&d.home===biome){o.damage=(o.damage||1)*1.06;o.morale=(o.morale||1)*1.06;if(biome==='swamp')o.pace=(o.pace||1)*1.17}return o}
 // what a realm likes to train, on top of its ruler's taste

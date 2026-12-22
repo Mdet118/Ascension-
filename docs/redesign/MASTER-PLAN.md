@@ -193,5 +193,5 @@ A working test is at `/game/lab3d/`: the real world and the owner's own castle i
 - [x] One skill per squad after its weapon, warnings before the enemy uses his
 - [x] Draw a march with your finger
 - [ ] A second skill for high ranks
-- [ ] Your lord on the field with his banner, duels
-- [ ] Battlefields with hills, fords, weather and night
+- [x] Your lord on the field with his banner, duels like a film
+- [x] Battlefields with hills, fords, bridges, woods, weather and night
