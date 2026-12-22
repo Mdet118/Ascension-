@@ -43,6 +43,7 @@ game/economy.js
 game/entry-landscape.svg
 game/fog.js
 game/game.js
+game/goals.js
 game/ground.js
 game/home.js
 game/index.html
@@ -72,6 +73,8 @@ game/siege/settlement.js
 game/siege/siege.js
 game/siege/three.min.js
 game/siege/view.js
+game/story-ui.js
+game/story.js
 game/treaties.js
 game/world-plan.js
 index.html

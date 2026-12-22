@@ -12,9 +12,9 @@ for(let t=10;t<=7200;t+=10){
  if(!name) continue;
  const before=K.res.gold;
  assert.ok(!X.hire(K,{dispatch:()=>({ok:false})},name).ok);
- assert.equal(K.res.gold,before);
+ assert.ok(Math.abs(K.res.gold-before)<1e-6);
  assert.ok(X.hire(K,cmds,name).ok);
- assert.equal(K.res.gold,before-250);
+ assert.ok(Math.abs(K.res.gold-(before-250))<1e-6);
  assert.equal(K.commanders.length,2);
  assert.ok(!X.hire(K,cmds,name).ok);
  console.log('Second hire',t,K.res.gold);

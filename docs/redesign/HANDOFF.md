@@ -5,6 +5,13 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
 ## DO THIS NEXT (owner, 2026-12-21)
 Follow `docs/redesign/MASTER-PLAN.md`: take the first unticked task, starting with the first one still open. It is the only current task list and wins over older "NEXT" notes, the stage plan and the order-of-work list below. The first-hour work is no longer deferred. Tick tasks and add PR numbers there. Do not enlarge the map before milestone J.
 
+### State after the 2026-12-21 evening session
+- New files: `game/home.js` (where each lord starts), `game/story.js` (Act 1 rules, pure), `game/story-ui.js` (cards, goal box, rival, council), `game/siege/rules.js` (the one table of battle numbers). Tests: `home.cjs`, `home-start.py`, `battle-rules.cjs`, `story.cjs`, `act-one.py`.
+- `game/rival-lore.js` is generated: run `node tools/rival-lore.cjs` after changing `game/lore.js`.
+- The story runs only when the game is opened from the title screen. Tests that do not want its cards set `window.__noStory=true` first.
+- Goals the game cannot measure exactly are turned into something it can (`trial()` in story.js). "Find the poisoner" is "search 3 ruins" until the quest chains are wired.
+- Not checked: a real phone, real players, and how long a skipped siege takes on a phone (0.5 to 1.5 s on a computer).
+
 ## Rules (from the owner, Matthew)
 - WENT LIVE 2026-12-19 (owner chose to replace the live game now): `main` is the live site; its root opens the redesign game (game/index.html) and the old game is kept at classic.html. Work still goes through small PRs into `redesign` (squash-merge). The owner allows merging straight to live: after a merged PR whose node tests pass (and browser tests for what it touched), open a PR `redesign` -> `main` and merge it (merge commit) so the live site stays current. Never force-push or rewrite `main`. Old saves were NOT deleted.
 - Priorities: functionality, stability, fun, balance, performance, graphics. No spending money. Never fabricate test results; say proposed / implemented / tested / verified honestly.

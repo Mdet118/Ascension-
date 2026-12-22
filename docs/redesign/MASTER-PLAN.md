@@ -45,19 +45,19 @@ The part players do most.
 
 ## C. The first 15 minutes
 A new player knows who they are and what they want.
-- [ ] 26. **Opening scene**: who you are, what you lost, what you want, in three short cards with your lord's portrait.
-- [ ] 27. **A goal always on screen**, with a marker on the map. Tapping it moves the view there.
-- [ ] 28. **The Varnholt opening** for Aldmere lords: Ulric Varn asks for help, you march, you fight the Ravenhost. This needs Varnholt held by the Ravenhost, as in the lore; the review found it neutral.
-- [ ] 29. **The first big choice**: return Varnholt to House Varn or keep it. Ulric remembers, and it changes what he does later.
+- [x] 26. **Opening scene**: who you are, what you lost, what you want, in three short cards with your lord's portrait. **Done 2026-12-21:** three short cards from the lore for every lord, skippable.
+- [x] 27. **A goal always on screen**, with a marker on the map. Tapping it moves the view there. **Done 2026-12-21:** goal box and map marker; tap to go there, one more tap on the place marches the army.
+- [x] 28. **The Varnholt opening** for Aldmere lords: Ulric Varn asks for help, you march, you fight the Ravenhost. This needs Varnholt held by the Ravenhost, as in the lore; the review found it neutral. **Done 2026-12-21:** works for all 192 lords; Aldmere lords near it get Varnholt from the Ravenhost. Gap: the defenders are not drawn as the Ravenhost.
+- [x] 29. **The first big choice**: return Varnholt to House Varn or keep it. Ulric remembers, and it changes what he does later. **Done 2026-12-21:** give it or keep it; it changes relations, gold and that clan's council vote.
 - [ ] 30. **Teach by doing.** Wire `tutorial-script.js` and `adapt-tutorial.js`: move, fight, build, train, one step at a time, skippable.
-- [ ] 31. **Tune the first fight**: winnable, but careless play costs real losses (the review won 195 of 200 with no orders).
-- [ ] 32. **A shared fallback opening** for any lord without a personal one: win back a named lost place of your clan.
+- [ ] 31. **Tune the first fight**: winnable, but careless play costs real losses (the review won 195 of 200 with no orders). **Partly done 2026-12-21:** first garrison is 70: with no orders 133 of 200 lived in the test; still needs real players.
+- [x] 32. **A shared fallback opening** for any lord without a personal one: win back a named lost place of your clan. **Done 2026-12-21:** nearest free place of the lord's own empire.
 
 ## D. Clear menus and touch controls
 Make it readable before strangers test it.
-- [ ] 33. **Top bar fits long names.** "Merrow" breaks as "Merro / w" at 390 px. *Done when:* the longest lord name reads cleanly at 390x844 and 844x390.
-- [ ] 34. **Smaller top bar in portrait.** It takes about 145 of 844 px. Show what matters now; tap for the rest.
-- [ ] 35. **Bigger buttons.** Many are under the 44 px target: close is 33x25, troop buttons are 42x29. Fix every panel.
+- [x] 33. **Top bar fits long names.** "Merrow" breaks as "Merro / w" at 390 px. *Done when:* the longest lord name reads cleanly at 390x844 and 844x390. **Done 2026-12-21:** one line; tested at three sizes.
+- [x] 34. **Smaller top bar in portrait.** It takes about 145 of 844 px. Show what matters now; tap for the rest. **Done 2026-12-21:** 78 px at 390 wide (was about 145). Tap the stores for rates, morale and builders.
+- [ ] 35. **Bigger buttons.** Many are under the 44 px target: close is 33x25, troop buttons are 42x29. Fix every panel. **Partly done 2026-12-21:** all panels, the top bar and prompts are at least 44 px; the old squad battle and siege buttons were not checked.
 - [ ] 36. **Split the Hall panel.** Upgrade, tax, morale, troops and forming armies share one long scroll. Give building, taxes and troops their own views.
 - [ ] 37. **Bigger map labels**: names and garrisons are very small at the starting zoom. Hide the less important ones until you zoom in.
 - [ ] 38. **Plain icons, not emoji**, using the finished `icons.js`, so they look the same on every phone.
@@ -67,9 +67,9 @@ Make it readable before strangers test it.
 - [ ] 42. **Owner check: drag and pinch on a real iPhone** (old issue #67). All four drag directions and pinch worked in emulated touch on 2026-12-21.
 
 ## E. A rival with a face
-- [ ] 43. **Pick your rival** from the chosen lord's written enemies in `lore.js` bonds, with a fallback.
-- [ ] 44. **The rival introduces themselves** early, with portrait and their own lines (wire `dialogue.js`).
-- [ ] 45. **A first attack within about 10 minutes**, with warning and time to prepare. Now there is a 15-minute grace period, and after it only Aggressive rulers or realms at war march on you.
+- [x] 43. **Pick your rival** from the chosen lord's written enemies in `lore.js` bonds, with a fallback. **Done 2026-12-21:** lore enemy or rival from another empire, else the hardest neighbour.
+- [ ] 44. **The rival introduces themselves** early, with portrait and their own lines (wire `dialogue.js`). **Partly done 2026-12-21:** a letter with his own line; situation lines from dialogue.js are not used yet.
+- [x] 45. **A first attack within about 10 minutes**, with warning and time to prepare. Now there is a 15-minute grace period, and after it only Aggressive rulers or realms at war march on you. **Done 2026-12-21:** first attack about 8 to 9 minutes in, with a 75 second warning.
 - [ ] 46. **Idle test.** *Done when:* a player who does nothing for 20 game minutes has been contacted and attacked.
 
 ## TEST 1. Is the start fun?
@@ -80,16 +80,16 @@ Stop and check before building more.
 - [ ] 50. **Fix the top three problems, then repeat 7.3.**
 
 ## F. Act 1: win your crown
-- [ ] 51. **Lord ambitions**: turn each lord's written wants into trackable goals (wire `goals.js`); hand-check all 192 lords.
-- [ ] 52. **Rewards**: each goal pays renown, influence or a follower.
+- [ ] 51. **Lord ambitions**: turn each lord's written wants into trackable goals (wire `goals.js`); hand-check all 192 lords. **Partly done 2026-12-21:** two ambitions per lord with checkable finish lines, all generated from the lore labels; nobody has hand-checked all 192.
+- [ ] 52. **Rewards**: each goal pays renown, influence or a follower. **Partly done 2026-12-21:** 100 gold per goal, 150 for the gift.
 - [ ] 53. **Renown perks work.** The Kingdom tab says rank perks are not active yet.
 - [ ] 54. **Steady pressure**: all ruler styles threaten a weak or rich neighbour in their own way.
-- [ ] 55. **Rivals remember and return.** Opinions change with what you do; a beaten rival returns changed. Use our own opinion system, not the patented Nemesis mechanics.
+- [ ] 55. **Rivals remember and return.** Opinions change with what you do; a beaten rival returns changed. Use our own opinion system, not the patented Nemesis mechanics. **Partly done 2026-12-21:** returns up to 4 times with more men and a line by personality.
 - [ ] 56. **Capture, ransom, release or recruit** beaten lords. No endless escapes.
 - [ ] 57. **Fellow clans act**: they ask for help, answer yours, and compete for places.
-- [ ] 58. **Reunite the empire**: progress bar, and the approved finish line of 80% of its towns and castles.
-- [ ] 59. **The council**: wire `council.js`; vote on war, peace, land and trade.
-- [ ] 60. **Win the crown** by council vote, with an ending screen that tells your story. Then continue or start again.
+- [x] 58. **Reunite the empire**: progress bar, and the approved finish line of 80% of its towns and castles. **Done 2026-12-21:** 6 of 7 towns and castles counted for Aldmere; box shows progress.
+- [ ] 59. **The council**: wire `council.js`; vote on war, peace, land and trade. **Partly done 2026-12-21:** the other five clans vote on the crown with a reason each. council.js (war, peace, laws) is not wired.
+- [x] 60. **Win the crown** by council vote, with an ending screen that tells your story. Then continue or start again. **Done 2026-12-21:** works from title to crown in tests/act-one.py; ending card with a short summary. No illustration yet.
 - [ ] 61. **Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally.
 - [ ] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on.
 - [ ] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore.
@@ -97,7 +97,7 @@ Stop and check before building more.
 - [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today.
 
 ## G. City and economy with real choices
-- [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min.
+- [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min. **Partly done 2026-12-21:** build tiers now take 30 s, 2, 12, 30 and 60 minutes, and research 1 minute to 2 hours (issue #66 ranges). Costs and income are unchanged, so gathering is now the slow part (tasks 67 and 68).
 - [ ] 67. **Clearer city choices**: fewer obvious builds, more either/or decisions.
 - [ ] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000.
 - [ ] 69. **Things worth spending gold on**: mercenaries, gifts, bribes, feasts, grand buildings.
