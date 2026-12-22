@@ -48,6 +48,7 @@ try:
       if label=='desktop':
         check('your first army starts with a commander',pg.evaluate("()=>!!slice.commanderOf(slice.S.armies.find(z=>z.owner==='you'))"))
         pg.evaluate("()=>{slice.K.res.wood=slice.K.res.stone=slice.K.res.gold=1e6;const c=slice.cityOf(slice.S.places[0]);let i=-1;for(let r=3;r<10&&i<0;r++)for(let cc=3;cc<10;cc++){const j=r*c.w+cc;if(!c.tiles[j].building&&c.tiles[j].terrain==='grass'){i=j;break}}window.__tv=i;slice.kcmds.dispatch({type:'build',city:slice.S.places[0].id,tile:i,name:'Tavern'});slice.Economy.tick(slice.K,600)}")
+        pg.locator('#tilepanel').get_by_text('✕').click();pg.wait_for_timeout(200)
         tv=pg.evaluate("()=>{const p=slice.tileScreen(window.__tv);return {x:p[0],y:p[1]}}");pg.mouse.click(tv['x'],tv['y']);pg.wait_for_timeout(300)
         txt=pg.inner_text('#tilepanel');check('the Tavern lists candidates with rarity, skills and gold cost','Hire ' in txt and 'gold' in txt and 'new commanders in' in txt)
         hired=pg.evaluate("()=>{const n=slice.Commanders.offers(slice.K)[0].names[0];return slice.kcmds.dispatch({type:'hire',name:n}).ok}");check('hiring from the Tavern works',hired)
