@@ -119,7 +119,9 @@ function finishDefence(b){const pl=b.defend,army=b.foe,won=b.over&&b.over.winner
 function clanHand(){const u=(K.mods&&K.mods.unit)||{},v=1+VET*Math.min(VET_MAX,(battle&&battle.me&&battle.me.owner==='you'&&battle.me.wins)||0);if(battle)for(const q of battle.squads)if(q.side==='you')q.mult=(q.mult||1)*(u[q.type]||1)*v}
 // an army that wins learns: 2% harder blows for each victory, up to five (GUESS)
 const VET=.02,VET_MAX=5,VET_NAME=['','Tested','Tested','Veteran','Veteran','Elite'],vetName=a=>VET_NAME[Math.min(VET_MAX,(a&&a.wins)||0)];
-function lostPlace(pl,kid){const k=kingOf(kid),c=S.cities[pl.id],kn=k?k.name:'the rival';Places.capture(pl,kid);pl.kingdom=kid;pl.troops=null;rebakeSoon=true;
+// a stormed place smokes and shows black walls for ten minutes
+const BURN=600,burning=pl=>!!(pl&&pl.burntAt!=null&&S.time-pl.burntAt<BURN);
+function lostPlace(pl,kid){pl.burntAt=S.time;const k=kingOf(kid),c=S.cities[pl.id],kn=k?k.name:'the rival';Places.capture(pl,kid);pl.kingdom=kid;pl.troops=null;rebakeSoon=true;
   if(c)K.cities=K.cities.filter(x=>x!==c);
   if(isCastle(pl)){K.reserve={infantry:0,archers:0,cavalry:0};K.training=[];if(!pl.homeName)pl.name='Fallen castle';
     for(const a of S.armies)if(a.owner==='you'&&!a.path&&Math.hypot(a.x-pl.x,a.y-pl.y)<5){const h=homeBase();if(h)order(a,{x:h.x+3,y:h.y+2})}
@@ -966,8 +968,8 @@ function introOverlay(e,tnow){const W=cv.width,H=cv.height,k=devicePixelRatio,cl
 // ---- the 3D town (game/town3d.js) draws behind this canvas; everything below keeps working on either picture
 let flatTown=false;try{flatTown=localStorage.getItem('ascension-town')==='flat'}catch(e){}
 const D3=()=>!!(inside&&!flatTown&&window.Town3D&&Town3D.ready());
-function model3(){const pl=inside.pl,c=cityOf(pl),key=pl.id+'|'+c.tiles.map(t=>t.building?t.building[0]+t.building[1]+(t.level||1)+(t.weapon||'')+(t.remaining>0&&!t.quick?'*':''):'').join(','),m=inside.m3;if(m&&m.key===key)return m;const R=City.roads(c),k=S.kingdoms.kingdoms.find(k=>k.kin),col=k&&k.color;
-  return inside.m3={key,city:c,roads:R.paths,road:new Set(R.cells),inTown:i=>CityPlan.inTown(c,i),homes:c.tiles.filter(t=>t.building==='House').length,realm:col?(col[0]*.72<<16|col[1]*.72<<8|col[2]*.72):0,biome:T.NAMES[w.biome[Math.round(pl.y)*N+Math.round(pl.x)]],paved:Economy.keepTier(K)>=3,empire:pl.empire||K.playerEmpireId||'aldmere'}}
+function model3(){const pl=inside.pl,c=cityOf(pl),key=pl.id+'|'+(burning(pl)?'b':'')+(pl.empire||'')+'|'+c.tiles.map(t=>t.building?t.building[0]+t.building[1]+(t.level||1)+(t.weapon||'')+(t.remaining>0&&!t.quick?'*':''):'').join(','),m=inside.m3;if(m&&m.key===key)return m;const R=City.roads(c),k=S.kingdoms.kingdoms.find(k=>k.kin),col=k&&k.color;
+  return inside.m3={key,city:c,roads:R.paths,road:new Set(R.cells),inTown:i=>CityPlan.inTown(c,i),homes:c.tiles.filter(t=>t.building==='House').length,realm:col?(col[0]*.72<<16|col[1]*.72<<8|col[2]*.72):0,biome:T.NAMES[w.biome[Math.round(pl.y)*N+Math.round(pl.x)]],paved:Economy.keepTier(K)>=3,burnt:burning(pl),empire:pl.empire||K.playerEmpireId||'aldmere'}}
 // where a tile is on the screen, in canvas pixels, at a height above the ground
 function spotAt(i,B,h,fwd){const k=devicePixelRatio;if(D3()){const q=Town3D.screen(cityOf(inside.pl),i,h||0,fwd||0);return[q[0]*k,q[1]*k]}const q=City.tileCenter(cityOf(inside.pl),i,{upright:upright()});return[B.ox+q.x*B.u,B.oy+q.y*B.u]}
 let touched=0;function drawTown3(){const k=devicePixelRatio,now=performance.now(),pl=inside.pl;if(now-touched>4000&&(drawTown3.odd=!drawTown3.odd))return;   // half the pictures while nobody touches it: a cooler phone and a longer battery
@@ -1014,7 +1016,7 @@ let gather=null;function cityExtras(){const on=!!(inside&&inside.pl.owner==='you
   gather.style.display=n>1?'block':'none';gather.textContent='\u{1F9FA} Collect '+n;const e=$('info');if(inside&&!battle){const old=performance.now()-infoAt>5200;e.style.opacity=old?'0':'1';e.style.pointerEvents=old?'none':''}else e.style.opacity='1';const q=document.getElementById('quest'),up=q&&q.style.display==='block'?q.offsetHeight+8:e.style.opacity!=='0'?e.offsetHeight+8:0;gather.style.bottom='calc('+(68+up)+'px + env(safe-area-inset-bottom))'}
 setInterval(()=>{for(const c of K.cities)CityPlan.refresh(c);cityExtras()},1000);
 // ---- the family: relatives of your lord hold posts in the keep
-function kinsfolk(){const L=window.RivalLore,me=L&&L.lords.find(l=>l.id===K.playerLordId);return me?L.lords.filter(l=>l.clan===me.clan&&l.id!==me.id):[]}
+function kinsfolk(){const L=window.RivalLore,me=L&&L.lords.find(l=>l.id===K.playerLordId);return me?L.lords.filter(l=>l.clan===me.clan&&l.id!==me.id&&!(K.ancestors||[]).includes(l.id)):[]}
 let famPick='steward';function familyPanel(){if(!inside)enterPlace(S.places[0]);skipIntro();sel=null;place=null;rosterOpen=false;realmOpen=false;panel.innerHTML='';panel.style.display='block';const root=document.createElement('div');root.id='familypanel';panel.append(root);
   const close=btn('\u2715',null,()=>{panel.style.display='none'});close.style.float='right';close.setAttribute('aria-label','Close');root.append(close);const h=t=>{const d=document.createElement('div');d.style.cssText='margin:2px 0 6px';d.innerHTML=t;root.append(d)},kin=kinsfolk();
   h('<b>\u{1F451} Family posts</b><br><small>Relatives work for you in the keep. Each post suits a different character.</small>');const tabs=document.createElement('div');tabs.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0';root.append(tabs);
@@ -1201,7 +1203,7 @@ function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}save
   if(pl){ // a garrison fight: win and the place is yours, lose and the garrison keeps what it has left
     if(won&&pl.kind==='den'){const r=Discoveries.clearDen(pl,S.time),got=grantLoot(plunder(b,r.pay));info('Victory! The '+pl.name+' is cleared'+(got?'. Loot: '+got+(r.share<.99?' ('+Math.round(r.share*100)+'% of its strength had returned)':'')+'.':'. It had not recovered enough to hold any loot.')+' It will fill up again slowly.');if(got)toast('Loot from the '+pl.name+': '+got,'🏆')}
     else if(won&&pl.kind==='camp'){S.places=S.places.filter(z=>z!==pl);S.ruins=(S.ruins||[]).concat([{x:pl.x,y:pl.y}]);info('Victory! The '+pl.name+' is destroyed. Bandits will not rebuild it.');setTimeout(rebake,60)}
-    else if(won){const was=pl.owner;Places.capture(pl,'you');pl.kingdom=undefined;pl.takenAt=S.time;if(isCastle(pl)){pl.name=pl.homeName||'Your castle';toast('You retook '+(pl.homeName||'your castle')+'!','\u{1F451}')}addCity(pl);info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
+    else if(won){pl.burntAt=S.time;const was=pl.owner;Places.capture(pl,'you');pl.kingdom=undefined;pl.takenAt=S.time;if(isCastle(pl)){pl.name=pl.homeName||'Your castle';toast('You retook '+(pl.homeName||'your castle')+'!','\u{1F451}')}addCity(pl);info('Victory! '+pl.name+' is yours. A small garrison holds it and will grow; the town is restless for a while.');if(was!==pl.owner)setTimeout(rebake,60)}
     else{pl.garrison=Math.max(1,Math.round(b.squads.filter(q=>q.side==='foe'&&!q.dead).reduce((n,q)=>n+q.count,0)));
       const hb=homeBase(lost)||{x:lost.x,y:lost.y};if(left>=1){lost.count=left;lost.rush=true;lost.attack=null;cmds.dispatch({type:'move',army:lost.id,to:{x:hb.x+4,y:hb.y+3},chase:true},{tick:Math.floor(S.time)});lost.slow=0}else S.armies=S.armies.filter(a=>a!==lost);
       info('Defeat at '+pl.name+'. '+(left?'Your survivors ('+left+') fall back.':'Your army was broken.'))}
