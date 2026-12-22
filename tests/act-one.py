@@ -21,6 +21,7 @@ try:
     pg.wait_for_timeout(1500);shot('4');check('the goal is on screen','Take Varnholt' in pg.inner_text('#goal'));m=pg.locator('#goalmark').bounding_box();check('a marker stands on the map near the middle',m and 60<m['x']<330 and 200<m['y']<700)
     check('time runs again',E('slice.S.speed')>0)
     g=pg.locator('#goal').bounding_box();mini=E("()=>{const r=slice.miniBox.getBoundingClientRect();return r.left}");check('the goal does not cover the small map',g['x']+g['width']<=mini+1)
+    E("()=>{slice.K.court.next=1e9;CourtUI.beaten=()=>false}")   # chance has no place in this test
     # one tap on the place marches the chosen army
     x,y=E("()=>{const p=slice.S.places.find(p=>p.name==='Varnholt');return slice.toScreen(p.x+.5,p.y+.5).map(v=>v/devicePixelRatio)}");pg.mouse.click(x,y);pg.wait_for_timeout(500);check('one tap on the marked place sends the army',E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return !!a.path}"))
     E("slice.S.speed=4");pg.wait_for_function('()=>!!slice.offer',timeout=60000);check('the fight there is offered',E("slice.offer.foe.place.name")=='Varnholt');E("slice.S.speed=1");E("slice.endOffer(false)")

@@ -51,7 +51,8 @@ function pay(k,cost){for(const r in cost)k.res[r]-=cost[r]}
 function builders(k){return 1+Math.floor(keepTier(k)/2)+1}                       // GUESS: 2 builders at keep tier 1, 3 at 2-3, 4 at 4-5
 const busyBuilders=k=>allBuildings(k).filter(b=>b.remaining>0&&!b.quick).length;   // walls and towers go up in seconds and need no builder, so you can draw a whole line
 const QUICK=4;
-function morale(k){let m=.8+Gov(k);for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].morale)m+=BUILDINGS[b.building].morale*bTier(b);for(const x of k.moraleMods)m+=x.amount*Math.max(0,Math.min(1,(x.until-k.t)/x.span));
+const mod=(k,n)=>k.mods&&k.mods[n]!=null?k.mods[n]:n==='happy'?0:1;   // seasons, laws, monuments and rank (court.js)
+function morale(k){let m=.8+Gov(k)+mod(k,'happy');for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].morale)m+=BUILDINGS[b.building].morale*bTier(b);for(const x of k.moraleMods)m+=x.amount*Math.max(0,Math.min(1,(x.until-k.t)/x.span));
   m-=Math.max(0,k.tax-.2)*(0.9-.06*techLevel(k,'Civics'))*1.0;return Math.max(0,Math.min(1.2,m))}
 const Gov=k=>techLevel(k,'Civics')*.02;
 const moraleMult=k=>MORALE_FLOOR+(1-MORALE_FLOOR)*Math.min(1,morale(k));       // morale scales output, never below the floor
@@ -60,8 +61,8 @@ function housing(k){let h=0;for(const b of allBuildings(k))if(ready(b)&&BUILDING
 function storage(k){let s=BASE_STORE;for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].store)s+=BUILDINGS[b.building].store*TIER_OUT[bTier(b)-1]*(1+.05*techLevel(k,'Logistics'));return Math.round(s)}
 // income per real hour, with upkeep taken out (this is what the screen shows)
 function rates(k){const r={food:0,wood:0,stone:0,iron:0,gold:0},mm=moraleMult(k);
-  for(const b of allBuildings(k)){if(!ready(b))continue;const mk=BUILDINGS[b.building].makes;if(!mk)continue;for(const x in mk)r[x]+=mk[x]*PACE*(1+(b.bonus||0))*TIER_OUT[bTier(b)-1]*(1+.1*techLevel(k,TECH_FOR[x]))*mm}
-  r.gold+=k.tax*Math.min(popOf(k),housing(k)+10)*24*(1+post(k,'treasurer'));        // tax: gold per person per hour (GUESS)
+  for(const b of allBuildings(k)){if(!ready(b))continue;const mk=BUILDINGS[b.building].makes;if(!mk)continue;for(const x in mk)r[x]+=mk[x]*PACE*(1+(b.bonus||0))*TIER_OUT[bTier(b)-1]*(1+.1*techLevel(k,TECH_FOR[x]))*mm*mod(k,x)}
+  r.gold+=k.tax*Math.min(popOf(k),housing(k)+10)*24*(1+post(k,'treasurer'))*mod(k,'gold');        // tax: gold per person per hour (GUESS)
   const men=soldierCount(k);for(const x in SOLDIER_UPKEEP)r[x]-=men*SOLDIER_UPKEEP[x];
   return r}
 const soldierCount=k=>(k.soldiers||0)+(k.fielded||0)+Object.values(k.reserve||{}).reduce((a,b)=>a+b,0);
@@ -69,7 +70,7 @@ const popOf=k=>Math.min(housing(k)+10,k.pop??housing(k)+10);
 function tick(k,dt){ // dt in real seconds; the caller passes whole sim ticks
   k.t+=dt;const rt=rates(k),cap=storage(k);
   for(const r of RES){const old=k.res[r],v=old+rt[r]*dt/HOUR;k.res[r]=Math.max(0,r==='gold'||v<=old?v:old>=cap?old:Math.min(cap,v))} // storage caps gains (never destroys what you hold); gold is uncapped
-  for(const b of allBuildings(k))if(b.remaining>0){b.remaining=Math.max(0,b.remaining-dt*(1+.05*techLevel(k,'Engineering')+post(k,'steward')));if(!(b.remaining>0)){b.remaining=0;if(b.pending){b.level=b.pending;b.pending=0}k.built++}}
+  for(const b of allBuildings(k))if(b.remaining>0){b.remaining=Math.max(0,b.remaining-dt*(1+.05*techLevel(k,'Engineering')+post(k,'steward'))*mod(k,'build'));if(!(b.remaining>0)){b.remaining=0;if(b.pending){b.level=b.pending;b.pending=0}k.built++}}
   for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].makes)b.basket=Math.min(BASKET,(b.basket||0)+dt);
   for(const q of k.researching){q.remaining=Math.max(0,q.remaining-dt);if(q.remaining<=0){k.tech[q.tech]=q.level}}
   k.researching=k.researching.filter(q=>q.remaining>0);
@@ -83,7 +84,7 @@ function slots(k){let n=0;for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[
 // what a basket is worth: the work done since it was last emptied, on top of what comes in by itself
 function harvest(k,b){const mk=BUILDINGS[b.building]&&BUILDINGS[b.building].makes,o={};if(!mk||!ready(b))return o;const share=(b.basket||0)/HOUR*(1+post(k,'reeve'));for(const x in mk){const v=Math.floor(mk[x]*PACE*(1+(b.bonus||0))*TIER_OUT[bTier(b)-1]*moraleMult(k)*share);if(v>0)o[x]=v}return o}
 function barracksTier(k){let m=0;for(const b of allBuildings(k))if(b.building==='Barracks'&&ready(b))m=Math.max(m,bTier(b));return m}
-const trainSpeed=k=>{const t=barracksTier(k);return t?(1+.25*(t-1))*(1+.08*techLevel(k,'Drill')+post(k,'marshal')):0};
+const trainSpeed=k=>{const t=barracksTier(k);return t?(1+.25*(t-1))*(1+.08*techLevel(k,'Drill')+post(k,'marshal'))*mod(k,'train'):0};
 const queueCap=k=>barracksTier(k)*20;                                             // soldiers waiting in the queue (GUESS)
 const queued=k=>(k.training||[]).reduce((a,q)=>a+q.count,0);
 const trainCost=(type,n)=>{const o={};for(const r in TROOPS[type].cost)o[r]=TROOPS[type].cost[r]*n;return o};

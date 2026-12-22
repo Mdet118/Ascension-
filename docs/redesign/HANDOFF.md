@@ -250,3 +250,9 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - `game/gl3.js` owns the one renderer for map and town; battles close it. Loaded only through the title screen; `game/index.html` on its own is still the painted map, which most old browser tests use.
 - Tests: `world3d-land.cjs`, `world-3d.py`.
 
+## State after the late morning of 2026-12-22 (life at court)
+- `game/court.js` (rules) and `game/court-ui.js` (letters, Court panel, captives, called allies, season sign). Everything that changes income goes through `K.mods`, which `economy.js` reads.
+- `K.court` holds laws, waits and seen decisions; `K.captives` the prisoners. Called armies have `ally` and `until`, their commander has `guest:true`.
+- Saves: `ascension-redesign-save-copy` is the second copy (`keepCopy`), used by `loadGame` and by the title screen when the first is damaged.
+- Tests: `court.cjs`, `court.py`.
+
