@@ -86,7 +86,7 @@ function mirror(s){
 function populate(s,c,S){
  if(s.field){mirror(s);for(const e of s.engines)e.removed=true;}   // siege engines stay at sieges
  const original=s.units;s.units=[];s.pending=[];s.capacity={};s.score=[0,0];s.campaign=true;
- s.morale={};s.nerve={};s.rout={};s.struck={};s.breaks=[];s.spent=[false,false];s.focus=s.focus||{};s.style=c.style||null;
+ s.morale={};s.nerve={};s.rout={};s.struck={};s.breaks=[];s.deeds={};s.by=null;s.spent=[false,false];s.focus=s.focus||{};s.style=c.style||null;
  s.lords=[null,null];s.lords[+!!c.defending]=c.ability||null;
  for(const g of c.groups){
   if(!g.count)continue;
@@ -181,11 +181,14 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=16';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=17';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }
-const api={resolve,conclude,routes,send,settle,encounter,populate,result,apply,install};
+// What your men did, for the results screen: per kind how many marched and how many still stand, and the squad that felled the most.
+function deeds(s,c){const mine=+!!c.defending,r=result(s,c),kinds={};c.groups.forEach((g,i)=>{if(g.team!==mine||!g.count)return;const k=kinds[g.type]=kinds[g.type]||{from:0,left:0};k.from+=g.count;k.left+=r.counts[i]});let best=null;for(const q in s.deeds||{}){const u=s.units.find(u=>u.squad===+q);if(u&&u.team===mine&&(!best||s.deeds[q]>best.felled))best={squad:+q,felled:Math.round(s.deeds[q])}}
+ return {kinds,best:best&&best.felled?best:null,broke:(s.breaks||[]).filter(b=>b.team!==mine).length,ran:(s.breaks||[]).filter(b=>b.team===mine).length}}
+const api={deeds,resolve,conclude,routes,send,settle,encounter,populate,result,apply,install};
 if(typeof module!=='undefined')module.exports=api;
 else{root.CampaignBattle=api;if(root.slice&&root===root.top)install(root.slice);}
 })(globalThis);

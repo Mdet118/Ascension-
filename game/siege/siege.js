@@ -189,11 +189,12 @@ const boost=(s,team)=>s.power&&s.power.team===team&&s.power.until>s.time?Rules.A
 function blow(s,a,b,ranged){
  const t=typeOf(a);let n=(ranged?Rules.ARROW:a.high?Rules.WALL_MELEE:Rules.MELEE[t])*(a.damage||1)*(a.weight||1);
  if(Rules.BEATS[t]===typeOf(b))n*=Rules.COUNTER;
+ const land=s.field&&Rules.GROUND[s.field.biome];if(land&&ranged)n*=land.arrow;
  if(ranged&&b.high)n*=1-wallProtection;
  if(ranged&&typeOf(b)==='cavalry')n*=Rules.ARROW_AT_HORSE;
  const side=ranged||b.high||a.high?1:Rules.facing(a,b);n*=side;
  const charge=!ranged&&t==='cavalry'&&(a.run||0)>=Rules.RUN_UP;
- if(charge)n*=typeOf(b)==='infantry'&&side===1&&!b.moving?Rules.BRACED:Rules.CHARGE*(a.charge||1);
+ if(charge)n*=typeOf(b)==='infantry'&&side===1&&!b.moving?Rules.BRACED:Math.max(1,Rules.CHARGE*(a.charge||1)*(land?land.charge:1));
  a.run=0;
  if(s.morale[a.squad]<Rules.WAVER)n*=Rules.WAVER_DMG;
  n*=boost(s,a.team)?.dmg||1;n*=boost(s,b.team)?.take||1;
@@ -270,6 +271,7 @@ function hurt(s,a,n,shake){
  heat(s,a.squad);a.hp-=n;
  if(a.baseHp){
   const left=Math.max(0,Math.ceil(a.hp/a.baseHp));
+  if(s.deeds&&s.by!=null)s.deeds[s.by]=(s.deeds[s.by]||0)+a.weight-left;
   s.score[a.team]-=a.weight-left;a.weight=left;
  }else if(a.hp<=0)s.score[a.team]--;
  if(a.hp<=0)a.fell=s.time;
@@ -282,7 +284,7 @@ function strike(s,a,b,ranged){
  a.cool=ranged?1.15:1.32+a.id%7*.083;
  const hit=s.campaign&&blow(s,a,b,ranged);
  if(ranged)s.arrows.push({team:a.team,squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:hit?hit.n:arrowDamage((a.team?18:25)*(a.damage||1)*(a.weight||1),b)});
- else if(hit){spill(s,b,hit.n,hit.shake,3.2);s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
+ else if(hit){s.by=a.squad;spill(s,b,hit.n,hit.shake,3.2);s.by=null;s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
  else{hurt(s,b,(a.high?12:(a.team?20:27)+(kind(a.squad)===1?3:0))*(a.damage||1)*(a.weight||1));s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
 // GUESS. Engines advance with an active assault. Tower weapons defend their own ward.
@@ -552,7 +554,7 @@ function tick(s,dt){
  for(const m of s.marches||[])s.release[103+m.index*10]=s.release[3];
  s.release[43]=s.release[63]=s.release[3];
  s.flashes=s.flashes.filter(v=>(v.t-=dt)>0);
- s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;if(s.campaign)spill(s,v.b,v.damage,1,14);else hurt(s,v.b,v.damage);return false;});
+ s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;if(s.campaign){s.by=v.squad;spill(s,v.b,v.damage,1,14);s.by=null;}else hurt(s,v.b,v.damage);return false;});
  artillery(s,dt);
  const live=s.units.filter(a=>a.hp>0);
  if(s.campaign){
@@ -573,7 +575,7 @@ function tick(s,dt){
   if(a.hp<=0)continue;
   a.cool-=dt;a.swing=Math.max(0,a.swing-dt);a.moving=false;
   if(s.campaign){
-   a.haste=boost(s,a.team)?.speed||1;
+   a.haste=(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
    if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
   }
   const dest=s.targets[a.squad],lane=a.lane*26;
