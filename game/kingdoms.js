@@ -105,7 +105,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 // choose a target for an army of this kingdom; returns a place or null
 function pickTarget(k,env,army){const style=army.style||k.style,mine=heldBy(env.places,k),home=mine.find(p=>p.capitalOf===k.id)||mine[0];if(!home)return null;
-  const live=p=>p.kind!=='den'&&p.kind!=='camp'&&p.owner!==k.id&&!settling(p,env.time),neutral=resting(k,env)?[]:env.places.filter(p=>live(p)&&p.owner==='neutral'&&['village','town','hub','fort'].includes(p.kind)),
+  const live=p=>p.kind!=='den'&&p.kind!=='camp'&&!p.promised&&p.owner!==k.id&&!settling(p,env.time),neutral=resting(k,env)?[]:env.places.filter(p=>live(p)&&p.owner==='neutral'&&['village','town','hub','fort'].includes(p.kind)),
     yours=env.places.filter(p=>live(p)&&env.isHeld(p)),near=(list,max)=>list.filter(p=>dist(p,home)<=max||nearLand(p,mine)).sort((a,b)=>dist(a,army)-dist(b,army));
   const weak=list=>list.filter(p=>army.count>defenceOf(p)*1.15);                      // never march on something it cannot beat (GUESS margin 15%)
   const st=statusOf(k),atWar=st==='War',mayHitYou=st!=='Ally'&&!pactActive(k)&&(atWar||(style==='Aggressive'&&!k.kin&&env.time>=GRACE));
@@ -135,7 +135,7 @@ function pickByLord(k,env,army){if(!lordApi)return null;const mine=heldBy(env.pl
   const threat=p=>env.armies.some(o=>o!==army&&((o.owner==='you'&&st==='War'&&!pact)||(o.role==='kingdom'&&o.kid!==k.id&&foesOf((env.kingdoms||[]).find(x=>x.id===o.kid))))&&dist(o,p)<=LORD_THREAT);
   const ok=opts.filter(o=>{if(o.army!==army.id||!o.place||!(o.kind==='defend'||o.kind==='attack'||o.kind==='expand'))return false;const p=env.places.find(x=>x.id===o.place);if(!p||p.kind==='den')return false;
     if(o.kind==='defend')return p.owner===k.id&&dist(army,p)>3&&dist(home,p)<=LORD_DEFEND&&threat(p);
-    if(p.owner===k.id||settling(p,env.time)||(p.owner==='neutral'&&resting(k,env))||army.count<=defenceOf(p)*1.15||dist(p,home)>lordReach(k,o.kind,p,env,army.style)&&!(lordReach(k,o.kind,p,env,army.style)>0&&nearLand(p,mine)))return false;
+    if(p.owner===k.id||p.promised||settling(p,env.time)||(p.owner==='neutral'&&resting(k,env))||army.count<=defenceOf(p)*1.15||dist(p,home)>lordReach(k,o.kind,p,env,army.style)&&!(lordReach(k,o.kind,p,env,army.style)>0&&nearLand(p,mine)))return false;
     if(env.isHeld(p))return st==='War'&&!pact;                                                          // you are only hit while at war and with no treaty in force
     return true});
   ok.sort((a,b)=>b.score-a.score||dist(army,env.places.find(x=>x.id===a.place))-dist(army,env.places.find(x=>x.id===b.place)));
@@ -216,6 +216,12 @@ function pactOffer(k,kind,gold){const d=PACTS[kind];if(!d)return{ok:false,reason
 const tradeBonus=k=>pactActive(k)&&k.pact.kind==='trade-pact'?1.5:1;
 const pactDaysLeft=(k,day)=>pactActive(k)?Math.max(0,k.pact.until-day):0;
 
-const Kingdoms={TREATY_DAY,PACTS,pactActive,pactOffer,tradeBonus,pactDaysLeft,STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,fromPlan,EMPIRE,GRUDGES,START_HELD,ROUTES_PER_TICK,REFILL_BELOW,SETTLE,HOLD_AFTER,EXPAND_REST,BORDER_REACH,settling,villagesFor,state,tick,pickTarget,pickByLord,useLord,heldBy,isCapital,myArmies,spawnArmy};
+// A named lord comes for one of your places on a grudge (game/story.js), outside the realm's own plans. He starts part of the way along the road.
+function raidParty(env,k,lord,place,count,seconds){const home=heldBy(env.places,k)[0];if(!home)return null;
+  const p=env.T.findPath(env.w,{x:k.capital.x,y:k.capital.y},{x:place.x,y:place.y},undefined,{snapTo:true});if(!p||p.length<2)return null;
+  let left=.9*.85*seconds,i=p.length-1;while(i>1&&left>0){left-=dist(p[i],p[i-1]);i--}
+  const a={id:env.makeId('army'),owner:'foe',role:'kingdom',kid:k.id,x:p[i].x,y:p[i].y,count,troops:troopsFor(count,lord.style),path:p.slice(i),prog:{seg:0,f:0},home:{x:home.x,y:home.y,id:home.id},speed:.85,target:place.id,wait:0,lord:lord.id,lordName:lord.name,style:lord.style,grudge:true};
+  if(a.path.length<2)a.path=[{x:a.x,y:a.y},{x:place.x,y:place.y}];env.armies.push(a);return a}
+const Kingdoms={raidParty,TREATY_DAY,PACTS,pactActive,pactOffer,tradeBonus,pactDaysLeft,STYLE_ICON,envoysTo,tradeBlock,outlook,strength,summary,ALLY_AT,WAR_AT,TRADE_AT,ENVOY_GOLD,ENVOY_GAIN,TRADE_FOOD,TRADE_GOLD,ALLY_GOLD_PER_MIN,RAID_HIT,ATTACK_HIT,TAKE_HIT,BASE_REL,statusOf,relBetween,initRelations,sendEnvoy,canTrade,trade,declareWar,hostile,rivalsHostile,allyIncome,KINGDOMS,STYLES,MIX,COLORS,GRACE,ARMY_MIN,ARMY_MAX,ARMY_COST,INCOME_PER_PLACE,WALLED,styleOf,alignOf,nameOf,mixOf,troopsFor,resolve,defenceOf,generate,fromPlan,EMPIRE,GRUDGES,START_HELD,ROUTES_PER_TICK,REFILL_BELOW,SETTLE,HOLD_AFTER,EXPAND_REST,BORDER_REACH,settling,villagesFor,state,tick,pickTarget,pickByLord,useLord,heldBy,isCapital,myArmies,spawnArmy};
 if(typeof module!=='undefined'&&module.exports)module.exports=Kingdoms;else root.Kingdoms=Kingdoms;
 })(typeof globalThis!=='undefined'?globalThis:this);

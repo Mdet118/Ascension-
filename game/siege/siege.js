@@ -642,7 +642,9 @@ function tick(s,dt){
    else if(!a.bow)breakGate(s,a,a.zone-1,-1,dt);
    continue;
   }
-  if(s.campaign&&a.bow&&!a.team&&!sides[0].some(u=>!u.bow)){
+  // the gate is down: ladder squads nobody has steered stop waiting at the wall and go in with the rest
+  if(s.campaign&&!a.team&&a.stage==='field'&&a.lane&&!s.gates[0]&&!dest)a.lane=0;
+  if(s.campaign&&a.bow&&!a.team&&(!sides[0].some(u=>!u.bow)||!s.gates[0]&&!sides[1].some(u=>u.high&&u.zone===a.zone+1))){
    if(!s.gates[a.zone]&&a.zone<2&&!sides[1].some(u=>u.zone===a.zone||u.high&&u.zone===a.zone+1)){
     cross(a,a.zone,1,dt);continue;
    }
@@ -657,7 +659,7 @@ function tick(s,dt){
    const slot=lane+((a.id%3)-1)*2.6;
    const ahead=queues.get(slot)||0;queues.set(slot,ahead+1);
    // Spread the waiting ranks across the foot of the wall.
-   if(move(a,slot+(ahead?((ahead%3)-1)*.9:0),4+ahead*.96,3.45,dt)&&!ahead){
+   if((move(a,slot+(ahead?((ahead%3)-1)*.9:0),4+ahead*.96,3.45,dt)||s.campaign&&!ahead&&Math.hypot(a.x-slot,a.z-4)<1.4)&&!ahead){
     const k=a.lane+1;
     if(!s.ladders[k])s.ladders[k]=s.time;
     if(s.time-s.ladders[k]>1.25&&!live.some(b=>b.stage==='climb'&&b.x===slot&&b.y<1.5)){

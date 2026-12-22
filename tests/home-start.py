@@ -16,12 +16,13 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox']);seen={}
     for e,c,i in PICKS:
-      cx=b.new_context(viewport={'width':390,'height':844},has_touch=True);pg=cx.new_page();errs=[];pg.on('pageerror',lambda x:errs.append(str(x)));begin(pg,e,c,i);r=pg.evaluate(INFO);n=c+' '+str(i)
+      cx=b.new_context(viewport={'width':390,'height':844},has_touch=True);cx.add_init_script('window.__noStory='+str((e,c,i)!=PICKS[5]).lower());pg=cx.new_page();errs=[];pg.on('pageerror',lambda x:errs.append(str(x)));begin(pg,e,c,i);r=pg.evaluate(INFO);n=c+' '+str(i)
       print(n,r)
       check(n+': starts in its own empire',r['he']==e and r['emp']==e)
       check(n+': no other pick starts here',(r['x'],r['y']) not in seen);seen[(r['x'],r['y'])]=n
       check(n+': army beside home with a way out, city and camera on it',abs(r['ax']-r['x'])<9 and abs(r['ay']-r['y'])<9 and r['path'] and r['city'] and r['cam'] and r['dup']==1)
       check(n+': the own empire is friendly and has no copy of you',len(r['kin'])==1 and r['kin'][0][0]==e and r['kin'][0][1]!='War' and not r['kin'][0][2])
+      if (e,c,i)==PICKS[5]:check(n+': the story opens for a lord outside Aldmere too',pg.locator('#letter h2').count()==1 and pg.evaluate("()=>slice.K.story.step")=='first')
       check(n+': no page errors',not errs)
       if os.getenv('OUT'):pg.screenshot(path=os.path.join(os.environ['OUT'],'home_'+c+str(i)+'.png'))
       if n=='clan-hrafn 0':
