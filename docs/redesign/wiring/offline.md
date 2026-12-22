@@ -41,6 +41,7 @@ game/commanders.js
 game/court-ui.js
 game/court.js
 game/crown-dawn.webp
+game/deeds.js
 game/discoveries.js
 game/economy.js
 game/entry-landscape.svg
@@ -65,6 +66,8 @@ game/opinions.js
 game/portraits.js
 game/quest-lines.js
 game/quest-ui.js
+game/quests.js
+game/realm-life.js
 game/renown.js
 game/reports.js
 game/reunion-ui.js

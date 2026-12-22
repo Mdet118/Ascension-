@@ -1,0 +1,36 @@
+name: tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rules and data
+        run: |
+          fail=0
+          for t in tests/*.cjs; do node "$t" > /tmp/out 2>&1 || { echo "FAILED $t"; tail -20 /tmp/out; fail=1; }; done
+          exit $fail
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Main screens through the title
+        run: |
+          export CHROMIUM=$(python -c "from playwright.sync_api import sync_playwright as s
+          with s() as p: print(p.chromium.executable_path)")
+          fail=0
+          for t in act-one act-two court realm-life city-revamp; do echo "== $t"; python tests/$t.py || fail=1; done
+          exit $fail
