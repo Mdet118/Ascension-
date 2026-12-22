@@ -27,7 +27,7 @@ const mark=document.createElement('div');mark.id='goalmark';document.body.append
 let open=null,queue=[];
 // one card at a time; the game stands still while you read
 function card({who,title,text,list,buttons}){return new Promise(done=>{const run=()=>{const speed=S.speed;S.speed=0;open=document.createElement('div');open.id='letter';open.setAttribute('role','dialog');open.setAttribute('aria-label',title);
-  const box=document.createElement('section');box.innerHTML=(who?Portraits.portraitSVG(who.id,112):'')+'<h2>'+esc(title)+'</h2>'+(who?'<div class="who">'+esc(who.name)+' \u00b7 '+esc(clan(who).name)+'</div>':'')+(text||[]).map(t=>'<p>'+esc(t)+'</p>').join('')+(list?'<ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'');
+  const box=document.createElement('section');box.innerHTML=(who?Portraits.portraitSVG(who.id,112):'')+'<h2>'+esc(title)+'</h2>'+(who?'<div class="who">'+(title.includes(who.name)?'':esc(who.name)+' \u00b7 ')+esc(clan(who).name)+'</div>':'')+(text||[]).map(t=>'<p>'+esc(t)+'</p>').join('')+(list?'<ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'');
   const row=document.createElement('div');row.className='row';for(const b of buttons){const e=document.createElement('button');e.innerHTML=esc(b.label)+(b.note?'<small>'+esc(b.note)+'</small>':'');if(b.quiet)e.className='quiet';e.onclick=()=>{open.remove();open=null;S.speed=speed||1;done(b.id);const n=queue.shift();if(n)n()};row.append(e)}
   box.append(row);open.append(box);document.body.append(open);row.firstChild.focus({preventScroll:true})};open?queue.push(run):run()})}
 const keep=()=>G.Economy.keepTier?G.Economy.keepTier(K):1;
@@ -36,8 +36,7 @@ const reach=p=>G.T.reachable?G.T.reachable(G.w,S.places[0],p):true;
 async function opening(){const st=K.story,c=clan(me),e=empire(c.empire),f=st.friend&&lord(st.friend),t=place(st.target);
   const skip=await card({who:me,title:'You are '+me.name,text:[me.story,c.story],buttons:[{id:0,label:'Go on'},{id:1,label:'Skip the story',quiet:true}]});if(skip)return look(t);
   if(await card({title:her(e).replace(/^t/,'T')+' is broken',text:[e.howItBroke],buttons:[{id:0,label:'Go on'},{id:1,label:'Skip',quiet:true}]}))return look(t);
-  if(t){const rec=L.places.find(p=>p.id===Story.loreId(t)),band=rec&&L.bandits.find(b=>b.id===rec.holder);
-    await card({who:f||me,title:f?'A letter from '+f.name:'Your first step',text:[f?'\u201c'+say(f)+'\u201d':'',(band?band.name+' hold ':'No lord holds ')+t.name+'. '+(st.why==='aim'?'You have sworn to see it in the right hands.':'Whoever takes it will be heard in the council.')+' Your army of '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' stands ready at '+S.places[0].name+'.'].filter(Boolean),
+  if(t){await card({who:f||me,title:f?'A letter from '+f.name:'Your first step',text:[f?'\u201c'+say(f)+'\u201d':'',Story.heldText(L,t)+' '+(st.why==='aim'?'You have sworn to see it in the right hands.':'Whoever takes it will be heard in the council.')+' Your army of '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' stands ready at '+S.places[0].name+'.'].filter(Boolean),
       buttons:[{id:0,label:'Show me '+t.name}]})}
   look(t)}
 // put the place in the middle; at the first step your army is already chosen, so one tap on the place sends it
