@@ -19,6 +19,7 @@ try:
     for _ in range(3):pg.wait_for_selector('#letter button');press()
     E("()=>{const K=slice.K;K.court.next=1e9;K.story.rival=null;for(const r in K.res)K.res[r]=3000;for(const a of slice.S.armies)if(a.owner==='foe')a.wait=1e9}")
     # honours
+    pg.wait_for_function('()=>!!slice.K.honours');pg.wait_for_timeout(3500)
     E("()=>slice.note({kind:'battle',icon:'x',title:'Victory at Ashford'})");pg.wait_for_function("()=>slice.K.honours&&slice.K.honours['first-fight']");check('an honour is given and pays',E("()=>slice.toastLog.some(t=>/onour/.test(t.text))"))
     menu=lambda i:(E("()=>slice.gameMenu()"),pg.locator('#tilepanel [data-life=%s]'%i).click(),pg.wait_for_timeout(200))
     menu('honours');check('the list shows it','First victory' in pg.inner_text('#honourpanel'));shot('honours')

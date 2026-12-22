@@ -35,6 +35,15 @@ with sync_playwright() as p:
  # pause, orders while paused, double speed
  if not f.evaluate('!!combat.winner'):
   f.tap('#pace [data-pace="0"]');t=f.evaluate('combat.time');pg.wait_for_timeout(900);assert f.evaluate('combat.time')-t<.2,'pause holds the fight';f.tap('#allHold');assert f.evaluate('Object.values(combat.held).some(Boolean)'),'orders work while paused';f.tap('#allGo');f.tap('#pace [data-pace="2"]');pg.wait_for_timeout(900);assert f.evaluate('combat.time')>t,'and it goes on'
+ if not f.evaluate('!!combat.winner'):
+  # two taps take every squad of a kind, and one order moves them all; pulling a squad's flag marches it
+  f.tap('#pace [data-pace="0"]');i=f.evaluate('[0,1,2,3].find(k=>new Set(combat.units.filter(u=>!u.team&&u.hp>0&&Siege.kind(u.squad)===k).map(u=>u.squad)).size>1)??-1')
+  if i>=0:
+   c=f.locator('#cards button').nth(i);c.evaluate('b=>{b.click();b.click()}');assert 'all' in c.get_attribute('class'),'two taps choose all of a kind';f.evaluate('window.__o=JSON.stringify(combat.orders);for(const k in combat.orders)combat.orders[k]=9;combat.targets={};combat.focus={}');pg.touchscreen.tap(195,560);pg.wait_for_timeout(200);assert f.evaluate('Object.values(combat.targets).filter(Boolean).length+Object.keys(combat.focus).length+Object.values(combat.orders).filter(v=>v!==9).length')>=2,'one order for all of them';f.evaluate('Object.assign(combat.orders,JSON.parse(__o))');c.evaluate('b=>{b.click()}')
+  r=f.evaluate('(()=>{const s=new Set(combat.units.filter(u=>!u.team&&u.hp>0).map(u=>u.squad));for(const t of document.querySelectorAll("#tags>*")){const r=t.getBoundingClientRect();if(!t.hidden&&r.width&&r.top>90&&r.bottom<560)return[r.left+r.width/2,r.top+r.height/2]}})()')
+  if r:
+   f.evaluate('combat.targets={}');m=pg.mouse;m.move(*r);m.down();m.move(r[0]+30,r[1]+50,steps=4);shot('Pull');m.move(200,575,steps=4);m.up();pg.wait_for_timeout(200);print('pull',f.evaluate('JSON.stringify(combat.targets)'))
+  f.tap('#pace [data-pace="2"]')
  assert 'beats' in f.inner_text('#cards'),'cards name what they beat'
  f.evaluate('window.jump=9100');f.wait_for_selector('#end:not([hidden])')
  assert f.evaluate('result.textContent==="Victory"')

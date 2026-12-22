@@ -64,6 +64,7 @@ game/lord-entry.js
 game/lord-stage.js
 game/lore.js
 game/market.js
+game/moot.js
 game/opinions.js
 game/portraits.js
 game/quest-lines.js

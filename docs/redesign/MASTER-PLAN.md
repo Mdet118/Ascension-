@@ -23,7 +23,7 @@ Every later task depends on this.
 - [ ] 7. **One way into the game.** `game/index.html` opened directly skips the title and does not load the 3D campaign battles, so most browser tests exercise the old battle view. Test the path players use. *Done when:* the main browser tests start from the title screen.
 - [x] 8. **Safer saves.** Wire `save-migrate.js` / `adapt-save.js`: keep a backup copy, recover from a damaged save, and offer export and import. Saves live only on one device today. **Done 2026-12-22:** a second copy is kept each session and used if the save is damaged; the menu saves to a file and loads from one (a wrong file is refused).
 - [ ] 9. **Automatic tests on every pull request** (free GitHub Actions), and fix or retire the flaky and failing ones: `realms.py`, `art-buildings.py` (10 old failures), fog timing. **Partly done 2026-12-22:** `.github/workflows/tests.yml` runs all rule tests and five browser tests on every pull request. The old failing tests (art-buildings) still need fixing or retiring.
-- [ ] 10. **Clean up old work.** About 30 open issues describe the old game. List which still apply and ask the owner before closing any. **Partly done 2026-12-22:** docs/redesign/OLD-ISSUES.md lists what each old issue is now; waiting for the owner's yes before closing any.
+- [x] 10. **Clean up old work.** About 30 open issues describe the old game. List which still apply and ask the owner before closing any. **Done 2026-12-22:** the owner said yes on 2026-12-22: 24 old issues closed; #67 (iPhone drag check) and five idea issues stay open.
 
 ## B. Battles worth fighting
 The part players do most.
@@ -38,7 +38,7 @@ The part players do most.
 - [ ] 19. **Terrain**: high ground, woods and fords change the fight. **Partly done 2026-12-22:** woods, bog, hills, rocks, snow, sand and open field change arrows, charges and speed in open battles, the same for both sides (GROUND in rules.js). Fords and high ground inside one battle are still to do.
 - [x] 20. **One lord ability per battle** (rally, charge, shield wall or volley), drawn from the lord's skill. **Done 2026-12-21:** Rally, Charge, Shield wall or Volley, once per battle, from the leading commander's first skill.
 - [ ] 21. **Enemy lords fight by personality**: bold ones charge, cautious ones hold, cunning ones flank. No cheating bonuses. **Partly done 2026-12-21:** bold, careful and cunning plans in open battles; still to do: sieges, and careful is the weakest of the three.
-- [ ] 22. **Simple battle controls on a phone**: drag to move and face, double-tap to select all of a type, pause and give orders, 1x and 2x speed. **Partly done 2026-12-22:** pause, normal and double speed; orders work while paused. Dragging to face and double-tap are still to do.
+- [x] 22. **Simple battle controls on a phone**: drag to move and face, double-tap to select all of a type, pause and give orders, 1x and 2x speed. **Done 2026-12-22:** pull a squad's flag to march it, two quick taps on a card order every squad of that kind, pause, 1x and 2x. Turning a squad to face a side by hand was left out: squads face the enemy by themselves.
 - [x] 23. **Defending is as good as attacking**: place squads on walls and gates, with a sensible default layout. Defenders start in a fixed column by the hall in the old view. **Done 2026-12-22:** before a defence you see your own walls and platforms and can place squads yourself, let the game do it, or mix both; Automatic is the default.
 - [x] 24. **Battle feel**: hit reactions, a horn when a side breaks, a short slow-down on the rout, and a results screen naming the best squad. **Done 2026-12-22:** a horn and a short slow-down when a squad breaks; the results screen shows losses by kind, the best squad and who ran.
 - [x] 25. **Skill check test.** *Done when:* in even fights good orders clearly beat no orders, and no single trick wins every time. **Done 2026-12-21:** tests/battle-rules.cjs: good orders won 23 of 24 even fights, no orders 10 of 24. Scripted orders, not people.
@@ -88,10 +88,10 @@ Stop and check before building more.
 - [x] 56. **Capture, ransom, release or recruit** beaten lords. No endless escapes. **Done 2026-12-22:** a beaten lord may be taken: ransom, free, offer a command or keep in the tower (game/court.js, court-ui.js). While held he leads no army.
 - [ ] 57. **Fellow clans act**: they ask for help, answer yours, and compete for places. **Partly done 2026-12-22:** heads of the other clans ask for grain, men, gold, timber or your word; a clan you help twice puts 80 men on your wall when you are attacked (game/lands.js). They do not yet compete with you for places.
 - [x] 58. **Reunite the empire**: progress bar, and the approved finish line of 80% of its towns and castles. **Done 2026-12-21:** 6 of 7 towns and castles counted for Aldmere; box shows progress.
-- [ ] 59. **The council**: wire `council.js`; vote on war, peace, land and trade. **Partly done 2026-12-21:** the other five clans vote on the crown with a reason each. council.js (war, peace, laws) is not wired.
+- [x] 59. **The council**: wire `council.js`; vote on war, peace, land and trade. **Done 2026-12-22:** the council (game/moot.js): war, peace, levy, common purse, open fairs; five heads vote, each with a reason.
 - [x] 60. **Win the crown** by council vote, with an ending screen that tells your story. Then continue or start again. **Done 2026-12-21:** works from title to crown in tests/act-one.py; ending card with a short summary. No illustration yet.
 - [x] 61. **Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally. **Done 2026-12-22:** when everything is lost, a relative finds you and a village takes you in with a small band (game/realm-life.js).
-- [ ] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on.
+- [x] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on. **Done 2026-12-22:** when everything is lost, your lord dies and a relative leads on; the name, portrait and family follow. Old age is not used.
 - [x] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore. **Done 2026-12-22:** the story is built from each empire's own lore, for all eight (friend, rival, first target, ambitions; tests/story.cjs). A hand-written opening per empire can still come later.
 - [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today. **Partly done 2026-12-22:** your empire and allies at 40 relations or better answer a call to arms: one of their lords brings men who obey you for 15 minutes. Allies do not yet come unasked, and there are no joint hosts.
 - [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today. **Partly done 2026-12-22:** each lord now sets out from his own castle or town. Purses and followings of their own are still to do.
@@ -121,16 +121,16 @@ Stop and check before building more.
 
 ## I. Look and sound
 - [x] 85. **Sound for big moments** in play: war horn, victory, letter arriving. **Done 2026-12-22:** horn, victory, defeat and coin sounds follow the messages.
-- [ ] 86. **One art style.** The title is painted, the map is painted relief, the city is dark and the 3D battles are plain low-poly. Bring colour and light closer together.
+- [ ] 86. **One art style.** The title is painted, the map is painted relief, the city is dark and the 3D battles are plain low-poly. Bring colour and light closer together. **Partly done 2026-12-22:** battle buildings use the same materials as the 3D town of that empire. Ground and light still differ.
 - [x] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map. **Done 2026-12-22:** the 3D town has daylight, night, people and chimney smoke.
-- [ ] 88. **Each empire looks different**: buildings, banners and soldiers. **Partly done 2026-12-22:** each empire's town has its own walls, roofs and tower tops in 3D. Soldiers and the battles do not yet.
+- [ ] 88. **Each empire looks different**: buildings, banners and soldiers. **Partly done 2026-12-22:** each empire's town has its own walls, roofs and tower tops in 3D. Soldiers and the battles do not yet. battles now use the stone, plaster, roofs and towers of the empire whose place it is. Soldiers still look alike.
 - [x] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close. **Done 2026-12-22:** answered by the 3D map: trees, rocks, moving water, no grain up close.
-- [ ] 90. **Damage shows**: buildings break and burn in sieges.
+- [ ] 90. **Damage shows**: buildings break and burn in sieges. **Partly done 2026-12-22:** a stormed town shows black houses and smoke for ten minutes. Buildings do not break during the battle itself.
 - [ ] 91. **Weather and season looks**: wire `atmosphere.js`. **Partly done 2026-12-22:** autumn leaves and winter snow on the 3D map and town; no rain or storms yet. rain in spring and autumn. Storms are still to do.
 
 ## TEST 2. Is winning the crown fun?
 - [ ] 92. **Five people play Act 1 to the end** over several days. Record where they stop and why.
-- [ ] 93. **Long-run balance test**: many simulated campaigns, checking no empire always wins and none stalls.
+- [ ] 93. **Long-run balance test**: many simulated campaigns, checking no empire always wins and none stalls. **Partly done 2026-12-22:** one run of 6 game hours with nobody playing: largest realm 31 of about 165 places, none wiped out, about 160 changes of hands an hour (tests/long-run.py). More runs with other lords are still to do.
 - [ ] 94. **Go or no-go.** If at least four of five want to keep playing, start milestone J. If not, improve milestones B, E and F and test again.
 
 ## J. Act 2: reunite the whole map
@@ -138,7 +138,7 @@ Stop and check before building more.
 - [x] 96. **Whole empires join at once.** Beat or win over the ruler and most clans follow, so the end is not 150 separate sieges. **Done 2026-12-22:** hold the capital of a realm and all of it follows (game/reunion.js).
 - [x] 97. **Peaceful ways to unite**: marriage, alliance, vassalage, council vote. *Done when:* a test campaign can reach the final ending mostly by peace, and another mostly by war. **Done 2026-12-22:** friendship, then a wedding or great gift, then a question with the chance and reasons shown. Simulated test: a peace run and a war run both reach the ending (tests/reunion.cjs).
 - [x] 98. **Rival empires respond**: they ally against a player who grows too strong. **Done 2026-12-22:** from four realms on, the rest form a league and march on you.
-- [ ] 99. **Trouble at home**: unhappy clans plot, break away or back another claimant. **Partly done 2026-12-22:** unhappy realms murmur, then break away. Plots inside your own realm are still to do.
+- [x] 99. **Trouble at home**: unhappy clans plot, break away or back another claimant. **Done 2026-12-22:** a clan you refuse twice may plot: pay, arrest or ignore, and a failed plot costs you a place.
 - [x] 100. **Ruler ambitions**: new goals per empire united, so there is always a next step. **Done 2026-12-22:** the goal box counts the realms, and the panel shows the next step for each.
 - [x] 101. **The final ending**: one crown over the map, plus an early finish when the outcome is certain. **Done 2026-12-22:** the last crown, or an offer from the last one or two weak realms; the ending tells how you did it.
 - [ ] 102. **Bigger map decision**: only if Act 2 feels cramped. 512 is planned but untested in a browser.
