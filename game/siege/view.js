@@ -826,7 +826,7 @@ $('keep').onclick=()=>{look(0,-57,73,.87);yaw=-.23;};
 const fingers=new Map(),ray=new T.Raycaster(),groundPlane=new T.Plane(new T.Vector3(0,1,0),0);
 const marker=batch(new T.RingGeometry(.78,1,32),160,lit);
 troops.push(marker);
-let seenBreaks=0;
+let seenBreaks=0,seenTraps=0;
 let origin=null,lastSpan=0,lastAngle=0,notice='',until=0;
 function project(e){
  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera);
@@ -1152,7 +1152,7 @@ function beginCountdown(){
   if(remaining){showTime();return;}
   clearInterval(timer);
   $('defenseMenu').close();$('queue').close();origin=null;until=0;
-  document.body.className='';dirty=rebuild=true;started=running=true;refresh();
+  document.body.className='';dirty=rebuild=true;started=running=true;{const d=window.Warbook&&campaign&&Warbook.DOCTRINE[(campaign.looks||[])[+!defending]];if(d){notice=d.name+'! '+d.plus;until=performance.now()+4200}}refresh();
  },100);
 }
 function showTime(){
@@ -1209,6 +1209,7 @@ function refresh(){
  const side=+defending,gift=s.campaign&&s.lords[side];$('ability').hidden=!gift||!started;
  if(gift){const a=Siege.Rules.ABILITY[gift];$('ability').textContent=s.spent[side]?a.label+' used':'♛ '+a.label;$('ability').disabled=s.spent[side];}
  for(;(s.breaks?.length||0)>seenBreaks;seenBreaks++){const k=s.breaks[seenBreaks],own=k.team===side;until=performance.now()+2600;slow=performance.now()+700;horn();notice=((own?'Your ':'Enemy ')+Siege.names[Siege.kind(k.q)].toLowerCase()+(own?' break and run!':' break and run!'));}
+ for(;(s.traps?.length||0)>seenTraps;seenTraps++){const k=s.traps[seenTraps];if(seenTraps>5)continue;until=performance.now()+3200;notice=k.team===side?'Your '+Siege.names[Siege.kind(k.q)].toLowerCase()+' are surrounded: they fight to the last man':'Surrounded, the enemy '+Siege.names[Siege.kind(k.q)].toLowerCase()+' will not run. Leave them a way out';}
  $('hold').disabled=!hp;$('hold').textContent=held?'Engage':'Hold';
  $('hold').setAttribute('aria-pressed',String(!!held));
  $('unit').textContent=name;$('orders').textContent=status;

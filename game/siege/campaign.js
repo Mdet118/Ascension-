@@ -1,7 +1,7 @@
 // Adapter for manually entered campaign battles. Unattended fights keep the synchronous resolver.
 (function(root){
 'use strict';
-const Rules=typeof module!=='undefined'?require('./rules'):root.BattleRules;
+const Rules=typeof module!=='undefined'?require('./rules'):root.BattleRules,War=typeof module!=='undefined'?require('../warbook'):root.Warbook;
 // GUESS: at most two support armies per side within 90 battle seconds.
 function routes(game,b,site){
  if(!game.S?.armies||!game.T)return [];
@@ -73,9 +73,10 @@ function encounter(game,b){
  const side=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?0:2);
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy];
- return {support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks:lookOf(game,b,defending),id:place?.id,kind:place?.kind,
-  groups:b.squads.map((q,index)=>({index,team:Number((q.side==='you')===defending),type:q.type,
-   count:Math.round(q.count),damage:q.mult||1,armor:(q.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:q.moraleMul||1,floor:q.moraleFloor||0,charge:q.chargeMul||1})),
+ const looks=lookOf(game,b,defending),own=(team,type)=>War?War.mods(looks[team],type,b.biome):{},spirit=team=>War?War.heart((team===0)===!defending?b.me:b.foe):1;   // how each empire fights, and who is tired from the road
+ return {support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
+  groups:b.squads.map((q,index)=>{const team=Number((q.side==='you')===defending),m=own(team,q.type);return {index,team,type:q.type,
+   count:Math.round(q.count),damage:(q.mult||1)*(m.damage||1),armor:(q.armor||1)*(m.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(m.range||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:(q.moraleMul||1)*(m.morale||1)*spirit(team),floor:q.moraleFloor||0,charge:(q.chargeMul||1)*(m.charge||1),pace:m.pace||1,brace:m.brace||0,terror:m.terror||1}}),
   fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
 }
 // In the open both armies stand in the same six blocks, face to face, so neither side starts with a better formation.
@@ -100,7 +101,7 @@ function populate(s,c,S){
    const u=slots[Math.floor((i+.5)*slots.length/n)];
    const weight=Math.floor((i+1)*g.count/n)-Math.floor(i*g.count/n);
    const hp=(S.Rules?S.Rules.HP:u.hp)*weight*g.armor;
-   s.units.push({...u,id:s.units.length,group:g.index,weight,baseHp:hp/weight,hp,damage:g.damage,rangeMul:g.range,siegeMul:g.siege,charge:g.charge||1});
+   s.units.push({...u,id:s.units.length,group:g.index,weight,baseHp:hp/weight,hp,damage:g.damage,rangeMul:g.range,siegeMul:g.siege,charge:g.charge||1,pace:g.pace||1,brace:g.brace||0,terror:g.terror||1});
    s.nerve[u.squad]=(g.morale||1)*(1+(g.floor||0));s.morale[u.squad]=(S.Rules?S.Rules.START:80)*(g.morale||1);
    s.capacity[u.squad]=(s.capacity[u.squad]||0)+hp;s.score[u.team]+=weight;
   }
@@ -143,7 +144,7 @@ function resolve(game,b,E){
  if(!E.S||!E.L)return null;
  const S=E.S,c=encounter(game,b),mine=+c.defending;let s;
  if(c.city){s=S.trial(S.create(c.side));E.L.initialize(s,c.city);populate(s,c,S);S.loadDefense(s,{});}
- else{s=S.field({biome:c.biome||'plains'});populate(s,c,S);}
+ else{s=S.field({biome:c.biome||'plains'});populate(s,c,S);if(c.style)s.deputy=b.cmd?'careful':'bold';}                  // a commander gives the orders you are not there to give; without one the men just go at them
  for(let i=0;i<6000&&!s.winner;i++){
   S.tick(s,1/15);
   if(i%15===0&&s.lords[mine]&&!s.spent[mine]&&s.time>12){                      // the lord uses his one order when the line starts to give
@@ -188,7 +189,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=24';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=25';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

@@ -199,7 +199,9 @@ function blow(s,a,b,ranged){
  const side=ranged||b.high||a.high?1:Rules.facing(a,b);n*=side;
  const charge=!ranged&&t==='cavalry'&&(a.run||0)>=Rules.RUN_UP;
  if(charge)n*=typeOf(b)==='infantry'&&side===1&&!b.moving?Rules.BRACED:Math.max(1,Rules.CHARGE*(a.charge||1)*(land?land.charge:1));
+ if(charge&&b.brace&&side===1)n*=b.brace;                                         // a wall of spears (warbook.js)
  a.run=0;
+ n*=s.trapped?.[a.squad]?Rules.DESPERATE:1;
  if(s.morale[a.squad]<Rules.WAVER)n*=Rules.WAVER_DMG;
  n*=boost(s,a.team)?.dmg||1;n*=boost(s,b.team)?.take||1;
  return {n,shake:side*(charge?1.5:1)};
@@ -220,7 +222,7 @@ function shaken(s,b,n,shake){
 // Inside walls there is nowhere to run: only squads in the open can break.
 const canRun=(s,u)=>s.field||!u.team&&u.zone===0&&!u.high&&u.stage==='field';
 function steady(s,live,dt){
- const groups={},hp={};s.files={};
+ const groups={},hp={};s.files={};s.trapped=s.trapped||{};s.traps=s.traps||[];
  for(const u of live)hp[u.squad]=(hp[u.squad]||0)+u.hp;
  for(const u of live)(s.files[u.squad]=s.files[u.squad]||[]).push(u);
  for(const u of live){const g=groups[u.squad]||(groups[u.squad]={team:u.team,n:0,x:0,z:0,run:true});g.n++;g.x+=u.x;g.z+=u.z;g.run=g.run&&canRun(s,u);}
@@ -231,7 +233,10 @@ function steady(s,live,dt){
   if(s.morale[q]==null)s.morale[q]=Rules.START;
   let near=Infinity;for(const o of Object.values(groups))if(o.team!==g.team)near=Math.min(near,Math.hypot(o.x-g.x,o.z-g.z));
   if(s.time-(s.struck[q]??-9)>Rules.CALM)s.morale[q]=Math.min(Rules.START*(s.nerve[q]||1),s.morale[q]+Rules.RECOVER*(s.rout[q]?2:1)*dt);
-  if(!g.run){s.morale[q]=Math.max(Rules.ROUT,s.morale[q]);delete s.rout[q];}
+  // men with no way out do not run, they fight to the end (Sun Tzu, chapter 7: leave an outlet). Enemies on three sides, close by
+  if(g.run&&!s.rout[q]){let around=0;for(const [p,o] of Object.entries(groups))if(o.team!==g.team&&!s.rout[p]&&Math.hypot(o.x-g.x,o.z-g.z)<Rules.CLOSE)around|=Math.abs(o.x-g.x)>Math.abs(o.z-g.z)?(o.x>g.x?1:2):(o.z>g.z?4:8);
+   const t=(around&1)+(around>>1&1)+(around>>2&1)+(around>>3&1)>=3;if(t&&!s.trapped[q])s.traps.push({q:+q,team:g.team,at:s.time});if(t)s.trapped[q]=1;else delete s.trapped[q];}
+  if(!g.run||s.trapped[q]){s.morale[q]=Math.max(Rules.ROUT,s.morale[q]);delete s.rout[q];}
   else if(!s.rout[q]&&s.morale[q]<Rules.ROUT){
    s.rout[q]=s.time;s.breaks.push({q:+q,team:g.team,at:s.time});
    for(const k of ['engaged','focus','guards'])delete s[k][q];
@@ -258,21 +263,62 @@ function command(s){
   s.planned=s.time+1;const q=[...new Set(s.units.filter(u=>u.team===s.foe&&u.hp>0).map(u=>u.squad))],mood=q.reduce((n,i)=>n+(s.morale[i]??80),0)/Math.max(1,q.length),fought=s.score[0]<s.initial[0]||s.score[1]<s.initial[1];
   if(s.style==='bold'?fought&&s.time>6:s.style==='cunning'?s.breaks.some(b=>b.team!==s.foe)||mood<50:mood<62)power(s,s.foe);
  }
- if(!s.field||!s.style||s.time<(s.planned||0))return;s.planned=s.time+1;
- const g=formations(s).filter(x=>x&&x.alive),mine=g.filter(x=>x.team),foes=g.filter(x=>!x.team);if(!foes.length)return;
- const near=q=>Math.min(...foes.map(f=>Math.hypot(f.x-q.x,f.z-q.z)));
+ // storming your walls: he looks first where the wall is thinly held (Sun Tzu, chapter 6), the bold go for the gate
+ if(!s.field&&s.campaign&&s.style&&s.foe===0&&!s.probed&&s.time>.2){s.probed=true;
+  if(s.style==='bold')order(s,0,1);
+  else{const on=[-1,1].map(d=>s.units.filter(u=>u.team&&u.high&&u.hp>0&&u.zone<2&&u.x*d>4).reduce((n,u)=>n+(u.weight||1),0));if(Math.abs(on[0]-on[1])>3){const lane=on[0]<on[1]?0:2;for(const q of s.style==='cunning'?[0,4]:[0])order(s,q,lane);}}
+ }
+ if(!s.field||!s.style||s.time<(s.planned||0))return;s.planned=s.time+.5;
+ lead(s,1,s.style);if(s.deputy)lead(s,0,s.deputy);
+}
+// One side's orders in the open. The other lord uses it, and so does your own captain in a fight you do not enter (deputy).
+function lead(s,team,style){
+ const wait=team?s.fixed:s.held,go=team?s.guards:s.targets,sg=team?1:-1,free=q=>{if(team)delete go[q];else go[q]=null;};
+ const g=formations(s).filter(x=>x&&x.alive).map(x=>({...x,z:x.z*sg})),mine=g.filter(x=>x.team===team),all=g.filter(x=>x.team!==team),foes=all.filter(x=>!s.rout[x.q]).length?all.filter(x=>!s.rout[x.q]):all;if(!foes.length||!mine.length)return;
+ const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),near=q=>Math.min(...foes.map(f=>gap(f,q))),T=q=>Rules.TYPE[kind(q)];
+ const up=mine.filter(q=>!s.rout[q.q]),bows=up.filter(q=>kind(q.q)===3),foot=up.filter(q=>kind(q.q)<2);
+ const men=l=>l.reduce((n,q)=>n+q.hp,0),odds=men(up)/Math.max(1,men(foes)),plan=(s.plans=s.plans||[{},{}])[team];
+ // how much a squad likes to fight another: what it beats, what already wavers, what is alone, what turns its back
+ const appeal=(q,f)=>{const d=gap(q,f),lone=!foes.some(o=>o!==f&&gap(o,f)<16);return (Rules.BEATS[T(q.q)]===T(f.q)?1.35:Rules.BEATS[T(f.q)]===T(q.q)?.7:1)*(s.morale[f.q]<Rules.WAVER+8?1.3:1)*(lone?1.15:1)*(s.trapped?.[f.q]?.6:1)/(12+d);};
+ const pick=(q,within)=>foes.filter(f=>gap(q,f)<within).sort((a,b)=>appeal(q,b)-appeal(q,a))[0];
+ const threat=bows.length?foes.filter(f=>kind(f.q)===2&&bows.some(b=>gap(b,f)<30)).sort((a,b)=>Math.min(...bows.map(x=>gap(x,a)))-Math.min(...bows.map(x=>gap(x,b))))[0]:null;
+ const keeper=threat&&foot.slice().sort((a,b)=>gap(a,threat)-gap(b,threat))[0];
  for(const q of mine){
   if(s.rout[q.q])continue;const k=kind(q.q);
-  if(k===2&&s.style!=='bold'){                                                   // horse goes round for the archers, unless foot is already on it
+  if(k===3){                                                                      // bows: foot first, and never the squad that is already running
+   const reach=(s.units.find(u=>u.squad===q.q&&u.hp>0)?.rangeMul||1)*range-3,f=foes.filter(f=>gap(q,f)<reach).sort((a,b)=>(kind(b.q)<2?1.4:1)*(s.morale[b.q]<55?1.2:1)/(20+gap(q,b))-(kind(a.q)<2?1.4:1)*(s.morale[a.q]<55?1.2:1)/(20+gap(q,a)))[0];
+   if(f&&near(q)>9)s.focus[q.q]=f.q;else delete s.focus[q.q];continue;
+  }
+  if(k===2){
+   if(style==='bold'){const f=pick(q,34);if(f&&kind(f.q)>=2)s.focus[q.q]=f.q;else delete s.focus[q.q];continue;}
    const prey=foes.filter(f=>kind(f.q)===3).sort((a,b)=>b.hp-a.hp)[0];
-   if(!prey||near(q)<9){delete s.guards[q.q];continue;}
+   if(!prey||near(q)<9&&!s.trapped?.[q.q]){free(q.q);delete s.focus[q.q];continue;}
    const wing=(q.x<0?-1:1)*46;
-   if(s.style==='cunning'&&q.z<prey.z-14&&Math.abs(q.x-wing)>6&&!s.wheeled?.[q.q]){s.guards[q.q]={x:wing,z:Math.min(prey.z-10,q.z+12),zone:0};continue;}
-   (s.wheeled=s.wheeled||{})[q.q]=1;delete s.guards[q.q];s.focus[q.q]=prey.q;
-  }else if(s.style==='careful'&&k!==3)s.fixed[q.q]=near(q)>40&&s.time<30;       // let them come to the bows, then close
+   if(style!=='bold'&&s.time<14&&near(q)>14){wait[q.q]=true;continue;}       // the horse is the reserve: it rides when the lines are locked
+   wait[q.q]=false;
+   if(q.z<prey.z-14&&Math.abs(q.x-wing)>6&&!s.wheeled?.[q.q]){go[q.q]={x:wing,z:sg*Math.min(prey.z-10,q.z+12),zone:0};continue;}
+   (s.wheeled=s.wheeled||{})[q.q]=1;free(q.q);s.focus[q.q]=prey.q;continue;
+  }
+  // foot: one squad turns on the riders that go for the bows
+  if(q===keeper&&gap(q,threat)<34){wait[q.q]=false;s.focus[q.q]=threat.q;continue;}
+  // the weaker army, and the careful lord, let them come to the bows and stay close together
+  if((style==='careful'||odds<.72&&bows.length)&&s.time<13&&near(q)>12&&men(bows)>.12*men(up)){wait[q.q]=true;delete s.focus[q.q];continue;}
+  // the cunning lord shows one squad, and draws it back when you come for it: who runs after it runs into the bows and the others
+  if(style==='cunning'&&odds<1.8&&foot.length>1&&bows.length&&s.time<16){
+   if(plan.bait==null)plan.bait=foot.slice().sort((a,b)=>b.z-a.z)[0].q,plan.home=q.z;
+   const b=mine.find(m=>m.q===plan.bait);
+   if(!plan.sprung&&(!b||s.rout[plan.bait]||s.time>14||foot.some(f=>f.q!==plan.bait&&near(f)<13)))plan.sprung=true;
+   if(!plan.sprung){
+    if(q.q===plan.bait){const n=near(q);wait[q.q]=false;if(n<17&&n>4&&!plan.back)plan.back=true;const back=Math.min(...bows.map(x=>x.z))+4;go[q.q]={x:q.x,z:sg*(plan.back?back:Math.min(-14,q.z+8)),zone:0};if(plan.back&&q.z<back+3){plan.sprung=true;free(q.q);}}
+    else wait[q.q]=true;
+    continue;
+   }
+  }
+  wait[q.q]=false;free(q.q);
+  const f=pick(q,12);if(f)s.focus[q.q]=f.q;else delete s.focus[q.q];
  }
  const hurtNow=mine.reduce((n,q)=>n+(s.morale[q.q]??80),0)/Math.max(1,mine.length);
- if(s.time>10&&hurtNow<58)power(s,1);
+ if(s.time>10&&hurtNow<(style==='bold'?64:58))power(s,team);
 }
 function hurt(s,a,n,shake){
  if(a.hp<=0)return;
@@ -292,7 +338,7 @@ function strike(s,a,b,ranged){
  heat(s,a.squad);a.swing=.43;
  a.cool=ranged?1.15:1.32+a.id%7*.083;
  const hit=s.campaign&&blow(s,a,b,ranged);
- if(ranged)s.arrows.push({team:a.team,squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,damage:hit?hit.n:arrowDamage((a.team?18:25)*(a.damage||1)*(a.weight||1),b)});
+ if(ranged)s.arrows.push({team:a.team,squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,terror:a.terror||1,damage:hit?hit.n:arrowDamage((a.team?18:25)*(a.damage||1)*(a.weight||1),b)});
  else if(hit){s.by=a.squad;spill(s,b,hit.n,hit.shake,3.2);s.by=null;s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
  else{hurt(s,b,(a.high?12:(a.team?20:27)+(kind(a.squad)===1?3:0))*(a.damage||1)*(a.weight||1));s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
@@ -563,7 +609,7 @@ function tick(s,dt){
  for(const m of s.marches||[])s.release[103+m.index*10]=s.release[3];
  s.release[43]=s.release[63]=s.release[3];
  s.flashes=s.flashes.filter(v=>(v.t-=dt)>0);
- s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;if(s.campaign){s.by=v.squad;spill(s,v.b,v.damage,1,14);s.by=null;}else hurt(s,v.b,v.damage);return false;});
+ s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;if(s.campaign){s.by=v.squad;spill(s,v.b,v.damage,v.terror||1,14);s.by=null;}else hurt(s,v.b,v.damage);return false;});
  artillery(s,dt);
  const live=s.units.filter(a=>a.hp>0);
  if(s.campaign){
@@ -584,7 +630,7 @@ function tick(s,dt){
   if(a.hp<=0)continue;
   a.cool-=dt;a.swing=Math.max(0,a.swing-dt);a.moving=false;
   if(s.campaign){
-   a.haste=(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
+   a.haste=(a.pace||1)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
    if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
   }
   const dest=s.targets[a.squad],lane=laneOf(s,a.lane);

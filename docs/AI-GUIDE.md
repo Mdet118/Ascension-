@@ -51,10 +51,11 @@ Written 2026-12-22 for any AI or developer who joins the project. Part 1 is an h
 3. ~~Clear trees and rocks.~~ Done 2026-12-22 (`clear` command in `game/economy.js`).
 4. ~~Trade routes you protect or raid.~~ Done 2026-12-22 (`game/trade.js`, `game/trade-ui.js`).
 5. ~~One hint at a time, and drawn icons instead of emoji.~~ Done 2026-12-22 (`tools/art/icon-font.py`, `game/quest-ui.js`).
-6. Gentler first ten minutes in town: something producing wood and stone from the start.
-7. Zoom from map to town to battle without loading.
-8. Split `game.js` in small, tested steps.
-9. Then the app version (Android test first). Store fees need the owner's yes.
+6. ~~Empires that fight differently, and smarter rivals.~~ Done 2026-12-22 (`game/warbook.js`, `docs/redesign/ART-OF-WAR.md`).
+7. Gentler first ten minutes in town: something producing wood and stone from the start.
+8. Zoom from map to town to battle without loading.
+9. Split `game.js` in small, tested steps.
+10. Then the app version (Android test first). Store fees need the owner's yes.
 
 ---
 
@@ -91,6 +92,7 @@ Read next: `docs/redesign/HANDOFF.md` (history and decisions), `docs/redesign/MA
 |---|---|
 | `game/` | **The game.** Everything new goes here |
 | `game/siege/` | 3D battles, shown in an iframe |
+| `game/warbook.js` | How each empire fights and how lords think (Sun Tzu's ideas) |
 | `slice/` | Started as a prototype. `terrain.js`, `places.js`, `squads.js`, `city.js`, `sprites.js` are used by the game; `slice.js` is not |
 | `sim-core.js` | Stable ids, clock, command system |
 | `tests/` | `*.cjs` rule tests (node), `*.py` browser tests (Playwright) |

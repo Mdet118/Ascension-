@@ -298,7 +298,7 @@
       b.innerHTML=Banners.bannerSVG(item.id,54);
       const text=document.createElement('span'),sub=document.createElement('small');
       text.textContent=item.name;
-      sub.textContent=first?item.fightingStyle:item.style+' · '+byId(Lore.places,item.seat).name;
+      sub.textContent=first?item.fightingStyle+(window.Warbook&&Warbook.DOCTRINE[item.id]?'. '+Warbook.DOCTRINE[item.id].plus:''):item.style+' · '+byId(Lore.places,item.seat).name;
       text.append(sub);
       b.append(text);
       b.onclick=()=>{

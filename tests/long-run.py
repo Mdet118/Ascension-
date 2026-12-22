@@ -22,6 +22,6 @@ try:
         for o in s['o'].values():c[o]=c.get(o,0)+1
         seen.append((h,c));print('hour %.1f'%h,{s['n'].get(k,k):v for k,v in sorted(c.items(),key=lambda x:-x[1])},'changes',moves,flush=True)
       if h>=HOURS:break
-    h,c=seen[-1];tot=sum(c.values());top=max((v for k,v in c.items() if k not in('neutral','you')),default=0)
+    c=seen[-1][1];tot=sum(c.values());top=max((v for k,v in c.items() if k not in('neutral','you')),default=0)
     print('largest realm %d%% of %d places, %d changes of hands, errors %s'%(100*top/tot,tot,moves,errs[:3]));ok=h>=HOURS*.9 and top<tot*.5 and moves>10 and not errs;print('ALL PASS' if ok else 'FAILED');sys.exit(0 if ok else 1)
 finally:srv.kill()

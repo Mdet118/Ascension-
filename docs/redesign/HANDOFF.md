@@ -21,6 +21,12 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-22, The Art of War: smarter empires that fight differently (sixth release)
+- `game/warbook.js` holds the rules (pure): `DOCTRINE` (each empire's strength and its price, the same for you), `faultOf` (the five faults, from the lore scores), `march` (tired men), `value`/`relief` (what a target is worth, who can help it), `counsel` (advice line), `provoke` (the insult). The table of ideas is in `docs/redesign/ART-OF-WAR.md`.
+- `game/kingdoms.js`: `think` runs while an army marches (chase, avoid, turn to a weaker place, go home, realm against realm in the field), `muster` joins two armies (`a.host`, up to 280 men), `weary` ends long wars, `anger` is the answer to an insult.
+- `game/siege/siege.js`: `lead(s,team,style)` gives one side's orders in the open. The enemy lord uses it, and so does your own side in a fight you skip (`s.deputy`: careful with a commander, bold without). Surrounded squads (`s.trapped`) do not run.
+- Balance of the eight ways to fight: 34 to 66% wins in equal armies. Tests: `warbook.cjs`. The old careful plan lost every fight to a player without orders; it held too long.
+
 ## 2026-12-22, drawn icons, one hint at a time (fifth release)
 - `game/art/icons.woff2` (10 KB, COLR colour font, own drawings, made by tools/art/icon-font.py) replaces the look of 77 emoji and signs everywhere, canvas included. The code still writes the emoji. Font lists start with `AscIcons`. Test: icons.cjs.
 - On the map only the goal shows until the first conquest; after that a lesson may show and the goal keeps to one line (`#goal.slim`). "Keep on screen" in the quest list always wins. The news line at the bottom goes away after nine seconds.
