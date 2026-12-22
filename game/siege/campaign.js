@@ -71,7 +71,7 @@ function encounter(game,b){
  const side=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?0:2);
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy];
- return {support:routes(game,b,{x,y}),defending,city,side,names,x,y,biome:b.biome,empire:place?.empire,id:place?.id,kind:place?.kind,
+ return {support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>({index,team:Number((q.side==='you')===defending),type:q.type,
    count:Math.round(q.count),damage:q.mult||1,armor:(q.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:q.moraleMul||1,floor:q.moraleFloor||0,charge:q.chargeMul||1})),
   fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
@@ -87,7 +87,7 @@ function populate(s,c,S){
  if(s.field){mirror(s);for(const e of s.engines)e.removed=true;}   // siege engines stay at sieges
  const original=s.units;s.units=[];s.pending=[];s.capacity={};s.score=[0,0];s.campaign=true;
  s.morale={};s.nerve={};s.rout={};s.struck={};s.breaks=[];s.deeds={};s.by=null;s.spent=[false,false];s.focus=s.focus||{};s.style=c.style||null;
- if(c.fort&&!s.field){s.gates[0]=Math.round(s.gates[0]*c.fort.gate);s.gateMax=[Math.round((s.gateMax?.[0]||100)*c.fort.gate),s.gateMax?.[1]||100];}
+ if(c.fort&&!s.field&&!s.front){s.gates[0]=Math.round(s.gates[0]*c.fort.gate);s.gateMax=[Math.round((s.gateMax?.[0]||100)*c.fort.gate),s.gateMax?.[1]||100];}
  s.foe=+!c.defending;s.lords=[null,null];s.lords[+!!c.defending]=c.ability||null;if(c.style&&c.foeLord)s.lords[s.foe]=c.foeAbility||{bold:'charge',cunning:'volley',careful:'shield'}[c.style]||null;
  for(const g of c.groups){
   if(!g.count)continue;
@@ -104,6 +104,10 @@ function populate(s,c,S){
   }
  }
  s.initial=s.score.slice();
+ // the garrison stands together: behind the second wall when there is one, else behind the gate
+ if(s.front)for(const u of s.units)if(u.team&&!u.high&&u.stage==='guard'){const to=s.front.second?2:1;if(u.zone!==to){u.z+=to===2?-34:30;u.zone=to;}}
+ // a big army must not run through a drawn wall in a blink: its gates count in time, not in points (200 attackers is the measure)
+ if(s.front&&!s.gateScale){const k=s.gateScale=Math.max(.5,s.score[0]/200);s.gates=s.gates.map(g=>g*k);s.gateMax=s.gateMax.map(g=>g*k);}
  s.available=[...(c.support||[])];s.marches=[];
  for(const r of c.support||[])if(!r.manual)send(s,r);
  // Engines are encounter equipment. No scripted trial reinforcements or extra troops.
@@ -118,7 +122,7 @@ function result(s,c){
   for(const u of s.units)if(u.march===m.index&&u.hp>0)left[u.type]+=u.weight;
   return {...m,left,elapsed:s.time-m.sent,joined:!!m.joined,lost:!!m.team===attackerWon};
  });
- return {counts,marches,won:attackerWon!==c.defending,gate:s.village?s.gates[0]*100/55:s.gates[1],side:s.side,usedPower:!!(s.spent&&s.spent[+!!c.defending])};
+ return {counts,marches,won:attackerWon!==c.defending,gate:s.front?s.gates[0]*100/s.gateMax[0]:s.village?s.gates[0]*100/55:s.gates[1],side:s.side,usedPower:!!(s.spent&&s.spent[+!!c.defending])};
 }
 function apply(b,r){
  if(b.over||typeof r?.won!=='boolean'||!Array.isArray(r.counts)||r.counts.length!==b.squads.length||
@@ -182,7 +186,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=20';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=21';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

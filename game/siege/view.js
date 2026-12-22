@@ -181,6 +181,45 @@ for(let side=0;side<4;side++){
 turn=0;
 }
 let rural=false;
+// ---- walls the player drew (fort.js front): every piece of his line stands where he put it. live: the pieces the fight can change are drawn in scenery()
+function logs(x,z,len,h=4.9){for(let i=0;i<len;i+=.92){const a=i-len/2+.46,k=h+rand()*.52;cube(x+a,k/2,z,.89,k,1.2,rand()<.52?0x805233:0x67422b);put(spires,x+a,k+.42,z,1.1,1,1.25,0xad8251);}cube(x,4.8,z-.8,len,.4,2.8,0x715033);for(const y of [1,3.6])cube(x,y,z+.73,len,.33,.26,0x4a301d);}
+const stretch0=(x,z,len)=>{if(len>.6)(rural?logs:wall)(x,z,len);};
+function span(x0,x1,z){stretch0((x0+x1)/2,z,x1-x0);}
+function woodTower(x,z,h){for(const i of [-2,2])for(const k of [-2,2])cube(x+i,h/2,z+k,.65,h,.65,oak);cube(x,h-.3,z,6,.6,6,0xa06c40);for(const k of [-2.8,2.8]){cube(x,h+.7,z+k,6,1.3,.35,oak);cube(x+k,h+.7,z,.35,1.3,6,oak);}put(spires,x,h+4.2,z,7,3.4,7,0x8a7a4a);for(const i of [-2,2])for(const k of [-2,2])cube(x+i,h+1.6,z+k,.3,3,.3,oak);}
+function curtain(f,line,z,limit,live){
+ const {sc}=line,cells=line.cells;
+ for(const c of cells){
+  const a=Math.max(-limit,c.x-sc/2),b=Math.min(limit,c.x+sc/2);if(b<=a)continue;
+  const middle=Math.abs(c.x)<1;
+  if(!c.type){for(let i=0;i<9;i++)cube(a+rand()*(b-a),.25+rand()*.3,z+rand()*5-2.5,.7+rand(),.6,.7+rand(),rural?0x6b4a2c:stone,0,rand()*3);continue;}
+  if(live&&line===f&&!middle&&f.lanes.some(l=>Math.abs(l.x-c.x)<.5))continue;                 // a stretch they may break or climb
+  if(middle||c.type==='Gate'){
+   span(a,Math.max(a,c.x-4.5),z);span(Math.min(b,c.x+4.5),b,z);
+   if(c.type==='Gate'){
+    const h=z?9:8;
+    for(const s of [-1,1])if(rural)cube(c.x+s*4.6,3.6,z,1.1,7.2,1.7,oak);else{put(towers,c.x+s*6.2,h/2+.5,z,4.2,h+1,4.2,stone);cube(c.x+s*6.2,h+1.4,z,4.8,.6,4.8,0x756b63);}
+    cube(c.x,rural?5.6:6.2,z,9.4,rural?.8:2.6,rural?1.7:3.4,rural?oak:stone);
+    if(!rural){for(let i=-4;i<=4;i+=2)cube(c.x+i,8,z+1.3,1,.9,.7,stone);cube(c.x,6.2,z+1.8,1.8,1.8,.24,0x922029,0,0,.785);}
+    if(!live||!middle)cube(c.x,2.26,z,9,4.55,1,oak);
+   }else if(!live)span(c.x-4.5,c.x+4.5,z);
+  }else span(a,b,z);
+  if(c.type==='Watchtower'&&Math.abs(c.x)<=limit+1){if(rural)woodTower(c.x,z,7.5+.4*(c.level-1));else tower(c.x,z,11.4+.6*Math.min(1,c.level-1),6.4);}
+ }
+ // an off-centre gate moves the line sideways: plain wall fills the rest up to the corner
+ if(cells.length&&cells[0].type&&cells[0].x-sc/2>-limit)span(-limit,cells[0].x-sc/2,z);
+ const e=cells[cells.length-1];if(e&&e.type&&e.x+sc/2<limit)span(e.x+sc/2,limit,z);
+}
+function ownWard(city,active){
+ const skip=new Set();
+ for(let side=0;side<4;side++){
+  const f=Fort.front(city,side);f.used.forEach(i=>skip.add(i));turn=side*pi/2;
+  curtain(f,f,0,74,side===active);
+  if(f.second)curtain(f,f.second,-36,38,side===active);
+  // life in the yard between the wall and the town
+  for(const a of [-1,1])for(let i=0;i<4;i++)house(a*(23+i*12.5+rand()*3),-13-rand()*(f.second?7:12),4.4+rand(),2.8+rand()*1.6,4.9+rand());
+ }
+ turn=0;return skip;
+}
 function timberWard(){
  for(let side=0;side<4;side++){
   turn=side*pi/2;
@@ -233,10 +272,12 @@ function drawCity(side){
  seed=templateSeed;
  worldParts.forEach((m,i)=>m.count=counts[i]);
  rural=sources[+$('source').value].city.kind==='village';
- if(rural)timberWard();else stoneWard(sources[+$('source').value].city.kind==='fort');
+ const drawn=sources[+$('source').value].city.fronted?ownWard(sources[+$('source').value].city,side):null;
+ if(drawn);else if(rural)timberWard();else stoneWard(sources[+$('source').value].city.kind==='fort');
  for(const b of Settlement.layout(sources[+$('source').value].city,0)){
   let {x,z}=b;
   if(b.t==='platform')continue;   // drawn with its weapon in showBattery
+  if(drawn&&(b.wall||b.t==='gate'||b.ti!=null&&drawn.has(b.ti)))continue;
   if(rural&&(b.wall||b.t==='gate'||b.t==='tower'))continue;
   if(rural&&b.t==='keep'){house(x,z,12,6,10);continue;}
   const angle=side*pi/2;
@@ -286,13 +327,26 @@ for(const mesh of [blocks,towers,lights,spires,shadows]){
 renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.needsUpdate=true;
 const portal=batch(box,340),stairs=batch(box,100),effects=batch(cone,150,lit),smoke=batch(new T.IcosahedronGeometry(.5),150,new T.MeshBasicMaterial({transparent:true,opacity:.35,depthWrite:false}));
+// one stretch of the attacked wall that can still change
+function piece(x,len){
+ if(rural){for(let j=-len/2+.5;j<len/2;j++)put(portal,x+j,2.5,0,.98,5,1.2,j%2>0?0x84532f:0x69442b);for(const y of [1,3.6])put(portal,x,y,.73,len,.33,.26,oak);put(portal,x,4.8,-.8,len,.4,2.8,oak);return;}
+ put(portal,x,2.5,0,len,5,2.5,stone);for(let j=-len/2+1;j<len/2;j+=2)put(portal,x+j,5.43,.96,1,.9,.58,stone);put(portal,x,4.7,0,len,.33,2.8,0x766c61);
+}
+function frontPieces(s){
+ for(const l of s.front.lanes){
+  if(l.hole)continue;const w=s.walls.find(w=>w.x===l.x),c=s.front.cells.find(c=>Math.abs(c.x-l.x)<.5);if(!c)continue;
+  if(w&&!w.hp){for(let j=-5;j<=5;j++)put(portal,l.x+j*l.width/12,.18,j%2,.96,.46,1.7,rural?oak:stone,0,j,.15);for(const a of [-1,1])put(portal,l.x+a*(l.width/2-1),2.5,0,2,5,2.5,rural?oak:stone);}
+  else piece(l.x,l.width);
+ }
+}
 function scenery(s,t){
  if(openTile)return;
- for(let i=planning?0:1;i<4;i++){
+ if(s.front)frontPieces(s);
+ else for(let i=planning?0:1;i<4;i++){
   turn=i*pi/2;
   for(const z of [0])put(portal,0,2.26,z,9,4.55,1,oak);
  }
- for(let i=0;i<4;i++){
+ if(!s.front)for(let i=0;i<4;i++){
   turn=i*pi/2;
   for(const x of [-26,26]){
    if(!planning&&!i&&s.walls?.find(w=>w.x===x&&!w.hp)){
@@ -313,6 +367,7 @@ function scenery(s,t){
  if(planning)return;
  Siege.gates.forEach((z,k)=>{
   if(k===1&&s.inner==="open")return;
+  if(!k&&s.front){if(s.front.open)return;if(s.front.solid&&s.gates[0]){piece(0,9);return;}}
   if(k===1&&s.inner!=="gate"&&s.gates[k]){put(portal,0,2.5,z,9,5,2,stone);return;}
   if(s.gates[k]){
    for(let i=rural?-3:-4;i<=(rural?3:4);i++)put(portal,i,2.26,z+.2,.97,4.55,.91,i%2?0x683817:0x7d4826);
@@ -320,11 +375,11 @@ function scenery(s,t){
   }else for(let i=-4;i<=4;i++)put(portal,i,.1,z+i%3,.87,.24,2.5,oak,0,i*.35);
  });
  for(let side of [-1,1]){
-  if(s.walls?.some(w=>w.x===26*side&&!w.hp))continue;
+  const lx=s.lanes?s.lanes[side<0?0:1]:26*side;if(s.walls?.some(w=>w.x===lx&&!w.hp))continue;
   const start=s.ladders[side+1];if(!start)continue;
   const a=Math.min(1,(s.time-start)/1.25),tilt=.92*a;
   for(let k=-1;k<=1;k++){
-   const x=26*side+k*2.6;
+   const x=lx+k*2.6;
    for(const u of [-.68,.68])put(stairs,x+u,3.2*Math.sin(tilt),4-3.2*Math.cos(tilt),.16,.16,6.4,oak,tilt);
    for(let j=1;j<12;j++)put(stairs,x,j*.53*Math.sin(tilt),4-j*.53*Math.cos(tilt),1.45,.12,.14,0xd39a54);
   }

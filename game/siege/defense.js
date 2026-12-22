@@ -7,7 +7,8 @@ function posts(s){
   x=Math.round(x*100)/100;z=Math.round(z*100)/100;
   out.push({x,z,y,zone,vertical,span,key:[x,z,y].join('/')});
  }
- for(let side=0;side<4;side++){
+ for(const c of s.front?s.front.cells:[])if(Math.abs(c.x)<=60){if(c.type==='Wall')add(c.x,0,5,1,false,Math.min(16,s.front.sc-1));if(c.type==='Watchtower')add(c.x,0,s.village?7:11,1);}
+ for(let side=s.front?1:0;side<4;side++){
   const c=[1,0,-1,0][side],d=[0,1,0,-1][side];
   const edge=(x,h,span)=>add(c*x+d*74,c*74-d*x-74,h,1,!!(side%2),span);
   if(!s.village)edge(74,12);
@@ -55,6 +56,8 @@ function init(s,plan={}){
  for(const q of [8,9])if(assign(s,q,plan?.[q]))s.pins[q]=plan[q];
  const preferred=s.posts.filter(p=>p.zone===1&&p.z===0&&p.y===5).sort((a,b)=>Math.abs(Math.abs(a.x)-26)-Math.abs(Math.abs(b.x)-26));
  for(const q of [8,9])if(!s.pins[q])preferred.some(p=>assign(s,q,p.key));
+ // no wall to stand on: the archers wait on the ground behind the gate
+ if(s.front)for(const q of [8,9])if(!s.pins[q]&&!s.units.some(a=>a.squad===q&&a.post))s.units.filter(a=>a.squad===q&&a.team&&!a.ally).forEach((a,i)=>Object.assign(a,{high:false,y:0,zone:1,stage:'guard',x:(q===8?-9:9)+(i%6-2.5)*.95,z:-20-Math.floor(i/6)*1.1}));
  return true;
 }
 const api={posts,assign,init};
