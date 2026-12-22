@@ -42,7 +42,7 @@ function fixture(){const g=world(),{S,w}=g,L=S.kingdoms;RL.assign(L,Slim,w.seed,
   const as=K.myArmies(f.S.armies,k),want=Math.min(k.lords.length,1+Math.floor(K.heldBy(f.S.places,k).length/3));
   ok(as.length===want,'armies = lords allowed by land ('+as.length+' vs '+want+')');ok(new Set(as.map(a=>a.lord)).size===as.length&&as.every(a=>a.lord),'each army has its own lord');
   for(const a of as){const l=k.lords.find(x=>x.id===a.lord);ok(a.lordName===l.name&&a.style===l.style,'army carries its lord name and style');
-    const m=K.mixOf(a.style);ok(Math.abs(a.troops.infantry-Math.round(a.count*m.infantry))<=1,'troop mix follows the lord style '+a.style)}
+    const m=require('../game/warbook').lean(K.mixOf(a.style),k.empire);ok(Math.abs(a.troops.infantry-Math.round(a.count*m.infantry))<=1,'troop mix follows the lord style '+a.style)}
   // the ruler is called first
   ok(as.some(a=>a.lord===k.lords[0].id),'the ruler leads an army first');
   // killing an army frees its lord for the next one

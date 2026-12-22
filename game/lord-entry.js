@@ -293,7 +293,7 @@
       b.innerHTML=Banners.bannerSVG(item.id,54);
       const text=document.createElement('span'),sub=document.createElement('small');
       text.textContent=item.name;
-      sub.textContent=first?item.fightingStyle:item.style+' · '+byId(Lore.places,item.seat).name;
+      sub.textContent=first?item.fightingStyle+(window.Warbook&&Warbook.DOCTRINE[item.id]?'. '+Warbook.DOCTRINE[item.id].plus:''):item.style+' · '+byId(Lore.places,item.seat).name;
       text.append(sub);
       b.append(text);
       b.onclick=()=>{
@@ -455,7 +455,7 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261222p';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261222q';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
