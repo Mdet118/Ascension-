@@ -87,6 +87,8 @@ game/sfx.js
 game/siege/campaign.js
 game/siege/defense.js
 game/siege/encounter.js
+game/siege/field.js
+game/siege/hero.js
 game/siege/index.html
 game/siege/rules.js
 game/siege/settlement.js
