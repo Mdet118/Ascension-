@@ -9,10 +9,10 @@ const row=(c,i)=>Math.floor(i/c.w),col=(c,i)=>i%c.w;
 const inTown=(c,i)=>{const r=row(c,i),q=col(c,i);return r>2&&r<10&&q>2&&q<10};
 const inCountry=(c,i)=>{const r=row(c,i),q=col(c,i);return r>11&&r<c.rows-1&&q>0&&q<c.w-1&&q!==6};     // column 6 is the road out of the south gate
 // walls and towers may stand anywhere in the town square, on its edge line too
-const inWard=(c,i)=>{const r=row(c,i),q=col(c,i);return r>1&&r<11&&q>1&&q<11};
+const inWard=(c,i)=>{const r=row(c,i),q=col(c,i);return r>0&&r<12&&q>0&&q<12};     // one ring more than the old square, so two walls fit
 function around(c,i){const r=row(c,i),q=col(c,i),o=[];for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)if((x||y)&&r+y>=0&&r+y<c.rows&&q+x>=0&&q+x<c.w)o.push(c.tiles[(r+y)*c.w+q+x]);return o}
 // may this building stand here? moving: the tile it comes from counts as empty
-function canPlace(c,i,name){const t=c.tiles[i];if(t&&DEFENCE.has(name))return inWard(c,i)&&t.terrain==='grass'&&(!t.building||DEFENCE.has(t.building)&&t.building!==name);if(!t||t.building||t.terrain!=='grass'||FIXED.has(name))return false;return inTown(c,i)||COUNTRY.has(name)&&inCountry(c,i)}
+function canPlace(c,i,name){const t=c.tiles[i];if(t&&DEFENCE.has(name))return inWard(c,i)&&t.terrain!=='water'&&(!t.building||DEFENCE.has(t.building)&&t.building!==name);if(!t||t.building||t.terrain!=='grass'||FIXED.has(name))return false;return inTown(c,i)||COUNTRY.has(name)&&inCountry(c,i)}
 // what the neighbours give: {bonus, why}
 function site(c,i,name){const n=around(c,i),has=b=>n.filter(t=>t.building===b&&!(t.remaining>0)).length,land=k=>n.filter(t=>!t.building&&t.terrain===k).length,out=inCountry(c,i);let bonus=0;const why=[];
   const add=(v,t)=>{if(v>0){bonus+=v;why.push(t)}};
