@@ -2,7 +2,9 @@
 // Scale, platform slots and combat values are GUESS prototype tuning.
 (function(root){
 'use strict';
-const City=typeof module!=='undefined'?require('../../slice/city'):root.City;
+const City=typeof module!=='undefined'?require('../../slice/city'):root.City,Fort=typeof module!=='undefined'?require('../fort'):root.Fort;
+// GUESS, tuned with tests/own-walls.cjs: how much the attacked gate stands, in points (a town you did not design has 100 for each of its two gates)
+const GATE={stone:330,wood:200,second:240,watched:1.25,solid:1.7,third:1.2},PLATFORMS=6;
 function sources(raw){
  const list=[];
  try{
@@ -45,12 +47,13 @@ function layout(city,side){
  return result;
 }
 // Platforms you built fight from the tile they stand on: the four nearest the attack.
-function arm(s,built){
+function arm(s,built,most=4){
  built.sort((a,b)=>b.z-a.z);
- for(const b of built.slice(0,4)){const type=b.weapon==='stone'?'stone':'bolt',L=Math.min(5,b.lvl||1),period=(type==='bolt'?5:8)*(1-.06*(L-1));
+ for(const b of built.slice(0,most)){const type=b.weapon==='stone'?'stone':'bolt',L=Math.min(5,b.lvl||1),period=(type==='bolt'?5:8)*(1-.06*(L-1));
   s.engines.push({id:s.engines.length,team:1,type,x:b.x,z:b.z,y:9,hp:100,cool:2+s.engines.length*.4,period,range:(type==='bolt'?50:64)*1.3,angle:0,removed:false,shots:0,built:true});}
 }
 function initialize(s,city){
+ if(city.fronted&&Fort)return own(s,city);
  const all=layout(city,s.side),built=all.filter(b=>b.t==='platform');s.city=all.filter(b=>b.t!=='platform');s.village=city.kind==="village";
  const barrier=s.city.find(b=>Math.abs(b.z+36)<2&&Math.abs(b.x)<b.width/2&&(b.wall||b.t==='gate'));
  s.inner=barrier?.t||'open';
@@ -65,6 +68,25 @@ function initialize(s,city){
  s.platforms=s.engines.filter(e=>e.team).map(e=>({building:'Siege platform',id:e.id,x:e.x,z:e.z,type:e.type}));
  arm(s,built);
 }
+// a town whose walls the player drew: the line on the attacked side is the wall the enemy meets, piece by piece
+function own(s,city){
+ const f=s.front=Fort.front(city,s.side),used=new Set(f.used),all=layout(city,s.side);
+ s.village=city.kind==='village';
+ s.city=all.filter(b=>b.t!=='platform'&&!(b.ti!=null&&used.has(b.ti))&&!b.wall&&b.t!=='gate'&&(b.t!=='tower'||!s.village));
+ const third=f.layers>=3?GATE.third:1,worn=w=>1-Math.max(0,Math.min(.9,w||0)),top=Math.round((s.village?GATE.wood:GATE.stone)*(f.solid?GATE.solid:f.guarded?GATE.watched:1)*third);
+ s.gateMax=[f.open?1:top,GATE.second];
+ s.gates=[f.open?0:Math.round(top*worn(f.wear)),f.second?Math.round(GATE.second*worn(f.second.wear)):0];
+ s.inner=f.second?f.second.gate?'gate':'wall':'open';
+ s.lanes=f.lanes.map(l=>l.x);s.walls=f.lanes.map(l=>({x:l.x,z:0,hp:l.hole?0:100}));
+ s.turrets=f.towers.map(t=>({x:t.x,z:0,y:12,level:t.level})).concat((f.second?f.second.cells:[]).filter(t=>t.type==='Watchtower').map(t=>({x:t.x,z:-36,y:13,level:t.level}))).map((t,i)=>({...t,men:TOWER_MEN+2*(t.level-1),cool:1+i%6*.6}));
+ for(const e of s.engines)if(e.team)e.removed=true;
+ s.platforms=[];
+ // platforms on the front line stand on it; those behind keep their place
+ const at=new Map(f.cells.filter(x=>x.type==='Platform').map(x=>[x.i,x.x])),P=[];
+ city.tiles.forEach((t,i)=>{if(t.building!=='Platform'||t.remaining>0)return;const r=Math.floor(i/city.w)-6,q=i%city.w-6,cs=[1,0,-1,0][s.side],sn=[0,1,0,-1][s.side];P.push(at.has(i)?{x:at.get(i),z:0,weapon:t.weapon,lvl:t.level}:{x:(q*cs-r*sn)*9.5,z:-74+(q*sn+r*cs)*9.5,weapon:t.weapon,lvl:t.level});});
+ arm(s,P.filter(p=>Math.abs(p.x)<=62&&p.z>-75),PLATFORMS);
+}
+const TOWER_MEN=14;
 function build(s,id,type){
  if(s.village||s.time||s.round!==1||!['bolt','stone',null].includes(type))return false;
  const site=s.platforms.find(p=>p.id===id);
