@@ -63,6 +63,8 @@ function styleOf(game,b){
  return f.role==='kingdom'?({Aggressive:'bold',Defensive:'careful',Expansionist:'cunning'})[k?.style]||'bold':'bold';
 }
 function abilityFor(b,R){return b.cmd&&R?R.abilityOf(b.cmd.skills?.[0]):null;}
+// whose soldiers stand on each side (0 attacks, 1 defends): every empire dresses and arms its men in its own way (view.js, DRESS)
+function lookOf(game,b,defending){const you=game.K?.playerEmpireId||game.S?.kingdom?.playerEmpireId||'aldmere',f=b.foe||{},k=f.kid&&game.kingOf?.(f.kid)||f.place?.kingdom&&game.kingOf?.(f.place.kingdom),foe=k?.empire||(f.role==='bandit'||['camp','den'].includes(f.place?.kind)?'bandit':f.place?.empire||'bandit');return defending?[foe,you]:[you,foe]}
 function encounter(game,b){
  const place=b.defend||b.foe.place,defending=!!b.defend;
  const x=Math.round(place?.x??(b.me.x+b.foe.x)/2),y=Math.round(place?.y??(b.me.y+b.foe.y)/2);
@@ -71,7 +73,7 @@ function encounter(game,b){
  const side=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?0:2);
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy];
- return {support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,id:place?.id,kind:place?.kind,
+ return {support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks:lookOf(game,b,defending),id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>({index,team:Number((q.side==='you')===defending),type:q.type,
    count:Math.round(q.count),damage:q.mult||1,armor:(q.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:q.moraleMul||1,floor:q.moraleFloor||0,charge:q.chargeMul||1})),
   fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
@@ -186,7 +188,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=22';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=23';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

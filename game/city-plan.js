@@ -35,7 +35,7 @@ const best=(c,name)=>{const m=mid(c),far=i=>Math.abs(row(c,i)-m)+Math.abs(col(c,
 // The nearest free tile keeps the books; ox, oz say how far from its middle the building really stands. Too close to something: it slides to the nearest room.
 const SIZE={Hall:1.05,Farm:.5,Wall:.27,Gate:.42,Watchtower:.42,Platform:.45},size=n=>SIZE[n]||.44,place=(c,i)=>{const t=c.tiles[i];return[col(c,i)+(t.ox||0),row(c,i)+(t.oz||0)]};
 function tryAt(c,q,r,name,from){let i=-1,bd=9;const Q=Math.round(q),R=Math.round(r);for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const a=Q+x,b=R+y;if(a<1||b<1||a>c.w-2||b>c.rows-2)continue;const j=b*c.w+a,d=Math.max(Math.abs(q-a),Math.abs(r-b));if(d<=.8&&d<bd&&(j===from||canPlace(c,j,name))){bd=d;i=j}}
-  if(i<0)return{ok:false,why:'taken',i:Math.max(0,Math.min(c.rows-1,R))*c.w+Math.max(0,Math.min(c.w-1,Q))};
+  if(i<0){const j=Math.max(0,Math.min(c.rows-1,R))*c.w+Math.max(0,Math.min(c.w-1,Q)),t=c.tiles[j];return{ok:false,why:t.building||(t.terrain!=='grass'?t.terrain:'taken'),i:j}}
   for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const a=Q+x,b=R+y;if(a<0||b<0||a>=c.w||b>=c.rows)continue;const j=b*c.w+a,t=c.tiles[j];if(j===from)continue;if(t.building){const p=place(c,j);if(Math.hypot(p[0]-q,p[1]-r)<size(name)+size(t.building)-.02)return{ok:false,why:t.building,i}}else if(t.terrain!=='grass'&&Math.hypot(a-q,b-r)<.62)return{ok:false,why:t.terrain,i}}
   return{ok:true,i}}
 function free(c,q,r,name,from){const first=tryAt(c,q,r,name,from),at=(o,x,y)=>Object.assign(o,{q:x,r:y,ox:x-col(c,o.i),oz:y-row(c,o.i)});if(first.ok)return at(first,q,r);for(let d=.12;d<1.05;d+=.12)for(let k=0;k<16;k++){const a=k*Math.PI/8,x=q+Math.cos(a)*d,y=r+Math.sin(a)*d,o=tryAt(c,x,y,name,from);if(o.ok)return at(o,x,y)}return at(first,q,r)}

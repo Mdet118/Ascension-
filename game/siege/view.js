@@ -405,7 +405,7 @@ function scenery(s,t){
   }
  }
 }
-const men=batch(box,15000),helms=batch(round,520),spots=batch(new T.CircleGeometry(.5,8),800,new T.MeshBasicMaterial({color:0x19150d,opacity:.43,transparent:true,depthWrite:false}));
+const men=batch(box,15000),helms=batch(round,1500),spots=batch(new T.CircleGeometry(.5,8),800,new T.MeshBasicMaterial({color:0x19150d,opacity:.43,transparent:true,depthWrite:false}));
 const glints=batch(box,1500,lit),focus=batch(new T.RingGeometry(.49,.57,16),250,lit);
 const troops=[men,helms,spots,glints,focus,portal,stairs,effects,smoke];
 for(const mesh of troops)mesh.castShadow=false;
@@ -471,10 +471,63 @@ function showBattery(s){
   for(let i=0;i<7;i++)put(glints,v.x+Math.sin(i*5)*size*.6,v.y+size*.23,v.z+Math.cos(i*5)*size*.6,.32,size*.7,.32,0xffbd52,0,i,.62);
  }
 }
+// Every empire dresses and arms its men in its own way, after the fighting styles in the lore. The colour of the coat always says whose side a man is on.
+// hat: helm | horns | hood | great | turban | reed | morion | rag. shield: kite | round | none | tower | small | square. arms: spear | axe | sword | hammer | curved
+// far: the two or three blocks that tell them apart from high up. broad: how wide the body is. cape: what hangs on the back
+const DRESS={
+ aldmere:{hat:'helm',metal:0xc3cbd3,shield:'kite',arms:'spear',sleeve:0x9aa4b2,cape:null,broad:1,horse:0x7a4a2a,cloth:0xe8e2d0},
+ vellmark:{hat:'horns',metal:0x7d8288,shield:'round',face:0x8a5a30,arms:'axe',sleeve:0x5a4632,cape:0x6b5338,fur:0x8d7a62,broad:1.12,horse:0x3f2f24,cloth:0x4a3b2c},
+ highcairn:{hat:'hood',metal:0x6f8296,shield:'small',face:0x8f9aa6,arms:'spear',sleeve:0x7f8b98,cape:0x5a6c80,broad:.95,horse:0x8c8478,cloth:0x66788c},
+ thornwood:{hat:'hood',metal:0x3f6a3a,shield:'none',arms:'sword',sleeve:0x4d5a34,cape:0x355a34,broad:.9,horse:0x5a4026,cloth:0x3d5a2e},
+ emberfell:{hat:'great',metal:0x33333a,shield:'tower',face:0x3d3d44,arms:'hammer',sleeve:0x2f2f36,cape:null,broad:1.2,horse:0x241f1e,cloth:0xd8641e},
+ kharaz:{hat:'turban',metal:0xf0e4c4,shield:'round',face:0xd0a040,arms:'curved',sleeve:0xe6d3a4,cape:null,robe:0xe6d3a4,broad:.95,horse:0xd8c49a,cloth:0x2f8f86},
+ fenmoor:{hat:'reed',metal:0xb8a25c,shield:'none',arms:'spear',sleeve:0x6f7444,cape:0x59603c,broad:.92,horse:0x6a5a3c,cloth:0x7b8048},
+ saltreach:{hat:'morion',metal:0xd6d2c0,shield:'square',face:0x2f6f96,arms:'curved',sleeve:0xf0ece0,cape:null,broad:1,horse:0x9a6a3a,cloth:0x2f6f96},
+ bandit:{hat:'rag',metal:0x6a4a34,shield:'none',arms:'axe',sleeve:0x6b5038,cape:null,broad:1,horse:0x5a4030,cloth:0x4f4034}},PLAIN_DRESS={hat:'helm',metal:0xa3afbb,shield:'square',arms:'sword',sleeve:0x596374,cape:null,broad:1,horse:0x66371f,cloth:0x3b2519};
+const dressOf=team=>DRESS[(campaign?.looks||[])[team]]||PLAIN_DRESS;
+// heads and shields as seen from high up: one or two blocks each
+function farDress(u,k,x,y,z,a,c,sn,color){
+ const at=(i,j,w,h,l,col,r=0,b=0)=>put(men,x+i*c+j[1]*sn,y+j[0],z-i*sn+j[1]*c,w,h,l,col,r,a+b);
+ if(k.hat==='reed')at(0,[1.72,0],1.15,.16,1.15,k.metal);
+ else if(k.hat==='turban')at(0,[1.7,0],.72,.4,.72,k.metal);
+ else if(k.hat==='horns'){at(0,[1.62,0],.52,.4,.52,k.metal);at(0,[1.9,0],1.05,.14,.14,0xe8dfc8);}
+ else if(k.hat==='great')at(0,[1.62,0],.6,.62,.6,k.metal);
+ else if(k.hat==='morion'){at(0,[1.62,0],.52,.36,.52,k.metal);at(0,[1.74,0],.32,.14,1,k.metal);}
+ else if(k.hat==='hood')at(0,[1.6,-.05],.6,.56,.6,k.metal);
+ else{at(0,[1.6,0],.52,.4,.52,k.metal);if(k.hat==='helm')at(0,[1.9,-.05],.12,.26,.5,color);}
+ if(k.cape)at(0,[.95,-.38],.72,1.1,.16,k.cape);
+ if(!u.bow&&k.shield!=='none'){const t=k.shield==='tower',q=k.shield==='kite';at(-.4,[t?.85:1,.42],t?.72:.66,t?1.3:q?1:.66,.14,k.face||color);}
+}
+function hat(k,x,y,z,a,body,color){
+ const cap=(j,w,h,l,col)=>put(helms,x,y+j,z,w,h,l,col,0,a);
+ if(k.hat==='reed'){cap(1.6,1.02,.07,1.02,k.metal);cap(1.7,.52,.16,.52,0xa08c4a);}
+ else if(k.hat==='turban'){cap(1.6,.6,.24,.6,k.metal);cap(1.75,.4,.16,.4,k.metal);body(0,1.68,.27,.1,.14,.06,k.cloth);}
+ else if(k.hat==='horns'){cap(1.6,.52,.28,.52,k.metal);for(const v of [-1,1]){body(v*.34,1.68,0,.2,.1,.1,0xe8dfc8);body(v*.43,1.83,0,.08,.26,.08,0xe8dfc8);}body(0,1.26,.2,.3,.24,.1,0x9a6a3a);}
+ else if(k.hat==='great'){body(0,1.47,0,.48,.52,.48,k.metal);body(0,1.5,.245,.34,.06,.02,k.cloth);}
+ else if(k.hat==='morion'){cap(1.6,.5,.26,.5,k.metal);body(0,1.55,0,.4,.05,.86,k.metal);body(0,1.78,0,.05,.18,.46,k.metal);}
+ else if(k.hat==='hood'){body(0,1.46,-.05,.47,.5,.42,k.metal);body(0,1.74,-.1,.28,.14,.28,k.metal);}
+ else if(k.hat==='rag'){body(0,1.58,0,.42,.13,.42,k.metal);}
+ else{cap(1.59,.51,.27,.51,k.metal);body(0,1.75,0,.1,.2,.46,color);}
+}
+function shield(k,x,y,z,a,c,sn,body,color){
+ if(k.shield==='none')return;
+ if(k.shield==='round'||k.shield==='small'){const r=k.shield==='round'?.78:.52,i=-.3,j=.38;put(helms,x+i*c+j*sn,y+1.02,z-i*sn+j*c,r,.09,r,k.face,pi/2,a);put(helms,x+i*c+(j+.06)*sn,y+1.02,z-i*sn+(j+.06)*c,r*.34,.08,r*.34,color,pi/2,a);}
+ else if(k.shield==='kite'){body(-.29,1.12,.36,.58,.56,.1,color);body(-.29,.72,.36,.36,.34,.1,color);body(-.29,1.04,.42,.09,.74,.03,k.cloth);body(-.29,1.16,.42,.42,.09,.03,k.cloth);}
+ else if(k.shield==='tower'){body(-.3,.84,.38,.68,1.26,.13,k.face);body(-.3,.9,.45,.34,.34,.03,color);}
+ else{body(-.29,1,.36,.54,.6,.11,k.face||color);body(-.29,1,.43,.54,.1,.03,gold);}
+}
+function arms(w,body,hit){
+ const y=1.34-hit*.24,z=.39+hit*.37,r=.38+hit*1.43;
+ if(w==='spear'){body(.48,1.3-hit*.2,.3+hit*.6,.065,2.3,.065,0x7a5433,.22+hit*1.25);body(.48,1.3-hit*.2+1.16*Math.cos(.22+hit*1.25),.3+hit*.6+1.16*Math.sin(.22+hit*1.25),.11,.32,.05,0xd6dde2,.22+hit*1.25);}
+ else if(w==='axe'){body(.48,y,z,.07,1.2,.07,0x6a4526,r);body(.48,y+.5*Math.cos(r),z+.5*Math.sin(r)+.12,.06,.34,.36,0xbfc7c9,r);}
+ else if(w==='hammer'){body(.5,y,z,.08,1.25,.08,0x4a3626,r);body(.5,y+.58*Math.cos(r),z+.58*Math.sin(r),.26,.24,.46,0x55555e,r);}
+ else if(w==='curved'){body(.48,y-.1,z,.07,.7,.1,0xd8dfe4,r);body(.48,y+.42*Math.cos(r+.35),z+.42*Math.sin(r+.35)+.04,.06,.46,.12,0xd8dfe4,r+.5);}
+ else body(.48,y,z,.077,1.24,.087,0xc3d3da,r);
+}
 function soldiers(s){
  for(const u of s.units){
   const a=u.angle,c=Math.cos(a),sn=Math.sin(a),x=u.x,z=u.z;
-  const color=u.team?0xc72d20:0x135dc9;
+  const color=u.team?0xc72d20:0x135dc9,k=dressOf(u.team);
   let y=u.y+(u.stage==='wall'?.08:0);
   if(u.hp<=0){
    if(s.time-u.fell<12)put(men,x,y+.11,z,.59,.26,1.42,color,0,a);
@@ -483,17 +536,17 @@ function soldiers(s){
   const type=Siege.kind(u.squad);
   if(type===2){
    const limb=Math.sin(u.walk)*.44;
-   put(men,x,y+.93,z,.76,.78,1.72,0x66371f,0,a);
-   put(men,x+sn*.85,y+1.48,z+c*.85,.52,1,.66,0x834927,.31,a);
+   put(men,x,y+.93,z,.76,.78,1.72,k.horse,0,a);
+   put(men,x+sn*.85,y+1.48,z+c*.85,.52,1,.66,k.horse,.31,a);
    put(men,x+sn*1.15,y+1.78,z+c*1.15,.46,.46,.95,0x55321f,0,a);
    for(const i of [-1,1])for(const j of [-1,1])
     put(men,x+i*.26*c+j*.61*sn,y+.4,z-i*.26*sn+j*.61*c,.19,.87,.2,0x382317,i*j*limb,a);
-   put(men,x,y+1.21,z,.97,.35,1.1,color,0,a);y+=.78;
+   put(men,x,y+1.21,z,.97,.35,1.1,k.cloth,0,a);if(k.hat==='helm')put(men,x,y+.86,z,.9,.62,1.3,color,0,a);y+=.78;
   }
-  if(type===1)put(men,x+.48*c+.56*sn,y+1.8,z-.48*sn+.56*c,.6,.52,.19,0xbfc7c9,.36,a);
+  if(type===1&&k.arms!=='axe')put(men,x+.48*c+.56*sn,y+1.8,z-.48*sn+.56*c,.6,.52,.19,0xbfc7c9,.36,a);
   if(dist>83){
-   put(men,x,y+.84,z,.74,1.36,.55,color,0,a);
-   put(men,x,y+1.59,z,.54,.41,.54,u.team?0x54484a:0xb4cde1,0,a);
+   put(men,x,y+.84,z,.74*k.broad,1.36,.55,color,0,a);if(k.robe)put(men,x,y+.36,z,.78,.62,.6,k.robe,0,a);
+   farDress(u,k,x,y,z,a,c,sn,color);
    put(men,x+.42*c,y+1.34,z-.42*sn,.085,1.68,.085,u.bow?oak:0xe3d7b9,.32+u.swing*2,a);
    if(chosen(u.squad))put(focus,x,y+.065,z,1.18,1.18,1,0xffdf73,-pi/2);
    continue;
@@ -505,17 +558,19 @@ function soldiers(s){
   if(chosen(u.squad))put(focus,x,y+.06,z,1,1,1,0xffdf73,-pi/2);
   for(const v of [-1,1]){
    body(v*.145,.36+(climb?.35:0),v*step*.38,.235,.7,.25,0x322824,v*step);
-   body(v*.34,climb?1.42+v*step:1.06,v*.05,.19,.51,.3,0x596374,climb?.3:-.3);
+   body(v*.34*k.broad,climb?1.42+v*step:1.06,v*.05,.19,.51,.3,k.sleeve,climb?.3:-.3);
   }
-  body(0,.91,0,.62,.72,.45,color);
-  body(0,.78,0,.64,.095,.47,0x3b2519);
+  body(0,.91,0,.62*k.broad,.72,.45,color);
+  body(0,.78,0,.64*k.broad,.095,.47,k.cloth);
+  if(k.robe)body(0,.42,0,.66,.62,.5,k.robe);
+  if(k.cape){body(0,.92,-.29,.62*k.broad,1.06,.09,k.cape,.1);if(k.fur)body(0,1.24,-.05,.86,.24,.58,k.fur);}
+  if(k.hat==='great')body(0,1.2,0,.86,.17,.5,k.metal);
   body(0,1.38,0,.375,.37,.36,0xb27a51);
-  put(helms,x,y+1.59,z,.51,.27,.51,u.team?0x575963:0xa3afbb);
-  body(0,1.73,0,.12,.14,.42,color);
+  hat(k,x,y,z,a,body,color);
   if(!climb){
    if(!u.bow){
-    body(-.29,1,.36,.58,.76,.12,color);body(-.29,1,.43,.115,.64,.04,gold);
-    body(.48,1.34-hit*.24,.39+hit*.37,.077,1.24,.087,0xc3d3da,.38+hit*1.43);
+    shield(k,x,y,z,a,c,sn,body,color);
+    arms(type===1?'axe':type===2&&k.arms!=='curved'?'spear':k.arms,body,hit);
    }else{
     body(-.4,1.17,.44,.075,1.33,.08,oak,.12);
     body(.22,1.1,-.32,.23,1,.21,0x56351a,-.33);
