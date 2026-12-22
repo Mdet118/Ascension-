@@ -32,8 +32,13 @@ with sync_playwright() as p:
  assert f.evaluate('combat.village && combat.initial[0]===230 && !combat.pending.length && combat.gates[1]===0')
  f.evaluate('window.jump=590');f.wait_for_function('combat.time>19||combat.winner')
  pg.wait_for_timeout(700);shot('VillageFight')
+ # pause, orders while paused, double speed
+ if not f.evaluate('!!combat.winner'):
+  f.tap('#pace [data-pace="0"]');t=f.evaluate('combat.time');pg.wait_for_timeout(900);assert f.evaluate('combat.time')-t<.2,'pause holds the fight';f.tap('#allHold');assert f.evaluate('Object.values(combat.held).some(Boolean)'),'orders work while paused';f.tap('#allGo');f.tap('#pace [data-pace="2"]');pg.wait_for_timeout(900);assert f.evaluate('combat.time')>t,'and it goes on'
+ assert 'beats' in f.inner_text('#cards'),'cards name what they beat'
  f.evaluate('window.jump=9100');f.wait_for_selector('#end:not([hidden])')
  assert f.evaluate('result.textContent==="Victory"')
+ print(f.inner_text('#end'));shot('Result');assert 'Best squad' in f.inner_text('#end') and 'of 165' in f.inner_text('#end'),'the result names the losses and the best squad'
  survivors=f.evaluate('combat.score[0]');f.tap('#again')
  pg.wait_for_function('!slice.battle')
  assert js('slice.S.places.find(p=>p.id===pid).owner==="you"')

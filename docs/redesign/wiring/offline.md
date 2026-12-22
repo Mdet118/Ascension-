@@ -67,6 +67,8 @@ game/quest-lines.js
 game/quest-ui.js
 game/renown.js
 game/reports.js
+game/reunion-ui.js
+game/reunion.js
 game/rival-lords.js
 game/rival-lore.js
 game/scouts.js

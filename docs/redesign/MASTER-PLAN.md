@@ -31,16 +31,16 @@ The part players do most.
 - [x] 12. **Make auto-resolve agree with 3D.** Now 200 infantry beat 200 archers easily in 3D and lose badly in auto-resolve. Best option: auto-resolve runs the 3D rules without drawing. *Done when:* the same armies with no orders give the same winner and similar losses in both, across a set of test fights. **Done 2026-12-21:** skipped fights run the 3D battle without pictures (CampaignBattle.resolve). Gap: about 0.5 to 1.5 s of work on a computer, not timed on a phone; raids while the page is hidden still use the short formula.
 - [x] 13. **Fair sides.** The attacker hits harder (27 against 20 in melee, 25 against 18 for arrows). Remove this, or make it a visible rule. *Done when:* mirrored fights split about evenly over many seeds. **Done 2026-12-21:** same numbers and same blocks for both sides in the open; no siege engines in field battles. Mirror fights: attacker won 44 of 80.
 - [x] 14. **Commander morale skills work in 3D.** `campaign.js` passes damage, armour, range and siege, but not morale, so Inspiring does nothing. Pass every active skill and unique. **Done 2026-12-21:** morale, floor and charge skills are passed in and tested.
-- [ ] 15. **Clear counters**, shown on the unit cards: infantry beat cavalry, cavalry beat archers, archers beat infantry. **Partly done 2026-12-21:** the triangle works 8 of 8 each way; still to do: show it on the unit cards.
+- [x] 15. **Clear counters**, shown on the unit cards: infantry beat cavalry, cavalry beat archers, archers beat infantry. **Done 2026-12-22:** shown on the unit cards ("beats cavalry").
 - [x] 16. **Flank and rear attacks** do more damage and more morale harm. **Done 2026-12-21:** side x1.25, rear x1.5.
 - [x] 17. **Morale**: steady, wavering, routing. Fear spreads; squads rally when safe. **Done 2026-12-21:** steady, wavering, routing and rallying, with fear spreading. Squads inside walls fight on.
 - [x] 18. **Cavalry charge** with impact, then pull back and charge again. **Done 2026-12-21:** x2.2 after a run-up; infantry standing firm in front blunt it.
-- [ ] 19. **Terrain**: high ground, woods and fords change the fight.
+- [ ] 19. **Terrain**: high ground, woods and fords change the fight. **Partly done 2026-12-22:** woods, bog, hills, rocks, snow, sand and open field change arrows, charges and speed in open battles, the same for both sides (GROUND in rules.js). Fords and high ground inside one battle are still to do.
 - [x] 20. **One lord ability per battle** (rally, charge, shield wall or volley), drawn from the lord's skill. **Done 2026-12-21:** Rally, Charge, Shield wall or Volley, once per battle, from the leading commander's first skill.
 - [ ] 21. **Enemy lords fight by personality**: bold ones charge, cautious ones hold, cunning ones flank. No cheating bonuses. **Partly done 2026-12-21:** bold, careful and cunning plans in open battles; still to do: sieges, and careful is the weakest of the three.
-- [ ] 22. **Simple battle controls on a phone**: drag to move and face, double-tap to select all of a type, pause and give orders, 1x and 2x speed.
+- [ ] 22. **Simple battle controls on a phone**: drag to move and face, double-tap to select all of a type, pause and give orders, 1x and 2x speed. **Partly done 2026-12-22:** pause, normal and double speed; orders work while paused. Dragging to face and double-tap are still to do.
 - [ ] 23. **Defending is as good as attacking**: place squads on walls and gates, with a sensible default layout. Defenders start in a fixed column by the hall in the old view.
-- [ ] 24. **Battle feel**: hit reactions, a horn when a side breaks, a short slow-down on the rout, and a results screen naming the best squad.
+- [x] 24. **Battle feel**: hit reactions, a horn when a side breaks, a short slow-down on the rout, and a results screen naming the best squad. **Done 2026-12-22:** a horn and a short slow-down when a squad breaks; the results screen shows losses by kind, the best squad and who ran.
 - [x] 25. **Skill check test.** *Done when:* in even fights good orders clearly beat no orders, and no single trick wins every time. **Done 2026-12-21:** tests/battle-rules.cjs: good orders won 23 of 24 even fights, no orders 10 of 24. Scripted orders, not people.
 
 ## C. The first 15 minutes
@@ -123,7 +123,7 @@ Stop and check before building more.
 - [ ] 85. **Sound for big moments** in play: war horn, victory, letter arriving.
 - [ ] 86. **One art style.** The title is painted, the map is painted relief, the city is dark and the 3D battles are plain low-poly. Bring colour and light closer together.
 - [ ] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map. **Partly done 2026-12-21:** daylight in the town, bigger buildings, names, timers and harvest signs. The full answer is the 3D town (milestone M).
-- [ ] 88. **Each empire looks different**: buildings, banners and soldiers.
+- [ ] 88. **Each empire looks different**: buildings, banners and soldiers. **Partly done 2026-12-22:** each empire's town has its own walls, roofs and tower tops in 3D. Soldiers and the battles do not yet.
 - [ ] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close.
 - [ ] 90. **Damage shows**: buildings break and burn in sieges.
 - [ ] 91. **Weather and season looks**: wire `atmosphere.js`. **Partly done 2026-12-22:** autumn leaves and winter snow on the 3D map and town; no rain or storms yet.
@@ -135,12 +135,12 @@ Stop and check before building more.
 
 ## J. Act 2: reunite the whole map
 - [ ] 95. **The crown changes play**: as ruler you give orders to lords and set wars and laws instead of leading every fight.
-- [ ] 96. **Whole empires join at once.** Beat or win over the ruler and most clans follow, so the end is not 150 separate sieges.
-- [ ] 97. **Peaceful ways to unite**: marriage, alliance, vassalage, council vote. *Done when:* a test campaign can reach the final ending mostly by peace, and another mostly by war.
-- [ ] 98. **Rival empires respond**: they ally against a player who grows too strong.
-- [ ] 99. **Trouble at home**: unhappy clans plot, break away or back another claimant.
-- [ ] 100. **Ruler ambitions**: new goals per empire united, so there is always a next step.
-- [ ] 101. **The final ending**: one crown over the map, plus an early finish when the outcome is certain.
+- [x] 96. **Whole empires join at once.** Beat or win over the ruler and most clans follow, so the end is not 150 separate sieges. **Done 2026-12-22:** hold the capital of a realm and all of it follows (game/reunion.js).
+- [x] 97. **Peaceful ways to unite**: marriage, alliance, vassalage, council vote. *Done when:* a test campaign can reach the final ending mostly by peace, and another mostly by war. **Done 2026-12-22:** friendship, then a wedding or great gift, then a question with the chance and reasons shown. Simulated test: a peace run and a war run both reach the ending (tests/reunion.cjs).
+- [x] 98. **Rival empires respond**: they ally against a player who grows too strong. **Done 2026-12-22:** from four realms on, the rest form a league and march on you.
+- [ ] 99. **Trouble at home**: unhappy clans plot, break away or back another claimant. **Partly done 2026-12-22:** unhappy realms murmur, then break away. Plots inside your own realm are still to do.
+- [x] 100. **Ruler ambitions**: new goals per empire united, so there is always a next step. **Done 2026-12-22:** the goal box counts the realms, and the panel shows the next step for each.
+- [x] 101. **The final ending**: one crown over the map, plus an early finish when the outcome is certain. **Done 2026-12-22:** the last crown, or an offer from the last one or two weak realms; the ending tells how you did it.
 - [ ] 102. **Bigger map decision**: only if Act 2 feels cramped. 512 is planned but untested in a browser.
 
 ## K. Speed and phone release
