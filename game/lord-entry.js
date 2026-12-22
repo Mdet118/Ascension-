@@ -137,7 +137,7 @@
   };
   $('replay').onclick=perform;
   // Enter is also a valid first audio gesture when no lord was previewed.
-  let inGame=false,lastScene=null,tried=0;
+  let inGame=false,lastScene=null,tried=0,lastFight=null;
   async function resumeScore(){
     if(!SFX.settings().muted&&await SFX.start()&&!document.hidden){
       if(inGame) updateScore();
@@ -147,8 +147,13 @@
   function updateScore(){
     if(!SFX.cue||!inGame||document.hidden||SFX.settings().muted) return;
     const name=SFX.scene(window.slice);
+    // A battle you just watched ends with its own piece; the map or town follows by itself.
+    const fight=window.slice?.battle;
+    if(lastFight&&!fight&&lastFight.over){SFX.cue(lastFight.over.winner==='you'?'victory':'defeat');}
+    lastFight=fight||null;
+    SFX.tick?.();
     // Ask again every few seconds when a track did not arrive (a slow or lost connection).
-    const silent=SFX.settings().playing!==name&&Date.now()-tried>5000;
+    const silent=SFX.settings().playing!==name&&!/victory|defeat/.test(SFX.settings().playing)&&Date.now()-tried>5000;
     if((name!==lastScene||silent)&&SFX.cue(name)){lastScene=name;tried=Date.now();}
   }
   function realmSound(){
@@ -455,7 +460,7 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261222p';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261222q';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
