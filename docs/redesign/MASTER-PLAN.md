@@ -23,7 +23,7 @@ Every later task depends on this.
 - [ ] 7. **One way into the game.** `game/index.html` opened directly skips the title and does not load the 3D campaign battles, so most browser tests exercise the old battle view. Test the path players use. *Done when:* the main browser tests start from the title screen.
 - [x] 8. **Safer saves.** Wire `save-migrate.js` / `adapt-save.js`: keep a backup copy, recover from a damaged save, and offer export and import. Saves live only on one device today. **Done 2026-12-22:** a second copy is kept each session and used if the save is damaged; the menu saves to a file and loads from one (a wrong file is refused).
 - [ ] 9. **Automatic tests on every pull request** (free GitHub Actions), and fix or retire the flaky and failing ones: `realms.py`, `art-buildings.py` (10 old failures), fog timing. **Partly done 2026-12-22:** `.github/workflows/tests.yml` runs all rule tests and five browser tests on every pull request. The old failing tests (art-buildings) still need fixing or retiring.
-- [ ] 10. **Clean up old work.** About 30 open issues describe the old game. List which still apply and ask the owner before closing any.
+- [ ] 10. **Clean up old work.** About 30 open issues describe the old game. List which still apply and ask the owner before closing any. **Partly done 2026-12-22:** docs/redesign/OLD-ISSUES.md lists what each old issue is now; waiting for the owner's yes before closing any.
 
 ## B. Battles worth fighting
 The part players do most.
@@ -39,7 +39,7 @@ The part players do most.
 - [x] 20. **One lord ability per battle** (rally, charge, shield wall or volley), drawn from the lord's skill. **Done 2026-12-21:** Rally, Charge, Shield wall or Volley, once per battle, from the leading commander's first skill.
 - [ ] 21. **Enemy lords fight by personality**: bold ones charge, cautious ones hold, cunning ones flank. No cheating bonuses. **Partly done 2026-12-21:** bold, careful and cunning plans in open battles; still to do: sieges, and careful is the weakest of the three.
 - [ ] 22. **Simple battle controls on a phone**: drag to move and face, double-tap to select all of a type, pause and give orders, 1x and 2x speed. **Partly done 2026-12-22:** pause, normal and double speed; orders work while paused. Dragging to face and double-tap are still to do.
-- [ ] 23. **Defending is as good as attacking**: place squads on walls and gates, with a sensible default layout. Defenders start in a fixed column by the hall in the old view.
+- [x] 23. **Defending is as good as attacking**: place squads on walls and gates, with a sensible default layout. Defenders start in a fixed column by the hall in the old view. **Done 2026-12-22:** before a defence you see your own walls and platforms and can place squads yourself, let the game do it, or mix both; Automatic is the default.
 - [x] 24. **Battle feel**: hit reactions, a horn when a side breaks, a short slow-down on the rout, and a results screen naming the best squad. **Done 2026-12-22:** a horn and a short slow-down when a squad breaks; the results screen shows losses by kind, the best squad and who ran.
 - [x] 25. **Skill check test.** *Done when:* in even fights good orders clearly beat no orders, and no single trick wins every time. **Done 2026-12-21:** tests/battle-rules.cjs: good orders won 23 of 24 even fights, no orders 10 of 24. Scripted orders, not people.
 
@@ -62,7 +62,7 @@ Make it readable before strangers test it.
 - [x] 37. **Bigger map labels**: names and garrisons are very small at the starting zoom. Hide the less important ones until you zoom in. **Done 2026-12-22:** on the 3D map names are 12 to 13 px on a dark plate and small places hide until you zoom in; villages show what they make.
 - [ ] 38. **Plain icons, not emoji**, using the finished `icons.js`, so they look the same on every phone.
 - [x] 39. **Landscape layout**: put panels at the side so they do not cover half the city. **Done 2026-12-22:** on a phone held sideways, panels stand at the right side instead of covering the map.
-- [ ] 40. **Hints that match the screen.** In the review the city hint was still showing on the world map after leaving by script; check the Leave button too.
+- [x] 40. **Hints that match the screen.** In the review the city hint was still showing on the world map after leaving by script; check the Leave button too. **Done 2026-12-22:** town hints disappear when you leave the town.
 - [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion. **Partly done 2026-12-22:** larger text (game menu), and rain respects reduced motion. Colour-blind patterns on the map are still to do.
 - [ ] 42. **Owner check: drag and pinch on a real iPhone** (old issue #67). All four drag directions and pinch worked in emulated touch on 2026-12-21.
 
@@ -115,16 +115,16 @@ Stop and check before building more.
 - [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing. **Partly done 2026-12-22:** captures by other realms, wars and leagues are in the reports. Personal letters between lords are still to do.
 - [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam. **Partly done 2026-12-22:** the beast of the den, or the enemy lord's portrait, stands in the battle offer. Dens on the map keep their cave look.
 - [ ] 81. **Trade routes you can protect or raid**, shown on the map.
-- [ ] 82. **The land matters**: volcano, canyons and frozen lakes affect travel or battle, or they are only scenery and say so.
+- [x] 82. **The land matters**: volcano, canyons and frozen lakes affect travel or battle, or they are only scenery and say so. **Done 2026-12-22:** the land changes march speed, open battles (GROUND in rules.js) and what villages make; the volcano and canyons are scenery you cannot march through.
 - [ ] 83. **Fog of war decision.** It is off at the owner's request. Test it on again once scouting matters; owner decides.
 - [x] 84. **Spies**: wire `spies.js` once rivals and the council work. **Done 2026-12-22:** four jobs in the game menu: listen, steal, bribe gatekeepers, rumours, with the risk shown.
 
 ## I. Look and sound
 - [x] 85. **Sound for big moments** in play: war horn, victory, letter arriving. **Done 2026-12-22:** horn, victory, defeat and coin sounds follow the messages.
 - [ ] 86. **One art style.** The title is painted, the map is painted relief, the city is dark and the 3D battles are plain low-poly. Bring colour and light closer together.
-- [ ] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map. **Partly done 2026-12-21:** daylight in the town, bigger buildings, names, timers and harvest signs. The full answer is the 3D town (milestone M).
+- [x] 87. **Brighter, more alive city**: smoke, people, day and night. It looks dark beside the map. **Done 2026-12-22:** the 3D town has daylight, night, people and chimney smoke.
 - [ ] 88. **Each empire looks different**: buildings, banners and soldiers. **Partly done 2026-12-22:** each empire's town has its own walls, roofs and tower tops in 3D. Soldiers and the battles do not yet.
-- [ ] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close.
+- [x] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close. **Done 2026-12-22:** answered by the 3D map: trees, rocks, moving water, no grain up close.
 - [ ] 90. **Damage shows**: buildings break and burn in sieges.
 - [ ] 91. **Weather and season looks**: wire `atmosphere.js`. **Partly done 2026-12-22:** autumn leaves and winter snow on the 3D map and town; no rain or storms yet. rain in spring and autumn. Storms are still to do.
 
@@ -134,7 +134,7 @@ Stop and check before building more.
 - [ ] 94. **Go or no-go.** If at least four of five want to keep playing, start milestone J. If not, improve milestones B, E and F and test again.
 
 ## J. Act 2: reunite the whole map
-- [ ] 95. **The crown changes play**: as ruler you give orders to lords and set wars and laws instead of leading every fight.
+- [ ] 95. **The crown changes play**: as ruler you give orders to lords and set wars and laws instead of leading every fight. **Partly done 2026-12-22:** in the "One crown" panel you send all your realms to war on another, or call them back. Laws are at court. Giving single lords orders is still to do.
 - [x] 96. **Whole empires join at once.** Beat or win over the ruler and most clans follow, so the end is not 150 separate sieges. **Done 2026-12-22:** hold the capital of a realm and all of it follows (game/reunion.js).
 - [x] 97. **Peaceful ways to unite**: marriage, alliance, vassalage, council vote. *Done when:* a test campaign can reach the final ending mostly by peace, and another mostly by war. **Done 2026-12-22:** friendship, then a wedding or great gift, then a question with the chance and reasons shown. Simulated test: a peace run and a war run both reach the ending (tests/reunion.cjs).
 - [x] 98. **Rival empires respond**: they ally against a player who grows too strong. **Done 2026-12-22:** from four realms on, the rest form a league and march on you.
@@ -147,7 +147,7 @@ Stop and check before building more.
 Store fees need the owner's yes first.
 - [ ] 103. **Measure on real phones**: 30 fps or better, heat, battery, memory. Every number so far comes from a computer.
 - [ ] 104. **Split up `game.js`** (about 240 KB in one file) so changes are safer and two helpers can work at once. Do it in small steps alongside other work.
-- [ ] 105. **Load faster**: a new player downloads about 2.9 MB before reaching the map. Load battle art and music when needed.
+- [ ] 105. **Load faster**: a new player downloads about 2.9 MB before reaching the map. Load battle art and music when needed. **Partly done 2026-12-22:** the title page now needs about 1.1 MB instead of 2.0 (building pictures load later). The map still needs about 2.9 MB more.
 - [x] 106. **Play offline**: add the planned offline worker. **Done 2026-12-22:** game/sw.js: always asks the network first, uses the stored copy when there is no connection.
 - [x] 107. **Catch-up that is fair**: marching armies stand still while you are away; decide what continues and make sure you never lose a castle unseen. **Done 2026-12-22:** your marching armies arrive while you are away; rivals wait for you, so no place falls unseen.
 - [ ] 108. **Wrap it as an app**, Android test version first.

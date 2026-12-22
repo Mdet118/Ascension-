@@ -16,7 +16,7 @@ try:
     for vw,vh,label in [(900,600,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
       tag=label.replace(' ','_');pg=br.new_page(viewport={'width':vw,'height':vh},device_scale_factor=2);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
       pg.goto('http://localhost:8795/game/index.html');pg.wait_for_function('()=>window.slice&&window.BSprite');pg.wait_for_timeout(800)
-      check(label+': the intact atlas loads',pg.evaluate("()=>BSprite.loaded('ok')"))
+      pg.evaluate('()=>BSprite.preload()');pg.wait_for_function("()=>BSprite.loaded('ok')");check(label+': the intact atlas loads when asked',True)
       # give the castle a varied town: buildings at different tiers
       pg.evaluate("""()=>{const pl=slice.S.places[0],c=slice.cityOf(pl),T=c.tiles;let h=0;T.forEach((t,i)=>{if(t.building==='House'){t.level=1+(h++%5)}});
         const set=(n,l)=>{const t=T.find(x=>x.building===n);if(t)t.level=l};set('Barracks',3);set('Tavern',4);set('Academy',2);set('Warehouse',5);set('Hall',4)
