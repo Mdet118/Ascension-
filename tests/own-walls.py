@@ -16,7 +16,7 @@ try:
       print(('PASS ' if ok else 'FAIL ')+n,flush=True)
       if not ok:fails.append(n)
     # a star fort drawn on the castle, attacked from the south: the battle must show and use it
-    E("""()=>{const s=slice,v=s.S.places[0];window.__noSave=true;s.S.coolUntil=1e9;const c=s.cityOf(v),m=Fort.design(c,'star');for(const t of c.tiles)if(Fort.isDef(t))delete t.building;for(const i in m)c.tiles[i].building=m[i];delete c.tiles[10*12+9].building;c.own=true;
+    E("""()=>{const s=slice,v=s.S.places[0];window.__noSave=true;s.S.coolUntil=1e9;const c=s.cityOf(v),m=Fort.design(c,'star');for(const t of c.tiles)if(Fort.isDef(t))delete t.building;for(const i in m)c.tiles[i].building=m[i];delete c.tiles[55*102+54].building;c.own=true;
       const k=s.S.kingdoms.kingdoms.find(k=>!k.kin),a={id:'raid',owner:'foe',role:'kingdom',kid:k.id,x:v.x,y:v.y+4,count:260,troops:s.Kingdoms.troopsFor(260,k.style),path:null,prog:null};s.S.armies.push(a);const r=s.kingEnv().attackYou(a,v);if(r===null)a.held=v.id}""")
     pg.click('#contact [data-c=enter]');f=pg.wait_for_selector('iframe[title="Ascension battle"]').content_frame();f.wait_for_selector('#cards button');pg.wait_for_timeout(1500)
     if OUT:pg.screenshot(path=os.path.join(OUT,'own_walls.png'))

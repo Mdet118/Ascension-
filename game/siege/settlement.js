@@ -9,9 +9,10 @@ function sources(raw){
  const list=[];
  try{
   const d=JSON.parse(raw);
+  if(d&&d.S)for(const id in d.S.cities)City.unpack(d.S.cities[id]);
   if(d.v===2)for(const id of d.K.cityIds){
    const c=d.S.cities[id],p=d.S.places.find(p=>p.id===id);
-   if(!c||!p||c.w!==City.WIDTH||c.rows!==City.ROWS||c.tiles.length!==c.w*c.rows||!c.tiles.every(t=>t&&typeof t==='object'))continue;
+   if(!c||!p||c.tiles.length!==c.w*c.rows||!c.tiles.every(t=>t&&typeof t==='object'))continue;
    list.push({label:'Saved · '+(p.name||id),city:c});
   }
  }catch{}
@@ -19,6 +20,7 @@ function sources(raw){
  return list;
 }
 function layout(city,side){
+ const at=(city=City.core(city)).at;                     // open land: the battle shows the old square around the keep
  // Fort battle overlay only. Preserve the original save and upgraded buildings.
  if(city.kind==='fort'){
   const tiles=city.tiles.map(t=>({...t}));
@@ -42,7 +44,7 @@ function layout(city,side){
   const wall=['wall','palisade'].includes(b.t);
   const w=wall?Math.max(2,Math.round((sin?b.h/dz:b.w/dx))*step):7;
   const depth=wall?Math.max(2,Math.round((sin?b.w/dx:b.h/dz))*step):7;
-  result.push({...b,x,z,width:w,depth,wall});
+  result.push({...b,ti:b.ti!=null&&at?at[b.ti]:b.ti,x,z,width:w,depth,wall});
  }
  return result;
 }
@@ -82,8 +84,8 @@ function own(s,city){
  for(const e of s.engines)if(e.team)e.removed=true;
  s.platforms=[];
  // platforms on the front line stand on it; those behind keep their place
- const at=new Map(f.cells.filter(x=>x.type==='Platform').map(x=>[x.i,x.x])),P=[];
- city.tiles.forEach((t,i)=>{if(t.building!=='Platform'||t.remaining>0)return;const r=Math.floor(i/city.w)-6,q=i%city.w-6,cs=[1,0,-1,0][s.side],sn=[0,1,0,-1][s.side];P.push(at.has(i)?{x:at.get(i),z:0,weapon:t.weapon,lvl:t.level}:{x:(q*cs-r*sn)*9.5,z:-74+(q*sn+r*cs)*9.5,weapon:t.weapon,lvl:t.level});});
+ const M=City.mid(city),step=Math.min(9.5,74/(f.depth+1)),at=new Map(f.cells.filter(x=>x.type==='Platform').map(x=>[x.i,x.x])),P=[];
+ city.tiles.forEach((t,i)=>{if(t.building!=='Platform'||t.remaining>0)return;const r=Math.floor(i/city.w)-M,q=i%city.w-M,cs=[1,0,-1,0][s.side],sn=[0,1,0,-1][s.side];P.push(at.has(i)?{x:at.get(i),z:0,weapon:t.weapon,lvl:t.level}:{x:(q*cs-r*sn)*step,z:Math.min(-6,-74+(q*sn+r*cs)*step),weapon:t.weapon,lvl:t.level});});
  arm(s,P.filter(p=>Math.abs(p.x)<=62&&p.z>-75),PLATFORMS);
 }
 const TOWER_MEN=14;

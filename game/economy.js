@@ -39,7 +39,12 @@ const MORALE_FLOOR=.5,BASE_STORE=3000,SOLDIER_UPKEEP={food:.25,gold:.12};
 
 function newKingdom(){return{t:0,res:{food:600,wood:600,stone:600,iron:80,gold:300},tax:.3,moraleMods:[],soldiers:0,fielded:0,reserve:{infantry:0,archers:0,cavalry:0},training:[],tech:{},researching:[],cities:[],built:0}}
 const bTier=b=>b.level||1;
-function allBuildings(k){const out=[];for(const c of k.cities)for(const t of c.tiles)if(t.building&&BUILDINGS[t.building])out.push(t);return out}
+// which tiles of a town have something on them. Open land has 10,000 tiles, so the list is kept until something is built (touch) or it has been read many times
+function built(c){if(c.w<=12)return c.tiles.reduce((o,t,i)=>{if(t.building)o.push(i);return o},[]);let m=c.$built;if(!m||m.tiles!==c.tiles||++m.reads>150){const L=[],T=c.tiles;for(let i=0;i<T.length;i++)if(T[i].building)L.push(i);m={tiles:T,reads:0,L};Object.defineProperty(c,'$built',{value:m,writable:true,configurable:true,enumerable:false})}return m.L.filter(i=>c.tiles[i].building)}
+const touch=c=>{if(c&&c.$built)c.$built=null};
+function allBuildings(k){const out=[];for(const c of k.cities)if(c.w<=12){for(const t of c.tiles)if(t.building&&BUILDINGS[t.building])out.push(t)}else for(const i of built(c))if(BUILDINGS[c.tiles[i].building])out.push(c.tiles[i]);return out}
+// a building may stand off the middle of its tile (ox, oz, in tiles) and be turned (rot): that is only where it is drawn and what it bumps into
+const stand=(t,c)=>{for(const k of['ox','oz','rot'])if(Number.isFinite(c[k])&&c[k])t[k]=Math.round(c[k]*1000)/1000;else delete t[k]};
 const ready=b=>!(b.remaining>0);
 function keepTier(k){let m=0;for(const b of allBuildings(k))if(BUILDINGS[b.building].keep&&ready(b))m=Math.max(m,bTier(b));return m||1}
 const techLevel=(k,n)=>k.tech[n]||0;
@@ -97,7 +102,7 @@ function install(cmds){
   cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building&&!(BUILDINGS[c.name].defense&&(BUILDINGS[t.building]||{}).defense&&t.building!==c.name))return'The tile is taken';if(t.terrain==='rock'&&!BUILDINGS[c.name].defense||t.terrain==='water')return'Cannot build there';
     if(c.name!=='Hall'&&!allBuildings(k).some(b=>b.building==='Hall'))return'Build the Town Keep first';
     if(!BUILDINGS[c.name].defense&&busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(c.name,1))},
-    apply(k,c){const t=tileOf(k,c);pay(k,costOf(c.name,1));const d=BUILDINGS[c.name].defense;t.building=c.name;t.level=1;t.remaining=d?QUICK:Math.max(1,TIER_TIME_H[0]*HOUR);delete t.gateWear;delete t.weapon;if(d)t.quick=true;else delete t.quick;return t}});
+    apply(k,c){const t=tileOf(k,c);pay(k,costOf(c.name,1));const d=BUILDINGS[c.name].defense;t.building=c.name;t.level=1;t.remaining=d?QUICK:Math.max(1,TIER_TIME_H[0]*HOUR);delete t.gateWear;delete t.weapon;if(d)t.quick=true;else delete t.quick;if(!(d&&c.ox==null))stand(t,c);touch(k.cities.find(x=>x.id===c.city));return t}});
   cmds.register('upgrade',{check(k,c){const t=tileOf(k,c);if(!t||!t.building||!BUILDINGS[t.building])return'Nothing to upgrade';if(t.remaining>0)return'Still being built';const next=bTier(t)+1;if(next>TIERS)return'Already at the top tier';
     if(!BUILDINGS[t.building].keep){const why=tierAllowed(k,next);if(why)return why}else if(next>=4&&techLevel(k,'Engineering')<next)return'Needs Engineering level '+next;
     if(busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(t.building,next))},
@@ -108,11 +113,11 @@ function install(cmds){
   cmds.register('collect',{check(k,c){const t=tileOf(k,c);return t&&Object.keys(harvest(k,t)).length?null:'Nothing to collect yet'},
     apply(k,c){const t=tileOf(k,c),got=harvest(k,t),cap=storage(k);for(const x in got)k.res[x]=x==='gold'?k.res[x]+got[x]:Math.max(k.res[x],Math.min(cap,k.res[x]+got[x]));t.basket=0;k.collected=(k.collected||0)+1;return got}});
   cmds.register('move',{check(k,c){const t=tileOf(k,c),city=k.cities.find(x=>x.id===c.city),to=city&&city.tiles[c.to];if(!t||!t.building||!to)return'Nothing to move';if(t.building==='Hall')return'That stays where it is';if(t.remaining>0)return'Wait until it is finished';if(to.building||to.terrain!=='grass')return'That spot is taken';return null},
-    apply(k,c){const city=k.cities.find(x=>x.id===c.city),a=city.tiles[c.tile],b=city.tiles[c.to];city.tiles[c.tile]={terrain:a.terrain};const n=Object.assign({},a,{terrain:b.terrain});city.tiles[c.to]=n;k.moved=(k.moved||0)+1;return n}});
+    apply(k,c){const city=k.cities.find(x=>x.id===c.city),a=city.tiles[c.tile],b=city.tiles[c.to];city.tiles[c.tile]={terrain:a.terrain};const n=Object.assign({},a,{terrain:b.terrain});stand(n,c);touch(city);city.tiles[c.to]=n;k.moved=(k.moved||0)+1;return n}});
   cmds.register('demolish',{check(k,c){const t=tileOf(k,c);if(!t||!t.building)return'Nothing there';if(t.building==='Hall')return'That stays where it is';return null},
-    apply(k,c){const city=k.cities.find(x=>x.id===c.city),t=city.tiles[c.tile],back=costOf(t.building,1);for(const x in back)k.res[x]+=Math.floor(back[x]/2);city.tiles[c.tile]={terrain:t.terrain};return back}});
+    apply(k,c){const city=k.cities.find(x=>x.id===c.city),t=city.tiles[c.tile],back=costOf(t.building,1);for(const x in back)k.res[x]+=Math.floor(back[x]/2);city.tiles[c.tile]={terrain:t.terrain};touch(city);return back}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);
