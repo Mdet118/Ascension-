@@ -712,6 +712,7 @@ $('keep').onclick=()=>{look(0,-57,73,.87);yaw=-.23;};
 const fingers=new Map(),ray=new T.Raycaster(),groundPlane=new T.Plane(new T.Vector3(0,1,0),0);
 const marker=batch(new T.RingGeometry(.78,1,32),160,lit);
 troops.push(marker);
+let seenBreaks=0;
 let origin=null,lastSpan=0,lastAngle=0,notice='',until=0;
 function project(e){
  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera);
@@ -1045,7 +1046,8 @@ function refresh(){
   const hot=s.hot?.[id]>s.time;
   const holding=i>=4?s.engines[id-20]?.held:defending?s.fixed[id]:s.held[id];
   b.classList.toggle('hot',hot);
-  b.querySelector('small').textContent=!count?'—':hot?'⚔ Engaging':holding?'◆ Holding':s.guards[id]||s.targets[id]?'↗ Moving':s.focus?.[id]!=null?'◎ Target':'◇ Ready';
+  const nerve=i<4&&count?Siege.moraleState(s,id):'';b.dataset.nerve=nerve;
+  b.querySelector('small').textContent=!count?'—':nerve?(nerve==='Routing'?'⚑ ':'▼ ')+nerve:hot?'⚔ Engaging':holding?'◆ Holding':s.guards[id]||s.targets[id]?'↗ Moving':s.focus?.[id]!=null?'◎ Target':'◇ Ready';
   b.querySelector('strong').textContent=count;
   b.querySelector('i').style.width=hp+'%';
   b.querySelector('i').classList.toggle('low',hp<=30);
@@ -1058,6 +1060,9 @@ function refresh(){
  const held=e?e.held:defending?s.fixed[selected]:s.held[selected];
  const assigned=defending?s.guards[selected]:s.targets[selected];
  const status=!hp?'Defeated':s.hot?.[selected]>s.time?'Engaging':held?'Holding':e?e.aim?'Target marked':'Range '+e.range:s.engaged[selected]?'Engaging':assigned?'Moving':k===3?defending?'Wall · 40':'Range 32':defending?'Guarding':Siege.routes[s.orders[selected]];
+ const side=+defending,gift=s.campaign&&s.lords[side];$('ability').hidden=!gift||!started;
+ if(gift){const a=Siege.Rules.ABILITY[gift];$('ability').textContent=s.spent[side]?a.label+' used':'♛ '+a.label;$('ability').disabled=s.spent[side];}
+ for(;(s.breaks?.length||0)>seenBreaks;seenBreaks++){const k=s.breaks[seenBreaks],own=k.team===side;until=performance.now()+2600;notice=((own?'Your ':'Enemy ')+Siege.names[Siege.kind(k.q)].toLowerCase()+(own?' break and run!':' break and run!'));}
  $('hold').disabled=!hp;$('hold').textContent=held?'Engage':'Hold';
  $('hold').setAttribute('aria-pressed',String(!!held));
  $('unit').textContent=name;$('orders').textContent=status;
@@ -1090,6 +1095,7 @@ function refresh(){
  }
  if($('tactical').offsetWidth)mini();
 }
+$('ability').onclick=()=>{if(Siege.power(state,+defending))tell(Siege.Rules.ABILITY[state.lords[+defending]].say);};
 let lastClose=false,last=0,acc=0,ui=0,elapsed=0;
 const meter=params.has('perf')?document.createElement('output'):null;
 let prevFrame=0;

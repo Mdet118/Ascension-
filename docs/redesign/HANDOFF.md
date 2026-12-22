@@ -3,7 +3,7 @@
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
 ## DO THIS NEXT (owner, 2026-12-21)
-Follow `docs/redesign/MASTER-PLAN.md`: take the first unticked task, starting with task 1 (every lord starts in the same castle; the owner reported it). It is the only current task list and wins over older "NEXT" notes, the stage plan and the order-of-work list below. The first-hour work is no longer deferred. Tick tasks and add PR numbers there. Do not enlarge the map before milestone J.
+Follow `docs/redesign/MASTER-PLAN.md`: take the first unticked task, starting with the first one still open. It is the only current task list and wins over older "NEXT" notes, the stage plan and the order-of-work list below. The first-hour work is no longer deferred. Tick tasks and add PR numbers there. Do not enlarge the map before milestone J.
 
 ## Rules (from the owner, Matthew)
 - WENT LIVE 2026-12-19 (owner chose to replace the live game now): `main` is the live site; its root opens the redesign game (game/index.html) and the old game is kept at classic.html. Work still goes through small PRs into `redesign` (squash-merge). The owner allows merging straight to live: after a merged PR whose node tests pass (and browser tests for what it touched), open a PR `redesign` -> `main` and merge it (merge commit) so the live site stays current. Never force-push or rewrite `main`. Old saves were NOT deleted.

@@ -84,6 +84,7 @@ const state=()=>({kingdoms:[],log:[]});
 const ALLY_AT=60,WAR_AT=-30,TRADE_AT=20,ENVOY_GOLD=40,ENVOY_GAIN=10,TRADE_FOOD=60,TRADE_GOLD=40,ALLY_GOLD_PER_MIN=3; // GUESS costs scaled to this economy
 const RAID_HIT=10,ATTACK_HIT=30,TAKE_HIT=25,DRIFT_EVERY=60;                         // a raid on you, your attack on them, a place taken between rivals; drift 1 point a minute
 const BASE_REL={Good:15,Neutral:0,Evil:-15};                                         // where a ruler's feelings drift back to
+const KIN_REL=40;                                                                     // the player's own empire drifts back to friendly, whatever its ruler is like (same number as Home.KIN)
 const clampRel=v=>Math.max(-100,Math.min(100,Math.round(v)));
 function statusOf(k){const r=k.relation||0;return r>=ALLY_AT?'Ally':r<=WAR_AT?'War':'Neutral'}
 function relBetween(a,b){return(a.rel&&a.rel[b.id])||0}
@@ -98,7 +99,7 @@ function rivalsHostile(a,b,amount){if(a.rel)a.rel[b.id]=clampRel(relBetween(a,b)
 // gold per second your allies pay you in trade
 function allyIncome(L){return L.kingdoms.filter(k=>!k.fallen&&statusOf(k)==='Ally').length*ALLY_GOLD_PER_MIN/60}
 const heldBy=(places,k)=>places.filter(p=>p.owner===k.id);
-const isCapital=(k,places)=>{const c=places.find(p=>p.id===k.id+'-capital');return !!c&&c.owner===k.id};
+const isCapital=(k,places)=>{const c=places.find(p=>p.capitalOf===k.id)||places.find(p=>p.id===k.id+'-capital');return !!c&&c.owner===k.id};
 const myArmies=(armies,k)=>armies.filter(a=>a.role==='kingdom'&&a.kid===k.id);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
@@ -107,7 +108,7 @@ function pickTarget(k,env,army){const style=army.style||k.style,mine=heldBy(env.
   const live=p=>p.kind!=='den'&&p.kind!=='camp'&&p.owner!==k.id&&!settling(p,env.time),neutral=resting(k,env)?[]:env.places.filter(p=>live(p)&&p.owner==='neutral'&&['village','town','hub','fort'].includes(p.kind)),
     yours=env.places.filter(p=>live(p)&&env.isHeld(p)),near=(list,max)=>list.filter(p=>dist(p,home)<=max||nearLand(p,mine)).sort((a,b)=>dist(a,army)-dist(b,army));
   const weak=list=>list.filter(p=>army.count>defenceOf(p)*1.15);                      // never march on something it cannot beat (GUESS margin 15%)
-  const st=statusOf(k),atWar=st==='War',mayHitYou=st!=='Ally'&&!pactActive(k)&&(atWar||(style==='Aggressive'&&env.time>=GRACE));
+  const st=statusOf(k),atWar=st==='War',mayHitYou=st!=='Ally'&&!pactActive(k)&&(atWar||(style==='Aggressive'&&!k.kin&&env.time>=GRACE));
   const foes=(env.kingdoms||[]).filter(o=>o!==k&&!o.fallen&&relBetween(k,o)<=WAR_AT).map(o=>o.id),rivalPlaces=env.places.filter(p=>live(p)&&foes.includes(p.owner));
   const hitYou=max=>mayHitYou?(weak(near(yours.filter(p=>p.kind!=='castle'),max))[0]||weak(near(yours,max))[0]):null;
   if(style==='Aggressive')return hitYou(75)||weak(near(rivalPlaces,70))[0]||weak(near(neutral,60))[0]||null;
@@ -151,7 +152,7 @@ function spawnArmy(k,env,home){const size=Math.max(ARMY_MIN,Math.min(ARMY_MAX,Ma
 // One step. env: {T,w,places,armies,makeId,time,isHeld(place),attackYou(army,place)->result (or null: a playable defence battle was started; the game then clears army.held and sets its fate), onEvent(ev)}. fight: a battle or offer is open (no new orders).
 function tick(env,L,dt,fight){
   if(!env.kingdoms)env.kingdoms=L.kingdoms;initRelations(L);
-  L.drift=(L.drift||0)+dt;if(L.drift>=DRIFT_EVERY){L.drift-=DRIFT_EVERY;for(const k of L.kingdoms){const b=BASE_REL[k.alignment]||0,r=k.relation||0;if(r!==b)k.relation=r+(b>r?1:-1)}}   // feelings cool off toward the ruler's nature
+  L.drift=(L.drift||0)+dt;if(L.drift>=DRIFT_EVERY){L.drift-=DRIFT_EVERY;for(const k of L.kingdoms){const b=k.kin?KIN_REL:BASE_REL[k.alignment]||0,r=k.relation||0;if(r!==b)k.relation=r+(b>r?1:-1)}}   // feelings cool off toward the ruler's nature
   let routes=0;   // a new march needs a route search and a look at every place: at most ROUTES_PER_TICK a tick, the rest wait for the next one (a big world has dozens of armies)
   for(const k of L.kingdoms){
     k.fallen=!isCapital(k,env.places)&&!heldBy(env.places,k).length;

@@ -44,6 +44,7 @@ game/entry-landscape.svg
 game/fog.js
 game/game.js
 game/ground.js
+game/home.js
 game/index.html
 game/kingdoms.js
 game/landmarks.js
@@ -66,6 +67,7 @@ game/siege/campaign.js
 game/siege/defense.js
 game/siege/encounter.js
 game/siege/index.html
+game/siege/rules.js
 game/siege/settlement.js
 game/siege/siege.js
 game/siege/three.min.js
