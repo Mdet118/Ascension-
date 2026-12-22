@@ -44,6 +44,7 @@ game/entry-landscape.svg
 game/fog.js
 game/game.js
 game/ground.js
+game/home.js
 game/index.html
 game/kingdoms.js
 game/landmarks.js

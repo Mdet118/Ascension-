@@ -442,6 +442,7 @@
     launch.textContent='Opening the realm…';
     root.inert=true;
     const finishOpening=opening();
+    window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
     script.src='game.js';
     script.onload=()=>{
