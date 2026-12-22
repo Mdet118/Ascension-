@@ -6,7 +6,7 @@
   function load(k){if(!A||st[k])return;st[k]=1;const i=new Image();i.onload=()=>{img[k]=i;st[k]=2;ver++};i.onerror=()=>{st[k]=3};i.src=PATH+A[k].image}
   const NAME={Lumbermill:'lumbermill',Quarry:'quarry',Mine:'mine',Tavern:'tavern',Academy:'academy',Farm:'farm',Barracks:'barracks',Warehouse:'warehouse',Well:'well',Garden:'garden',House:'house',Hall:'hall',Watchtower:'watchtower'};
   // block type (city layout) -> sprite kind
-  const KIND={house:'house',keep:'hall',barracks:'barracks',warehouse:'warehouse',well:'well',garden:'garden',farm:'farm',tower:'watchtower',gate:'gate',field:'field',yard:'yard'};
+  const KIND={house:'house',keep:'hall',barracks:'barracks',warehouse:'warehouse',well:'well',garden:'garden',farm:'farm',tower:'watchtower',platform:'watchtower',gate:'gate',field:'field',yard:'yard'};
   // footprint width of each kind in sprite units (tiles); used to size sprites to the block they stand on
   const NOM={house:1.0,hall:1.5,farm:1.1,lumbermill:1.1,quarry:1.2,mine:1.0,warehouse:1.2,well:.5,garden:1.0,barracks:1.25,academy:1.0,tavern:1.1,watchtower:.55,wall:1,wallv:1,gate:1.5,gatev:1.5,field:1.2,yard:1.2,site1:1.3,site2:1.3,site3:1.4,prop_hay:.9,prop_logs:1.1,prop_stone:.9,prop_cart:1.1,prop_barrels:.8,prop_dummies:1.1};
   const RATIO={field:.52,yard:.5};   // footprint depth / width of the flat kinds, so they can be stretched to a plot
