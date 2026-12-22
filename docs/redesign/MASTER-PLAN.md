@@ -70,7 +70,7 @@ Make it readable before strangers test it.
 - [x] 43. **Pick your rival** from the chosen lord's written enemies in `lore.js` bonds, with a fallback. **Done 2026-12-21:** lore enemy or rival from another empire, else the hardest neighbour.
 - [ ] 44. **The rival introduces themselves** early, with portrait and their own lines (wire `dialogue.js`). **Partly done 2026-12-21:** a letter with his own line; situation lines from dialogue.js are not used yet.
 - [x] 45. **A first attack within about 10 minutes**, with warning and time to prepare. Now there is a 15-minute grace period, and after it only Aggressive rulers or realms at war march on you. **Done 2026-12-21:** first attack about 8 to 9 minutes in, with a 75 second warning.
-- [ ] 46. **Idle test.** *Done when:* a player who does nothing for 20 game minutes has been contacted and attacked.
+- [x] 46. **Idle test.** *Done when:* a player who does nothing for 20 game minutes has been contacted and attacked. **Done 2026-12-22:** a player who did nothing for 20 real minutes got decisions, a letter and a mystery, and was attacked about every three minutes from minute 1.4 (tests/idle.py, run by hand).
 
 ## TEST 1. Is the start fun?
 Stop and check before building more.
@@ -94,7 +94,7 @@ Stop and check before building more.
 - [ ] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on.
 - [x] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore. **Done 2026-12-22:** the story is built from each empire's own lore, for all eight (friend, rival, first target, ambitions; tests/story.cjs). A hand-written opening per empire can still come later.
 - [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today. **Partly done 2026-12-22:** your empire and allies at 40 relations or better answer a call to arms: one of their lords brings men who obey you for 15 minutes. Allies do not yet come unasked, and there are no joint hosts.
-- [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today.
+- [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today. **Partly done 2026-12-22:** each lord now sets out from his own castle or town. Purses and followings of their own are still to do.
 
 ## G. City and economy with real choices
 - [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min. **Partly done 2026-12-21:** build tiers now take 30 s, 2, 12, 30 and 60 minutes, and research 1 minute to 2 hours (issue #66 ranges). Costs and income are unchanged, so gathering is now the slow part (tasks 67 and 68).
@@ -105,7 +105,7 @@ Stop and check before building more.
 - [x] 71. **Places specialise**: a mine town, a farm village and a fort should each play a different role. **Done 2026-12-22:** the land decides: mine towns, farm villages, quarries, harbours, forts and hubs each send something in or speed training; shown in the Court panel and on the map.
 - [x] 72. **Clan strengths and flaws**: wire `clan-traits.js` so clans play differently. **Done 2026-12-22:** each clan's strength and flaw from the lore change your numbers (game/lands.js); shown in the Court panel.
 - [x] 73. **Commander skills that say "coming"**: finish or remove Field Surgeon and Plunderer, and check Siege Engineer and Scout everywhere. **Done 2026-12-22:** Field Surgeon saves part of the fallen after a win, Plunderer takes more loot.
-- [ ] 74. **Veterans and gear**: wire `veterancy.js` and `gear.js` if TEST 1 shows armies need more attachment.
+- [ ] 74. **Veterans and gear**: wire `veterancy.js` and `gear.js` if TEST 1 shows armies need more attachment. **Partly done 2026-12-22:** armies that win become tested, veteran and elite: +2% damage per victory, up to 10%. Gear is not used.
 
 ## H. A living world
 - [x] 75. **Events**: wire `events.js`. It has only 8; write at least 40, with real trade-offs and named lords in them. **Done 2026-12-22:** 40 written decisions with real prices, some risky, some with a consequence later, some only in one season (game/court.js). They wait while someone marches on you.
@@ -113,7 +113,7 @@ Stop and check before building more.
 - [x] 77. **Seasons**: wire `seasons.js` so winter changes marching and food. **Done 2026-12-22:** a year is one hour: harvest, marching and the look of the land change (game/court.js, world3d.js, town3d.js). seasons.js itself is not used.
 - [x] 78. **"While you were away" ends with one decision to make.** **Done 2026-12-22:** after time away, a decision follows the summary.
 - [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing. **Partly done 2026-12-22:** captures by other realms, wars and leagues are in the reports. Personal letters between lords are still to do.
-- [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam.
+- [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam. **Partly done 2026-12-22:** the beast of the den, or the enemy lord's portrait, stands in the battle offer. Dens on the map keep their cave look.
 - [ ] 81. **Trade routes you can protect or raid**, shown on the map.
 - [ ] 82. **The land matters**: volcano, canyons and frozen lakes affect travel or battle, or they are only scenery and say so.
 - [ ] 83. **Fog of war decision.** It is off at the owner's request. Test it on again once scouting matters; owner decides.

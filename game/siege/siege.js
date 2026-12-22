@@ -249,6 +249,11 @@ function power(s,team){
 }
 // The other side's plan in the open field. No bonuses: only orders you could give too. Style comes from who leads it.
 function command(s){
+ // in a siege the enemy lord picks his moment by temper: the bold early, the cunning when one of yours breaks, the careful when his own men waver
+ if(!s.field&&s.campaign&&s.style&&s.foe!=null&&s.lords[s.foe]&&!s.spent[s.foe]&&s.time>=(s.planned||0)){
+  s.planned=s.time+1;const q=[...new Set(s.units.filter(u=>u.team===s.foe&&u.hp>0).map(u=>u.squad))],mood=q.reduce((n,i)=>n+(s.morale[i]??80),0)/Math.max(1,q.length),fought=s.score[0]<s.initial[0]||s.score[1]<s.initial[1];
+  if(s.style==='bold'?fought&&s.time>6:s.style==='cunning'?s.breaks.some(b=>b.team!==s.foe)||mood<50:mood<62)power(s,s.foe);
+ }
  if(!s.field||!s.style||s.time<(s.planned||0))return;s.planned=s.time+1;
  const g=formations(s).filter(x=>x&&x.alive),mine=g.filter(x=>x.team),foes=g.filter(x=>!x.team);if(!foes.length)return;
  const near=q=>Math.min(...foes.map(f=>Math.hypot(f.x-q.x,f.z-q.z)));
