@@ -128,29 +128,52 @@
   function scene(world){
     return !world?'menu':world.battle?'battle':world.inside?'city':'map';
   }
+  // Seconds per beat and per bar of each piece: a change of scene lands on a beat, and a piece you come back to goes on from the start of a bar.
+  const TRACKS={
+    menu:{beat:60/76,bar:240/76,gain:.8,length:24*240/76},
+    map:{beat:60/92,bar:120/92,gain:.85,length:48*120/92},
+    city:{beat:60/108,bar:180/108,gain:.9,length:40*180/108},
+    battle:{beat:60/138,bar:240/138,gain:.85,length:44*240/138},
+    victory:{beat:60/84,bar:240/84,gain:.8,once:13.4},              // once: seconds before the next scene may come in
+    defeat:{beat:60/58,bar:240/58,gain:.9,once:15}
+  };
+  const KEEP=300;                                                  // GUESS: after five minutes away a piece starts again
   function soundtrack(audio,bus,load){
-    let current=null,generation=0,target=null;
-    function retire(old,fade){
-      if(!old) return;
-      const now=audio.currentTime;
-      const volume=old.gain.gain;
-      if(volume.cancelAndHoldAtTime) volume.cancelAndHoldAtTime(now);
-      else{
-        const value=volume.value;
-        volume.cancelScheduledValues(now);
-        volume.setValueAtTime(value,now);
-      }
-      volume.linearRampToValueAtTime(0,now+fade);
-      old.source.stop(now+fade);
+    let current=null,generation=0,target=null,after=null;
+    const places={};                                               // where each piece was when you left it
+    // Every voice has two volume knobs, one that only opens and one that only closes, so a change in the middle of a change cannot click.
+    function curve(knob,from,at,seconds){
+      const n=33,values=new Float32Array(n);
+      for(let i=0;i<n;i++){const x=i/(n-1)*Math.PI/2;values[i]=from?Math.cos(x):Math.sin(x);}
+      values[n-1]=from?0:1;
+      knob.setValueAtTime(values[0],Math.max(audio.currentTime,at-.001));
+      knob.setValueCurveAtTime(values,at,seconds);
+    }
+    function position(v,at){return v.length?(v.offset+Math.max(0,at-v.began))%v.length:0;}
+    function retire(old,at,seconds){
+      if(!old||old.leaving) return;
+      old.leaving=true;
+      if(!TRACKS[old.name].once) places[old.name]={at:position(old,at),left:at};
+      curve(old.out.gain,true,at,seconds);
+      old.source.stop(at+seconds+.02);
     }
     function stop(){
       generation++;
-      target=null;
-      retire(current,.04);
+      target=after=null;
+      retire(current,audio.currentTime+.005,.04);
       current=null;
     }
+    // True while a win or a loss is still loading or still to be heard.
+    function holding(){
+      if(target&&TRACKS[target].once&&current?.name!==target) return true;
+      return !!current&&!!TRACKS[current.name].once&&audio.currentTime<current.free;
+    }
     async function select(name){
-      if(!['menu','map','city','battle'].includes(name)) throw Error('Unknown scene');
+      const track=TRACKS[name];
+      if(!track) throw Error('Unknown scene');
+      // A win or a loss is heard first; the next scene waits for it. A new battle does not wait.
+      if(holding()&&!track.once&&name!=='battle'){after=name;return;}
+      after=null;
       if(name===target) return;
       const id=++generation;
       target=name;
@@ -158,31 +181,41 @@
       try{
         const buffer=await load(name);
         if(id!==generation) return;
-        const source=audio.createBufferSource(),gain=audio.createGain();
+        const now=audio.currentTime+.03,old=current,was=old&&TRACKS[old.name];
+        // Wait for the next beat of what is playing.
+        const at=old?now+(was.beat-Math.max(0,position(old,now))%was.beat)%was.beat:now;
+        const fight=name==='battle'||track.once,left=places[name];
+        const offset=track.once||name==='battle'||name==='menu'||!left||at-left.left>KEEP?0:Math.floor(left.at/track.bar+.001)*track.bar%track.length;
+        const source=audio.createBufferSource(),level=audio.createGain(),into=audio.createGain(),out=audio.createGain();
         source.buffer=buffer;
-        source.loop=true;
-        source.connect(gain);
-        gain.connect(bus);
-        source.onended=()=>{source.disconnect();gain.disconnect();};
-        const now=audio.currentTime;
-        gain.gain.setValueAtTime(0,now);
-        gain.gain.linearRampToValueAtTime(({menu:.6,map:.8,battle:.75,city:1})[name],now+.7);
-        source.start(now);
-        retire(current,.7);
-        current={source,gain,name};
+        // Some phones leave the silence an MP3 begins with (1105 samples). Loop around it.
+        const pad=track.length&&buffer.duration>track.length+.01?.02506:0;
+        source.loop=!track.once;
+        if(pad){source.loopStart=pad;source.loopEnd=pad+track.length;}
+        level.gain.setValueAtTime(track.gain,now);
+        source.connect(into);into.connect(out);out.connect(level);level.connect(bus);
+        source.onended=()=>{source.disconnect();into.disconnect();out.disconnect();level.disconnect();if(current?.source===source){current=null;target=null;}};
+        curve(into.gain,false,at,fight?.03:old?1.8:.7);
+        source.start(at,pad+offset);
+        retire(old,at,fight?.7:1.8);
+        current={source,out,name,began:at,offset,length:track.length||0,free:at+(track.once||0)};
       }catch{
         // Keep an existing cue if a scene is not cached. The caller asks again.
         if(id===generation) target=current?.name||null;
       }
     }
-    return {stop,select,playing:()=>current?.name||null};
+    // Call often: brings in the scene that waited for a win or a loss to be heard.
+    function tick(){if(after&&!holding()){const name=after;select(name);}}
+    return {stop,select,tick,playing:()=>current?.name||null};
   }
   let player;
-  async function loadTrack(name){
-    const url=new URL('audio/'+name+'.mp3?v=crown1',root.location.href).href;
+  const NAMES=Object.keys(TRACKS),fileOf=name=>new URL('audio/'+name+'.mp3?v=road1',root.location.href).href;
+  let decoded=[],fetched=false;                                    // only the last two pieces stay unpacked: each takes about 25 MB of memory
+  async function fileBytes(name){
+    const url=fileOf(name);
     let cache,response;
     try{
-      cache=await root.caches?.open('ascension-crown');
+      cache=await root.caches?.open('ascension-road');
       response=await cache?.match(url);
     }catch{}
     if(!response){
@@ -190,15 +223,29 @@
       if(!response.ok) throw Error('Music unavailable');
       if(cache) cache.put(url,response.clone()).catch(()=>{});
     }
-    return ctx.decodeAudioData(await response.arrayBuffer());
+    return response.arrayBuffer();
+  }
+  async function loadTrack(name){
+    const known=decoded.find(d=>d.name===name);
+    const buffer=known?known.buffer:await ctx.decodeAudioData(await fileBytes(name));
+    decoded=[{name,buffer},...decoded.filter(d=>d.name!==name)].slice(0,2);
+    return buffer;
+  }
+  // Once the game itself plays, fetch the other pieces one by one, so a battle does not wait for a download.
+  async function fetchAll(){
+    if(fetched||!root.caches) return;
+    fetched=true;
+    try{root.caches.delete('ascension-crown');}catch{}
+    for(const name of NAMES) try{await fileBytes(name);}catch{fetched=false;return;}
   }
   function cue(name){
     if(!ctx||muted) return false;
     if(!player) player=soundtrack(ctx,master,loadTrack);
     player.select(name);
+    if(name!=='menu') fetchAll();
     return true;
   }
-  const api={scene,soundtrack,cue,ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,mute,settings:()=>({volume,muted,mode,playing:player?.playing()||null})};
+  const api={scene,soundtrack,cue,tick:()=>player?.tick(),ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,mute,settings:()=>({volume,muted,mode,playing:player?.playing()||null})};
   if(typeof window!=='undefined') window.SFX=api;
   if(typeof module!=='undefined') module.exports=api;
 })(globalThis);
