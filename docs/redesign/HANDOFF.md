@@ -228,3 +228,12 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Relief shading on field battles is faint; trees/rocks are scenery only (no cover).
 - Tavern costs and the 20% trade cut are guesses: say so.
 - Open offer to the owner: publish the slice on the live site at /slice/ via a PR to main (needs his yes).
+
+## State after the 2026-12-21 late session (reports, city revamp, quest lines, 3D test)
+- `game/reports.js` (K.reports, fed by every toast, battle and story letter), `game/city-plan.js` (where a building may stand, spot bonuses `tile.bonus`, family posts `K.posts`), `game/quest-lines.js` + `game/quest-ui.js` (K.quests; quests are claimed by themselves), town marks and placing in `game/game.js` above `drawInside`.
+- Buildings in the country rows (12 and below) are left out of siege battlefields in `siegeLayout` and `game/siege/settlement.js`.
+- No panel is redrawn while a finger is down (`fingerDown`); before that about one tap in ten could be lost to the once-a-second refresh.
+- A rival's raid now starts where the real march takes as long as the warning says (`raidParty`).
+- `game/lab3d/` is a test page, not part of the game. It reads the save through a hidden copy that may not save.
+- Tests: `city-plan.cjs`, `raid-time.cjs`, `city-revamp.py`, `lab3d.py`.
+
