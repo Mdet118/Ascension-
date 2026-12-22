@@ -71,6 +71,10 @@ const sizes=[24,36,24,16,24,36];
 const routes=['Left ladders','Gate','Right ladders'];
 const gates=[0,-36];
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
+// where the ladders go: 26 to each side, or the places a drawn wall offers (settlement.js)
+const laneOf=(s,l)=>l?s.lanes?s.lanes[l<0?0:1]:l*26:0;
+// the men in the towers of a wall you drew: they shoot at whoever is nearest, every four seconds
+function turrets(s,dt,foes){for(const t of s.turrets||[]){t.cool-=dt;if(t.cool>0)continue;let b=null,best=56*56;for(const u of foes){if(u.hp<=0||u.high||u.zone>1)continue;const d=(u.x-t.x)**2+(u.z-t.z)**2;if(d<best){best=d;b=u;}}if(!b)continue;t.cool=4;s.arrows.push({team:1,squad:null,x:t.x,z:t.z,y:t.y,b,life:0,total:.74+Math.sqrt(best)/36,damage:Rules.ARROW*t.men});}}
 // Local +z always faces out from the chosen gate. Directions run clockwise on the ground.
 const fronts=[
  {name:'South',detail:'Balanced defenses',armor:1,guards:84},
@@ -313,7 +317,7 @@ function artillery(s,dt){
     Object.assign(a,{high:false,y:0,z:-4});hurt(s,a,35);
    }
   }
-  if(v.gate!==undefined&&(rock||!v.gate||!s.inner||s.inner==='gate'))s.gates[v.gate]=Math.max(0,s.gates[v.gate]-10/fronts[s.side].armor);
+  if(v.gate!==undefined&&(rock||!v.gate||!s.inner||s.inner==='gate'))s.gates[v.gate]=Math.max(0,s.gates[v.gate]-10*(s.gateScale||1)/fronts[s.side].armor);
   if(v.engine!==undefined){
    const target=s.engines[v.engine];heat(s,20+target.id);target.hp=Math.max(0,target.hp-25);
   }
@@ -567,7 +571,7 @@ function tick(s,dt){
   if(s.volleys&&s.time>=s.volleys.at){for(const u of live)if(u.bow&&u.team===s.volleys.team){s.release[u.squad]=true;u.cool=0;}s.volleys.at=s.time+1.2;if(--s.volleys.left<=0)s.volleys=null;}
  }
  const sides=[live.filter(a=>!a.team),live.filter(a=>a.team)];
- contact(s,sides);
+ contact(s,sides);turrets(s,dt,sides[0]);
  s.reinforced=sides[1].some(u=>u.stage==="relief"||u.stage==="sortie");
  const marks={};
  if(s.focus)for(const [q,id] of Object.entries(s.focus)){
@@ -583,7 +587,7 @@ function tick(s,dt){
    a.haste=(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
    if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
   }
-  const dest=s.targets[a.squad],lane=a.lane*26;
+  const dest=s.targets[a.squad],lane=laneOf(s,a.lane);
   if(s.field||a.stage==='sortie'){openFight(s,a,sides[1-a.team],marks[a.squad],dt);continue;}
   if(a.stage==='gate'){
    if(move(a,a.slot,gates[a.cross]-3*a.dir,3,dt)){
