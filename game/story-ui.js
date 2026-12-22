@@ -92,7 +92,7 @@ function tick(){const st=K.story;if(!st||open)return;if(G.battle||G.offer||G.con
   if(st.step==='first'){const p=place(st.target);if(!p||n.lost){st.target=null;const f=Story.firstTarget(L,me,st.goals,S,reach);if(f){st.target=f.p.id;f.p.promised=me.id}else{st.step='choice';Story.advance(L,S,K,st);announce()}return}
     if(n.done){delete p.promised;if(p.fullMax){p.max=p.fullMax;delete p.fullMax}Story.advance(L,S,K,st);choose()}return}
   if(st.step==='choice'){choose();return}
-  if(n.done&&st.step!=='done'){const was=n.title;K.res.gold+=100;Story.advance(L,S,K,st);G.toast('Done: '+was+'. +100 gold','\u{1F451}');announce();return}
+  if(n.done&&st.step!=='done'){const was=n.title;K.res.gold+=100;K.res.wood+=250;K.res.stone+=250;Story.advance(L,S,K,st);G.toast('Done: '+was+'. +100 gold, +250 wood, +250 stone','\u{1F451}');announce();return}
   rivalTick()}
 if(!K.story){K.story=Story.begin(L,Goals.goalsFor(me.id),S,K,me.id,reach);if(!K.story)return;if(K.story.step!=='first'){K.story.step='choice';Story.advance(L,S,K,K.story)}if(S.time<60)opening()}
 paint(true);setInterval(tick,1000);

@@ -6,7 +6,7 @@
 const RES=['food','wood','stone','iron','gold'];
 const TIERS=5,HOUR=3600;                                   // all timers and rates are in real seconds / per real hour
 const TIER_COST=[1,4,15,60,250];                           // cost multiplier per tier (same climb as research)
-const TIER_TIME_H=[.02,.5,3,12,48];                        // GUESS: hours to build/upgrade INTO each tier (tier 1 is nearly instant)
+const TIER_TIME_H=[1/120,1/30,.2,.5,1];                        // hours to build/upgrade INTO each tier: 30 s, 2 min, 12 min, 30 min, 60 min (ranges the owner approved, issue #66)
 const TIER_OUT=[1,2.2,4.8,10,22];                          // production multiplier per tier (GUESS)
 // base cost of tier 1 comes from the main game's building costs; iron appears where weapons and armour are made
 const BUILDINGS={
@@ -28,7 +28,7 @@ const BUILDINGS={
 // research: 4 branches x 4 techs, 5 levels each (the design doc's table)
 const TECHS={Agriculture:'Economy',Forestry:'Economy',Masonry:'Economy',Mining:'Economy',Weaponry:'Military',Armor:'Military',Drill:'Military',Medicine:'Military',
   Fortification:'Defense',Archery:'Defense',Siegecraft:'Defense',Watchcraft:'Defense',Commerce:'Governance',Civics:'Governance',Engineering:'Governance',Logistics:'Governance'};
-const TECH_TIME_H=[1,4,12,30,72],TECH_COST=[1,4,15,60,250],TECH_BASE={gold:40,iron:10};
+const TECH_TIME_H=[1/60,.1,.35,1,2],TECH_COST=[1,4,15,60,250],TECH_BASE={gold:40,iron:10};
 // troops: iron is spent only to train (design doc). Seconds per soldier at Barracks tier 1 (GUESS); Drill research trains faster.
 const TROOPS={infantry:{label:'Guards',cost:{food:20,gold:10,iron:5},time:20},archers:{label:'Archers',cost:{food:20,gold:12,wood:10,iron:3},time:25},cavalry:{label:'Cavalry',cost:{food:40,gold:30,iron:12},time:45}};
 const MORALE_FLOOR=.5,BASE_STORE=3000,SOLDIER_UPKEEP={food:.25,gold:.12};

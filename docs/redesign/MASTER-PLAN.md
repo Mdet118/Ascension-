@@ -97,7 +97,7 @@ Stop and check before building more.
 - [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today.
 
 ## G. City and economy with real choices
-- [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min.
+- [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min. **Partly done 2026-12-21:** build tiers now take 30 s, 2, 12, 30 and 60 minutes, and research 1 minute to 2 hours (issue #66 ranges). Costs and income are unchanged, so gathering is now the slow part (tasks 67 and 68).
 - [ ] 67. **Clearer city choices**: fewer obvious builds, more either/or decisions.
 - [ ] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000.
 - [ ] 69. **Things worth spending gold on**: mercenaries, gifts, bribes, feasts, grand buildings.
