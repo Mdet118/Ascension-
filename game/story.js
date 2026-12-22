@@ -52,6 +52,10 @@ function progress(t,S,K,keepTier){const c=counts(S,K),b=t.base||{wins:0,ruins:0}
     case'ally':return S.kingdoms.kingdoms.some(k=>!k.kin&&!k.fallen&&(k.relation||0)>=60)?1:0}
   return 0}
 
+// who sits in a place when the game begins, said in one sentence
+function heldText(L,p){const rec=L.places.find(x=>x.id===loreId(p)),h=rec&&rec.holder,band=L.bandits.find(b=>b.id===h),one=[...L.freeLeaders,...L.freeClans].find(x=>x.id===h);
+  const by=band||one;return by?p.name+' is in the hands of '+by.name.replace(/^The /,'the ')+'.':p.name+' answers to nobody today.'}
+
 const STEPS=['first','choice','ambition','ambition2','reunite','crown','done'];
 function begin(L,goals,S,K,lord,reach){const me=lordById(L,lord);if(!me||!kinOf(S))return null;
   const f=firstTarget(L,me,goals,S,reach||(()=>true)),friend=friendFor(L,me),rival=rivalFor(L,me,S);
@@ -86,6 +90,6 @@ function advance(L,S,K,st){const i=STEPS.indexOf(st.step);st.done.push(st.step);
     used.push(next[0][1]);st.trial=trial(next[0][0],L,S,K);st.trial.base=counts(S,K)}
   else st.trial=null;
   return st}
-const API={STEPS,begin,now,advance,trial,progress,friendFor,rivalFor,firstTarget,reunion,votes,tally,kinOf,ours,loreId};
+const API={heldText,STEPS,begin,now,advance,trial,progress,friendFor,rivalFor,firstTarget,reunion,votes,tally,kinOf,ours,loreId};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.Story=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
