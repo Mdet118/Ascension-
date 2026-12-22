@@ -21,7 +21,7 @@ try:
       vis=pg.locator('#tilepanel').is_visible() if pg.locator('#tilepanel').count() else True
       t=pg.inner_text('#armiespanel')
       check(label+': tapping the armies counter opens the list','Your armies' in t and 'Aldric' in t and '200/200' in t and '100 Guards' in t)
-      check(label+': it says where the army is','At your castle' in t)
+      check(label+': it says where the army is','Outside your castle' in t)
       pg.screenshot(path=OUT+'/list_%s.png'%tag)
       # rename with a real typed name, hostile text is cleaned
       pg.get_by_role('button',name='Rename').first.click();pg.wait_for_timeout(150)
@@ -44,7 +44,7 @@ try:
         const a=slice.S.armies.find(z=>z.owner==='you');a.x=pl.x+3;a.y=pl.y+2;a.path=null;a.prog=null;return {cap:slice.armyCap(),at:slice.keepOfArmy(a)&&slice.keepOfArmy(a).id===pl.id}}""")
       check(label+': cap is 2 and the army stands at the village keep (%s)'%info,info['cap']==2 and info['at'])
       pg.evaluate("()=>slice.armiesPanel()");pg.wait_for_timeout(200)
-      check(label+': status names the village',pg.evaluate("()=>/At /.test(document.querySelector('.astat').textContent)&&!/castle/.test(document.querySelector('.astat').textContent)"))
+      check(label+': status names the village',pg.evaluate("()=>/Outside /.test(document.querySelector('.astat').textContent)&&!/castle/.test(document.querySelector('.astat').textContent)"))
       pg.get_by_role('button',name='Split in two').first.click();pg.wait_for_timeout(300)
       st=pg.evaluate("()=>slice.myArmies().map(a=>[a.count,a.troops.infantry,a.troops.archers,a.troops.cavalry])")
       check(label+': the army splits in half, every soldier kept (%s)'%st,len(st)==2 and st[0][0]==100 and st[1][0]==100 and st[0][1]+st[1][1]==100 and st[0][2]+st[1][2]==60 and st[0][3]+st[1][3]==40)
