@@ -2,6 +2,13 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## 2026-12-22, armies in towns, army screen, builder (asked by the owner with screenshots of Kingdom Maker)
+- Multiplayer: the owner wants single player finished first; multiplayer only if the game is a success.
+- `a.in` = the place an army is inside, `a.into` = where it will go in on arrival. `garrisonTick`, `enterTown`, `marchOut`, `askTown` in game.js. Test `tests/garrison.py`.
+- `game/warband.js` (rules) and `game/army-sheet.js` (screen): six squads, rank I to V, three pieces of gear, two captains (relatives), banners. `a.troops` stays the truth; `Warband.sync` spreads it over `a.squads`. Bonuses reach battles through `bandHand()`.
+- `game/fort.js` (rules) and `game/builder.js` (screen): shop with a turning 3D building, dragging a building, drawing walls, designs, undo, test attack (`slice.drill`). Walls may stand on rows and columns 1 to 11. `Fort.bonus` changes gate, armour and archers' range when you defend.
+- Known limit: in a battle the outer curtain still looks the same for every stone town; an extra ring only counts as a stronger gate. No shop with real money was built (owner showed a Store picture; needs his decision, task 111).
+
 ## 2026-12-22, Act 2
 - `game/reunion.js` (rules) and `game/reunion-ui.js` (letters, panel, goal box) start once `K.crown` exists. State: `K.reunion`. Tests: `tests/reunion.cjs`, `tests/act-two.py`.
 - Battles: pause and double speed (`#pace`), squad deeds (`s.deeds`), ground effects (`GROUND` in `game/siege/rules.js`), siege files are at v=17.

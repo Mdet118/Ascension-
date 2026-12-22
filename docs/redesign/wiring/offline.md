@@ -16,7 +16,9 @@ game/adapt-market.js
 game/adapt-renown.js
 game/adapt-treaties.js
 game/army-manage.js
+game/army-sheet.js
 game/art-monsters.js
+game/art-units.js
 game/art/b-atlas.js
 game/art/b-dmg.webp
 game/art/b-ok.webp
@@ -34,6 +36,7 @@ game/art/town-atlas.webp
 game/audio/battle.mp3
 game/banners.js
 game/battle-fx.js
+game/builder.js
 game/building-sprites.js
 game/city-art.js
 game/city-plan.js
@@ -47,6 +50,7 @@ game/discoveries.js
 game/economy.js
 game/entry-landscape.svg
 game/fog.js
+game/fort.js
 game/game.js
 game/gl3.js
 game/goals.js
@@ -92,6 +96,8 @@ game/story-ui.js
 game/story.js
 game/town3d.js
 game/treaties.js
+game/units.js
+game/warband.js
 game/world-plan.js
 game/world3d-land.js
 game/world3d.js

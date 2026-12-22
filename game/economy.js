@@ -94,7 +94,7 @@ function install(cmds){
     if(queued(k)+n>queueCap(k))return'The Barracks queue holds '+queueCap(k)+' soldiers at this tier';return canPay(k,trainCost(c.troop,n))},
     apply(k,c){const n=Math.floor(c.count);pay(k,trainCost(c.troop,n));const last=k.training[k.training.length-1];if(last&&last.type===c.troop)last.count+=n;else k.training.push({type:c.troop,count:n,per:TROOPS[c.troop].time,prog:0});return n}});
   const tileOf=(k,c)=>{const city=k.cities.find(x=>x.id===c.city);return city&&city.tiles[c.tile]};
-  cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building&&!(BUILDINGS[c.name].defense&&(BUILDINGS[t.building]||{}).defense&&t.building!==c.name))return'The tile is taken';if(t.terrain==='rock'||t.terrain==='water')return'Cannot build there';
+  cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building&&!(BUILDINGS[c.name].defense&&(BUILDINGS[t.building]||{}).defense&&t.building!==c.name))return'The tile is taken';if(t.terrain==='rock'&&!BUILDINGS[c.name].defense||t.terrain==='water')return'Cannot build there';
     if(c.name!=='Hall'&&!allBuildings(k).some(b=>b.building==='Hall'))return'Build the Town Keep first';
     if(!BUILDINGS[c.name].defense&&busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(c.name,1))},
     apply(k,c){const t=tileOf(k,c);pay(k,costOf(c.name,1));const d=BUILDINGS[c.name].defense;t.building=c.name;t.level=1;t.remaining=d?QUICK:Math.max(1,TIER_TIME_H[0]*HOUR);delete t.gateWear;delete t.weapon;if(d)t.quick=true;else delete t.quick;return t}});
