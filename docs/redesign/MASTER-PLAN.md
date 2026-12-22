@@ -169,8 +169,8 @@ Only after TEST 2.
 A working test is at `/game/lab3d/`: the real world and the owner's own castle in one 3D scene. Nothing below starts until the owner has seen the speed on his phone and says yes.
 
 - [x] 118. **Feasibility test** in the real game world, with a speed test. **Done 2026-12-21:** game/lab3d.
-- [ ] 119. **3D town** in place of the painted one: same tiles, same cards and taps, buildings that grow by tier, people, day and night.
-- [ ] 120. **3D world map** behind the same rules: land, rivers, fog, borders, places, armies that march, tap and drag orders.
+- [x] 119. **3D town** in place of the painted one: same tiles, same cards and taps, buildings that grow by tier, people, day and night. **Done 2026-12-22:** game/town3d.js. Buildings change with each of the five tiers, people, smoke, day and night, realm colours. Switch back in the game menu. The owner's iPhone ran the test page at a steady 60 in all three views.
+- [ ] 120. **3D world map** behind the same rules: land, rivers, fog, borders, places, armies that march, tap and drag orders. **Partly done 2026-12-22:** mountains in the test page (game/lab3d): ranges with ridges, simulated rain erosion, rock layers, scree, snow by height and slope; simple distant trees, because thick forest drew 947k triangles and fell to 44 a second on his phone.
 - [ ] 121. **One scene**: zoom from the world into the town and into a battle without a loading screen; share models with the 3D battles.
 - [ ] 122. **Fallback**: phones that cannot run it keep the painted map.
 - [ ] 123. **Retire the painted map** only when the 3D one passes every test the painted one passes.
@@ -179,5 +179,5 @@ A working test is at `/game/lab3d/`: the real world and the owner's own castle i
 
 - [x] 124. **Reports list**: every battle, letter, city and world message, filters, unread badge, Show on the map, saved. **Done 2026-12-21:** game/reports.js.
 - [x] 125. **City revamp, first part**, after a comparison with Kingdom Maker: picture cards in three groups, tap to place, good spots, harvests, move, remove, family posts, names and timers on the town. **Done 2026-12-21:** game/city-plan.js.
-- [ ] 126. **City revamp, second part**: walls and towers you place yourself, more defences, looks for each tier, town for each empire's style.
+- [ ] 126. **City revamp, second part**: walls and towers you place yourself, more defences, looks for each tier, town for each empire's style. **Partly done 2026-12-22:** walls, gates, towers and platforms are placed by the player in every town he holds, and battles use them (game/city-plan.js, putWall in game.js, arm() in siege/settlement.js). Still to do: a different building style for each empire, and the outer curtain wall in battles is still the same everywhere.
 - [x] 127. **Quest lines**: main story, tutorial and four side lines in one list. **Done 2026-12-21:** game/quest-lines.js, game/quest-ui.js.

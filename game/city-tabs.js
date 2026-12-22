@@ -23,7 +23,7 @@ function citizens(E,k){const housing=E.housing(k),cap=housing+10,pop=Math.min(ca
   if(!advice.length)advice.push('Your people are doing well.');
   return{pop,housing,cap,mood:m,moodPct:Math.round(m*100),moodWord:moodWord(m),outputPct:Math.round(mult*100),tax,taxPct:Math.round(tax*100),taxGold,taxPenalty:penalty,advice}}
 // Build tab: what is under construction (soonest first), builders, and what each building costs now.
-function buildQueue(E,k){const items=[];for(const b of E.allBuildings(k))if(b.remaining>0)items.push({name:b.building,tier:b.pending||b.level||1,remaining:b.remaining,upgrade:!!b.pending});
+function buildQueue(E,k){const items=[];for(const b of E.allBuildings(k))if(b.remaining>0&&!b.quick)items.push({name:b.building,tier:b.pending||b.level||1,remaining:b.remaining,upgrade:!!b.pending});
   items.sort((a,b)=>a.remaining-b.remaining);return{items,builders:E.builders(k),busy:items.length}}
 function catalog(E,k){const all=E.allBuildings(k),out=[];
   for(const name of Object.keys(E.BUILDINGS)){if(name==='Hall')continue;const done=all.filter(b=>b.building===name&&!(b.remaining>0)).length,going=all.filter(b=>b.building===name&&b.remaining>0).length,cost=E.costOf(name,1);

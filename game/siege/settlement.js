@@ -43,8 +43,14 @@ function layout(city,side){
  }
  return result;
 }
+// Platforms you built fight from the tile they stand on: the four nearest the attack.
+function arm(s,built){
+ built.sort((a,b)=>b.z-a.z);
+ for(const b of built.slice(0,4)){const type=b.weapon==='stone'?'stone':'bolt',L=Math.min(5,b.lvl||1),period=(type==='bolt'?5:8)*(1-.06*(L-1));
+  s.engines.push({id:s.engines.length,team:1,type,x:b.x,z:b.z,y:9,hp:100,cool:2+s.engines.length*.4,period,range:(type==='bolt'?50:64)*1.3,angle:0,removed:false,shots:0,built:true});}
+}
 function initialize(s,city){
- s.city=layout(city,s.side);s.village=city.kind==="village";
+ const all=layout(city,s.side),built=all.filter(b=>b.t==='platform');s.city=all.filter(b=>b.t!=='platform');s.village=city.kind==="village";
  const barrier=s.city.find(b=>Math.abs(b.z+36)<2&&Math.abs(b.x)<b.width/2&&(b.wall||b.t==='gate'));
  s.inner=barrier?.t||'open';
  s.gates[1]=barrier?Math.round(100*(1-Math.max(0,Math.min(.9,barrier.wear||0)))):0;
@@ -56,6 +62,7 @@ function initialize(s,city){
  }
  s.gateMax=[s.village?55:100,100];
  s.platforms=s.engines.filter(e=>e.team).map(e=>({building:'Siege platform',id:e.id,x:e.x,z:e.z,type:e.type}));
+ arm(s,built);
 }
 function build(s,id,type){
  if(s.village||s.time||s.round!==1||!['bolt','stone',null].includes(type))return false;

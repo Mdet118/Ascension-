@@ -233,6 +233,7 @@ function drawCity(side){
  if(rural)timberWard();else stoneWard(sources[+$('source').value].city.kind==='fort');
  for(const b of Settlement.layout(sources[+$('source').value].city,0)){
   let {x,z}=b;
+  if(b.t==='platform')continue;   // drawn with its weapon in showBattery
   if(rural&&(b.wall||b.t==='gate'||b.t==='tower'))continue;
   if(rural&&b.t==='keep'){house(x,z,12,6,10);continue;}
   const angle=side*pi/2;

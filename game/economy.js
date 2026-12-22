@@ -27,6 +27,7 @@ const BUILDINGS={
   Tavern:{cost:{wood:30,stone:20,gold:20},tavern:true},
   Watchtower:{cost:{wood:15,stone:25},defense:true},
   Wall:{cost:{stone:5},defense:true},Gate:{cost:{stone:8,wood:6},defense:true},
+  Platform:{cost:{wood:40,stone:30,iron:10},defense:true},   // carries a bolt or stone thrower into the battle from where it stands (siege/settlement.js)
 };
 // research: 4 branches x 4 techs, 5 levels each (the design doc's table)
 const TECHS={Agriculture:'Economy',Forestry:'Economy',Masonry:'Economy',Mining:'Economy',Weaponry:'Military',Armor:'Military',Drill:'Military',Medicine:'Military',
@@ -48,7 +49,8 @@ const costOf=(name,tier)=>{const o={},m=TIER_COST[tier-1];for(const r in BUILDIN
 function canPay(k,cost){for(const r in cost)if(k.res[r]<cost[r])return'Not enough '+r;return null}
 function pay(k,cost){for(const r in cost)k.res[r]-=cost[r]}
 function builders(k){return 1+Math.floor(keepTier(k)/2)+1}                       // GUESS: 2 builders at keep tier 1, 3 at 2-3, 4 at 4-5
-const busyBuilders=k=>allBuildings(k).filter(b=>b.remaining>0).length;
+const busyBuilders=k=>allBuildings(k).filter(b=>b.remaining>0&&!b.quick).length;   // walls and towers go up in seconds and need no builder, so you can draw a whole line
+const QUICK=4;
 function morale(k){let m=.8+Gov(k);for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].morale)m+=BUILDINGS[b.building].morale*bTier(b);for(const x of k.moraleMods)m+=x.amount*Math.max(0,Math.min(1,(x.until-k.t)/x.span));
   m-=Math.max(0,k.tax-.2)*(0.9-.06*techLevel(k,'Civics'))*1.0;return Math.max(0,Math.min(1.2,m))}
 const Gov=k=>techLevel(k,'Civics')*.02;
@@ -90,25 +92,25 @@ function install(cmds){
     if(queued(k)+n>queueCap(k))return'The Barracks queue holds '+queueCap(k)+' soldiers at this tier';return canPay(k,trainCost(c.troop,n))},
     apply(k,c){const n=Math.floor(c.count);pay(k,trainCost(c.troop,n));const last=k.training[k.training.length-1];if(last&&last.type===c.troop)last.count+=n;else k.training.push({type:c.troop,count:n,per:TROOPS[c.troop].time,prog:0});return n}});
   const tileOf=(k,c)=>{const city=k.cities.find(x=>x.id===c.city);return city&&city.tiles[c.tile]};
-  cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building)return'The tile is taken';if(t.terrain==='rock'||t.terrain==='water')return'Cannot build there';
+  cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building&&!(BUILDINGS[c.name].defense&&(BUILDINGS[t.building]||{}).defense&&t.building!==c.name))return'The tile is taken';if(t.terrain==='rock'||t.terrain==='water')return'Cannot build there';
     if(c.name!=='Hall'&&!allBuildings(k).some(b=>b.building==='Hall'))return'Build the Town Keep first';
-    if(busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(c.name,1))},
-    apply(k,c){const t=tileOf(k,c);pay(k,costOf(c.name,1));t.building=c.name;t.level=1;t.remaining=Math.max(1,TIER_TIME_H[0]*HOUR);return t}});
+    if(!BUILDINGS[c.name].defense&&busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(c.name,1))},
+    apply(k,c){const t=tileOf(k,c);pay(k,costOf(c.name,1));const d=BUILDINGS[c.name].defense;t.building=c.name;t.level=1;t.remaining=d?QUICK:Math.max(1,TIER_TIME_H[0]*HOUR);delete t.gateWear;delete t.weapon;if(d)t.quick=true;else delete t.quick;return t}});
   cmds.register('upgrade',{check(k,c){const t=tileOf(k,c);if(!t||!t.building||!BUILDINGS[t.building])return'Nothing to upgrade';if(t.remaining>0)return'Still being built';const next=bTier(t)+1;if(next>TIERS)return'Already at the top tier';
     if(!BUILDINGS[t.building].keep){const why=tierAllowed(k,next);if(why)return why}else if(next>=4&&techLevel(k,'Engineering')<next)return'Needs Engineering level '+next;
     if(busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(t.building,next))},
-    apply(k,c){const t=tileOf(k,c),next=bTier(t)+1;pay(k,costOf(t.building,next));t.pending=next;t.remaining=TIER_TIME_H[next-1]*HOUR;return t}});
+    apply(k,c){const t=tileOf(k,c),next=bTier(t)+1;pay(k,costOf(t.building,next));delete t.quick;t.pending=next;t.remaining=TIER_TIME_H[next-1]*HOUR;return t}});
   cmds.register('research',{check(k,c){if(!TECHS[c.tech])return'Unknown tech';const lv=techLevel(k,c.tech)+1;if(lv>5)return'Fully researched';if(k.researching.some(q=>q.tech===c.tech))return'Already researching';if(k.researching.length>=slots(k))return slots(k)?'All research slots are busy':'Build an Academy first';
     const cost={};for(const r in TECH_BASE)cost[r]=TECH_BASE[r]*TECH_COST[lv-1];return canPay(k,cost)},
     apply(k,c){const lv=techLevel(k,c.tech)+1,cost={};for(const r in TECH_BASE)cost[r]=TECH_BASE[r]*TECH_COST[lv-1];pay(k,cost);k.researching.push({tech:c.tech,level:lv,remaining:TECH_TIME_H[lv-1]*HOUR});return lv}});
   cmds.register('collect',{check(k,c){const t=tileOf(k,c);return t&&Object.keys(harvest(k,t)).length?null:'Nothing to collect yet'},
     apply(k,c){const t=tileOf(k,c),got=harvest(k,t),cap=storage(k);for(const x in got)k.res[x]=x==='gold'?k.res[x]+got[x]:Math.max(k.res[x],Math.min(cap,k.res[x]+got[x]));t.basket=0;k.collected=(k.collected||0)+1;return got}});
-  cmds.register('move',{check(k,c){const t=tileOf(k,c),city=k.cities.find(x=>x.id===c.city),to=city&&city.tiles[c.to];if(!t||!t.building||!to)return'Nothing to move';if(['Hall','Wall','Gate','Watchtower'].includes(t.building))return'That stays where it is';if(t.remaining>0)return'Wait until it is finished';if(to.building||to.terrain!=='grass')return'That spot is taken';return null},
+  cmds.register('move',{check(k,c){const t=tileOf(k,c),city=k.cities.find(x=>x.id===c.city),to=city&&city.tiles[c.to];if(!t||!t.building||!to)return'Nothing to move';if(t.building==='Hall')return'That stays where it is';if(t.remaining>0)return'Wait until it is finished';if(to.building||to.terrain!=='grass')return'That spot is taken';return null},
     apply(k,c){const city=k.cities.find(x=>x.id===c.city),a=city.tiles[c.tile],b=city.tiles[c.to];city.tiles[c.tile]={terrain:a.terrain};const n=Object.assign({},a,{terrain:b.terrain});city.tiles[c.to]=n;k.moved=(k.moved||0)+1;return n}});
-  cmds.register('demolish',{check(k,c){const t=tileOf(k,c);if(!t||!t.building)return'Nothing there';if(['Hall','Wall','Gate','Watchtower'].includes(t.building))return'That stays where it is';return null},
+  cmds.register('demolish',{check(k,c){const t=tileOf(k,c);if(!t||!t.building)return'Nothing there';if(t.building==='Hall')return'That stays where it is';return null},
     apply(k,c){const city=k.cities.find(x=>x.id===c.city),t=city.tiles[c.tile],back=costOf(t.building,1);for(const x in back)k.res[x]+=Math.floor(back[x]/2);city.tiles[c.tile]={terrain:t.terrain};return back}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);

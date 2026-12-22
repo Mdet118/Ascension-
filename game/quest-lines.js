@@ -27,11 +27,13 @@ const LINES=[
   Q('envoy','Send an envoy','The white flag at the top. Friends trade with you and leave you alone.','realms',x=>x.K.envoys||0,1,{gold:60}),
   Q('second','Hold two places','Each place you hold lets you raise one more army.','map',x=>held(x.S),2,{gold:200,wood:300,stone:300})]},
  {id:'builder',name:'Master builder',icon:'\u{1F3D7}',about:'Grow a village into a city.',quests:[
-  Q('b10','Own 20 finished buildings','Walls and towers do not count.','home',x=>blds(x.E,x.K).filter(b=>!['Wall','Gate','Watchtower'].includes(b.building)).length,20,{wood:300,stone:300}),
+  Q('b10','Own 20 finished buildings','Walls and towers do not count.','home',x=>blds(x.E,x.K).filter(b=>!['Wall','Gate','Watchtower','Platform'].includes(b.building)).length,20,{wood:300,stone:300}),
   Q('happy','Reach 90% happiness','Wells, gardens and a lower tax.','citizens',x=>Math.round(x.E.morale(x.K)*100),90,{gold:200}),
   Q('sites','Have 5 buildings on good spots','Look for the gold spots when you place or move.','home',x=>blds(x.E,x.K).filter(b=>b.bonus>0).length,5,{gold:250}),
   Q('keep3','Raise your keep to tier 3','It turns to stone.','hall',x=>x.E.keepTier(x.K),3,{gold:400}),
-  Q('t3','Have three tier 3 buildings','','home',x=>blds(x.E,x.K).filter(b=>(b.level||1)>=3).length,3,{iron:300,gold:300})]},
+  Q('t3','Have three tier 3 buildings','','home',x=>blds(x.E,x.K).filter(b=>(b.level||1)>=3).length,3,{iron:300,gold:300}),
+  Q('walls','Build your own defences','Build, Defence. Two taps draw a wall. Towers, gates and platforms go where you like.','build:Wall',x=>x.K.defended||0,5,{stone:200}),
+  Q('platform','Raise a platform','It carries a bolt or stone thrower into every defence.','build:Platform',x=>blds(x.E,x.K,'Platform').length,1,{iron:150})]},
  {id:'war',name:'Warlord',icon:'\u2694',about:'Make your name on the field.',quests:[
   Q('w3','Win 3 battles','','map',x=>wins(x.K),3,{gold:200}),
   Q('camp','Destroy a bandit camp','','map',x=>(x.S.ruins||[]).length,1,{gold:250}),
