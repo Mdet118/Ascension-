@@ -62,7 +62,8 @@ Approved by the owner on 2026-12-21, after a review of the live build. **This is
 ### Game structure (owner decision, 2026-12-21)
 - **Act 1, short to mid game: become leader of your kingdom.** Noble ambitions are the way there. Finishing them, reuniting your own empire and winning the council vote gives the crown. This is a real victory with its own ending screen.
 - **Act 2, long game: reunite the whole map.** The same save continues; the player now rules an empire and brings the other seven under one crown.
-- Proposed, not yet confirmed by the owner: empires can join by conquest, marriage or alliance, vassalage or council vote, so Act 2 is not only sieges; and players may stop at the Act 1 victory.
+- **Confirmed by the owner (2026-12-21): empires can be united both by war and peacefully** (marriage, alliance, vassalage, council vote). Both routes must be able to reach the final ending.
+- Proposed: players may stop at the Act 1 victory.
 
 ## Phase 6: A choice every few minutes
 - [ ] **6.1 Events**: wire `events.js`. It has only 8; write at least 40, with real trade-offs and named lords in them.
@@ -76,7 +77,7 @@ Approved by the owner on 2026-12-21, after a review of the live build. **This is
 ## Phase 6B: The long game (Act 2; build after phase 7 passes for Act 1)
 - [ ] **6B.1 The crown changes play**: as ruler you give orders to lords and set wars and laws instead of leading every fight.
 - [ ] **6B.2 Whole empires join at once.** Beat or win over the ruler and most clans follow, so the end is not 150 separate sieges.
-- [ ] **6B.3 Peaceful ways to unite**: marriage, alliance, vassalage, council vote (proposed).
+- [ ] **6B.3 Peaceful ways to unite**: marriage, alliance, vassalage, council vote. *Done when:* a test campaign can reach the final ending mostly by peace, and another mostly by war.
 - [ ] **6B.4 Rival empires respond**: they ally against a player who grows too strong.
 - [ ] **6B.5 Trouble at home**: unhappy clans plot, break away or back another claimant.
 - [ ] **6B.6 Ruler ambitions**: new goals per empire united, so there is always a next step.
