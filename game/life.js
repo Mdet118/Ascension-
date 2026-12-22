@@ -16,7 +16,7 @@ const TRADE_KINDS=['village','town','hub','fort'];
 const state=()=>({n:0,nextCaravan:FIRST_CARAVAN,nextPatrol:{}});
 const isTrade=p=>TRADE_KINDS.includes(p.kind)&&p.owner!=='bandit';
 const tradePlaces=places=>places.filter(isTrade);
-const caravans=armies=>armies.filter(a=>a.role==='caravan'),patrols=armies=>armies.filter(a=>a.role==='patrol');
+const caravans=armies=>armies.filter(a=>a.role==='caravan'&&!a.trade),patrols=armies=>armies.filter(a=>a.role==='patrol'&&!a.trade);
 const rngFor=(seed,L)=>{L.n++;return env=>env.T.rng((seed*2654435761+L.n*40503)>>>0)};
 
 // goods in a cargo grow with the length of the trip
@@ -62,10 +62,10 @@ function tick(env,L,dt,fight){
   for(const c of camps){const mine=patrols(env.armies).filter(a=>a.campId===c.id);if(L.nextPatrol[c.id]==null)L.nextPatrol[c.id]=FIRST_PATROL;
     if(mine.length<PATROL_MAX&&env.time>=L.nextPatrol[c.id]){spawnPatrol(env,c,L,seed);L.nextPatrol[c.id]=env.time+PATROL_EVERY}}
   // a destroyed camp disbands its patrols
-  for(let i=env.armies.length-1;i>=0;i--){const a=env.armies[i];if(a.role==='patrol'&&!camps.some(c=>c.id===a.campId))env.armies.splice(i,1)}
+  for(let i=env.armies.length-1;i>=0;i--){const a=env.armies[i];if(a.role==='patrol'&&!a.trade&&!camps.some(c=>c.id===a.campId))env.armies.splice(i,1)}
   if(fight)return;                                               // nobody takes a new route while a fight or an offer is open
   for(const a of env.armies){
-    if(a.role!=='caravan'&&a.role!=='patrol')continue;
+    if(a.role!=='caravan'&&a.role!=='patrol'||a.trade)continue;                     // wagons and robbers of a trade route: trade.js
     const idle=!a.path||!a.prog||a.prog.done;if(!idle){continue}
     if(a.wait>0){a.wait-=dt;continue}
     const r=rngFor(seed,L)(env);
@@ -78,8 +78,8 @@ function tick(env,L,dt,fight){
         else a.to=here.id}
       else{const to=env.places.find(p=>p.id===a.to)||tradePlaces(env.places)[0];if(!to||!setPath(env,a,{x:to.x,y:to.y}))a.wait=5}}}
 }
-const describe=a=>a.role==='caravan'?'Merchant caravan ('+a.count+' guards)':a.role==='patrol'?'Bandit patrol ('+a.count+')':'Enemy army ('+a.count+')';
-const lootOf=a=>a.role==='caravan'?Object.assign({},a.cargo):a.role==='patrol'?{gold:15+Math.round(a.count*.6)}:null;
+const describe=a=>a.trade?a.role==='caravan'?'Your trade wagon ('+a.count+' guards)':'Robbers ('+a.count+')':a.role==='caravan'?'Merchant caravan ('+a.count+' guards)':a.role==='patrol'?'Bandit patrol ('+a.count+')':'Enemy army ('+a.count+')';
+const lootOf=a=>a.role==='caravan'?Object.assign({},a.cargo):a.role==='patrol'?{gold:15+Math.round(a.count*.6)+(a.loot?a.loot.gold:0)}:null;
 
 const Life={CARAVAN_MAX,CARAVAN_EVERY,PATROL_MAX,PATROL_EVERY,PATROL_RANGE,TRADE_FEE,CARAVAN_SPEED,PATROL_SPEED,TRADE_KINDS,state,tick,spawnCaravan,spawnPatrol,pickRoute,cargoFor,guardsFor,describe,lootOf,caravans,patrols,isTrade,tradePlaces};
 if(typeof module!=='undefined'&&module.exports)module.exports=Life;else root.Life=Life;

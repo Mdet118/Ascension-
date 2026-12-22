@@ -73,7 +73,12 @@ function rates(k){const r={food:0,wood:0,stone:0,iron:0,gold:0},mm=moraleMult(k)
   return r}
 const soldierCount=k=>(k.soldiers||0)+(k.fielded||0)+Object.values(k.reserve||{}).reduce((a,b)=>a+b,0);
 const popOf=k=>Math.min(housing(k)+10,k.pop??housing(k)+10);
-function tick(k,dt){ // dt in real seconds; the caller passes whole sim ticks
+// clearing land: a crew fells the trees and breaks the rocks you marked, one after the other. It needs no builder. GUESS: times and yields
+const CLEAR={forest:{time:8,res:'wood',n:3},rock:{time:14,res:'stone',n:4}},CLEAR_MAX=600;
+const clearAt=(k,q)=>{const c=k.cities.find(c=>c.id===q[0]),t=c&&c.tiles[q[1]];return t&&!t.building&&CLEAR[t.terrain]?{c,t,job:CLEAR[t.terrain]}:null};
+function clearTick(k,dt){if(!k.clearing||!k.clearing.length)return;const cap=storage(k);k.clearT=(k.clearT||0)+dt;while(k.clearing.length){const x=clearAt(k,k.clearing[0]);if(!x){k.clearing.shift();continue}if(k.clearT<x.job.time)return;k.clearT-=x.job.time;k.clearing.shift();x.t.terrain='grass';x.c.cuts=(x.c.cuts||0)+1;k.cleared=(k.cleared||0)+1;k.res[x.job.res]=Math.max(k.res[x.job.res],Math.min(cap,k.res[x.job.res]+x.job.n))}k.clearT=0}
+const clearLeft=k=>Math.max(0,(k.clearing||[]).reduce((a,q)=>{const x=clearAt(k,q);return a+(x?x.job.time:0)},0)-(k.clearT||0));
+function tick(k,dt){clearTick(k,dt); // dt in real seconds; the caller passes whole sim ticks
   k.t+=dt;const rt=rates(k),cap=storage(k);
   for(const r of RES){const old=k.res[r],v=old+rt[r]*dt/HOUR;k.res[r]=Math.max(0,r==='gold'||v<=old?v:old>=cap?old:Math.min(cap,v))} // storage caps gains (never destroys what you hold); gold is uncapped
   for(const b of allBuildings(k))if(b.remaining>0){b.remaining=Math.max(0,b.remaining-dt*(1+.05*techLevel(k,'Engineering')+post(k,'steward'))*mod(k,'build'));if(!(b.remaining>0)){b.remaining=0;if(b.pending){b.level=b.pending;b.pending=0}k.built++}}
@@ -116,8 +121,12 @@ function install(cmds){
     apply(k,c){const city=k.cities.find(x=>x.id===c.city),a=city.tiles[c.tile],b=city.tiles[c.to];city.tiles[c.tile]={terrain:a.terrain};const n=Object.assign({},a,{terrain:b.terrain});stand(n,c);touch(city);city.tiles[c.to]=n;k.moved=(k.moved||0)+1;return n}});
   cmds.register('demolish',{check(k,c){const t=tileOf(k,c);if(!t||!t.building)return'Nothing there';if(t.building==='Hall')return'That stays where it is';return null},
     apply(k,c){const city=k.cities.find(x=>x.id===c.city),t=city.tiles[c.tile],back=costOf(t.building,1);for(const x in back)k.res[x]+=Math.floor(back[x]/2);city.tiles[c.tile]={terrain:t.terrain};touch(city);return back}});
+  // tiles: a list; first: do these before the rest (somebody is waiting to build there)
+  cmds.register('clear',{check(k,c){const L=(c.tiles||[]).filter(i=>clearAt(k,[c.city,i]));if(!L.length)return'Nothing to clear here';return null},
+    apply(k,c){const Q=k.clearing=k.clearing||[],has=i=>Q.findIndex(q=>q[0]===c.city&&q[1]===i),add=[];for(const i of new Set(c.tiles)){if(!clearAt(k,[c.city,i]))continue;const at=has(i);if(at>=0){if(!c.first)continue;if(at===0)continue;Q.splice(at,1)}add.push([c.city,i])}if(c.first)Q.unshift(...add);else Q.push(...add);Q.length=Math.min(Q.length,CLEAR_MAX);return add.length}});
+  cmds.register('clearStop',{check(k){return k.clearing&&k.clearing.length?null:'Nobody is clearing land'},apply(k){const n=k.clearing.length;k.clearing=[];k.clearT=0;return n}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);

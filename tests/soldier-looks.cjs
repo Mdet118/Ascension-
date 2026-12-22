@@ -1,0 +1,7 @@
+// Every empire sends its own soldiers: the battle knows whose men stand on each side, and there is a dress for each of them.
+const A=require('node:assert/strict'),fs=require('node:fs'),L=require('../game/lore.js'),v=fs.readFileSync('game/siege/view.js','utf8'),c=fs.readFileSync('game/siege/campaign.js','utf8');
+const src=v.slice(v.indexOf('const DRESS={'),v.indexOf('const dressOf=')).replace('const DRESS=','DRESS=').replace(/},PLAIN_DRESS=/,'};PLAIN_DRESS=');let DRESS,PLAIN_DRESS;eval(src);
+const sig=new Set();for(const e of L.empires){const d=DRESS[e.id];A(d,e.id+' has a dress');for(const k of['hat','metal','shield','arms','sleeve','broad','horse','cloth'])A(d[k]!=null,e.id+' '+k);sig.add([d.hat,d.shield,d.arms].join())}A.equal(sig.size,8,'no two empires look the same');A(DRESS.bandit);
+const lookOf=eval('('+c.slice(c.indexOf('function lookOf('),c.indexOf('\nfunction encounter('))+')'),game={K:{playerEmpireId:'saltreach'},kingOf:id=>({k2:{empire:'vellmark'}})[id]};
+A.deepEqual(lookOf(game,{foe:{kid:'k2'}},false),['saltreach','vellmark']);A.deepEqual(lookOf(game,{foe:{kid:'k2'}},true),['vellmark','saltreach']);A.deepEqual(lookOf(game,{foe:{place:{kind:'camp'}}},false),['saltreach','bandit']);A.deepEqual(lookOf(game,{foe:{place:{kind:'village',empire:'fenmoor'}}},false),['saltreach','fenmoor']);A.deepEqual(lookOf(game,{foe:{role:'bandit'}},true),['bandit','saltreach']);
+console.log('soldier looks OK');
