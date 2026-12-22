@@ -58,7 +58,7 @@ Make it readable before strangers test it.
 - [x] 33. **Top bar fits long names.** "Merrow" breaks as "Merro / w" at 390 px. *Done when:* the longest lord name reads cleanly at 390x844 and 844x390. **Done 2026-12-21:** one line; tested at three sizes.
 - [x] 34. **Smaller top bar in portrait.** It takes about 145 of 844 px. Show what matters now; tap for the rest. **Done 2026-12-21:** 78 px at 390 wide (was about 145). Tap the stores for rates, morale and builders.
 - [ ] 35. **Bigger buttons.** Many are under the 44 px target: close is 33x25, troop buttons are 42x29. Fix every panel. **Partly done 2026-12-21:** all panels, the top bar and prompts are at least 44 px; the old squad battle and siege buttons were not checked.
-- [ ] 36. **Split the Hall panel.** Upgrade, tax, morale, troops and forming armies share one long scroll. Give building, taxes and troops their own views.
+- [x] 36. **Split the Hall panel.** Upgrade, tax, morale, troops and forming armies share one long scroll. Give building, taxes and troops their own views. **Done 2026-12-22:** each job has its own screen now: building (game/builder.js), armies (game/army-sheet.js), taxes, family, court and council.
 - [x] 37. **Bigger map labels**: names and garrisons are very small at the starting zoom. Hide the less important ones until you zoom in. **Done 2026-12-22:** on the 3D map names are 12 to 13 px on a dark plate and small places hide until you zoom in; villages show what they make.
 - [ ] 38. **Plain icons, not emoji**, using the finished `icons.js`, so they look the same on every phone.
 - [x] 39. **Landscape layout**: put panels at the side so they do not cover half the city. **Done 2026-12-22:** on a phone held sideways, panels stand at the right side instead of covering the map.

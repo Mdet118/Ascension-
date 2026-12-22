@@ -66,15 +66,15 @@ function abilityFor(b,R){return b.cmd&&R?R.abilityOf(b.cmd.skills?.[0]):null;}
 function encounter(game,b){
  const place=b.defend||b.foe.place,defending=!!b.defend;
  const x=Math.round(place?.x??(b.me.x+b.foe.x)/2),y=Math.round(place?.y??(b.me.y+b.foe.y)/2);
- const city=place&&b.siege?game.cityOf(place):null;
+ const city=place&&b.siege?game.cityOf(place):null,fort=defending&&city&&root.Fort?root.Fort.bonus(city):null;   // walls you designed yourself (fort.js)
  const sign=defending?-1:1,dx=(b.me.x-b.foe.x)*sign,dz=(b.me.y-b.foe.y)*sign;
  const side=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?0:2);
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy];
  return {support:routes(game,b,{x,y}),defending,city,side,names,x,y,biome:b.biome,empire:place?.empire,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>({index,team:Number((q.side==='you')===defending),type:q.type,
-   count:Math.round(q.count),damage:q.mult||1,armor:q.armor||1,range:q.rangeMul||1,siege:q.siegeMul||1,morale:q.moraleMul||1,floor:q.moraleFloor||0,charge:q.chargeMul||1})),
-  foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
+   count:Math.round(q.count),damage:q.mult||1,armor:(q.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:q.moraleMul||1,floor:q.moraleFloor||0,charge:q.chargeMul||1})),
+  fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
 }
 // In the open both armies stand in the same six blocks, face to face, so neither side starts with a better formation.
 const TWIN={0:10,1:11,2:12,3:8,4:13,5:14};
@@ -87,6 +87,7 @@ function populate(s,c,S){
  if(s.field){mirror(s);for(const e of s.engines)e.removed=true;}   // siege engines stay at sieges
  const original=s.units;s.units=[];s.pending=[];s.capacity={};s.score=[0,0];s.campaign=true;
  s.morale={};s.nerve={};s.rout={};s.struck={};s.breaks=[];s.deeds={};s.by=null;s.spent=[false,false];s.focus=s.focus||{};s.style=c.style||null;
+ if(c.fort&&!s.field){s.gates[0]=Math.round(s.gates[0]*c.fort.gate);s.gateMax=[Math.round((s.gateMax?.[0]||100)*c.fort.gate),s.gateMax?.[1]||100];}
  s.foe=+!c.defending;s.lords=[null,null];s.lords[+!!c.defending]=c.ability||null;if(c.style&&c.foeLord)s.lords[s.foe]=c.foeAbility||{bold:'charge',cunning:'volley',careful:'shield'}[c.style]||null;
  for(const g of c.groups){
   if(!g.count)continue;
@@ -181,7 +182,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=19';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=20';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

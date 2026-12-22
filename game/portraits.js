@@ -79,7 +79,19 @@
       '<g class="sitter"><g transform="rotate('+f.tilt+' 60 65)">'+back+face+expression+locks+hats[hat]+'</g></g>'+
       '<rect x="3" y="3" width="114" height="134" fill="none" stroke="'+(f.head?gold:'#ffffff50')+'"/></svg>';
   }
-  const api={features,portraitSVG};
+  // people who are not in the lore (hired commanders) get a face of their own from their name
+  const known=id=>sitters.has(id);
+  function guest(id,name){
+    const key='guest-'+id;
+    if(!sitters.has(key)){
+      let h=11;for(const c of key) h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
+      const p=k=>1+(h>>>k)%5,clans=lore.clans.concat(lore.freeClans);
+      sitters.set(key,{id:key,name:name||id,clan:clans[h%clans.length].id,role:h%3?'Commander':'Steward',isHead:false,age:24+(h>>>5)%34,voice:h%4?'':'warm',personality:{B:p(2),M:p(6),G:p(9),H:p(12),L:p(15),A:p(18)}});
+      if((h>>>8)%2) bearded.add(id.split('-')[0]);
+    }
+    return key;
+  }
+  const api={features,portraitSVG,known,guest};
   if(typeof window!=='undefined') window.Portraits=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof module!=='undefined'?require('./lore'):window.Lore);
