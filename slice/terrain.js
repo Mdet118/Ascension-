@@ -21,26 +21,36 @@ function noise2(seed,n){ // smooth value noise on an n-by-n lattice
 function generate(seed=7,N=96){
   const n1=noise2(seed,4),n2=noise2(seed+1,9),n3=noise2(seed+2,17),wet=noise2(seed+3,5);
   const R=rng(seed+9);
+  // Big worlds (more than 256 cells a side) are a continent, not the small map stretched: the same broad land, plus finer hills and bays, more
+  // mountain ranges, lakes and rivers, and wavy climate borders instead of straight ones. Smaller worlds are generated exactly as before.
+  const BIG=N>256,n4=BIG?noise2(seed+41,34):null,n5=BIG?noise2(seed+42,64):null,wet2=BIG?noise2(seed+43,14):null,vary=BIG?noise2(seed+44,7):null,vary2=BIG?noise2(seed+45,19):null;
   // a mountain ridge that wanders across the north-west, not straight and not centred
   const ridge=[];let rx=.12+R()*.1,ry=.18+R()*.1;
   for(let i=0;i<14;i++){ridge.push([rx,ry]);rx+=.045+R()*.035;ry+=(R()-.35)*.07}
+  // extra ranges for big worlds, as wandering lines: the Emberfell highlands in the south-east, a spine between the centre and the east, low ranges west and south
+  const RANGES=[];if(BIG){const RR=rng(seed+47),walk=(x,y,a,n,st,w,h)=>{const p=[[x,y]];for(let i=0;i<n;i++){a+=(RR()-.5)*.9;x+=Math.cos(a)*st;y+=Math.sin(a)*st;p.push([x,y])}RANGES.push({p,w,h})};
+    walk(.66+RR()*.03,.66+RR()*.03,.25,5,.045,.055,.52);walk(.55+RR()*.03,.28,1.25,5,.045,.036,.42);walk(.1+RR()*.03,.62,.2,4,.04,.034,.4);walk(.33,.9,-.35,4,.04,.034,.36)}
   const elev=new Float32Array(N*N);
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const u=x/(N-1),v=y/(N-1);
     let e=.5*n1(u,v)+.3*n2(u,v)+.2*n3(u,v);
+    if(BIG)e+=(n3(u*.9+.05,v*.9+.05)-.5)*.16+(n4(u,v)-.5)*.13+(n5(u,v)-.5)*.05;
     // land mass: higher inland, sea to the east and a bay in the south
     const coast=1-Math.pow(u,2.4)*.9-Math.max(0,(v-.78))*1.6*(.4+.6*n1(u+.3,v));
     e=e*.55+coast*.55-.1;
     let d=9;for(const[px,py]of ridge)d=Math.min(d,Math.hypot(u-px,v-py));
-    e+=Math.max(0,.17-d)*2.6;
+    e+=Math.max(0,.17-d)*2.6*(BIG?.62+.6*n3(u,v)+.3*(n4(u,v)-.5):1);
+    if(BIG){const wv=v+(n3(v,u)-.5)*.1,west=Math.max(0,.075+.05*n3(v,.3)-u)*Math.max(0,1-Math.pow(Math.abs(wv-.5)/.27,4));e-=west*6;e-=.13*Math.max(0,1-Math.hypot(u-.2,(v-.82)*1.15)/.23)}   // a western sea with bays (Saltreach), and low ground in the south-west (the fens)
+    if(BIG)for(const r of RANGES){let q=9;for(let i=0;i<r.p.length-1;i++){const[ax,ay]=r.p[i],[bx,by]=r.p[i+1],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy)));q=Math.min(q,Math.hypot(u-ax-dx*t,v-ay-dy*t))}
+      const rq=q*(.75+.5*n4(u,v));if(rq<r.w)e+=(1-rq/r.w)*r.h*(.65+.7*n3(v,u))}
     elev[y*N+x]=e;
   }
   const sea=.30;
   // inland lakes: bowls carved into the land (kept away from the mountain ridge)
   const LR=rng(seed+31),lakes=[];
-  for(let t=0;t<60&&lakes.length<Math.max(3,Math.round(N/24));t++){const u=.15+LR()*.6,v=.2+LR()*.65,x=Math.round(u*(N-1)),y=Math.round(v*(N-1)),r=N*(.025+LR()*.03);
+  for(let t=0;t<(BIG?400:60)&&lakes.length<(BIG?Math.round(N/20):Math.max(3,Math.round(N/24)));t++){const u=.15+LR()*.6,v=.2+LR()*.65,x=Math.round(u*(N-1)),y=Math.round(v*(N-1)),r=BIG?N*(.011+LR()*LR()*.03):N*(.025+LR()*.03);
     let d=9;for(const[px,py]of ridge)d=Math.min(d,Math.hypot(u-px,v-py));
-    if(d<.2||elev[y*N+x]<sea+.1||elev[y*N+x]>.7||lakes.some(l=>Math.hypot(l.x-x,l.y-y)<N*.14))continue;
+    if(d<.2||elev[y*N+x]<sea+.1||elev[y*N+x]>.7||lakes.some(l=>Math.hypot(l.x-x,l.y-y)<N*(BIG?.09:.14)))continue;
     lakes.push({x,y,r});
     const span=Math.ceil(r*2.7);
     for(let j=Math.max(0,y-span);j<Math.min(N,y+span);j++)for(let i=Math.max(0,x-span);i<Math.min(N,x+span);i++){
@@ -54,8 +64,8 @@ function generate(seed=7,N=96){
     elev[k]=e*(1-wgt)+q*wgt}}
   // rivers: start at high points, follow the steepest way down to the sea
   const river=new Uint8Array(N*N),ford=new Uint8Array(N*N),riverChains=[];
-  const starts=[];for(let i=0;i<400&&starts.length<4;i++){const x=Math.floor(R()*N),y=Math.floor(R()*N),e=elev[y*N+x];
-    if(e>.6&&e<1.1&&starts.every(([a,b])=>Math.hypot(a-x,b-y)>N*.2))starts.push([x,y])}
+  const starts=[];for(let i=0;i<(BIG?6000:400)&&starts.length<(BIG?14:4);i++){const x=Math.floor(R()*N),y=Math.floor(R()*N),e=elev[y*N+x];
+    if(e>.6&&e<1.1&&starts.every(([a,b])=>Math.hypot(a-x,b-y)>N*(BIG?.085:.2)))starts.push([x,y])}
   for(const[sx,sy]of starts){let x=sx,y=sy,steps=0;const seen=new Set(),cells=[];let reached=false;
     while(steps++<N*3){const k=y*N+x;if(elev[k]<sea){reached=true;break}if(seen.has(k))break;seen.add(k);cells.push(k);
       let bx=-1,by=-1,be=Infinity;
@@ -67,7 +77,7 @@ function generate(seed=7,N=96){
   let run=0;for(let i=0;i<N*N;i++){if(river[i]){run++;if(run%11===5)ford[i]=1}}
   const biome=new Uint8Array(N*N);
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    const k=y*N+x,e=elev[k],v=y/(N-1),w=wet(x/(N-1),y/(N-1));
+    const k=y*N+x,e=elev[k],U=x/(N-1),Y=y/(N-1),v=BIG?Y+(vary(U,Y)-.5)*.16+(vary2(U,Y)-.5)*.05:Y,w=BIG?wet(U,Y)*.72+wet2(U,Y)*.28+(vary2(Y,U)-.5)*.08+.34*Math.max(0,1-Math.hypot(U-.19,(Y-.82)*1.1)/.27):wet(U,Y);
     let b;
     if(e<sea)b=BIOME.ocean;
     else if(e<sea+.035)b=BIOME.coast;
@@ -87,7 +97,7 @@ function generate(seed=7,N=96){
   // in the mountains and run downhill until they meet a river or the sea, leaving ponds where they hollow out.
   const SR=rng((seed^0x5bd1e995)>>>0),stream=new Uint8Array(N*N),fall=new Uint8Array(N*N),ponds=[],links=[],streamChains=[];
   {const hi=[];for(let i=0;i<N*N;i++)if(elev[i]>.92&&biome[i]===BIOME.mountain)hi.push(i);
-   const want=Math.min(hi.length,26);
+   const want=Math.min(hi.length,BIG?60:26);
    for(let n=0;n<want;n++){let k=hi[Math.floor(SR()*hi.length)],x=k%N,y=(k/N)|0,len=0;const seen=new Set(),chain=[];
      while(len++<70){const c=y*N+x;if(seen.has(c))break;seen.add(c);if(elev[c]<sea||river[c]){if(chain.length)chain.push(c);break}stream[c]=1;chain.push(c);
        let bx=-1,by=-1,be=elev[c]+.002;
@@ -230,12 +240,13 @@ function smooth(w,p,road){
     out.push(p[j]);i=j}
   return out;
 }
+// Walks the exact cells the line crosses (a unit is in the cell nearest to it), so no corner of water or cliff can slip between samples.
 function straight(w,a,b,road,sp,most){
-  const len=Math.hypot(b.x-a.x,b.y-a.y),steps=Math.ceil(len*8),d=len/steps;
-  const v0=speedAt(w,sp,a.x,a.y,road),need=v0*.8;let t=d/v0;
-  for(let s=1;s<steps;s++){const f=s/steps,v=speedAt(w,sp,Math.round(a.x+(b.x-a.x)*f),Math.round(a.y+(b.y-a.y)*f),road);
-    if(v<=0||v<need)return false;t+=d/v;if(t>most*1.001+.02)return false}
-  return true;
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),sx=Math.sign(dx),sy=Math.sign(dy),tx=sx?1/Math.abs(dx):Infinity,ty=sy?1/Math.abs(dy):Infinity,need=speedAt(w,sp,a.x,a.y,road)*.8;
+  let x=a.x,y=a.y,mx=tx/2,my=ty/2,at=0,t=0;
+  for(;;){const v=speedAt(w,sp,x,y,road);if(v<=0||v<need)return false;const next=Math.min(mx,my,1);t+=(next-at)*len/v;if(t>most*1.001+.02)return false;at=next;if(at>=1-1e-12)return true;
+    if(Math.abs(mx-my)<1e-9){if(speedAt(w,sp,x+sx,y,road)<=0||speedAt(w,sp,x,y+sy,road)<=0)return false;x+=sx;y+=sy;mx+=tx;my+=ty}   // exactly through a corner: both sides must be passable
+    else if(mx<my){x+=sx;mx+=tx}else{y+=sy;my+=ty}}
 }
 // Travel time in cells-per-second at speed 1; also gives the speed breakdown shown to the player.
 function travelTime(w,path,baseSpeed,road){

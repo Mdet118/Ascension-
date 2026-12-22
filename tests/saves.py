@@ -30,7 +30,7 @@ try:
       pg.wait_for_timeout(300);before=pg.evaluate(STATE)
       check(label+': the ⚙ menu saves now',pg.evaluate("()=>slice.saveGame('test')"))
       raw=pg.evaluate("(k)=>localStorage.getItem(k)",pg.evaluate("()=>slice.SAVE_KEY"))
-      check(label+': the save is a small JSON with a version (%d KB)'%(len(raw)//1024),raw and json.loads(raw)['v']==2 and json.loads(raw)['N']==192 and len(raw)<400000)
+      check(label+': the save is a small JSON with a version (%d KB)'%(len(raw)//1024),raw and json.loads(raw)['v']==2 and json.loads(raw)['N']==384 and len(raw)<400000)
       # come back right away: everything as it was, no summary for a few seconds away
       pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500);after=pg.evaluate(STATE)
       b=json.loads(before);a=json.loads(after)

@@ -18,7 +18,7 @@ const lordRecord=(l,c)=>({id:l.id,name:l.name,clan:c.id,clanName:c.name,role:l.r
 function assign(L,lore,seed,opts){opts=opts||{};const R=rng((seed|0)*2654435761+11),
   empires=shuffle(lore.empires.filter(e=>!(opts.exclude||[]).includes(e.id)),R),used=new Set();let n=0;
   for(const k of L.kingdoms){if(k.lords&&k.lords.length)continue;
-    const e=empires[n++%empires.length];k.empire=e.id;
+    const e=(k.empire&&lore.empires.find(x=>x.id===k.empire))||empires[n++%empires.length];k.empire=e.id;   // a kingdom from the world plan already is an empire
     const clans=shuffle(lore.clans.filter(c=>c.empire===e.id),R).slice(0,ROSTER);
     const roster=[];for(const c of clans){const ls=lore.lords.filter(l=>l.clan===c.id);const l=ls.find(isHead)||ls[0];if(l)roster.push(lordRecord(l,c))}
     // the ruler leads: first lord whose clan style is the kingdom's style, else the first head

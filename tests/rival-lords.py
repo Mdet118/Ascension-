@@ -19,7 +19,7 @@ try:
       E("()=>{window.__noSave=true}")
       check(label+': slim lore and the lords module are loaded (not the 326 KB lore)',E("()=>!!(window.RivalLore&&window.RivalLords)&&!window.Lore"))
       check(label+': every rival has 4 named lords from one empire, ruler first',E("()=>slice.S.kingdoms.kingdoms.every(k=>k.empire&&k.lords&&k.lords.length===4&&k.lords[0].ruler&&k.lords.every(l=>l.name&&l.personality))"))
-      check(label+': kingdoms and their places are named after the empire',E("()=>slice.S.kingdoms.kingdoms.every(k=>!/League|Crown|Order|Clans|Dominion|Pact|Circle|Host|Houses|Empire/.test(k.name)||k.name.length>0)&&slice.S.places.filter(p=>p.kingdom&&p.id.endsWith('-capital')).every(p=>p.name.startsWith(slice.kingOf(p.kingdom).name))"))
+      check(label+': kingdoms and their places are named after the empire',E("()=>slice.S.kingdoms.kingdoms.every(k=>!/League|Crown|Order|Clans|Dominion|Pact|Circle|Host|Houses|Empire/.test(k.name)||k.name.length>0)&&slice.S.places.filter(p=>p.kingdom&&p.id.endsWith('-capital')).every(p=>p.empire===slice.kingOf(p.kingdom).empire&&RivalLore.places.some(q=>q.name===p.name&&q.capital))"))
       E("()=>{slice.S.speed=40;slice.S.coolUntil=1e9;slice.S.time=Math.max(slice.S.time,400)}")
       try:
         pg.wait_for_function("()=>slice.S.armies.some(a=>a.role==='kingdom'&&a.target&&a.prog&&!a.prog.done&&Math.hypot(a.x-a.home.x,a.y-a.home.y)>3)",timeout=150000);got=True

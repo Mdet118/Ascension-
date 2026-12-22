@@ -23,12 +23,12 @@
         }
         if(a.count<=Kingdoms.defenceOf(p)) continue;
         const other=list.find(x=>x.id===p.owner);
-        const neutral=p.owner==='neutral'&&p.kind==='village';
+        const neutral=p.owner==='neutral'&&(p.kind==='village'||p.kind==='fort'||p.kind==='town');
         const war=p.owner==='you'?Kingdoms.statusOf(k)==='War':other&&Kingdoms.relBetween(k,other)<=Kingdoms.WAR_AT;
         if(!neutral&&(!war||truces.includes(p.owner))) continue;
         if(!Terrain.reachable(w,a,p)) continue;
         const r=score('attack',p);
-        if(neutral) add('expand',k.style==='Expansionist'?10:1,'Reachable neutral village with fewer defenders',p,a);
+        if(neutral) add('expand',k.style==='Expansionist'?10:1,'Reachable free '+(p.kind==='fort'?'castle':p.kind)+' with fewer defenders',p,a);
         else add('attack',r.score,r.reason+' against a weaker garrison',p,a);
       }
     }

@@ -66,6 +66,8 @@ const CR=new Float64Array(NM.length),CG=new Float64Array(NM.length),CB=new Float
 const LAKES=w.lakes.map(L=>({x:L.x,y:L.y,R:L.r*2.8}));
 const lakesIn=(ox,oy,s)=>LAKES.filter(L=>L.x+L.R>ox/RES-1&&L.x-L.R<(ox+s)/RES+1&&L.y+L.R>oy/RES-1&&L.y-L.R<(oy+s)/RES+1);
 
+// how far each cell is from a river (0 on it, up to 4): plateaus sink smoothly toward a river, so it runs in a valley instead of cutting blocky steps through the rock
+const RIVD=new Float32Array(N*N).fill(4);{const q=[];for(let i=0;i<N*N;i++)if(w.river[i]){RIVD[i]=0;q.push(i)}for(let h=0;h<q.length;h++){const i=q[h],x=i%N,y=i/N|0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const X=x+a,Y=y+b;if(!a&&!b||X<0||Y<0||X>=N||Y>=N)continue;const d=RIVD[i]+(a&&b?1.414:1),j=Y*N+X;if(d<RIVD[j]-1e-4){RIVD[j]=d;if(d<3)q.push(j)}}}}
 // ---- height of one ground pixel. Results land in these variables (returning an object per pixel would be slow).
 let gU=0,gV=0,gE=0,gSea=false,gH=0,gP=0;
 function geo(px,py,lakes){const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=gU=u0+(vnoise(u0*1.7+11,v0*1.7)-.5)*.9,v=gV=v0+(vnoise(u0*1.7,v0*1.7+37)-.5)*.9,ec=gE=elevAt(u,v);
@@ -74,7 +76,7 @@ function geo(px,py,lakes){const u0=(px+.5)/RES-.5,v0=(py+.5)/RES-.5,u=gU=u0+(vno
   {const t=clamp01((ec-.62)/.4),m=t*t*(3-2*t);if(m>0){const r1=1-Math.abs(2*vnoise(u0*.9+5,v0*.9+9)-1),r2=1-Math.abs(2*vnoise(u0*2.3+17,v0*2.3+3)-1);hh+=m*(Math.pow(r1,1.5)*.6+Math.pow(r2,1.7)*.22)}}
   const kc=Math.min(N-1,Math.max(0,Math.round(v0)))*N+Math.min(N-1,Math.max(0,Math.round(u0))),bn=w.biome[kc];
   if(bn===BI.desert){const d1=vnoise(u0*.7+40,v0*2.6),d2=vnoise(u0*1.5+8,v0*5.5+3);hh+=(Math.sin((d1*5+d2*2)*3.14)*.5+.5)*.14}                    // rolling dunes
-  else if((bn===BI.plains||bn===BI.forest||bn===BI.hills||bn===BI.tundra)&&!w.river[kc]){const pp=vnoise(u0*.2+60,v0*.2+30),m=clamp01((pp-.64)/.025);pl=m*m*(3-2*m)*.24}   // grassy plateaus with rock walls
+  else if((bn===BI.plains||bn===BI.forest||bn===BI.hills||bn===BI.tundra)&&!w.river[kc]){const pp=vnoise(u0*.2+60,v0*.2+30)-(N>256?Math.max(-.06,Math.min(.24,(vnoise(u0*.041+7,v0*.041+3)-.42)*.9)):0),m=clamp01((pp-.64)/.025);pl=m*m*(3-2*m)*.24;if(pl>0){const rv=clamp01((gridAt(RIVD,u0,v0)-1.1)/1.7);pl*=rv*rv*(3-2*rv)}}   // grassy plateaus with rock walls
   else if(bn===BI.badlands){const t=vnoise(u0*.32+2,v0*.32+9),m=clamp01((t-.56)/.03),t2=vnoise(u0*.9+5,v0*.9+1),m2=clamp01((t2-.6)/.03);
     hh+=m*m*(3-2*m)*.17+m2*m2*(3-2*m2)*m*.1+(vnoise(u0*3,v0*3)-.5)*.015}                                                                 // flat-topped mesas with sheer sides
   if(hh>0)for(const L of lakes){const ax=u0+.5-L.x,ay=v0+.5-L.y;if(Math.abs(ax)>L.R||Math.abs(ay)>L.R)continue;const d=Math.hypot(ax,ay)/L.R;if(d<1){const t=d*d*(3-2*d);hh*=t;pl*=t}} // land around a lake lies flat, so the lake is not a pit
@@ -99,13 +101,20 @@ const chainPts=(cells,wob)=>{let P=cells.map(i=>[(i%N+.5)*RES,((i/N|0)+.5)*RES])
   return P.map(q=>[q[0]+(vnoise(q[0]/RES*.7,q[1]/RES*.7)-.5)*RES*wob,q[1]+(vnoise(q[0]/RES*.7+50,q[1]/RES*.7)-.5)*RES*wob])};
 const line=P=>({P,box:boxOf(P,RES*3)});
 const RIVERS=w.riverChains.map(ch=>line(chainPts(ch,.35)));
+// a river starts as a trickle: its first stretch is drawn as short pieces of growing width instead of beginning at full width with a blunt end
+const HEADS=[],BODIES=[];for(const{P}of RIVERS){const n=Math.min(P.length>>2,72),k=6;for(let i=0;i<k;i++){const a=Math.floor(n*i/k),b=Math.floor(n*(i+1)/k);if(b>a)HEADS.push(Object.assign(line(P.slice(a,b+1)),{f:.16+.84*(i+.5)/k}))}BODIES.push(line(P.slice(n)))}
 // creeks never run over the volcano's cone: each chain is cut where it enters the cone and resumes below it
 const STREAMS=[];for(const ch of w.streamChains){let run=[];const flush=()=>{if(run.length>1)STREAMS.push(line(chainPts(run,.6)));run=[]};for(const k of ch){if(volcAt(k%N+.5,(k/N|0)+.5)<1.15)flush();else run.push(k)}flush()}
 const FALLDOTS=[];for(let i=0;i<N*N;i++)if(w.fall[i]&&volcAt(i%N+.5,(i/N|0)+.5)>=1.15)FALLDOTS.push(rj(i));
 const ROAD=new Uint8Array(N*N);   // cells a trail runs over: armies walk them at road speed (SPEED 1.25, the design doc's modest road bonus)
 const TRAILS=[];{// dirt trails: every peaceful place links to its two nearest peaceful neighbours (within 42 cells) along the walkable route, curved with
  // corner cutting so they wind like cart tracks instead of running in straight segments. Camps and dens get none (nobody travels there).
- const smoothTrail=pth=>{if(!pth||pth.length<2)return null;let P=pth.map((q,i)=>[(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12]);for(let r=0;r<3;r++)P=cut2(P);return P};
+ const smoothTrail=pth=>{if(!pth||pth.length<2)return null;
+   if(N<=256){let P=pth.map((q,i)=>[(q.x+.5)*RES+Math.sin(i*1.7)*RES*.12,(q.y+.5)*RES+Math.cos(i*1.3)*RES*.12]);for(let r=0;r<3;r++)P=cut2(P);return P}
+   // on the big world: a point every 3 cells, pushed sideways by slow noise (less near the ends and never onto water), then rounded, so roads wander like cart tracks
+   const Q=[];for(let i=0;i<pth.length-1;i++){const a=pth[i],b=pth[i+1],n=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.y-a.y)/3));for(let k=0;k<n;k++)Q.push([a.x+(b.x-a.x)*k/n+.5,a.y+(b.y-a.y)*k/n+.5])}const e=pth[pth.length-1];Q.push([e.x+.5,e.y+.5]);
+   let P=Q.map((q,i)=>{const f=Math.min(1,i/2,(Q.length-1-i)/2),x=q[0]+(vnoise(q[0]*.17+5,q[1]*.17)-.5)*4.4*f,y=q[1]+(vnoise(q[0]*.17+40,q[1]*.17+9)-.5)*4.4*f;const ok=(X,Y)=>T.cellSpeed(w,Math.floor(X),Math.floor(Y))>0&&!w.river[Math.floor(Y)*N+Math.floor(X)];return(ok(x,y)?[x,y]:q).map(v=>v*RES)});
+   for(let r=0;r<3;r++)P=cut2(P);return P};
  const peace=o.places().filter(p=>p.kind!=='camp'&&p.kind!=='den'&&p.owner!=='bandit'),seen=new Set();
  for(const a of peace){const near=peace.filter(b=>b!==a).map(b=>({b,d:Math.hypot(a.x-b.x,a.y-b.y)})).filter(q=>q.d<=42).sort((u,v)=>u.d-v.d).slice(0,2);
    for(const{b}of near){const key=[a.id,b.id].sort().join('|');if(seen.has(key))continue;seen.add(key);const P=smoothTrail(T.findPath(w,{x:a.x,y:a.y},{x:b.x,y:b.y},false,{snapTo:true}));if(P)TRAILS.push(line(P))}}
@@ -196,8 +205,8 @@ function colourRow(j,ox,oy,i0,i1,cany,volc,lakes){const py=oy+j;if(py<0||py>=GW)
 function*ink(ox,oy){const x0=ox,y0=oy,x1=ox+W,y1=oy+W,hit=L=>L.filter(l=>inBox(l.box,x0,y0,x1,y1)),near=(x,y,r)=>x+r>x0&&x-r<x1&&y+r>y0&&y-r<y1;
   const stamp=blur=>{lc.setTransform(1,0,0,1,0,0);gc.setTransform(1,0,0,1,0,0);gc.filter=blur?'blur('+blur+'px)':'none';gc.drawImage(layer,0,0);gc.filter='none';lc.clearRect(0,0,W,W);lc.setTransform(1,0,0,1,-ox,-oy);gc.setTransform(1,0,0,1,-ox,-oy)};
   lc.setTransform(1,0,0,1,0,0);lc.clearRect(0,0,W,W);lc.setTransform(1,0,0,1,-ox,-oy);gc.setTransform(1,0,0,1,-ox,-oy);
-  const lines=(L,passes)=>{for(const p of passes){lc.strokeStyle=p[1];lc.lineWidth=p[0];lc.beginPath();for(const{P}of L){lc.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)lc.lineTo(P[i][0],P[i][1])}lc.stroke();stamp(p[2])}};
-  let L=hit(RIVERS);if(L.length){lines(L,[[RES*2.1,'rgba(30,72,84,.42)',5],[RES*1.5,'rgba(64,160,182,.9)',3.5],[RES*.95,'rgba(110,194,210,.55)',3.5],[RES*.45,'rgba(205,238,244,.35)',3]]);yield}
+  const lines=(L,passes)=>{for(const p of passes){lc.strokeStyle=p[1];const go=(S,wd)=>{lc.lineWidth=wd;lc.beginPath();for(const{P}of S){lc.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)lc.lineTo(P[i][0],P[i][1])}lc.stroke()};go(L.filter(l=>!l.f),p[0]);lc.lineCap='butt';for(const l of L)if(l.f)go([l],p[0]*l.f);lc.lineCap='round';stamp(p[2])}};
+  let L=hit(BODIES).concat(hit(HEADS));if(L.length){lines(L,[[RES*2.1,'rgba(30,72,84,.42)',5],[RES*1.5,'rgba(64,160,182,.9)',3.5],[RES*.95,'rgba(110,194,210,.55)',3.5],[RES*.45,'rgba(205,238,244,.35)',3]]);yield}
   L=hit(STREAMS);if(L.length){lines(L,[[RES*.55,'rgba(34,84,96,.45)',1.2],[RES*.32,'rgb(112,204,222)',.8],[RES*.1,'rgba(240,252,255,.7)',.5]]);yield}
   const fd=FALLDOTS.filter(p=>near(p[0],p[1],RES*2));if(fd.length){lc.fillStyle='rgba(255,255,255,.9)';for(const[x,y]of fd){lc.beginPath();lc.ellipse(x,y,RES*.22,RES*.42,0,0,7);lc.fill()}stamp(1.2)}
   const pds=w.ponds.filter(p=>near(p.x*RES,p.y*RES,p.r*RES*2+20));
