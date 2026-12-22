@@ -74,7 +74,7 @@ function encounter(game,b){
  return {support:routes(game,b,{x,y}),defending,city,side,names,x,y,biome:b.biome,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>({index,team:Number((q.side==='you')===defending),type:q.type,
    count:Math.round(q.count),damage:q.mult||1,armor:q.armor||1,range:q.rangeMul||1,siege:q.siegeMul||1,morale:q.moraleMul||1,floor:q.moraleFloor||0,charge:q.chargeMul||1})),
-  ability:abilityFor(b,Rules),style:styleOf(game,b)};
+  foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
 }
 // In the open both armies stand in the same six blocks, face to face, so neither side starts with a better formation.
 const TWIN={0:10,1:11,2:12,3:8,4:13,5:14};
@@ -87,7 +87,7 @@ function populate(s,c,S){
  if(s.field){mirror(s);for(const e of s.engines)e.removed=true;}   // siege engines stay at sieges
  const original=s.units;s.units=[];s.pending=[];s.capacity={};s.score=[0,0];s.campaign=true;
  s.morale={};s.nerve={};s.rout={};s.struck={};s.breaks=[];s.deeds={};s.by=null;s.spent=[false,false];s.focus=s.focus||{};s.style=c.style||null;
- s.lords=[null,null];s.lords[+!!c.defending]=c.ability||null;
+ s.foe=+!c.defending;s.lords=[null,null];s.lords[+!!c.defending]=c.ability||null;if(c.style&&c.foeLord)s.lords[s.foe]=c.foeAbility||{bold:'charge',cunning:'volley',careful:'shield'}[c.style]||null;
  for(const g of c.groups){
   if(!g.count)continue;
   const slots=original.filter(u=>u.team===g.team&&(u.bow?'archers':S.kind(u.squad)===2?'cavalry':'infantry')===g.type);
@@ -181,7 +181,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=17';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=18';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

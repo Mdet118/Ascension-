@@ -143,6 +143,8 @@ function pickByLord(k,env,army){if(!lordApi)return null;const mine=heldBy(env.pl
 
 function setPath(env,a,to){const p=env.T.findPath(env.w,{x:a.x,y:a.y},{x:to.x,y:to.y},undefined,{snapTo:true});if(!p)return false;p[0]={x:a.x,y:a.y};a.path=p;a.prog={seg:0,f:0};return true}
 
+// the first lord lives in the capital, the others in the castles and towns their realm holds: armies set out from there
+function seatOf(k,env,mine){if(!k.lords)return null;const i=k.lords.findIndex(l=>!env.armies.some(a=>a.role==='kingdom'&&a.kid===k.id&&a.lord===l.id));if(i<1)return null;const seats=mine.filter(p=>p.capitalOf!==k.id&&(p.kind==='town'||p.kind==='fort'||p.kind==='castle'));return seats.length?seats[(i-1)%seats.length]:null}
 function spawnArmy(k,env,home){const size=Math.max(ARMY_MIN,Math.min(ARMY_MAX,Math.round(k.gold/ARMY_COST)));k.gold-=size*ARMY_COST;
   const lord=k.lords?k.lords.find(l=>!env.armies.some(a=>a.role==='kingdom'&&a.kid===k.id&&a.lord===l.id)):null,style=lord?lord.style:k.style;
   const a={id:env.makeId('army'),owner:'foe',role:'kingdom',kid:k.id,x:home.x,y:home.y,count:size,troops:troopsFor(size,style),path:null,prog:null,home:{x:home.x,y:home.y,id:home.id},speed:.85,target:null,wait:4};
@@ -162,7 +164,7 @@ function tick(env,L,dt,fight){
     if(k.gold>500&&(k.fort||0)<5){k.fort=(k.fort||0)+1;k.gold-=250;for(const p of mine){if(p.baseMax==null)p.baseMax=p.max;p.max=Math.round(p.baseMax*(1+.12*k.fort))}}   // GUESS: spare gold fortifies every place, +12% garrison cap per step, five steps
     const armies=myArmies(env.armies,k);if(k.armyId&&!armies.some(a=>a.id===k.armyId)){k.armyId=null;k.rearmAt=env.time+REARM}
     const cap=k.lords&&k.lords.length?Math.min(k.lords.length,1+Math.floor(mine.length/3)):mine.length>=4?2:1;   // each army needs its own lord: one more per 3 places held (GUESS)
-    if(armies.length<cap&&k.gold>=ARMY_MIN*ARMY_COST&&env.time>=k.rearmAt&&isCapital(k,env.places)){const home=mine.find(p=>p.capitalOf===k.id);if(home)spawnArmy(k,env,home)}
+    if(armies.length<cap&&k.gold>=ARMY_MIN*ARMY_COST&&env.time>=k.rearmAt&&isCapital(k,env.places)){const home=mine.find(p=>p.capitalOf===k.id);if(home)spawnArmy(k,env,seatOf(k,env,mine)||home)}
     if(fight)continue;let queued=false;
     for(const a of myArmies(env.armies,k)){
       const idle=!a.path||!a.prog||a.prog.done;if(!idle)continue;

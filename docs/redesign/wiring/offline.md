@@ -16,6 +16,7 @@ game/adapt-market.js
 game/adapt-renown.js
 game/adapt-treaties.js
 game/army-manage.js
+game/art-monsters.js
 game/art/b-atlas.js
 game/art/b-dmg.webp
 game/art/b-ok.webp
