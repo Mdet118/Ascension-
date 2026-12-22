@@ -59,6 +59,11 @@ Approved by the owner on 2026-12-21, after a review of the live build. **This is
 - [ ] **5.7 Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally.
 - [ ] **5.8 Heirs**: wire `dynasty.js` so a dead lord's heir carries on.
 
+### Game structure (owner decision, 2026-12-21)
+- **Act 1, short to mid game: become leader of your kingdom.** Noble ambitions are the way there. Finishing them, reuniting your own empire and winning the council vote gives the crown. This is a real victory with its own ending screen.
+- **Act 2, long game: reunite the whole map.** The same save continues; the player now rules an empire and brings the other seven under one crown.
+- Proposed, not yet confirmed by the owner: empires can join by conquest, marriage or alliance, vassalage or council vote, so Act 2 is not only sieges; and players may stop at the Act 1 victory.
+
 ## Phase 6: A choice every few minutes
 - [ ] **6.1 Events**: wire `events.js`. It has only 8; write at least 40, with real trade-offs and named lords in them.
 - [ ] **6.2 Quest chains**: wire the 7 in `quests.js`, one at a time, each playable to its end.
@@ -67,6 +72,15 @@ Approved by the owner on 2026-12-21, after a review of the live build. **This is
 - [ ] **6.5 Clearer city choices**: fewer obvious builds, more either/or decisions.
 - [ ] **6.6 "While you were away" ends with one decision to make.**
 - [ ] **6.7 Sound for big moments** in play: war horn, victory, letter arriving.
+
+## Phase 6B: The long game (Act 2; build after phase 7 passes for Act 1)
+- [ ] **6B.1 The crown changes play**: as ruler you give orders to lords and set wars and laws instead of leading every fight.
+- [ ] **6B.2 Whole empires join at once.** Beat or win over the ruler and most clans follow, so the end is not 150 separate sieges.
+- [ ] **6B.3 Peaceful ways to unite**: marriage, alliance, vassalage, council vote (proposed).
+- [ ] **6B.4 Rival empires respond**: they ally against a player who grows too strong.
+- [ ] **6B.5 Trouble at home**: unhappy clans plot, break away or back another claimant.
+- [ ] **6B.6 Ruler ambitions**: new goals per empire united, so there is always a next step.
+- [ ] **6B.7 The final ending**: one crown over the map, plus an early finish when the outcome is certain.
 
 ## Phase 7: Prove it is fun
 - [ ] **7.1 Private play log on the device** (wire `playlog.js`): time to first fight, first capture, and where people stop. Nothing is sent anywhere.
