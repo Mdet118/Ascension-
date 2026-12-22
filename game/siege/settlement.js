@@ -32,7 +32,7 @@ function layout(city,side){
  const cos=[1,0,-1,0][side],sin=[0,1,0,-1][side];
  const result=[];
  for(const b of rows){
-  if(['tree','rock'].includes(b.t))continue;
+  if(['tree','rock'].includes(b.t)||b.ti!=null&&Math.floor(b.ti/city.w)>10)continue;   // the country outside the walls belongs to the attackers
   const c=b.ti==null?(b.x+b.w/2)/dx-.5:b.ti%city.w;
   const r=b.ti==null?(b.y+b.h/2)/dz-.5:Math.floor(b.ti/city.w);
   const x=((c-6)*cos-(r-6)*sin)*step,z=-74+((c-6)*sin+(r-6)*cos)*step;

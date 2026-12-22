@@ -1,0 +1,5 @@
+// The warning before a rival's raid says 75 seconds: he must really take about that long.
+const a=require('node:assert/strict'),T=require('../slice/terrain'),K=require('../game/kingdoms'),w=T.generate(7,192);let n=0,no=0;const on=[];for(let i=0;i<w.N*w.N;i+=997)if(T.cellSpeed(w,i%w.N,i/w.N|0)>0)on.push({x:i%w.N,y:i/w.N|0});
+for(let i=0;i+1<on.length&&n<12;i++){const cap=on[i],tgt=on[(i*7+3)%on.length];if(Math.hypot(cap.x-tgt.x,cap.y-tgt.y)<60)continue;const env={T,w,places:[{id:'c',owner:'k',kingdom:'k',...cap}],armies:[],makeId:()=>'a'+n},r=K.raidParty(env,{id:'k',capital:cap},{id:'l',name:'L',style:'Aggressive'},{id:'t',...tgt},100,75);if(!r){no++;continue}n++;
+ a.ok(r.path.length>=2);let P=r.path[0],tot=0;for(const q of r.path.slice(1)){const len=Math.hypot(q.x-P.x,q.y-P.y),st=Math.ceil(len*4);for(let s=0;s<st;s++){const f=(s+.5)/st;tot+=len/st/(.765*Math.max(.3,T.cellSpeed(w,Math.round(P.x+(q.x-P.x)*f),Math.round(P.y+(q.y-P.y)*f))||.3))}P=q}a.ok(tot>60&&tot<95,'takes '+tot)}
+a.ok(n>=5,n+' raids');console.log('raid warnings are true ('+n+' marches)');

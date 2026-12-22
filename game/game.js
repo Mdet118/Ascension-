@@ -107,7 +107,7 @@ function finishDefence(b){const pl=b.defend,army=b.foe,won=b.over&&b.over.winner
   if(pl.troops&&!isCastle(pl))for(const t of TROOP_TYPES)pl.troops[t]=Math.round((pl.troops[t]||0)*keep);
   pl.garrison=Math.max(won?1:0,Math.round(pl.garrison*keep));
   {const cm=b.cmd;if(cm){const foeLost=b.squads.filter(q=>q.side==='foe').reduce((n,q)=>n+(q.start-q.count),0);Commanders.addXp(cm,Math.round(foeLost*(won?3:1.2)+(won?40:10)))}}
-  army.held=null;
+  army.held=null;note(Object.assign(Reports.battle(b,won,'at '+pl.name+(k?', attacked by '+k.name:'')),{place:{x:pl.x,y:pl.y}}));if(b.usedPower)K.powerUsed=true;
   if(won)awardRenown({id:'defence-'+pl.id+'-'+army.id+'-'+Math.round(S.time*10),kind:'battle',confirmed:true,won:true,army:{id:'defence-'+pl.id,owner:'you'},foe:army,lost:army});
   if(won){S.armies=S.armies.filter(a=>a!==army);info('Victory! '+pl.name+' held. '+(k?k.name:'The rival')+'\'s army is broken.');toast(pl.name+' held against '+(k?k.name:'the rival'),'\u{1F6E1}')}
   else{army.count=Math.max(1,Squads.total(b,'foe'));army.troops=Kingdoms.troopsFor(army.count,k?k.style:'Aggressive');army.target='home';army.wait=6;
@@ -606,7 +606,7 @@ function poiText(o){const L=Object.entries(o.loot||{}).map(([k,v])=>LOOT_IC[k]+'
 let scoutMode=false;
 function sendScout(a,wp){scoutMode=false;scoutSync();const r=Scouts.launch(S.scouts,a,wp,{T,w,makeId:k=>ids.make(k)});
   if(!r.ok){info('Cannot send scouts: '+r.reason+'.');return false}
-  info(Scouts.SIZE+' riders gallop out. They see far through the mist, turn round at the spot and ride back to the army. An enemy army that catches them kills them.');return true}
+  K.scouted=true;info(Scouts.SIZE+' riders gallop out. They see far through the mist, turn round at the spot and ride back to the army. An enemy army that catches them kills them.');return true}
 function tap(wp){if(scoutMode){const a=army();if(a){sendScout(a,wp);return}scoutMode=false;scoutSync()}
 const hit=S.armies.find(a=>a.owner==='you'&&Math.hypot(wp.x-a.x,wp.y-a.y)<2.4);
   if(hit){S.selected=hit.id;info('Army selected: '+hit.count+' soldiers'+(commanderOf(hit)?' led by '+commanderOf(hit).name+' (level '+commanderOf(hit).level+', '+commanderOf(hit).rarity+')':' with NO commander: hire one at a Tavern')+'. Tap the map to send it, tap an enemy army to attack it, or drag from it to draw a route.');return}
@@ -632,7 +632,7 @@ function report(a){const sp=a.owner==='you'&&commanderOf(a)?Commanders.mods(comm
   info('Marching. Arrives in about '+(sec>=60?Math.floor(sec/60)+' min '+String(sec%60).padStart(2,'0')+' s':sec+' s')+'. Time by terrain: '+parts+'.'+(on>.1?' '+Math.round(on*100)+'% of the way is on a trail (faster).':''))}
 // the share of a route that runs over trail cells
 function roadShare(path){let n=0,r=0;for(let i=1;i<path.length;i++){const A=path[i-1],B=path[i],st=Math.max(1,Math.ceil(Math.hypot(B.x-A.x,B.y-A.y)*4));for(let k=0;k<st;k++){const f=(k+.5)/st,x=Math.round(A.x+(B.x-A.x)*f),y=Math.round(A.y+(B.y-A.y)*f);n++;if(ROAD[y*N+x])r++}}return n?r/n:0}
-function info(t){$('info').textContent=t}
+let infoAt=0;function info(t){const e=$('info');e.textContent=t;e.style.opacity='1';e.style.pointerEvents='';infoAt=performance.now()}
 
 // ---- time, movement, the foe, and contact options with a 10-second window
 let contact=null,last=performance.now();
@@ -781,6 +781,7 @@ function sprItem(items,b,r,px,py,w,h,sx,sy,stoneTown,B,fb){
   else if(kind==='watchtower')k=tile*.9/BSprite.NOM.watchtower*.7;
   else if(kind==='hall')k=Math.min(w,h*1.5)/BSprite.NOM.hall*.9;
   else if(kind==='farm'||kind==='garden'||kind==='well')k=tile*.95/BSprite.NOM[kind]*(kind==='well'?.55:1);
+  if(b.peace)k*=kind==='hall'?1.3:kind==='watchtower'?1.2:['gate','gatev','well','farm','garden'].includes(kind)?1.05:1.4;   // in peace the town is drawn bigger, so you can tell the buildings apart on a phone
   const gk=kind==='gate'||kind==='gatev',o=Object.assign({smoke:sm},ext);items.push({y:py+(gk?2:0),draw:()=>{if(!BSprite.draw(ctx,kind,lvl,state(),cx,cy,k,o))fb(0);else if(gk&&r.max>0)dust(b,r,px,py,w,sx*1.65,now())}});return true}
 // fields and yards: a flat sprite stretched over its plot (anchor = centre of the footprint)
 function flatSprite(kind,lvl,state,px,py,w,h){if(!window.BSprite)return false;const sp=BSprite.sprite(kind,lvl,state)||BSprite.sprite(kind,lvl,'ok');if(!sp)return false;
@@ -839,18 +840,18 @@ function cityOf(pl){if(pl.kind==='camp'||pl.kind==='den')return null;return S.ci
 const upright=()=>innerHeight>innerWidth*1.1;            // tall screen: show a city upright, as in the main game, so it fills the phone
 function layoutOf(pl,view){const c=cityOf(pl);return c?City.toLayout(c,40,24,{upright:!!view&&upright()}):Places.layout(pl)}
 // a siege is fought in the same gridless town you see in peace (turned so its gate faces the attackers), roads and gardens included
-function siegeLayout(pl){return cityOf(pl)?organic(pl,false).blocks.map(b=>Object.assign({},b)):Places.layout(pl)}
+function siegeLayout(pl){const c=cityOf(pl);return c?organic(pl,false).blocks.filter(b=>!(b.ti!=null&&Math.floor(b.ti/c.w)>10&&c.tiles[b.ti].building)).map(b=>Object.assign({},b)):Places.layout(pl)}   // farms and mines out in the country are not on the battlefield
 function viewSize(pl){const c=cityOf(pl);return c?City.fieldSize(c,{upright:upright()}):{w:40,h:24}}
 // ---- inside a place you own: the same layout the fight uses, in peacetime (city management arrives with the economy stage)
 let inside=null;
-function enterPlace(pl){inside={pl,layout:layoutOf(pl,true)};let b=document.getElementById('leave');if(!b){b=document.createElement('button');b.id='leave';b.textContent='Leave';b.style.cssText='position:fixed;right:12px;top:100px;z-index:9;padding:10px 18px;font:bold 16px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(b);b.onclick=leavePlace}b.style.display='block';
+function enterPlace(pl){K.entered=true;place=null;inside={pl,layout:layoutOf(pl,true)};let b=document.getElementById('leave');if(!b){b=document.createElement('button');b.id='leave';b.textContent='Leave';b.style.cssText='position:fixed;right:12px;top:100px;z-index:9;padding:10px 18px;font:bold 16px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(b);b.onclick=leavePlace}b.style.display='block';
   let kb=document.getElementById('keepbtn');if(!kb){kb=document.createElement('button');kb.id='keepbtn';kb.textContent='🏰 Keep';kb.style.cssText='position:fixed;right:112px;top:100px;z-index:9;padding:10px 14px;font:bold 16px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(kb);
     kb.onclick=()=>{const c=inside&&cityOf(inside.pl),i=c?c.tiles.findIndex(t=>t.building==='Hall'):-1;if(i>=0){keepFocus=true;sel=null;showInView(i);showTile(i)}}}kb.style.display=pl.owner==='you'?'block':'none';
   let fb2=document.getElementById('fitbtn');if(!fb2){fb2=document.createElement('button');fb2.id='fitbtn';fb2.textContent='⤢';fb2.title='Show the whole town';fb2.setAttribute('aria-label','Show the whole town');fb2.style.cssText='position:fixed;z-index:9;width:44px;height:44px;font:bold 20px system-ui;border-radius:8px;border:2px solid #ffd978;background:#3a2a18;color:#ffd978';document.body.append(fb2);fb2.onclick=()=>{if(inside){skipIntro();inside.cam=fitTown()}}}fb2.style.display='block';
-  peaceView(pl);inside.cam=fitTown();startIntro();placeButtons();info(pl.name+': drag to look around, pinch or wheel to zoom, tap a building or open ground. The small map jumps to a spot.')}
+  peaceView(pl);inside.cam=fitTown();startIntro();placeButtons();info(pl.name+': drag to look around, pinch to zoom, tap a building or open ground.')}
 // Leave and Keep sit just under the place's name bar, whatever height the top bar has on this screen
 function placeButtons(){const y=(barY()+38)+'px';for(const id of['leave','keepbtn','fitbtn']){const e=document.getElementById(id);if(e)e.style.top=y}const kb=document.getElementById('keepbtn'),fb=document.getElementById('fitbtn');if(fb)fb.style.right=(kb&&kb.style.display!=='none'?212:112)+'px'}
-function leavePlace(){inside=null;if(typeof panel!=='undefined'){sel=null;panel.style.display='none'};const b=document.getElementById('leave');if(b)b.style.display='none';const kb=document.getElementById('keepbtn');if(kb)kb.style.display='none';const fb=document.getElementById('fitbtn');if(fb)fb.style.display='none'}
+function leavePlace(){inside=null;place=null;if(typeof panel!=='undefined'){sel=null;panel.style.display='none'};const b=document.getElementById('leave');if(b)b.style.display='none';const kb=document.getElementById('keepbtn');if(kb)kb.style.display='none';const fb=document.getElementById('fitbtn');if(fb)fb.style.display='none'}
 // ---- the city view: a close-up of the town you drag and zoom (like the live game's city), with a small city map in the corner.
 // There is a 12 x 24 layout underneath (the same as the live game's), but it is never shown: buildings are set off their cells,
 // sized a little differently, with yards, fields and props on the open ground beside them and winding roads from the gates.
@@ -898,6 +899,7 @@ function clampCam(c){const pv=inside.pv,VS=pv?pv.VS:viewSize(inside.pl),A=inside
 function insideZoom(f,px,py){const c=inside.cam,B=insideBox(),fx=(px-B.ox)/B.u,fy=(py-B.oy)/B.u;c.z=Math.max(zMin(B.VS,B.A),Math.min(6,c.z*f));const u=B.u0*c.z;c.cx=fx-(px-B.A.w/2)/u;c.cy=fy-(py-B.A.top-B.A.h/2)/u;clampCam(c);inside.zoomAt=performance.now()}
 // the screen rectangle of the small city map (top left, under the name bar)
 function miniRect(){const k=devicePixelRatio,VS=inside.pv?inside.pv.VS:viewSize(inside.pl);let mh=Math.min(150,(insideArea().h/k)*.34),mw=mh*VS.w/VS.h;if(mw>130){mw=130;mh=mw*VS.h/VS.w}return{x:12*k,y:(barY()+54)*k,w:mw*k,h:mh*k}}
+const miniOn=()=>innerWidth>=700&&!place||inside.cam.z>fitTown().z*1.35;   // on a phone the small map only shows once you have zoomed in
 // ---- arriving at a town: the view comes down out of the sky like a bird gliding in. It starts high and wide and turned a little,
 // banks as it drops through the clouds, and settles on the town. Any touch skips it; it is off for people who ask for reduced motion.
 const INTRO=2.1;
@@ -918,6 +920,45 @@ function introOverlay(e,tnow){const W=cv.width,H=cv.height,k=devicePixelRatio,cl
   // a few birds gliding below you across the view
   const bx=W*(-.15+1.25*e),by=H*(.78-.45*e);for(let i=0;i<5;i++){const ox=bx-(i%2?1:-1)*Math.ceil(i/2)*26*k-Math.ceil(i/2)*10*k,oy=by+Math.ceil(i/2)*16*k,fl=Math.sin(tnow*11+i)*5*k;
     ctx.strokeStyle='rgba(40,40,40,'+(.75*Math.min(1,a*2))+')';ctx.lineWidth=2*k;ctx.beginPath();ctx.moveTo(ox-9*k,oy-fl);ctx.quadraticCurveTo(ox-4*k,oy-6*k,ox,oy);ctx.quadraticCurveTo(ox+4*k,oy-6*k,ox+9*k,oy-fl);ctx.stroke()}}
+// ---- on top of the town: harvest signs, upgrade arrows, building timers, names, and the spots you may build on
+let place=null,marks={at:-1,list:[]},floats=[];const TALL=v=>v.t==='keep'?(v.lvl>1?2.4+.4*(v.lvl-2):1.4):v.t==='farm'||v.t==='garden'?.35:.55+.13*((v.lvl||1)-1)+.4;
+function cityMarks(){const now=performance.now();if(marks.pl===inside.pl.id&&now-marks.at<400)return marks.list;const c=cityOf(inside.pl),o=[];marks={at:now,pl:inside.pl.id,list:o};if(!c||inside.pl.owner!=='you')return o;
+  const idle=Economy.busyBuilders?Economy.busyBuilders(K)<Economy.builders(K):Economy.allBuildings(K).filter(b=>b.remaining>0).length<Economy.builders(K);
+  c.tiles.forEach((t,i)=>{if(!t.building)return;if(t.remaining>0){o.push({i,kind:'timer'});return}const hv=t.basket>=60?Economy.harvest(K,t):null,rs=hv&&Object.keys(hv);
+    if(rs&&rs.length){o.push({i,kind:'basket',res:rs[0],n:hv[rs[0]],full:t.basket/Economy.BASKET});return}
+    if(idle&&t.building!=='Wall'&&(t.level||1)<5&&kcmds.can({type:'upgrade',city:c.id,tile:i}).ok)o.push({i,kind:'up'})});return o}
+function markAt(m,B){const c=cityOf(inside.pl),v=inside.pv.vis.get(m.i),k=devicePixelRatio;if(v)return[B.ox+(v.x+v.w/2)*B.u,B.oy+(v.y+v.h-TALL(v)*Math.max(1,v.w*.55))*B.u-10*k];const q=City.tileCenter(c,m.i,{upright:upright()});return[B.ox+q.x*B.u,B.oy+q.y*B.u-14*k]}
+function drawMarks(B,tnow){const k=devicePixelRatio,pv=inside.pv,c=cityOf(inside.pl),pill=(x,y,t,bg,fg,size)=>{ctx.font='600 '+(size||11)*k+'px system-ui';const w=ctx.measureText(t).width+12*k,h=(size||11)*k+7*k;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect?ctx.roundRect(x-w/2,y-h/2,w,h,h/2):ctx.rect(x-w/2,y-h/2,w,h);ctx.fill();ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+.5*k);ctx.textBaseline='alphabetic'};
+  if(place){for(const s of place.spots){const q=City.tileCenter(c,s.i,{upright:upright()}),x=B.ox+q.x*B.u,y=B.oy+q.y*B.u,good=s.bonus>0,pu=1+Math.sin(tnow*4+s.i)*.05,rx=pv.tw*B.u*.42*pu,ry=pv.th*B.u*.36*pu;
+      ctx.fillStyle=good?'rgba(255,210,80,.42)':'rgba(140,225,120,.3)';ctx.strokeStyle=good?'#ffdf80':'rgba(190,245,170,.9)';ctx.lineWidth=(good?2.5:1.5)*k;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();ctx.stroke();if(good)pill(x,y,'+'+Math.round(s.bonus*100)+'%','rgba(60,40,10,.85)','#ffe08a',11)}return}
+  if(B.u>17*k)for(const[i,v]of pv.vis){const t=c.tiles[i];if(!t.building||['Wall','Gate','Watchtower'].includes(t.building)||t.remaining>0||B.u<30*k&&['House','Garden','Well'].includes(t.building))continue;pill(B.ox+(v.x+v.w/2)*B.u,B.oy+(v.y+v.h)*B.u+9*k,(t.building==='Hall'?'Keep':t.building)+' '+(t.level||1),'rgba(28,20,10,.72)','#f4e8c6',10)}
+  for(const m of cityMarks()){const[x,y0]=markAt(m,B),y=y0+(m.kind==='basket'?Math.sin(tnow*3+m.i)*2*k:0),t=c.tiles[m.i];
+    if(m.kind==='timer'){pill(x,y,'\u{1F528} '+fmtTime(t.remaining||0),'rgba(28,20,10,.88)','#ffe08a',12);continue}
+    const r=(m.kind==='basket'?15:11)*k;ctx.fillStyle=m.kind==='basket'?'#f3e3b4':'#2f8f4e';ctx.strokeStyle=m.kind==='basket'?'#8a6a2a':'#d9ffd0';ctx.lineWidth=2*k;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.stroke();
+    if(m.kind==='basket'){ctx.strokeStyle='#e08a1e';ctx.lineWidth=3*k;ctx.beginPath();ctx.arc(x,y,r,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,m.full));ctx.stroke();ctx.font=16*k+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#222';ctx.fillText(CityPlan.IC[m.res],x,y+1*k);ctx.textBaseline='alphabetic'}
+    else{ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(x,y-6*k);ctx.lineTo(x+6*k,y+1*k);ctx.lineTo(x+2.4*k,y+1*k);ctx.lineTo(x+2.4*k,y+6*k);ctx.lineTo(x-2.4*k,y+6*k);ctx.lineTo(x-2.4*k,y+1*k);ctx.lineTo(x-6*k,y+1*k);ctx.fill()}}
+  floats=floats.filter(f=>tnow-f.t<1.4);for(const f of floats){const e=(tnow-f.t)/1.4;ctx.globalAlpha=1-e*e;pill(f.x,f.y-e*46*k,f.text,'rgba(28,20,10,.85)','#ffe9a8',14);ctx.globalAlpha=1}}
+function collect(i){const c=cityOf(inside.pl),B=insideBox(),[x,y]=markAt({i},B),r=kcmds.dispatch({type:'collect',city:c.id,tile:i});if(!r.ok)return false;floats.push({x,y,t:performance.now()/1000,text:Object.entries(r.result||{}).map(([q,n])=>'+'+n+' '+CityPlan.IC[q]).join(' ')});marks.at=-1e9;hud();return true}
+function collectAll(){let n=0;for(const m of cityMarks().slice())if(m.kind==='basket'&&collect(m.i))n++;cityExtras();return n}
+// placing: pick a building (or lift one that stands) and the town shows where it may go; gold spots give more
+function startPlace(name,from){const c=cityOf(inside.pl);if(!c)return;skipIntro();place={name,from,spots:CityPlan.spots(c,name)};sel=null;keepFocus=false;const A=insideArea(),VS=inside.pv.VS;inside.cam=clampCam({z:zMin(VS,A),cx:VS.w/2,cy:inside.pv.town.y0+A.h/2/(Math.min(A.w/VS.w,A.h/VS.h)*zMin(VS,A))});
+  panel.innerHTML='';panel.style.display='block';const d=document.createElement('div');d.id='placepanel';const best=CityPlan.best(c,name);
+  d.innerHTML='<b>'+(from!=null?'Move':'Place')+' the '+name+'</b><br><small>'+(place.spots.length?(best&&best.bonus?'Tap a spot. Gold spots give more: the best one has '+best.why+'.':'Tap a green spot.'):'There is no free ground for it.')+'</small><br>';
+  if(best)d.append(btn('Use the best spot',null,()=>putAt(best.i)));d.append(btn('Cancel',null,()=>{place=null;panel.style.display='none';ctRefresh()}));panel.append(d);ctRefresh()}
+function putAt(i){const c=cityOf(inside.pl),p=place,r=p.from!=null?kcmds.dispatch({type:'move',city:c.id,tile:p.from,to:i}):kcmds.dispatch({type:'build',name:p.name,city:c.id,tile:i});if(!r.ok){info(r.reason);return false}
+  const s=p.spots.find(x=>x.i===i);place=null;CityPlan.refresh(c);marks.at=-1e9;organicCache.clear();inside.layout=layoutOf(inside.pl,true);panel.style.display='none';showInView(i);info(p.name+(p.from!=null?' moved':' started')+(s&&s.bonus?': +'+Math.round(s.bonus*100)+'% for '+s.why:'')+'.');if(window.Sfx&&Sfx.play)try{Sfx.play('build')}catch(e){}hud();ctRefresh();return true}
+let gather=null;function cityExtras(){const on=!!(inside&&inside.pl.owner==='you'&&!battle&&!place&&panel.style.display!=='block'),n=on?cityMarks().filter(m=>m.kind==='basket').length:0;if(!gather){gather=document.createElement('button');gather.id='gather';gather.style.cssText='position:fixed;right:12px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:8;min-height:48px;padding:8px 16px;border-radius:24px;border:2px solid #8a6a2a;background:#f3e3b4;color:#3a2a10;font:700 15px system-ui;box-shadow:0 3px 10px rgba(0,0,0,.4);display:none';gather.onclick=collectAll;document.body.append(gather)}
+  gather.style.display=n>1?'block':'none';gather.textContent='\u{1F9FA} Collect '+n;const e=$('info');if(inside&&!battle){const old=performance.now()-infoAt>5200;e.style.opacity=old?'0':'1';e.style.pointerEvents=old?'none':''}else e.style.opacity='1';const q=document.getElementById('quest'),up=q&&q.style.display==='block'?q.offsetHeight+8:e.style.opacity!=='0'?e.offsetHeight+8:0;gather.style.bottom='calc('+(68+up)+'px + env(safe-area-inset-bottom))'}
+setInterval(()=>{for(const c of K.cities)CityPlan.refresh(c);cityExtras()},1000);
+// ---- the family: relatives of your lord hold posts in the keep
+function kinsfolk(){const L=window.RivalLore,me=L&&L.lords.find(l=>l.id===K.playerLordId);return me?L.lords.filter(l=>l.clan===me.clan&&l.id!==me.id):[]}
+let famPick='steward';function familyPanel(){if(!inside)enterPlace(S.places[0]);skipIntro();sel=null;place=null;rosterOpen=false;realmOpen=false;panel.innerHTML='';panel.style.display='block';const root=document.createElement('div');root.id='familypanel';panel.append(root);
+  const close=btn('\u2715',null,()=>{panel.style.display='none'});close.style.float='right';close.setAttribute('aria-label','Close');root.append(close);const h=t=>{const d=document.createElement('div');d.style.cssText='margin:2px 0 6px';d.innerHTML=t;root.append(d)},kin=kinsfolk();
+  h('<b>\u{1F451} Family posts</b><br><small>Relatives work for you in the keep. Each post suits a different character.</small>');const tabs=document.createElement('div');tabs.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0';root.append(tabs);
+  for(const p in CityPlan.POSTS){const P=CityPlan.POSTS[p],now=(K.posts||{})[p],b=document.createElement('button');b.style.cssText='text-align:left;padding:8px 10px;border-radius:10px;border:2px solid '+(p===famPick?'#ffd978':'#6b5530')+';background:'+(p===famPick?'#5b3b1a':'#2a2013')+';color:#fff;font-size:13px';b.innerHTML='<b>'+P.label+'</b><br><small>'+(now?now.name+' \u00b7 +'+Math.round(now.v*100)+'% '+P.does:'Empty \u00b7 '+P.does)+'</small>';b.onclick=()=>{famPick=p;familyPanel()};tabs.append(b)}
+  const P=CityPlan.POSTS[famPick];if(!kin.length)h('<small>Start from the title screen with a lord to have a family here.</small>');else{h('<b>Who should be '+P.label+'?</b> <small>Look for '+P.word+'.</small>');
+    for(const l of kin.slice().sort((a,b)=>CityPlan.fit(famPick,b)-CityPlan.fit(famPick,a)).slice(0,6)){const has=Object.entries(K.posts||{}).find(([q,v])=>v.id===l.id);root.append(btn(l.name+' \u00b7 +'+Math.round(CityPlan.fit(famPick,l)*100)+'% '+P.does+(has?' (now '+CityPlan.POSTS[has[0]].label+')':''),null,()=>{CityPlan.setPost(K,famPick,l);info(l.name+' is your '+P.label+' now.');hud();familyPanel()}))}}
+  ctRefresh()}
 function drawInside(){inside.layout=layoutOf(inside.pl,true);const pl=inside.pl,pv=peaceView(pl),tnow0=performance.now()/1000;let introE=1,introRot=0;
   if(inside.intro){const it=inside.intro,p=(tnow0-it.t0)/INTRO;if(p>=1){inside.cam=Object.assign({},it.target);inside.intro=null}else{const e=ease(p);introE=e;introRot=it.rot*(1-e)*(1-e);
       inside.cam={z:it.from.z+(it.target.z-it.from.z)*e,cx:it.from.cx+(it.target.cx-it.from.cx)*e,cy:it.from.cy+(it.target.cy-it.from.cy)*e}}}
@@ -930,7 +971,8 @@ function drawInside(){inside.layout=layoutOf(inside.pl,true);const pl=inside.pl,
   const key=[pv.key,inside.layout.map(b=>b.left!=null?fmtTime(b.left):'').join(','),window.BSprite?BSprite.version():0].join('|');
   if(!inside.bake||inside.bake.key!==key||(settled&&Math.abs(inside.bake.u-wantU)/wantU>.04)){const ub=wantU,c=inside.bake?inside.bake.cv:document.createElement('canvas');c.width=Math.round(VS.w*ub);c.height=Math.round(VS.h*ub);
     const fb={size:VS,blocks:pv.blocks,roads:pv.roads,peace:true},main=ctx;ctx=c.getContext('2d');CityArt.collect=[];
-    try{const items=[];siteItems(fb,(x,y)=>[x*ub,y*ub],ub,ub,items,0);items.sort((a,z)=>a.y-z.y);for(const it of items)it.draw()}finally{ctx=main}
+    try{const items=[];siteItems(fb,(x,y)=>[x*ub,y*ub],ub,ub,items,0);items.sort((a,z)=>a.y-z.y);for(const it of items)it.draw();
+      ctx.globalCompositeOperation='soft-light';ctx.fillStyle='rgba(255,238,215,.4)';ctx.fillRect(0,0,c.width,c.height);ctx.globalCompositeOperation='source-over'}   /* daylight */finally{ctx=main}
     inside.bake={key,cv:c,u:ub,smoke:CityArt.collect};CityArt.collect=null;inside.bakes=(inside.bakes||0)+1}
   const bk=inside.bake,sc=u/bk.u;ctx.imageSmoothingQuality='high';ctx.drawImage(bk.cv,B.ox,B.oy,VS.w*u,VS.h*u);const P=(x,y)=>[B.ox+x*u,B.oy+y*u];
   for(const m of bk.smoke)CityArt.smoke(ctx,B.ox+m.x*sc,B.oy+m.y*sc,m.u*sc,tnow);
@@ -943,12 +985,13 @@ function drawInside(){inside.layout=layoutOf(inside.pl,true);const pl=inside.pl,
   if(typeof sel!=='undefined'&&sel!=null){const v=pv.vis.get(sel),city=cityOf(pl);let cx,cy,rx,ry;
     if(v){[cx,cy]=P(v.x+v.w/2,v.y+v.h*.85);rx=v.w*u*.62;ry=v.h*u*.32}else{const q=City.tileCenter(city,sel,{upright:upright()});[cx,cy]=P(q.x,q.y);rx=pv.tw*u*.4;ry=pv.th*u*.25}
     CityArt.glow(ctx,cx,cy,rx,ry,tnow);if(v&&v.lvl){ctx.font='bold '+Math.max(11,u*.55)+'px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#3a2a18';ctx.fillStyle='#ffe28a';ctx.strokeText('Tier '+v.lvl,cx,cy+ry+u*.55);ctx.fillText('Tier '+v.lvl,cx,cy+ry+u*.55)}}
+  if(introE===1)drawMarks(B,tnow);
   if(introRot)ctx.restore();
   if(introE<1){introOverlay(introE,tnow);ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,barY()*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';ctx.fillText(pl.name,14*k,(barY()+22)*k);return}
   // the small city map: the whole town, with the part you are looking at outlined
-  const M=miniRect();ctx.fillStyle='rgba(20,15,8,.8)';ctx.fillRect(M.x-3*k,M.y-16*k,M.w+6*k,M.h+19*k);ctx.drawImage(bk.cv,M.x,M.y,M.w,M.h);ctx.fillStyle='#e8d6a8';ctx.font='bold '+9*k+'px system-ui';ctx.textAlign='left';ctx.fillText('CITY MAP',M.x,M.y-5*k);
+  const M=miniRect();if(miniOn()){ctx.fillStyle='rgba(20,15,8,.8)';ctx.fillRect(M.x-3*k,M.y-16*k,M.w+6*k,M.h+19*k);ctx.drawImage(bk.cv,M.x,M.y,M.w,M.h);ctx.fillStyle='#e8d6a8';ctx.font='bold '+9*k+'px system-ui';ctx.textAlign='left';ctx.fillText('CITY MAP',M.x,M.y-5*k);
   const mx=v=>M.x+(v-B.ox)/u*M.w/VS.w,my=v=>M.y+(v-B.oy)/u*M.h/VS.h,vx0=Math.max(M.x,mx(0)),vy0=Math.max(M.y,my(B.A.top)),vx1=Math.min(M.x+M.w,mx(W)),vy1=Math.min(M.y+M.h,my(B.A.top+B.A.h));
-  ctx.strokeStyle='#ffe28a';ctx.lineWidth=1.5*k;ctx.strokeRect(vx0,vy0,Math.max(2,vx1-vx0),Math.max(2,vy1-vy0));ctx.strokeStyle='rgba(201,162,74,.8)';ctx.lineWidth=1*k;ctx.strokeRect(M.x-3*k,M.y-16*k,M.w+6*k,M.h+19*k);
+  ctx.strokeStyle='#ffe28a';ctx.lineWidth=1.5*k;ctx.strokeRect(vx0,vy0,Math.max(2,vx1-vx0),Math.max(2,vy1-vy0));ctx.strokeStyle='rgba(201,162,74,.8)';ctx.lineWidth=1*k;ctx.strokeRect(M.x-3*k,M.y-16*k,M.w+6*k,M.h+19*k)}
   ctx.fillStyle='rgba(32,24,14,.85)';ctx.fillRect(0,barY()*k,W,30*k);ctx.fillStyle='#fff';ctx.font='bold '+16*k+'px system-ui';ctx.textAlign='left';
   ctx.fillText(pl.name+' · '+Places.KINDS[pl.kind].label+' · garrison '+Math.round(pl.garrison)+(pl.unrest>0?' · unrest':''),14*k,(barY()+22)*k)}
 // tap: the building whose picture (footprint and the walls and roof standing above it) is under the finger, else the open spot there
@@ -958,12 +1001,14 @@ function insideHit(px,py){const B=insideBox(),u=B.u,fx=(px-B.ox)/u,fy=(py-B.oy)/
 let ipt=new Map(),ipan=null,ipinch=null;
 function insidePointer(type,e){const k=devicePixelRatio,px=e.clientX*k,py=e.clientY*k;if(type==='down'&&inside.intro){skipIntro();return}
   if(type==='down'){ipt.set(e.pointerId,{x:px,y:py});const M=miniRect();
-    if(ipt.size===1&&px>=M.x&&px<=M.x+M.w&&py>=M.y&&py<=M.y+M.h){const VS=inside.pv.VS;inside.cam.cx=(px-M.x)/M.w*VS.w;inside.cam.cy=(py-M.y)/M.h*VS.h;clampCam(inside.cam);ipan={mini:true,moved:99};return}
+    if(ipt.size===1&&miniOn()&&px>=M.x&&px<=M.x+M.w&&py>=M.y&&py<=M.y+M.h){const VS=inside.pv.VS;inside.cam.cx=(px-M.x)/M.w*VS.w;inside.cam.cy=(py-M.y)/M.h*VS.h;clampCam(inside.cam);ipan={mini:true,moved:99};return}
     if(ipt.size===2){const[a,b]=[...ipt.values()];ipinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};ipan=null}else ipan={x:px,y:py,moved:0}}
   else if(type==='move'){const p=ipt.get(e.pointerId);if(p){p.x=px;p.y=py}
     if(ipinch&&ipt.size===2){const[a,b]=[...ipt.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,B=insideBox();inside.cam.cx-=(mx-ipinch.mx)/B.u;inside.cam.cy-=(my-ipinch.my)/B.u;insideZoom(d/Math.max(1,ipinch.d),mx,my);ipinch.d=d;ipinch.mx=mx;ipinch.my=my;return}
     if(ipan&&!ipan.mini&&p){const dx=px-ipan.x,dy=py-ipan.y;ipan.moved+=Math.abs(dx)+Math.abs(dy);ipan.x=px;ipan.y=py;if(ipan.moved>8*k){const B=insideBox();inside.cam.cx-=dx/B.u;inside.cam.cy-=dy/B.u;clampCam(inside.cam)}}}
-  else if(type==='up'){ipt.delete(e.pointerId);if(ipt.size<2)ipinch=null;if(ipan&&ipan.moved<=8*k&&e.target===cv){const ti=insideHit(px,py);if(ti>=0){keepFocus=false;showTile(ti)}}ipan=null}}
+  else if(type==='up'){ipt.delete(e.pointerId);if(ipt.size<2)ipinch=null;if(ipan&&ipan.moved<=8*k&&e.target===cv){if(place){const B=insideBox(),c=cityOf(inside.pl);let b=null,bd=1e9;for(const s of place.spots){const q=City.tileCenter(c,s.i,{upright:upright()}),d=Math.hypot(B.ox+q.x*B.u-px,B.oy+q.y*B.u-py);if(d<bd){bd=d;b=s}}if(b&&bd<34*k)putAt(b.i);ipan=null;return}
+    {const B=insideBox(),m=cityMarks().filter(m=>m.kind==='basket').map(m=>{const[x,y]=markAt(m,B);return[Math.hypot(x-px,y-py),m]}).sort((a,b)=>a[0]-b[0])[0];if(m&&m[0]<22*k){collect(m[1].i);cityExtras();ipan=null;return}}
+    const ti=insideHit(px,py);if(ti>=0){keepFocus=false;showTile(ti)}}ipan=null}}
 // ---- open-field battle: the field is the terrain the armies stand on, with its real slope, trees and rocks. High ground fights better.
 const LIFT=3.2;
 function setupField(b,me,foe){
@@ -1081,6 +1126,7 @@ function awardRenown(ev){if(!ev)return null;const r=AdaptRenown.award(K,ev);if(!
 function renownEventId(b,tag){return tag+'-'+(b.me&&b.me.id||'def')+'-'+(b.foe&&b.foe.id||(b.foe&&b.foe.place&&b.foe.place.id)||'foe')+'-'+Math.round(S.time*10)}
 function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}saveGateWear(b);const won=b.over&&b.over.winner==='you';
   if(won)awardRenown(AdaptRenown.battle(renownEventId(b,'battle'),b));
+  {const fp=b.foe.place;note(Object.assign(Reports.battle(b,won,fp?'at '+fp.name:'over the '+describeFoe(b.foe).replace(/ \(.*/,'').toLowerCase()),{place:{x:(fp||b.me).x,y:(fp||b.me).y}}));if(won&&fp&&fp.kind==='den')K.dens=(K.dens||0)+1;if(b.usedPower)K.powerUsed=true}
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
   const lost=won?b.foe:b.me,winner=won?b.me:b.foe,sideKey=won?'foe':'you';
   winner.count=Math.max(1,Squads.total(b,won?'you':'foe'));winner.rush=false;
@@ -1167,7 +1213,7 @@ function transfer(pl,a,pick,dir){const why=keepBlock(pl,a);if(why)return{ok:fals
   a.count=TROOP_TYPES.reduce((n,t)=>n+(a.troops[t]||0),0);
   if(a.count<=0){S.armies.splice(S.armies.indexOf(a),1);if(cm)cm.army=null;if(S.selected===a.id)S.selected=null;return{ok:true,moved,disbanded:true}}
   if(!moved)return{ok:false,moved:0,reason:dir==='in'?(room<=0?'The army is full ('+cap+')':'Pick soldiers that are here first'):'The army has none of the picked soldiers'};
-  return{ok:true,moved}}
+  if(dir==='in')K.filled=true;return{ok:true,moved}}
 function formBlock(pl,cm,pick){const why=keepBlock(pl);if(why)return why;if(!cm||cm.army)return'This commander already leads an army';
   if(myArmies().length>=armyCap())return'Armies '+myArmies().length+'/'+armyCap()+': take another place to field one more';
   const p=poolOf(pl),n=Math.min(Commanders.mods(cm).size,TROOP_TYPES.reduce((x,t)=>x+Math.min(Math.floor(pick[t]||0),Math.floor(p[t])),0));
@@ -1178,7 +1224,7 @@ function formArmy(pl,cmId,pick){const cm=(K.commanders||[]).find(c=>c.id===cmId)
   const spots=[[-5,-2],[4,-3],[-4,3],[-4,-3],[0,5],[0,-5],[5,0],[-5,0],[4,4],[-5,5]];let at=null;
   for(const[dx,dy]of spots){const x=Math.round(pl.x+dx),y=Math.round(pl.y+dy);if(T.cellSpeed(w,x,y)>0&&!S.armies.some(z=>Math.hypot(z.x-x,z.y-y)<2.2)){at={x,y};break}}
   if(!at)at=T.nearestWalkable(w,{x:pl.x+3,y:pl.y+3})||{x:pl.x+3,y:pl.y+3};
-  const a={id:ids.make('army'),owner:'you',x:at.x,y:at.y,count:troops.infantry+troops.archers+troops.cavalry,troops,path:null,prog:null};S.armies.push(a);
+  const a={id:ids.make('army'),owner:'you',x:at.x,y:at.y,count:troops.infantry+troops.archers+troops.cavalry,troops,path:null,prog:null};S.armies.push(a);K.filled=true;
   const r=kcmds.dispatch({type:'assign',commander:cm.id,army:a.id});S.selected=a.id;return{ok:r.ok,army:a,reason:r.reason}}
 // the keep panel (inside the hall): what is here, which armies are here, pick soldiers, fill or empty an army, form a new one
 function keepSection(pl,ti,h){const pool=poolOf(pl),pk=pickOf(pl),here=armiesAt(pl),L=t=>Economy.TROOPS[t].label,re=()=>{showTile(ti);hud()};
@@ -1209,11 +1255,12 @@ hudEl.style.cssText='display:flex;gap:10px;flex-wrap:wrap;font-size:13px';
 function hud(){const r=Object.assign({},Economy.rates(K)),nr=nodeRates();for(const x in nr)r[x]=(r[x]||0)+nr[x];const cap=Economy.storage(K),ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'};
   hudEl.innerHTML=Economy.RES.map(x=>'<span title="'+x+' (storage '+fmtN(cap)+')">'+ic[x]+' '+fmtN(K.res[x])+' <small style="color:'+(r[x]>=0?'#9fe08a':'#ff8a7a')+'">'+(r[x]>=0?'+':'')+fmtN(r[x])+'/h</small></span>').join('')+'<span class="more" title="Morale">🙂 '+Math.round(Economy.morale(K)*100)+'%</span><span title="Soldiers in your armies and at the Barracks">⚔ '+fmtN(Economy.soldierCount(K))+'</span><span id="armiesbtn" role="button" tabindex="0" style="cursor:pointer;text-decoration:underline dotted" title="Armies: one for your castle plus one per place you hold. Tap to manage them">⚑ '+myArmies().length+'/'+armyCap()+'</span><span class="more">Builders '+Economy.allBuildings(K).filter(b=>b.remaining>0).length+'/'+Economy.builders(K)+'</span>'}
 // the tile panel: tap a tile in a city to build, upgrade, or open the Town Hall and Academy
+let fingerDown=false;addEventListener('pointerdown',()=>{fingerDown=true},true);for(const n of['pointerup','pointercancel'])addEventListener(n,()=>setTimeout(()=>{fingerDown=false},80),true);   // a panel is never redrawn under a finger, or the tap would be lost
 let sel=null;const panel=document.createElement('div');panel.id='tilepanel';panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:12px;background:#20180e;border:2px solid #c9a24a;font-size:14px;display:none;z-index:8';document.body.append(panel);
 const costStr=c=>Object.entries(c).map(([k,v])=>fmtN(v)+' '+k).join(', ');
 const btn=(label,why,fn)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText='margin:3px;padding:8px 12px;border-radius:8px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:14px';if(why){b.disabled=true;b.style.opacity='.5';b.title=why;const s2=document.createElement('div');s2.style.cssText='font-size:11px;color:#ffb3a0;margin:0 3px 4px';s2.textContent=why;const w2=document.createElement('span');w2.style.cssText='display:inline-block;vertical-align:top;max-width:46%';w2.append(b,s2);return w2}b.onclick=fn;return b};
 // re-rendering the panel (every second, and after each tap) keeps its scroll position, so a long panel does not jump back to the top
-let keepFocus=false;
+let keepFocus=false,demo=null;
 function showTile(ti){const st=sel===ti&&panel.style.display==='block'?panel.scrollTop:0;showTileInner(ti);panel.scrollTop=st;ctRefresh()}
 function showTileInner(ti){if(!inside)return;rosterOpen=false;const city=cityOf(inside.pl);if(!city)return;sel=ti;const t=city.tiles[ti],r=Math.floor(ti/city.w),c=ti%city.w;panel.innerHTML='';panel.style.display='block';
   const h=(txt)=>{const d=document.createElement('div');d.style.cssText='margin:2px 0 6px';d.innerHTML=txt;panel.append(d)};
@@ -1221,11 +1268,14 @@ function showTileInner(ti){if(!inside)return;rosterOpen=false;const city=cityOf(
   if(keepFocus&&t.building==='Hall'&&inside.pl.owner==='you'){h('<b>🏰 Keep of '+(isCastle(inside.pl)?'your castle':inside.pl.name)+'</b>');keepSection(inside.pl,ti,h);
     panel.append(btn('Town Hall: tier, tax and upgrades',null,()=>{keepFocus=false;showTile(ti)}));return}
   const cmd=(o)=>Object.assign({city:city.id,tile:ti},o),run=o=>{const v=kcmds.dispatch(cmd(o));if(!v.ok)info(v.reason);inside.layout=layoutOf(inside.pl,true);showTile(ti);hud()};
-  if(t.building){const def=Economy.BUILDINGS[t.building],lvl=t.level||1;h('<b>'+t.building+'</b> · tier '+lvl+(t.remaining>0?' · building… '+fmtTime(t.remaining):''));
+  if(t.building){const def=Economy.BUILDINGS[t.building],lvl=t.level||1;h('<b>'+t.building+'</b> · tier '+lvl+(t.remaining>0?' · building… '+fmtTime(t.remaining):'')+'<br><small>'+CityPlan.effect(Economy,K,t.building,lvl,t.bonus)+(lvl<5&&!(t.remaining>0)?' \u2192 tier '+(lvl+1)+': '+CityPlan.effect(Economy,K,t.building,lvl+1,t.bonus):'')+(t.bonus?'<br><span style="color:#ffd978">Good spot: +'+Math.round(t.bonus*100)+'% for '+CityPlan.site(city,ti,t.building).why+'</span>':'')+'</small>');
+    if(t.basket>=60&&inside.pl.owner==='you'&&Object.keys(Economy.harvest(K,t)).length)panel.append(btn('Collect '+Object.entries(Economy.harvest(K,t)).map(([q,n])=>n+' '+CityPlan.IC[q]).join(' '),null,()=>{collect(ti);showTile(ti)}));
     if(def&&t.building!=='Wall'&&t.building!=='Gate'||t.building==='Wall'||t.building==='Gate'){
       if(t.remaining>0)h('<i>Under construction.</i>');
       else if(lvl<5&&def){const v=kcmds.can(cmd({type:'upgrade'})),cost=Economy.costOf(t.building,lvl+1);panel.append(btn('Upgrade to tier '+(lvl+1)+' · '+costStr(cost)+' · '+fmtTime(Economy.TIER_TIME_H[lvl]*3600),v.ok?null:v.reason,()=>run({type:'upgrade'})))}
       else if(lvl>=5)h('Top tier.')}
+    if(inside.pl.owner==='you'&&!CityPlan.FIXED.has(t.building)&&!(t.remaining>0)){panel.append(btn('Move (free)',null,()=>startPlace(t.building,ti)));const rm=btn('Remove',null,()=>{if(!demo||demo!==ti){demo=ti;setTimeout(()=>{demo=null},4000);showTile(ti);return}demo=null;run({type:'demolish'});CityPlan.refresh(city);sel=null;panel.style.display='none'});if(demo===ti)rm.textContent='Tap again to remove (half its first cost back)';panel.append(rm)}
+    if(t.building==='Hall'&&inside.pl.owner==='you')panel.append(btn('\u{1F451} Family posts',null,familyPanel));
     if(t.building==='Hall'){const rt=Economy.rates(K);h('<b>Town Hall</b> · morale '+Math.round(Economy.morale(K)*100)+'% · housing '+Economy.housing(K)+' · soldiers '+Economy.soldierCount(K)+' · gold '+(rt.gold>=0?'+':'')+fmtN(rt.gold)+'/h');
       const row=document.createElement('div');row.innerHTML='Tax <input id="taxr" type="range" min="0" max="100" value="'+Math.round(K.tax*100)+'" style="width:55%;vertical-align:middle"> <span id="taxv">'+Math.round(K.tax*100)+'%</span> <small>(higher tax: more gold, lower morale)</small>';panel.append(row);
       row.querySelector('input').oninput=e=>{row.querySelector('#taxv').textContent=e.target.value+'%'};row.querySelector('input').onchange=e=>{kcmds.dispatch({type:'setTax',value:e.target.value/100});hud()};
@@ -1241,9 +1291,15 @@ function showTileInner(ti){if(!inside)return;rosterOpen=false;const city=cityOf(
         const mine=S.armies.find(z=>z.owner==='you');if(mine&&cm.army!==mine.id)panel.append(btn('Make '+cm.name+' lead your army',null,()=>{kcmds.dispatch({type:'assign',commander:cm.id,army:mine.id});info(cm.name+' now leads your army.');showTile(ti)}))}}
     if(t.building==='Academy'){h('<b>Research</b> · slots '+K.researching.length+'/'+Economy.slots(K));if(K.researching.length)h(K.researching.map(q=>q.tech+' → '+q.level+' ('+fmtTime(q.remaining)+')').join(', '));
       for(const tech in Economy.TECHS){const v=kcmds.can({type:'research',tech}),lv=K.tech[tech]||0;panel.append(btn(tech+' '+lv+'/5'+(lv<5?' → '+(lv+1):''),v.ok||lv>=5?null:v.reason,()=>{const q=kcmds.dispatch({type:'research',tech});if(!q.ok)info(q.reason);showTile(ti);hud()}))}}
-  }else if(t.terrain==='grass'&&!(r<2||r>10||c<2||c>10)){h('<b>Empty ground</b> · choose a building');
-    for(const nm in Economy.BUILDINGS){if(nm==='Hall'||nm==='Wall'||nm==='Gate'||nm==='Watchtower')continue;const v=kcmds.can(cmd({type:'build',name:nm}));panel.append(btn(nm+' · '+costStr(Economy.costOf(nm,1)),v.ok?null:v.reason,()=>run({type:'build',name:nm})))}}
-  else h('<b>'+(t.terrain==='rock'?'Rock':t.terrain==='forest'?'Forest':'Open ground outside the walls')+'</b> · nothing can be built here.')}
+  }else{const can=CityPlan.TABS.flatMap(x=>x[2]).filter(nm=>CityPlan.canPlace(city,ti,nm));
+    if(can.length&&inside.pl.owner==='you'){h('<b>Empty ground</b> \u00b7 choose a building');panel.append(buildCards(can,nm=>{place={name:nm,spots:CityPlan.spots(city,nm)};putAt(ti)},nm=>CityPlan.site(city,ti,nm).bonus))}
+    else h('<b>'+(t.terrain==='rock'?'Rock':t.terrain==='forest'?'Forest':'Open ground')+'</b> \u00b7 '+(t.terrain==='rock'?'a Quarry or Mine beside it gives more.':t.terrain==='forest'?'a Lumbermill beside it gives more.':'nothing can be built here.'))}}
+// a card for each building: its picture, what it does, what it costs and how long it takes
+function buildCards(names,pick,bonusOf){const box=document.createElement('div');box.className='bcards';box.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:6px 0';const c=cityOf(inside.pl);
+  for(const nm of names){const v=kcmds.can({type:'build',name:nm,city:c.id,tile:(CityPlan.best(c,nm)||{i:c.tiles.findIndex(t=>!t.building&&t.terrain==='grass')}).i}),cost=Economy.costOf(nm,1),have=Economy.allBuildings(K).filter(b=>b.building===nm).length,bn=bonusOf?bonusOf(nm):0,b=document.createElement('button');b.className='bcard';b.dataset.name=nm;b.disabled=!v.ok;
+    b.style.cssText='display:block;text-align:left;padding:8px;border-radius:12px;border:2px solid '+(v.ok?'#c9a24a':'#5a4a2c')+';background:linear-gradient(#4a5f3a,#33432a 58px,#2a2013 59px);color:#fff;font:13px/1.3 system-ui;overflow:hidden';
+    const p=document.createElement('canvas'),k=Math.min(2,devicePixelRatio||1);p.width=130*k;p.height=52*k;p.style.cssText='position:static;display:block;width:130px;height:52px;margin:0 auto 6px'+(v.ok?'':';filter:grayscale(.6)');if(window.BSprite&&BSprite.NAME[nm])BSprite.draw(p.getContext('2d'),BSprite.NAME[nm],1,'ok',65*k,42*k,38*k/(BSprite.NOM[BSprite.NAME[nm]]||1)*1);
+    const d=document.createElement('div');d.innerHTML='<b style="font-size:15px">'+nm+'</b>'+(have?' <small style="color:#cbbd98">\u00d7'+have+'</small>':'')+(bn?' <small style="color:#ffd978">+'+Math.round(bn*100)+'% here</small>':'')+'<br><small>'+CityPlan.effect(Economy,K,nm,1,bn)+'</small><br><small style="color:#ffe08a">'+Object.entries(cost).map(([q,n])=>'<span'+((K.res[q]||0)<n?' style="color:#ff9d8a"':'')+'>'+CT_IC[q]+n+'</span>').join(' ')+' \u00b7 '+fmtTime(Economy.TIER_TIME_H[0]*3600)+'</small>'+(v.ok?'':'<br><small style="color:#ffb3a0">'+v.reason+'</small>');b.append(p,d);b.onclick=()=>pick(nm);box.append(b)}return box}
 // ---- manage armies (game/army-manage.js): one list of every army you have: where it is, who leads it, what it holds. Rename, locate,
 // halt, send home, split in two and hand soldiers to another army. Splits and hand-overs are keep actions (troops move by hand at a keep).
 const keepOfArmy=a=>S.places.find(p=>p.owner==='you'&&p.kind!=='camp'&&armiesAt(p).includes(a))||null;
@@ -1291,7 +1347,7 @@ function armiesPanel(renameId){const st=panel.scrollTop,keepRename=renameId||(pa
 hudEl.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#armiesbtn')){if(panel.style.display==='block'&&panel.querySelector('#armiespanel'))panel.style.display='none';else armiesPanel()}});
 // ---- city tabs (game/city-tabs.js): a bottom bar inside a town you hold, one switchable panel above it (Build, Citizens, Army, Economy, Kingdom).
 // Badges show what needs a look without opening each tab: idle builders with something affordable, low mood or full homes, a starving army, resources running out.
-const CT_H=56,CT_IC={food:'\u{1F33E}',wood:'\u{1FAB5}',stone:'\u{1FAA8}',iron:'\u26CF',gold:'\u{1FA99}'};let ctBar=null,ctShown=null;
+const CT_H=56,CT_IC={food:'\u{1F33E}',wood:'\u{1FAB5}',stone:'\u{1FAA8}',iron:'\u26CF',gold:'\u{1FA99}'};let ctBar=null,ctShown=null,buildTab='work';
 function ctMake(){ctBar=document.createElement('div');ctBar.id='citytabs';ctBar.setAttribute('role','tablist');ctBar.style.cssText='position:fixed;left:0;right:0;bottom:0;box-sizing:border-box;height:calc('+CT_H+'px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);display:none;gap:2px;z-index:9;background:linear-gradient(#3a2d1a,#2a2013);border-top:2px solid #c9a24a';
   for(const[id,icon,label]of CityTabs.TABS){const b=document.createElement('button');b.dataset.tab=id;b.setAttribute('role','tab');b.setAttribute('aria-label',label);b.style.cssText='position:relative;flex:1 1 0;min-width:0;min-height:48px;padding:2px 0;border:0;border-radius:8px;background:transparent;color:#f1e6c8;font:600 11px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px';
     b.innerHTML='<span style="font-size:20px;line-height:1">'+icon+'</span><span>'+label+'</span><i class="ctbadge" style="display:none;position:absolute;top:2px;right:calc(50% - 24px);min-width:16px;height:16px;border-radius:8px;padding:0 3px;box-sizing:border-box;font:700 11px/16px system-ui;font-style:normal;text-align:center;color:#fff"></i>';
@@ -1309,10 +1365,11 @@ function cityTab(id){const st=panel.scrollTop;sel=null;keepFocus=false;rosterOpe
   const cost=c=>Object.keys(c).map(r=>CT_IC[r]+' '+c[r]).join(' \u00b7 ');
   const bar=(f,col)=>'<div style="height:8px;background:#2a2113;border-radius:4px;margin:3px 0"><div style="height:8px;border-radius:4px;background:'+col+';width:'+Math.round(Math.max(0,Math.min(1,f))*100)+'%"></div></div>';
   const rb=(label,fn,off)=>{const b=document.createElement('button');b.textContent=label;b.disabled=!!off;b.style.cssText='margin:3px;padding:9px 12px;min-height:44px;border-radius:8px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:14px'+(off?';opacity:.5':'');b.onclick=fn;root.append(b);return b};
-  if(id==='build'){const q=CityTabs.buildQueue(Economy,K),cat=CityTabs.catalog(Economy,K);
-    h('<b>\u{1F528} Build</b> \u00b7 builders '+q.busy+'/'+q.builders+(q.busy<q.builders?' <span style="color:#9fe08a">('+(q.builders-q.busy)+' idle)</span>':'')+'<br><small>Tap an empty tile in the town to place a building, or a building to upgrade it.</small>');
+  if(id==='build'){const q=CityTabs.buildQueue(Economy,K);
+    h('<b>\u{1F528} Build</b> \u00b7 builders '+q.busy+'/'+q.builders+(q.busy<q.builders?' <span style="color:#9fe08a">('+(q.builders-q.busy)+' idle)</span>':''));
     if(q.items.length){h('<b>Under construction</b>');for(const i of q.items)h('\u{1F6A7} '+i.name+' \u00b7 '+(i.upgrade?'upgrade to ':'')+'tier '+i.tier+' \u00b7 <b>'+fmtTime(i.remaining)+'</b>')}else h('<small>Nothing is being built.</small>');
-    h('<b>What you can build</b>');for(const c of cat)h('<span style="color:'+(c.affordable?'#f1e6c8':'#ffb3a0')+'"><b>'+c.name+'</b> \u00d7'+c.done+(c.going?' (+'+c.going+' building)':'')+'</span><br><small>'+cost(c.cost)+(c.lack?' \u00b7 <span style="color:#ffb3a0">'+c.lack+'</span>':'')+'</small>')}
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:6px';root.append(row);for(const[k2,label]of CityPlan.TABS){const b=document.createElement('button');b.textContent=label;b.dataset.group=k2;b.style.cssText='flex:1;min-height:44px;border-radius:10px;border:2px solid '+(k2===buildTab?'#ffd978':'#6b5530')+';background:'+(k2===buildTab?'#5b3b1a':'#2a2013')+';color:#fff;font:600 14px system-ui';b.onclick=()=>{buildTab=k2;cityTab('build')};row.append(b)}
+    root.append(buildCards(CityPlan.TABS.find(x=>x[0]===buildTab)[2],nm=>startPlace(nm)))}
   else if(id==='citizens'){const z=CityTabs.citizens(Economy,K);
     h('<b>\u{1F465} Citizens</b> \u00b7 '+z.pop+' of '+z.cap+' homes'+bar(z.pop/z.cap,'#7fb0e6')+'Mood <b>'+z.moodWord+' ('+z.moodPct+'%)</b> \u00b7 your people work at '+z.outputPct+'%'+bar(Math.min(1,z.mood),z.moodPct<60?'#d86a5a':'#7fd67a'));
     h('Tax <b>'+z.taxPct+'%</b> \u00b7 about '+fmtN(z.taxGold)+' gold an hour <small>(a guess; higher tax lowers mood)</small>');
@@ -1339,7 +1396,7 @@ function cityTab(id){const st=panel.scrollTop;sel=null;keepFocus=false;rosterOpe
   else{const places=S.places.filter(p=>p.owner==='you'),z=CityTabs.citizens(Economy,K);
     h('<b>\u{1F451} Kingdom</b> \u00b7 '+inside.pl.name+'<br><small>Keep tier '+Economy.keepTier(K)+' \u00b7 mood '+z.moodPct+'% \u00b7 '+places.length+' places held \u00b7 armies '+myArmies().length+'/'+armyCap()+' \u00b7 commanders '+(K.commanders||[]).length+'</small>');
      {const rn=CityTabs.renownInfo(Renown,K);h('<b>\u{1F396} '+rn.title+'</b> \u00b7 renown '+rn.points+(rn.next?' \u00b7 '+rn.need+' more for '+rn.next:' \u00b7 highest rank')+'<br><small>Renown comes from battles you win. Rank perks are not active yet.</small>')}
-    rb('Realms and envoys',()=>{realmPanel();ctRefresh()});rb('Commanders',()=>{rosterPanel();ctRefresh()});rb('Manage armies',()=>{armiesPanel();ctRefresh()});rb('Leave to the map',()=>{leavePlace();ctSync();ctRefresh()})}
+    rb('\u{1F451} Family posts',()=>familyPanel());rb('Realms and envoys',()=>{realmPanel();ctRefresh()});rb('Commanders',()=>{rosterPanel();ctRefresh()});rb('Manage armies',()=>{armiesPanel();ctRefresh()});rb('Leave to the map',()=>{leavePlace();ctSync();ctRefresh()})}
   panel.scrollTop=st;ctRefresh()}
 // ---- commanders roster: the crown button in the top bar opens it from anywhere (map, city or after a battle)
 const RCOL={Common:'#d8d8cc',Uncommon:'#7fd67a',Rare:'#6ab0ff',Epic:'#c996ff',Legendary:'#ffb040'};let rosterOpen=false;
@@ -1393,7 +1450,7 @@ function realmPanel(){const st=panel.scrollTop;realmOpen=true;rosterOpen=false;s
       '<div style="position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#7a2a22 0%,#7a2a22 35%,#5a5040 35%,#5a5040 80%,#2f6a3c 80%);margin:6px 0 2px"><div style="position:absolute;top:-3px;left:calc('+((r+100)/2)+'% - 3px);width:6px;height:16px;border-radius:3px;background:#fff"></div></div><small>Relations '+r+' \u00b7 '+Kingdoms.outlook(k)+'</small>';
     if(!k.fallen){const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:6px';
       const btn=(t,ok,fn,why)=>{const b=document.createElement('button');b.textContent=t;b.disabled=!ok;b.title=why||'';b.style.cssText='flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:9px;border:2px solid #c9a24a;background:'+(ok?'#5b3b1a':'#3a3226')+';color:'+(ok?'#fff':'#998')+';font-size:14px';b.onclick=fn;row.append(b);return b};
-      btn('Envoy +'+Kingdoms.ENVOY_GAIN+' (\u{1FA99} '+Kingdoms.ENVOY_GOLD+')',K.res.gold>=Kingdoms.ENVOY_GOLD&&r<100,()=>{if(K.res.gold<Kingdoms.ENVOY_GOLD)return;K.res.gold-=Kingdoms.ENVOY_GOLD;const was=Kingdoms.statusOf(k);Kingdoms.sendEnvoy(k);const now=Kingdoms.statusOf(k);info('Your envoy brings gifts to '+k.name+'. Relations '+k.relation+'.'+(was!==now?' You are now '+(now==='Ally'?'allies':now==='Neutral'?'at peace':'at war')+'.':''));if(was!==now)toast(now==='Ally'?k.name+' is now your ally':now==='Neutral'?'Peace with '+k.name:'War with '+k.name,'\u{1F3F3}');hud();realmPanel()});
+      btn('Envoy +'+Kingdoms.ENVOY_GAIN+' (\u{1FA99} '+Kingdoms.ENVOY_GOLD+')',K.res.gold>=Kingdoms.ENVOY_GOLD&&r<100,()=>{if(K.res.gold<Kingdoms.ENVOY_GOLD)return;K.res.gold-=Kingdoms.ENVOY_GOLD;const was=Kingdoms.statusOf(k);Kingdoms.sendEnvoy(k);K.envoys=(K.envoys||0)+1;const now=Kingdoms.statusOf(k);info('Your envoy brings gifts to '+k.name+'. Relations '+k.relation+'.'+(was!==now?' You are now '+(now==='Ally'?'allies':now==='Neutral'?'at peace':'at war')+'.':''));if(was!==now)toast(now==='Ally'?k.name+' is now your ally':now==='Neutral'?'Peace with '+k.name:'War with '+k.name,'\u{1F3F3}');hud();realmPanel()});
       btn('Trade \u{1F33E} '+Kingdoms.TRADE_FOOD+' \u2192 \u{1FA99} '+Kingdoms.TRADE_GOLD,Kingdoms.canTrade(k)&&K.res.food>=Kingdoms.TRADE_FOOD,()=>{if(K.res.food<Kingdoms.TRADE_FOOD||!Kingdoms.trade(k))return;const got=Math.round(Kingdoms.TRADE_GOLD*Kingdoms.tradeBonus(k));K.res.food-=Kingdoms.TRADE_FOOD;K.res.gold+=got;info('You sold '+Kingdoms.TRADE_FOOD+' food to '+k.name+' for '+got+' gold.');hud();realmPanel()},Kingdoms.tradeBlock(k,K.res.food)||'Sell food for gold');
       {const why=Kingdoms.tradeBlock(k,K.res.food);if(why){const n=document.createElement('div');n.style.cssText='flex:1 0 100%;font-size:12px;color:#b9a77a';n.textContent='Trade: '+why;row.append(n)}}
       for(const kind of(stt==='War'?['truce']:['peace','trade-pact'])){const o=Kingdoms.pactOffer(k,kind,K.res.gold),d=Kingdoms.PACTS[kind];btn(d.label+' (\u{1FA99} '+d.gold+')',o.ok,()=>{signPact(k,kind);realmPanel()},o.reason||d.what);
@@ -1405,7 +1462,7 @@ function realmPanel(){const st=panel.scrollTop;realmOpen=true;rosterOpen=false;s
   panel.scrollTop=st}
 {const rb=document.createElement('button');rb.id='rbtn';rb.textContent='\u{1F3F3}';rb.title='Realms';rb.setAttribute('aria-label','Realms');rb.style.cssText='margin-left:6px;flex:none;min-width:44px;min-height:40px;padding:4px 10px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:20px';
   rb.onclick=()=>{if(realmOpen){realmOpen=false;panel.style.display='none'}else realmPanel()};$('cbtn').after(rb)}
-setInterval(()=>{tickPacts();for(const k of S.kingdoms.kingdoms)metKingdom(k);if(realmOpen&&panel.style.display==='block'&&panel.querySelector('[data-realm]')&&!panel.matches(':hover')&&!(panel.querySelector('[data-sure]')))realmPanel();else if(!panel.querySelector('[data-realm]'))realmOpen=false},2000);
+setInterval(()=>{tickPacts();for(const k of S.kingdoms.kingdoms)metKingdom(k);if(realmOpen&&!fingerDown&&panel.style.display==='block'&&panel.querySelector('[data-realm]')&&!panel.matches(':hover')&&!(panel.querySelector('[data-sure]')))realmPanel();else if(!panel.querySelector('[data-realm]'))realmOpen=false},2000);
 // screen position (CSS px) of a tile's centre in the open city view: used by tests and the tutorial
 // screen position (CSS px) of a tile's picture in the open city view (a building's footprint centre, else the spot): for tests and the tutorial
 // (it first brings the tile into view, and for open ground picks a point that is not covered by a neighbour's picture)
@@ -1417,13 +1474,14 @@ function tileScreen(i){peaceView(inside.pl);showInView(i);const B=insideBox(),v=
 function showInView(i){peaceView(inside.pl);skipIntro();const v=inside.pv.vis.get(i),q=v?{x:v.x+v.w/2,y:v.y+v.h/2}:City.tileCenter(cityOf(inside.pl),i,{upright:upright()}),B=insideBox();inside.cam.cx=q.x;inside.cam.cy=q.y+B.A.h*.2/B.u;clampCam(inside.cam)}  // a third of the way down, clear of the panel
 addEventListener('resize',()=>{if(inside){inside.layout=layoutOf(inside.pl,true);inside.pv=null;peaceView(inside.pl);inside.cam=fitTown();placeButtons()}});
 setInterval(()=>{for(const id in S.cities)for(const t of S.cities[id].tiles)if(t.gateWear>0)t.gateWear=Math.max(0,t.gateWear-1/3600); // a damaged gate is repaired over an hour
-  hud();if(rosterOpen&&panel.style.display==='block')rosterPanel();if(panel.style.display==='block'&&panel.querySelector('#armiespanel')&&!panel.querySelector('input:focus'))armiesPanel();if(panel.style.display==='block'&&panel.querySelector('#tabpanel'))cityTab(panel.querySelector('#tabpanel').dataset.tab);ctSync();ctRefresh();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
+  hud();if(fingerDown)return;if(rosterOpen&&panel.style.display==='block')rosterPanel();if(panel.style.display==='block'&&panel.querySelector('#armiespanel')&&!panel.querySelector('input:focus'))armiesPanel();if(panel.style.display==='block'&&panel.querySelector('#tabpanel'))cityTab(panel.querySelector('#tabpanel').dataset.tab);ctSync();ctRefresh();if(inside){inside.layout=layoutOf(inside.pl,true);if(sel!=null&&panel.style.display==='block'&&!panel.querySelector('input:focus'))showTile(sel)}},1000);hud();
 // ---- notifications: a short toast when something you started finishes (a building, a tier, research, soldiers, new Tavern candidates)
 const toastBox=document.createElement('div');toastBox.id='toasts';toastBox.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:20;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(92vw,420px)';document.body.append(toastBox);
 const toastLog=[];
+function note(r){return Reports.add(K,r,Date.now())}   // keep it in the reports list (game/reports.js)
 function toast(text,icon){toastBox.style.top=(barY()+(battle&&battle.view?60:8))+'px';   // in a battle: below its score and hint lines
     // below the top bar, which wraps to several lines on a phone
-  toastLog.push({t:Date.now(),text});if(toastLog.length>40)toastLog.shift();const d=document.createElement('div');d.className='toast';
+  toastLog.push({t:Date.now(),text});if(toastLog.length>40)toastLog.shift();note({kind:Reports.kindOf(icon),icon,title:text});const d=document.createElement('div');d.className='toast';
   d.style.cssText='background:rgba(32,24,14,.94);border:2px solid #c9a24a;color:#ffe9b0;border-radius:10px;padding:8px 12px;font:600 14px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.4);opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s;max-width:100%';
   d.textContent=(icon?icon+' ':'')+text;toastBox.append(d);while(toastBox.children.length>3)toastBox.firstChild.remove();
   requestAnimationFrame(()=>{d.style.opacity='1';d.style.transform='none'});setTimeout(()=>{d.style.opacity='0';setTimeout(()=>d.remove(),300)},4200)}
@@ -1449,7 +1507,7 @@ function nodeTick(dt){const nd=S.nodes||[];if(!nd.length)return;
 function econTick(dt){const b=econSnap();Economy.tick(K,dt);for(const e of econEvents(b)){
     if(e.icon==='⚔'){const now=Date.now(),got=Object.keys(K.reserve).map(t=>[t,Math.floor((K.reserve[t]||0)-(b.reserve[t]||0))]).filter(x=>x[1]>0);
       if(trainAgg&&now<trainAgg.until&&trainAgg.el.isConnected){for(const[t,n]of got)trainAgg.counts[t]=(trainAgg.counts[t]||0)+n;trainAgg.until=now+3000;
-        const txt=Object.entries(trainAgg.counts).map(([t,n])=>n+' '+Economy.TROOPS[t].label).join(', ')+' trained · waiting in the castle keep';trainAgg.el.textContent='⚔ '+txt;toastLog[toastLog.length-1]={t:now,text:txt};continue}
+        const txt=Object.entries(trainAgg.counts).map(([t,n])=>n+' '+Economy.TROOPS[t].label).join(', ')+' trained · waiting in the castle keep';trainAgg.el.textContent='⚔ '+txt;{const l=K.reports&&K.reports[K.reports.length-1];if(l&&/trained/.test(l.title)){l.title=txt;l.t=now}}toastLog[toastLog.length-1]={t:now,text:txt};continue}
       toast(e.text,e.icon);trainAgg={until:now+3000,counts:Object.fromEntries(got),el:toastBox.lastChild};continue}
     toast(e.text,e.icon)}}
 // ---- saves: the world and kingdom are kept on this device and restored when you come back. The map itself is rebuilt from its seed.
@@ -1494,12 +1552,25 @@ function gameMenu(){rosterOpen=false;sel=null;panel.innerHTML='';panel.style.dis
   panel.append(btn('Save now',battle||offer||contact?'Not during a battle':null,()=>{h(saveGame('menu')?'Saved.':'Could not save on this device (storage is blocked or full).')}));
   panel.append(btn('Fog of war: '+(fogOn?'ON (tap to turn off)':'OFF (tap to turn on)'),null,()=>{fogOn=!fogOn;fogDirty=true;fogSnap=true;try{localStorage.setItem('ascension-fog',fogOn?'1':'0')}catch(e){}if(typeof miniKey!=='undefined')miniKey='';gameMenu()}));
   panel.append(btn('New game (erases this save)',null,()=>{if(!confirm('Start a new game? Your current kingdom on this device will be erased.'))return;store.del(SAVE_KEY);newGame=true;location.reload()}));
-  if(toastLog.length)h('<b>Recent</b><br><small>'+toastLog.slice(-8).reverse().map(x=>x.text).join('<br>')+'</small>')}
+}
 let newGame=false;
 {const gb=document.createElement('button');gb.id='gbtn';gb.textContent='⚙';gb.title='Game: save, new game';gb.setAttribute('aria-label','Game menu');gb.style.cssText='margin-left:auto;flex:none;min-width:44px;min-height:40px;padding:4px 10px;border-radius:10px;border:2px solid #c9a24a;background:#3a2a18;color:#fff;font-size:20px';
   gb.onclick=()=>{if(panel.style.display==='block'&&panel.querySelector('b')&&panel.querySelector('b').textContent==='Game')panel.style.display='none';else gameMenu()};
   const cb=document.getElementById('cbtn'),box=document.createElement('div');box.id='topbtns';cb.before(box);const rb=document.getElementById('rbtn');box.append(gb,cb);if(rb){box.append(rb);rb.style.marginLeft='0'}gb.style.marginLeft='0';cb.style.marginLeft='0';
   const lay=()=>{const narrow=innerWidth<560;box.style.cssText='margin-left:auto;flex:none;display:flex;gap:6px;flex-direction:row';for(const b of[gb,cb,rb].filter(Boolean)){b.style.minHeight='40px';b.style.minWidth='44px';b.style.fontSize=narrow?'18px':'20px';b.style.padding=narrow?'2px 8px':'4px 10px'}};lay();addEventListener('resize',lay)}
+// ---- the reports list: battles, letters, city news and world news, newest first, kept with the save
+let repKind='all';function reportsPanel(){const old=panel.querySelector('#reportspanel'),st=old?panel.scrollTop:0;rosterOpen=false;realmOpen=false;sel=null;place=null;panel.innerHTML='';panel.style.display='block';const root=document.createElement('div');root.id='reportspanel';panel.append(root);
+  const close=btn('\u2715',null,()=>{panel.style.display='none'});close.style.float='right';close.setAttribute('aria-label','Close');root.append(close);const t=document.createElement('div');t.innerHTML='<b style="font-size:17px">\u{1F4DC} Reports</b>';t.style.cssText='min-height:44px;display:flex;align-items:center';root.append(t);
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;overflow-x:auto;margin:2px 0 8px;padding-bottom:2px';root.append(row);
+  for(const[k2,label]of Reports.KINDS){const n=Reports.unread(K,k2),b=document.createElement('button');b.dataset.kind=k2;b.textContent=label+(n?' '+n:'');b.style.cssText='flex:none;padding:6px 12px;border-radius:20px;border:2px solid '+(k2===repKind?'#ffd978':'#6b5530')+';background:'+(k2===repKind?'#5b3b1a':'#2a2013')+';color:#fff;font-size:14px';b.onclick=()=>{repKind=k2;reportsPanel()};row.append(b)}
+  const L=Reports.list(K,repKind);if(!L.length){const d=document.createElement('div');d.textContent='Nothing here yet.';root.append(d)}
+  for(const r of L){const d=document.createElement('div');d.className='report';d.style.cssText='display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-top:1px solid #4a3a20'+(r.read?'':';background:rgba(201,162,74,.13)');const ic=document.createElement('span');ic.textContent=r.icon||'\u{1F4DC}';ic.style.cssText='font-size:20px;width:26px;flex:none;text-align:center';
+    const x=document.createElement('div');x.style.cssText='flex:1;min-width:0;line-height:1.35';const ti=document.createElement('b');ti.textContent=r.title+(r.n>1?' (\u00d7'+r.n+')':'');x.append(ti);if(r.text){const p=document.createElement('div');p.textContent=r.text;p.style.color='#ddd0ab';x.append(p)}const w2=document.createElement('small');w2.textContent=Reports.ago(Date.now()-r.t);w2.style.color='#a99a74';x.append(w2);d.append(ic,x);
+    if(r.place){const b=btn('Show',null,()=>{slice.locate(r.place)});b.style.margin='0';d.append(b)}root.append(d)}
+  Reports.markRead(K,repKind);panel.scrollTop=st;repBadge();ctRefresh()}
+function repBadge(){const b=document.getElementById('pbtn');if(!b)return;const n=Reports.unread(K),i=b.lastChild;i.style.display=n?'block':'none';i.textContent=n>99?'99+':n}
+{const pb=document.createElement('button');pb.id='pbtn';pb.title='Reports';pb.setAttribute('aria-label','Reports');pb.style.cssText='position:relative;flex:none;min-width:44px;min-height:40px;padding:2px 8px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff;font-size:18px';pb.innerHTML='\u{1F4DC}<i style="display:none;position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;padding:0 4px;box-sizing:border-box;background:#c0392b;color:#fff;font:700 11px/18px system-ui;text-align:center"></i>';
+  pb.onclick=()=>{if(panel.style.display==='block'&&panel.querySelector('#reportspanel'))panel.style.display='none';else{repKind='all';reportsPanel()}};document.getElementById('topbtns').prepend(pb);setInterval(repBadge,1000)}
 setInterval(()=>{if(!newGame)saveGame('auto')},AUTOSAVE_S*1000);
 addEventListener('pagehide',()=>{if(!newGame)saveGame('leave')});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&!newGame)saveGame('hidden')});
 {const r=loadGame();if(r&&r.bad)setTimeout(()=>info(r.full?'Your old save does not fit this version, and there is no room on this device to set it aside. It has been left untouched; this game will not be saved.':r.old?'The world is four times bigger now, with eight empires, so a new game has started. Your old kingdom is kept safe on this device.':'Your save could not be read, so a new game has started. (The old save is kept on this device.)'),50);
@@ -1564,6 +1635,6 @@ miniBox.addEventListener('pointerdown',e=>{e.stopPropagation();miniDrag=true;min
 miniBox.addEventListener('pointermove',e=>{if(miniDrag){e.stopPropagation();miniGo(e)}});
 miniBox.addEventListener('pointerup',e=>{miniDrag=false});miniBox.addEventListener('pointercancel',()=>{miniDrag=false});
 miniBox.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
-window.slice={kingEnv,rebakeTerritory:()=>{rebakeSoon=true},holdMark:null,GR,atlasBuild,miniCv,groundFlush:ms=>GR.flush(cam,cv.width,cv.height,ms),signPact,breakPact,tickPacts,treatyDay,cityTab,ctSync,ctRefresh,armiesPanel,splitArmy,handOverTo,armyName,keepOfArmy,ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,hAt:(x,y)=>{GR.ensure(x,y);return hAt(x,y)},miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
+window.slice={note,reportsPanel,repBadge,panel,btn,startPlace,putAt,get place(){return place},cityMarks,collect,collectAll,familyPanel,kinsfolk,buildCards,locate:p=>{if(inside)leavePlace();panel.style.display='none';centerOn(p)},kingEnv,rebakeTerritory:()=>{rebakeSoon=true},holdMark:null,GR,atlasBuild,miniCv,groundFlush:ms=>GR.flush(cam,cv.width,cv.height,ms),signPact,breakPact,tickPacts,treatyDay,cityTab,ctSync,ctRefresh,armiesPanel,splitArmy,handOverTo,armyName,keepOfArmy,ROAD,get BASE(){return BASE},report,roadShare,get RINGS(){return window.__ringC},get FALLS(){if(!FALLS)FALLS=buildFalls();return FALLS},miniBase,get atlas(){return atlas},enterAtlas,leaveAtlas,atlasFit,atlasToScreen,atlasToWorld,atlasMarks,atlasTap,mapMinS,atlasMinK,zoom,get GLINTS(){return GLINTS},deco,Scouts,sendScout,scoutBtn,get scoutMode(){return scoutMode},VOLC,CANY,hAt:(x,y)=>{GR.ensure(x,y);return hAt(x,y)},miniRebuild,miniDraw,get miniOpen(){return miniOpen},set miniOpen(v){miniOpen=!!v;miniKey=''},miniBox,miniBtn,Landmarks,realmPanel,metKingdom,get realmOpen(){return realmOpen},offerDefence,startDefence,defenceTroops,defendersAt,resolveRaid,Kingdoms,kingEnv,kingOf,rivalText,Life,lifeEnv,Discoveries,freshDiscoveries,grantLoot,poiAt,poiText,get fogOn(){return fogOn},set fogOn(v){fogOn=v},FG,Fog,FA,fogTick,fogBuild,fogSources,fogRuns,get fogSnap(){return fogSnap},set fogSnap(v){fogSnap=v},get FRUN(){return FRUN},fgC,seeFoe,seePlace,saveGame,loadGame,saveData,catchUpAway,econSnap,econEvents,toast,get toastLog(){return toastLog},SAVE_KEY,gameMenu,skipIntro,startIntro,INTRO,get intro(){return inside&&inside.intro},clampCam,miniRect,insidePointer,get insideCam(){return inside&&inside.cam},insideBox,peaceView,insideHit,showInView,fitTown,formArmy,formBlock,transfer,poolOf,armiesAt,picks,pickOf,keepSection,centerOn,armyCap,holdings,myArmies,S,w,T,cmds,ids,cam,draw,order,tap,army,get contact(){return contact},get battle(){return battle},Squads,get offer(){return offer},endOffer,offerBattle,finishBattle,toScreen,toWorld,tileScreen,lineupOf:lineup,fieldBox,viewSize,upright,Places,City,layoutOf,cityOf,K,kcmds,Economy,rosterPanel,Commanders,commanderOf,showTile,rebake,enterPlace,fitBattle,battleBox,bpos,leavePlace,get inside(){return inside}};
 requestAnimationFrame(frame);
 })();

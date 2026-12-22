@@ -26,7 +26,7 @@ const goal=document.createElement('div');goal.id='goal';const go=document.create
 const mark=document.createElement('div');mark.id='goalmark';document.body.append(mark,goal);
 let open=null,queue=[];
 // one card at a time; the game stands still while you read
-function card({who,title,text,list,buttons}){return new Promise(done=>{const run=()=>{const speed=S.speed;S.speed=0;open=document.createElement('div');open.id='letter';open.setAttribute('role','dialog');open.setAttribute('aria-label',title);
+function card({who,title,text,list,buttons}){if(!list&&title!=='Your story'&&G.note)G.note({kind:'letter',icon:'\u{1F4DC}',title,text:(who?who.name+': ':'')+(text||[]).filter(Boolean).join(' ')});return new Promise(done=>{const run=()=>{const speed=S.speed;S.speed=0;open=document.createElement('div');open.id='letter';open.setAttribute('role','dialog');open.setAttribute('aria-label',title);
   const box=document.createElement('section');box.innerHTML=(who?Portraits.portraitSVG(who.id,112):'')+'<h2>'+esc(title)+'</h2>'+(who?'<div class="who">'+(title.includes(who.name)?'':esc(who.name)+' \u00b7 ')+esc(clan(who).name)+'</div>':'')+(text||[]).map(t=>'<p>'+esc(t)+'</p>').join('')+(list?'<ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'');
   const row=document.createElement('div');row.className='row';for(const b of buttons){const e=document.createElement('button');e.innerHTML=esc(b.label)+(b.note?'<small>'+esc(b.note)+'</small>':'');if(b.quiet)e.className='quiet';e.onclick=()=>{open.remove();open=null;S.speed=speed||1;done(b.id);const n=queue.shift();if(n)n()};row.append(e)}
   box.append(row);open.append(box);document.body.append(open);row.firstChild.focus({preventScroll:true})};open?queue.push(run):run()})}

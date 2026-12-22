@@ -35,6 +35,7 @@ game/banners.js
 game/battle-fx.js
 game/building-sprites.js
 game/city-art.js
+game/city-plan.js
 game/city-tabs.js
 game/commanders.js
 game/crown-dawn.webp
@@ -59,7 +60,10 @@ game/lore.js
 game/market.js
 game/opinions.js
 game/portraits.js
+game/quest-lines.js
+game/quest-ui.js
 game/renown.js
+game/reports.js
 game/rival-lords.js
 game/rival-lore.js
 game/scouts.js

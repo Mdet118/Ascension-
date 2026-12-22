@@ -43,7 +43,7 @@ function setup(){const k=E.newKingdom();const c=City.create('castle',7);c.id='pl
 {const{k,cmds,c}=setup();k.res.wood=1e4;k.res.stone=1e4;let b=C.badges(E,k);ok(b.build.level==='info'&&Number(b.build.text)===E.builders(k),'idle builders with something affordable get a badge');
  const f=c.tiles.findIndex(t=>!t.building&&t.terrain==='grass');cmds.dispatch({type:'build',city:'place-1',tile:f,name:'House'});b=C.badges(E,k);ok(Number(b.build.text)===E.builders(k)-1,'busy builders are not counted');
  k.res.wood=0;k.res.stone=0;k.res.iron=0;k.res.gold=0;ok(C.badges(E,k).build.text==='','nothing affordable, no build badge');
- k.res.food=0;k.reserve.infantry=500;ok(C.badges(E,k).economy.level==='warn'&&C.badges(E,k).army.level==='warn','starving army warns on economy and army');
+ k.res.food=0;k.reserve.infantry=5000;ok(C.badges(E,k).economy.level==='warn'&&C.badges(E,k).army.level==='warn','starving army warns on economy and army');
  k.res.food=1e3;k.reserve.infantry=0;k.tax=.1;k.pop=0;ok(C.badges(E,k).citizens.text===''||C.badges(E,k).citizens.level==='warn','citizen badge is valid');
  k.training=[{type:'infantry',count:3,per:20,prog:0}];k.unpaid=0;k.res.food=1e3;k.res.gold=1e3;ok(C.badges(E,k).army.text==='3'&&C.badges(E,k).army.level==='info','training shows its count');}
 {const{k,cmds,c}=setup();

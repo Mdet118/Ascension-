@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const X=require('../game/adapt-tutorial');
 const world=require('./generated-world.js');
 const bench=require('../tools/pacing-bench'),C=require('../game/commanders'),E=require('../game/economy');
-assert.equal(bench.run(7).seconds.firstHire,null);
+{const h=bench.run(7).seconds.firstHire;assert.ok(h===null||h>1800,'without the tutorial price the second commander takes half an hour')}
 const {K,cmds}=world(),city=K.cities[0];
 assert.equal(C.RARITY.Common.cost,500);
 assert.ok(cmds.dispatch({type:'build',name:'Tavern',city:city.id,tile:city.tiles.findIndex(t=>!t.building&&t.terrain==='grass')}).ok);

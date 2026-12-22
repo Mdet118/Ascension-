@@ -33,7 +33,7 @@ const rulerOf=k=>k&&k.lords&&k.lords.length?k.lords[0]:null;
 // a lord with no living army of his own (armies: the whole armies list)
 function freeLord(k,armies){if(!k.lords)return null;return k.lords.find(l=>!armies.some(a=>a.role==='kingdom'&&a.kid===k.id&&a.lord===l.id))||null}
 // "Lady Aveline Merrow" -> "Aveline": a short name for a map label
-function firstName(name){const t=String(name||'').split(/\s+/).filter(w=>!/^(Lord|Lady|Sir|Dame|King|Queen|High|Jarl|Sultan|Sultana|Emir|Mistress|Master|Captain|Warden|Keeper|Elder|Priest|Lantern-keeper|Archivist|Reeve|Thane|Baron|Baroness|Count|Countess)$/i.test(w));return t[0]||String(name||'')}
+function firstName(name){const t=String(name||'').split(/\s+/).filter(w=>!/^(Lord|Lady|Sir|Dame|King|Queen|High|Jarl|Sultan|Sultana|Emir|Mistress|Master|Captain|Warden|Keeper|Elder|Priest|Lantern-keeper|Archivist|Reeve|Thane|Baron|Baroness|Count|Countess|Wise|Old|Mother|Father|Brother|Sister|Prince|Princess|Admiral|Commander|Speaker|Emir|Chief|Elder)$/i.test(w));return t[0]||String(name||'')}
 const API={ROSTER,assign,lordOf,rulerOf,freeLord,firstName,shortName};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.RivalLords=API;
 })(typeof globalThis!=='undefined'?globalThis:this);

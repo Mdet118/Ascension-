@@ -53,7 +53,7 @@ try:
       tab('Economy');t=pg.inner_text('#tabpanel');check(label+': Economy lists the five resources with storage',all(r in t for r in ('food','wood','stone','iron','gold')) and '/h' in t)
       pg.screenshot(path=OUT+'/economy_%s.png'%tag)
       # badges: starve the army
-      pg.evaluate("()=>{slice.K.res.food=0;slice.K.reserve.infantry=900}");pg.wait_for_timeout(1300)
+      pg.evaluate("()=>{slice.K.res.food=0;slice.K.reserve.infantry=9000}");pg.wait_for_timeout(1300)
       bd=pg.evaluate("()=>[...document.querySelectorAll('#citytabs .ctbadge')].map(b=>b.style.display!=='none'?b.textContent:'')")
       check(label+': a starving economy raises warning badges on Economy and Army %s'%bd,bd[3]=='!' and bd[2]=='!')
       pg.evaluate("()=>{slice.K.res.food=600;slice.K.reserve.infantry=0}")

@@ -17,7 +17,7 @@
       k.cities.push(city);
       k.tax=tax;
       // Equivalent multiplier because rates charges linear upkeep per soldier.
-      k.fielded=200*upkeep;
+      k.fielded=700*upkeep;
       const rates=E.rates(k);
       let deficit=null;
       for(let h=1;h<=24;h++){

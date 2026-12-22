@@ -1,0 +1,18 @@
+// Town planning, harvests, moving, family posts, the reports list and the quest lines (rules only).
+const a=require('node:assert/strict'),E=require('../game/economy'),C=require('../slice/city'),P=require('../game/city-plan'),R=require('../game/reports'),Q=require('../game/quest-lines'),Sim=require('../sim-core'),L=require('../game/rival-lore');
+const mk=()=>{const k=E.newKingdom(),c=C.create('castle',7);c.id='x';k.cities.push(c);const s=Sim.createCommands(()=>k);E.install(s,()=>k);return{k,c,s}};
+{const{k,c,s}=mk();for(const n of ['Farm','Lumbermill','Quarry','Mine','House','Barracks']){const b=P.best(c,n);a.ok(b,n+' has a spot');a.ok(P.canPlace(c,b.i,n))}
+ a.ok(P.best(c,'Lumbermill').bonus>0);a.ok(P.best(c,'Quarry').bonus>0);a.ok(P.spots(c,'House').every(x=>P.inTown(c,x.i)),'homes stay inside the walls');a.ok(P.spots(c,'Farm').some(x=>P.inCountry(c,x.i)),'farms may stand outside');
+ // a good spot really pays more
+ const b=P.best(c,'Lumbermill');k.res.wood=k.res.stone=900;const r0=E.rates(k).wood;a.ok(s.dispatch({type:'build',name:'Lumbermill',city:'x',tile:b.i}).ok);P.refresh(c);E.tick(k,40);const good=E.rates(k).wood-r0;a.ok(Math.abs(good-100*E.PACE*(1+b.bonus)*E.moraleMult(k))<30,'bonus counts '+good);
+ // harvest: grows, caps, empties
+ E.tick(k,600);const t=c.tiles[b.i],h=E.harvest(k,t);a.ok(h.wood>0);const w=k.res.wood,g=s.dispatch({type:'collect',city:'x',tile:b.i});a.deepEqual(g.result,h);a.equal(Math.round(k.res.wood-w),h.wood);a.ok(!s.dispatch({type:'collect',city:'x',tile:b.i}).ok);E.tick(k,99999);a.equal(t.basket,E.BASKET);
+ // move keeps the building, its tier and the ground under it
+ const to=P.spots(c,'Lumbermill').find(x=>!x.bonus).i,land=c.tiles[to].terrain;a.ok(s.dispatch({type:'move',city:'x',tile:b.i,to}).ok);a.equal(c.tiles[to].building,'Lumbermill');a.equal(c.tiles[to].terrain,land);a.ok(!c.tiles[b.i].building);P.refresh(c);a.ok(!c.tiles[to].bonus);
+ const hall=c.tiles.findIndex(t=>t.building==='Hall');a.ok(!s.dispatch({type:'move',city:'x',tile:hall,to:b.i}).ok);a.ok(!s.dispatch({type:'demolish',city:'x',tile:hall}).ok);a.ok(s.dispatch({type:'demolish',city:'x',tile:to}).ok);a.ok(!c.tiles[to].building)}
+{const{k}=mk(),kin=L.lords.filter(l=>l.clan==='house-merrow'),t0=E.rates(k).gold;P.setPost(k,'treasurer',kin[1]);a.ok(E.rates(k).gold>t0);P.setPost(k,'steward',kin[1]);a.ok(!k.posts.treasurer,'one person, one post');a.equal(k.posts.steward.name,kin[1].name)}
+{const k={};for(let i=0;i<100;i++)R.add(k,{kind:i%2?'battle':'city',title:'n'+i},i*1e5);a.equal(k.reports.length,R.KEEP);a.equal(R.list(k)[0].title,'n99');a.equal(R.unread(k,'battle'),40);R.markRead(k,'battle');a.equal(R.unread(k),40);const n=k.reports.length;R.add(k,{title:'same'},2e7);R.add(k,{title:'same'},2e7+500);a.equal(R.list(k)[0].n,2);a.equal(k.reports.length,n);
+ const b={squads:[{side:'you',start:100,count:60},{side:'you',start:50,count:9,dead:true},{side:'foe',start:80,count:0,dead:true}]};a.match(R.battle(b,true,'at X').text,/150 fought, 90 lost.*80 fought, 80 lost/)}
+{const{k}=mk(),S={places:[{owner:'you',kind:'castle'}],kingdoms:{kingdoms:[]}},x={S,K:k,E,flags:{}};a.equal(Q.ready(k,x).length,0,'nothing is done on day one');x.flags.entered=true;a.equal(Q.ready(k,x)[0].id,'learn');const w=k.res.wood,q=Q.claim(k,Q.line('learn'));a.equal(q.id,'enter');a.equal(k.res.wood,w+100);a.equal(Q.current(k,Q.line('learn')).id,'mill');
+ const ids=Q.LINES.flatMap(l=>l.quests.map(q=>q.id));a.equal(new Set(ids).size,ids.length);for(const l of Q.LINES)for(const q of l.quests){a.ok(Number.isFinite(q.have(x)),q.id);a.ok(q.title&&q.go&&Object.keys(q.pay).length,q.id)}}
+console.log('city plan, reports and quest lines OK');
