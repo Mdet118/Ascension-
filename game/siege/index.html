@@ -254,6 +254,18 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 .openland #atlas{display:block}.openland #compass button,.openland #build{display:none!important}
 #source{width:100%;font-weight:bold}
 .openland #plan footer{max-width:90vw}
+/* the skill row */
+#cards button[hidden]{display:none}#cards.four{display:grid;grid-template-columns:repeat(4,1fr);width:min(100%,520px);box-sizing:border-box}#cards.four button{width:auto;min-width:0;max-width:none;overflow:hidden}#bottom{width:100%}
+#skills{display:flex;gap:5px;width:min(100%,520px)}#skills[hidden],#skills button[hidden]{display:none}
+#skills button{flex:1;min-width:0;min-height:48px;padding:3px 4px;position:relative;overflow:hidden;border:1px solid #6d6148;border-radius:8px;background:#17212b;color:#cbbf9f;text-align:center}
+#skills button>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#59718a,#34485c);z-index:0;transition:width .15s linear}
+#skills b{display:block;position:relative;font:700 clamp(10px,3vw,13px)/1.2 AscIcons,system-ui;white-space:nowrap}
+#skills small{position:relative;color:#d8cba8;text-transform:none;letter-spacing:0;font:600 11px AscIcons,system-ui;opacity:.9}
+#skills .ready{border-color:#ffe28a;color:#2a1a06;animation:glow 1.1s ease-in-out infinite alternate}#skills .ready small,#skills .ready b{color:#2a1a06}#skills .ready>i{background:linear-gradient(#ffe39a,#e9a83c)}
+#skills .live{border-color:#9fe0ff;color:#fff}#skills .live>i{background:linear-gradient(#4aa8e0,#1f6da6)}#skills .aim{outline:3px solid #9fe0ff}
+@keyframes glow{from{box-shadow:0 0 3px #ffc54a}to{box-shadow:0 0 15px #ffc54a}}@media(prefers-reduced-motion:reduce){#skills .ready{animation:none}}
+.tag[data-doing]:not([data-doing=""]):after{content:attr(data-doing);position:absolute;left:0;bottom:100%;white-space:nowrap;font:700 11px AscIcons,system-ui;color:#fff;background:#1b4f79e0;border-radius:4px;padding:1px 5px;margin-bottom:2px}
+.tag.foe:after{background:#6b2a20e0!important}.tag.omen:after{background:#b3271ae8!important}
 </style></head>
 <body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
@@ -270,13 +282,13 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <div id="time"><div id="clock">3:00</div><div id="wave"></div></div>
 <button class="wing enemy" id="theirQueue" aria-haspopup="dialog"><span class="team"><b id="red">200</b><small>Ravenhost</small></span><span class="track red"><i id="health1"></i></span><span class="res" id="theirRes"></span></button>
 </div>
-<div id="pace" role="group" aria-label="Battle speed"><button data-pace="0" aria-label="Pause">❚❚</button><button data-pace="1" aria-label="Normal speed" aria-pressed="true">▶</button><button data-pace="2" aria-label="Double speed">▶▶</button></div><div id="objective">Varnholt · Capture the keep</div>
+<div id="pace" role="group" aria-label="Battle speed"><button data-pace="0" aria-label="Pause">❚❚</button><button data-pace="1" aria-label="Normal speed" aria-pressed="true">▶</button><button data-pace="2" aria-label="Double speed">▶▶</button><button id="chase" hidden aria-label="Follow the fight">◎</button></div><div id="objective">Varnholt · Capture the keep</div>
 <div id="tactical" class="plate"><canvas id="mini" width="240" height="220" aria-label="Tap the map to focus"></canvas></div>
 <div id="views"><button id="battery" aria-label="Inspect siege engines">⚙</button><button id="follow" aria-label="Automatic camera" aria-pressed="true">Auto</button><button id="fit" title="Whole field" aria-label="Whole field">⛶</button><button id="gate" title="Gate camera" aria-label="Gate camera">♜</button><button id="keep" title="Keep camera" aria-label="Keep camera">⚑</button></div>
 <div id="bottom">
 <div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
 <div id="routes"><button id="overview" hidden>Walls</button><button id="autoPosts" hidden>Hybrid</button><button id="savePosts" hidden>Save plan</button><button id="ability" hidden></button><button id="allHold">All hold</button><button id="allGo">All engage</button><button id="hold">Hold</button></div>
-<div id="cards" class="plate"></div></div></div>
+<div id="cards" class="plate"></div><div id="skills" hidden></div></div></div>
 <div id="end" hidden><section class="plate"><small>Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><button id="again">New siege</button></section></div>
 <dialog id="defenseMenu"><h2><span id="due"></span>City Defense</h2>
 <button data-mode="Automatic">Automatic<small>Use the standard garrison for this approach.</small></button>
@@ -285,6 +297,6 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 <button id="pin"></button><button id="closeModes">Back to deployment</button></dialog>
 <dialog id="construction"><small>Test city · Defenses</small><h2>Build siege platforms</h2><p>Choose a ranged unit for each wall site or remove its platform. These changes only affect the trial.</p><div id="sites"></div><button id="finish" class="gold">Apply to trial</button></dialog>
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
-<div id="rows"></div><div id="dispatch"></div><div id="options"><button id="home">Overview</button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
+<div id="rows"></div><div id="dispatch"></div><div id="options"><button id="home">Overview</button><button id="effects"></button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/terrain.js"></script><script src="encounter.js?v=25"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=25"></script><script src="settlement.js?v=25"></script><script src="three.min.js"></script><script src="../warbook.js?v=25"></script><script src="rules.js?v=25"></script><script src="defense.js?v=25"></script><script src="siege.js?v=25"></script><script src="campaign.js?v=25"></script><script src="view.js?v=25"></script></body></html>
+<script src="../../slice/terrain.js"></script><script src="encounter.js?v=26"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=26"></script><script src="settlement.js?v=26"></script><script src="three.min.js"></script><script src="../warbook.js?v=26"></script><script src="rules.js?v=26"></script><script src="skills.js?v=26"></script><script src="defense.js?v=26"></script><script src="siege.js?v=26"></script><script src="campaign.js?v=26"></script><script src="view.js?v=26"></script></body></html>
