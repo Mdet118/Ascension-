@@ -3,22 +3,22 @@
 // If the device cannot do it, or loses the 3D picture, the painted town takes over by itself.
 (function(root){
 'use strict';
-let T=null,state='none',gl=null,cv=null,scene,cam,sun,sky,ground,town=null,trees=null,folk,smoke,rings,sel,glowMat,cur=null,built=0;const waiting=[];
+let T=null,state='none',gl=null,scene,cam,sun,sky,ground,town=null,trees=null,folk,smoke,rings,sel,glowMat,cur=null,built=0;const waiting=[];
 const V={x:0,z:0,d:26,yaw:.35},W={x:0,z:0,d:26,yaw:.35};let glide=0;
 const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;return((h^(h>>16))&1023)/1023},noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),f=x-a,g=y-b,s=f*f*(3-2*f),t=g*g*(3-2*g);return(hash(a,b)*(1-s)+hash(a+1,b)*s)*(1-t)+(hash(a,b+1)*(1-s)+hash(a+1,b+1)*s)*t};
 const X=(c,i)=>i%c.w-5.5,Z=(c,i)=>Math.floor(i/c.w)-5.5,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function start(cb){if(state==='ready')return cb&&cb();if(state==='no')return;if(cb)waiting.push(cb);if(state==='loading')return;state='loading';const go=()=>{T=root.THREE;try{init();state='ready';for(const f of waiting.splice(0))f()}catch(e){console.warn('no 3D town here',e&&e.message);state='no';waiting.length=0;if(cv){cv.remove();cv=null}}};
-  if(root.THREE)return go();const s=document.createElement('script');s.src='siege/three.min.js';s.onload=go;s.onerror=()=>{state='none';waiting.length=0};document.head.append(s)}
-function init(){cv=document.createElement('canvas');cv.id='town3d';cv.style.display='none';document.getElementById('wrap').prepend(cv);
-  gl=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(state==='ready')release()});
-  gl.outputColorSpace=T.SRGBColorSpace;gl.toneMapping=T.ACESFilmicToneMapping;gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap;gl.shadowMap.autoUpdate=false;
+function start(cb){if(state==='ready')return cb&&cb();if(state==='no')return;if(cb)waiting.push(cb);if(state==='loading')return;state='loading';
+  root.GL3.load(ok=>{if(!ok){state='none';waiting.length=0;return}T=root.THREE;try{init();state='ready';for(const f of waiting.splice(0))f()}catch(e){console.warn('no 3D town here',e&&e.message);state='no';waiting.length=0}})}
+function init(){gl=root.GL3.open();
   scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,40,95);cam=new T.PerspectiveCamera(40,1,.5,160);sky=new T.HemisphereLight(0xdfeaff,0x6b5a3a,1.5);sun=new T.DirectionalLight(0xffe8c0,2.5);sun.position.set(-15,24,13);sun.target.position.set(0,0,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-17,right:17,top:20,bottom:-20,near:1,far:70});sun.shadow.bias=-.0012;scene.add(sky,sun,sun.target);
   sel=new T.Mesh(new T.RingGeometry(.62,.76,36).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.9,depthWrite:false}));sel.visible=false;scene.add(sel);
   rings=new T.InstancedMesh(new T.CircleGeometry(.43,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false}),288);rings.count=0;rings.frustumCulled=false;scene.add(rings);
   smoke=new T.InstancedMesh(new T.IcosahedronGeometry(.1,1),new T.MeshBasicMaterial({color:0xe8e4dc,transparent:true,opacity:.13,depthWrite:false}),120);smoke.count=0;smoke.frustumCulled=false;scene.add(smoke);
   glowMat=new T.MeshBasicMaterial({vertexColors:true})}
-// closing the 3D picture hands its memory back; it is built again the next time a town is opened
-function release(){if(!gl)return;state='none';const g=gl;gl=null;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});g.dispose();g.forceContextLoss();cv.remove();cv=null;town=trees=ground=folk=null;cur=null}
+// dropping the town frees its models; the shared picture (gl3.js) stays for the map unless nothing else needs it
+function shed(){if(!gl)return;state='none';gl=null;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});town=trees=ground=folk=null;cur=null}
+function release(){shed();root.GL3.close()}
+if(root.GL3)root.GL3.onClose(shed);
 // ---- shapes: plain triangles written straight into one mesh, so a whole town is one draw
 let P,C,G,GC,range,smokes;const SH={},K1={};
 function shape(n){if(SH[n])return SH[n];let g;if(n==='box')g=new T.BoxGeometry(1,1,1);else if(n==='roof'){const s=new T.Shape();s.moveTo(-.5,0);s.lineTo(.5,0);s.lineTo(0,1);s.closePath();g=new T.ExtrudeGeometry(s,{depth:1,bevelEnabled:false}).translate(0,0,-.5)}else if(n==='pyr')g=new T.ConeGeometry(.7071,1,4).rotateY(Math.PI/4).translate(0,.5,0);else if(n==='cone')g=new T.ConeGeometry(.5,1,10).translate(0,.5,0);else if(n==='cyl')g=new T.CylinderGeometry(.5,.5,1,10);else if(n==='dome')g=new T.SphereGeometry(.5,10,5,0,Math.PI*2,0,Math.PI/2);else g=new T.IcosahedronGeometry(.5,0);
@@ -106,7 +106,7 @@ function limits(v){v.d=clamp(v.d,4.5,portrait()?52:34);v.x=clamp(v.x,-6,6);v.z=c
 function view(o){Object.assign(W,o);limits(W);if(o.now)Object.assign(V,W)}
 const fit=all=>view(all?{x:0,z:5,d:portrait()?46:27}:{x:0,z:portrait()?1.2:.8,d:fitD()});
 const look=(c,i,close)=>{const d=Math.min(W.d,close||11);view({d,x:X(c,i)+Math.sin(W.yaw)*d*.17,z:Z(c,i)+Math.cos(W.yaw)*d*.17})};
-function aim(){const p=.62+.42*clamp((V.d-5)/28,0,1);cam.position.set(V.x+Math.sin(V.yaw)*Math.cos(p)*V.d,Math.sin(p)*V.d,V.z+Math.cos(V.yaw)*Math.cos(p)*V.d);cam.lookAt(V.x,.4,V.z);const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio||1,1.9,Math.sqrt(2.2e6/(w*h)));if(cv.width!==Math.floor(w*r)||cv.height!==Math.floor(h*r)){gl.setPixelRatio(r);gl.setSize(w,h,false)}cam.aspect=w/h;scene.fog.near=V.d+16;scene.fog.far=V.d+62;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
+function aim(){const p=.62+.42*clamp((V.d-5)/28,0,1);cam.position.set(V.x+Math.sin(V.yaw)*Math.cos(p)*V.d,Math.sin(p)*V.d,V.z+Math.cos(V.yaw)*Math.cos(p)*V.d);cam.lookAt(V.x,.4,V.z);cam.aspect=root.GL3.size();scene.fog.near=V.d+16;scene.fog.far=V.d+62;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
 function pan(dx,dy){const k=W.d*2*Math.tan(20*Math.PI/180)/innerHeight,c=Math.cos(W.yaw),s=Math.sin(W.yaw),fy=dy*1.25;W.x-=(dx*c+fy*s)*k;W.z-=(fy*c-dx*s)*k;limits(W);V.x=W.x;V.z=W.z}
 const zoom=f=>{W.d/=f;limits(W)},spin=a=>{W.yaw+=a;V.yaw=W.yaw};
 // where a tile (at a height above the ground, moved a little forward) is on the screen, in CSS pixels
@@ -115,10 +115,10 @@ const ray=(x,y)=>{const r=obj.r||(obj.r=new T.Raycaster());r.setFromCamera(new T
 function pick(c,x,y){if(!town)return -1;const r=ray(x,y),h=r.intersectObject(town,false)[0];if(h){const q=range.find(q=>h.faceIndex>=q[0]&&h.faceIndex<q[1]);if(q)return q[2]}const o=r.ray,t=-o.origin.y/o.direction.y;if(!(t>0))return -1;const q=Math.floor(o.origin.x+o.direction.x*t+6),w=Math.floor(o.origin.z+o.direction.z*t+6);return q<0||w<0||q>=c.w||w>=c.rows?-1:w*c.w+q}
 // one frame. m: {key, city, roads, road, inTown, homes, realm, biome, paved}; o: {time, sel, spots}
 function draw(m,o){if(state!=='ready')return false;if(cur!==m.key){if(cur===null||cur.split('|')[0]!==m.key.split('|')[0]){view({yaw:.35});fit();Object.assign(V,W);if(!o.still)Object.assign(V,{d:60,yaw:W.yaw-.7,z:W.z+6})}cur=m.key;build(m)}
-  cv.style.display='block';const now=performance.now()/1000,dt=Math.min(.1,now-(draw.t||now));draw.t=now;const e=1-Math.pow(.004,dt);for(const k in V)V[k]+=(W[k]-V[k])*e;aim();light(o.time);live(now);
+  root.GL3.show();const now=performance.now()/1000,dt=Math.min(.1,now-(draw.t||now));draw.t=now;const e=1-Math.pow(.004,dt);for(const k in V)V[k]+=(W[k]-V[k])*e;aim();light(o.time);live(now);
   if(o.sel!=null&&o.sel>=0){sel.visible=true;const big=m.city.tiles[o.sel].building==='Hall'?2:1;sel.position.set(X(m.city,o.sel),.05,Z(m.city,o.sel));sel.scale.setScalar(big*(1+Math.sin(now*4)*.05))}else sel.visible=false;
   const S=o.spots||[],d=obj.d,c=obj.c||(obj.c=new T.Color());rings.count=S.length;S.forEach((s,i)=>{d.position.set(X(m.city,s.i),.045,Z(m.city,s.i));d.scale.setScalar(1+Math.sin(now*4+s.i)*.05);d.updateMatrix();rings.setMatrixAt(i,d.matrix);rings.setColorAt(i,c.set(s.bonus>0?0xffc83a:0x9be87a))});if(S.length){rings.instanceMatrix.needsUpdate=true;rings.instanceColor.needsUpdate=true}
   gl.render(scene,cam);return true}
-const hide=()=>{if(cv)cv.style.display='none'};
-root.Town3D={start,draw,hide,release,ready:()=>state==='ready',state:()=>state,fit,look,pan,zoom,spin,screen,pick,view,V,W,settle(){Object.assign(V,W);aim()},heightOf:i=>heights[i]||0,leave(){hide();cur=null},stats:()=>gl&&({tris:gl.info.render.triangles,calls:gl.info.render.calls,built,geometries:gl.info.memory.geometries,textures:gl.info.memory.textures})};
+const hide=()=>root.GL3.hide();
+root.Town3D={start,draw,hide,drop:shed,release,ready:()=>state==='ready',state:()=>state,fit,look,pan,zoom,spin,screen,pick,view,V,W,settle(){Object.assign(V,W);aim()},heightOf:i=>heights[i]||0,leave(){hide();cur=null},stats:()=>gl&&({tris:gl.info.render.triangles,calls:gl.info.render.calls,built,geometries:gl.info.memory.geometries,textures:gl.info.memory.textures})};
 })(window);

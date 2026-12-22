@@ -244,3 +244,9 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - `game/lab3d/` now has mountains and a fourth speed-test stop. Its terrain code is the start of the 3D world map (task 120).
 - Tests: `defences.cjs`, `town-3d.py`.
 
+## State after the morning of 2026-12-22 (3D world map)
+- `game/world3d.js` draws the map behind the 2D canvas; `W3()` in game.js says when it is on. `toWorld`/`toScreen` ask it, so every old caller works on both. `drawMap3` hands it what may be seen, `labels3` writes names and counts.
+- `game/world3d-land.js` makes heights, ground picture, mesh chunks and trees in a worker. Looks only: movement rules never read it.
+- `game/gl3.js` owns the one renderer for map and town; battles close it. Loaded only through the title screen; `game/index.html` on its own is still the painted map, which most old browser tests use.
+- Tests: `world3d-land.cjs`, `world-3d.py`.
+

@@ -170,9 +170,9 @@ A working test is at `/game/lab3d/`: the real world and the owner's own castle i
 
 - [x] 118. **Feasibility test** in the real game world, with a speed test. **Done 2026-12-21:** game/lab3d.
 - [x] 119. **3D town** in place of the painted one: same tiles, same cards and taps, buildings that grow by tier, people, day and night. **Done 2026-12-22:** game/town3d.js. Buildings change with each of the five tiers, people, smoke, day and night, realm colours. Switch back in the game menu. The owner's iPhone ran the test page at a steady 60 in all three views.
-- [ ] 120. **3D world map** behind the same rules: land, rivers, fog, borders, places, armies that march, tap and drag orders. **Partly done 2026-12-22:** mountains in the test page (game/lab3d): ranges with ridges, simulated rain erosion, rock layers, scree, snow by height and slope; simple distant trees, because thick forest drew 947k triangles and fell to 44 a second on his phone.
+- [x] 120. **3D world map** behind the same rules: land, rivers, fog, borders, places, armies that march, tap and drag orders. **Partly done 2026-12-22:** mountains in the test page (game/lab3d): ranges with ridges, simulated rain erosion, rock layers, scree, snow by height and slope; simple distant trees, because thick forest drew 947k triangles and fell to 44 a second on his phone. **Done 2026-12-22:** game/world3d.js, world3d-land.js (made in a worker), gl3.js (one shared 3D picture). Same camera numbers, taps, routes, fog and borders as the painted map; the view always faces north.
 - [ ] 121. **One scene**: zoom from the world into the town and into a battle without a loading screen; share models with the 3D battles.
-- [ ] 122. **Fallback**: phones that cannot run it keep the painted map.
+- [x] 122. **Fallback**: phones that cannot run it keep the painted map. **Done 2026-12-22:** no WebGL, or the picture lost twice, falls back to the painted map; the menu switches too; slow phones get a softer picture.
 - [ ] 123. **Retire the painted map** only when the 3D one passes every test the painted one passes.
 
 ## N. Owner requests, 2026-12-21 late evening
