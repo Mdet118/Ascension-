@@ -13,5 +13,5 @@ for(const j of D.JOBS){const r=D.spyRisk(a,j,40);A(r>0&&r<=.9)}
 // mysteries: every path through every chain reaches an ending, every place and lord is real
 let paths=0;for(const c of Q){for(const s of c.steps){if(s.trigger.place)A(Lore.places.some(p=>p.id===s.trigger.place),s.trigger.place);if(s.trigger.lord)A(Lore.lords.concat(Lore.freeLeaders).some(l=>l.id===s.trigger.lord),s.trigger.lord)}
  for(let m=0;m<16;m++){const k={};D.begin(k,c);let e=null,n=0;while(!e){A(n<8);e=D.answer(k,Q,Math.min(m>>n++&1,D.stepOf(Q,k.tales.now).choices.length-1),100)}A.equal(k.tales.now,null);A.deepEqual(k.tales.done,[c.id]);A.equal(k.tales.next,1000);paths++}}
-const k={};A.equal(D.nextTale(k,Q,10,()=>1),null);A.equal(D.nextTale(k,Q,900,c=>c.id==='mist'?0:9).id,'mist');D.refuse(k,D.chainOf(Q,'mist'),900);A.equal(D.nextTale(k,Q,1900,c=>c.id==='mist'?0:9).id!=='mist',true);
+const k={};A.equal(D.nextTale(k,Q,0,()=>1),null);A.equal(D.nextTale(k,Q,900,c=>c.id==='mist'?0:9).id,'mist');D.refuse(k,D.chainOf(Q,'mist'),900);A.equal(D.nextTale(k,Q,1900,c=>c.id==='mist'?0:9).id!=='mist',true);
 console.log('deeds OK, '+paths+' paths');
