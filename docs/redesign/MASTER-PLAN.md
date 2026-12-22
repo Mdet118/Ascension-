@@ -59,9 +59,9 @@ Make it readable before strangers test it.
 - [x] 34. **Smaller top bar in portrait.** It takes about 145 of 844 px. Show what matters now; tap for the rest. **Done 2026-12-21:** 78 px at 390 wide (was about 145). Tap the stores for rates, morale and builders.
 - [ ] 35. **Bigger buttons.** Many are under the 44 px target: close is 33x25, troop buttons are 42x29. Fix every panel. **Partly done 2026-12-21:** all panels, the top bar and prompts are at least 44 px; the old squad battle and siege buttons were not checked.
 - [ ] 36. **Split the Hall panel.** Upgrade, tax, morale, troops and forming armies share one long scroll. Give building, taxes and troops their own views.
-- [ ] 37. **Bigger map labels**: names and garrisons are very small at the starting zoom. Hide the less important ones until you zoom in.
+- [x] 37. **Bigger map labels**: names and garrisons are very small at the starting zoom. Hide the less important ones until you zoom in. **Done 2026-12-22:** on the 3D map names are 12 to 13 px on a dark plate and small places hide until you zoom in; villages show what they make.
 - [ ] 38. **Plain icons, not emoji**, using the finished `icons.js`, so they look the same on every phone.
-- [ ] 39. **Landscape layout**: put panels at the side so they do not cover half the city.
+- [x] 39. **Landscape layout**: put panels at the side so they do not cover half the city. **Done 2026-12-22:** on a phone held sideways, panels stand at the right side instead of covering the map.
 - [ ] 40. **Hints that match the screen.** In the review the city hint was still showing on the world map after leaving by script; check the Leave button too.
 - [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion. **Partly done 2026-12-22:** larger text (game menu), and rain respects reduced motion. Colour-blind patterns on the map are still to do.
 - [ ] 42. **Owner check: drag and pinch on a real iPhone** (old issue #67). All four drag directions and pinch worked in emulated touch on 2026-12-21.
@@ -86,13 +86,13 @@ Stop and check before building more.
 - [ ] 54. **Steady pressure**: all ruler styles threaten a weak or rich neighbour in their own way.
 - [ ] 55. **Rivals remember and return.** Opinions change with what you do; a beaten rival returns changed. Use our own opinion system, not the patented Nemesis mechanics. **Partly done 2026-12-21:** returns up to 4 times with more men and a line by personality.
 - [x] 56. **Capture, ransom, release or recruit** beaten lords. No endless escapes. **Done 2026-12-22:** a beaten lord may be taken: ransom, free, offer a command or keep in the tower (game/court.js, court-ui.js). While held he leads no army.
-- [ ] 57. **Fellow clans act**: they ask for help, answer yours, and compete for places.
+- [ ] 57. **Fellow clans act**: they ask for help, answer yours, and compete for places. **Partly done 2026-12-22:** heads of the other clans ask for grain, men, gold, timber or your word; a clan you help twice puts 80 men on your wall when you are attacked (game/lands.js). They do not yet compete with you for places.
 - [x] 58. **Reunite the empire**: progress bar, and the approved finish line of 80% of its towns and castles. **Done 2026-12-21:** 6 of 7 towns and castles counted for Aldmere; box shows progress.
 - [ ] 59. **The council**: wire `council.js`; vote on war, peace, land and trade. **Partly done 2026-12-21:** the other five clans vote on the crown with a reason each. council.js (war, peace, laws) is not wired.
 - [x] 60. **Win the crown** by council vote, with an ending screen that tells your story. Then continue or start again. **Done 2026-12-21:** works from title to crown in tests/act-one.py; ending card with a short summary. No illustration yet.
 - [x] 61. **Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally. **Done 2026-12-22:** when everything is lost, a relative finds you and a village takes you in with a small band (game/realm-life.js).
 - [ ] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on.
-- [ ] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore.
+- [x] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore. **Done 2026-12-22:** the story is built from each empire's own lore, for all eight (friend, rival, first target, ambitions; tests/story.cjs). A hand-written opening per empire can still come later.
 - [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today. **Partly done 2026-12-22:** your empire and allies at 40 relations or better answer a call to arms: one of their lords brings men who obey you for 15 minutes. Allies do not yet come unasked, and there are no joint hosts.
 - [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today.
 
@@ -102,8 +102,8 @@ Stop and check before building more.
 - [ ] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000. **Partly done 2026-12-21:** yields are five times higher, tax four times, plus harvests you tap to collect. Needs a check over a long game.
 - [x] 69. **Things worth spending gold on**: mercenaries, gifts, bribes, feasts, grand buildings. **Done 2026-12-22:** feasts, hired companies at rising prices, a three-stage monument, calls to arms.
 - [x] 70. **Taxes and laws that matter**: real consequences for high tax, and a few either/or laws. **Done 2026-12-22:** three laws with two answers each, both with a price; high tax already lowers happiness.
-- [ ] 71. **Places specialise**: a mine town, a farm village and a fort should each play a different role.
-- [ ] 72. **Clan strengths and flaws**: wire `clan-traits.js` so clans play differently.
+- [x] 71. **Places specialise**: a mine town, a farm village and a fort should each play a different role. **Done 2026-12-22:** the land decides: mine towns, farm villages, quarries, harbours, forts and hubs each send something in or speed training; shown in the Court panel and on the map.
+- [x] 72. **Clan strengths and flaws**: wire `clan-traits.js` so clans play differently. **Done 2026-12-22:** each clan's strength and flaw from the lore change your numbers (game/lands.js); shown in the Court panel.
 - [x] 73. **Commander skills that say "coming"**: finish or remove Field Surgeon and Plunderer, and check Siege Engineer and Scout everywhere. **Done 2026-12-22:** Field Surgeon saves part of the fallen after a win, Plunderer takes more loot.
 - [ ] 74. **Veterans and gear**: wire `veterancy.js` and `gear.js` if TEST 1 shows armies need more attachment.
 
@@ -148,8 +148,8 @@ Store fees need the owner's yes first.
 - [ ] 103. **Measure on real phones**: 30 fps or better, heat, battery, memory. Every number so far comes from a computer.
 - [ ] 104. **Split up `game.js`** (about 240 KB in one file) so changes are safer and two helpers can work at once. Do it in small steps alongside other work.
 - [ ] 105. **Load faster**: a new player downloads about 2.9 MB before reaching the map. Load battle art and music when needed.
-- [ ] 106. **Play offline**: add the planned offline worker.
-- [ ] 107. **Catch-up that is fair**: marching armies stand still while you are away; decide what continues and make sure you never lose a castle unseen.
+- [x] 106. **Play offline**: add the planned offline worker. **Done 2026-12-22:** game/sw.js: always asks the network first, uses the stored copy when there is no connection.
+- [x] 107. **Catch-up that is fair**: marching armies stand still while you are away; decide what continues and make sure you never lose a castle unseen. **Done 2026-12-22:** your marching armies arrive while you are away; rivals wait for you, so no place falls unseen.
 - [ ] 108. **Wrap it as an app**, Android test version first.
 - [ ] 109. **Privacy page, age rating, real screenshots and store text.**
 - [x] 110. **Achievements**: wire `achievements.js`. **Done 2026-12-22:** 27 honours with a list in the game menu.

@@ -25,9 +25,9 @@ function spy(K,k,id,t,env){const job=JOBS.find(j=>j.id===id);if(!job||spyWait(K,
   const o=env.S.kingdoms.kingdoms.filter(o=>o!==k&&!o.fallen&&!o.kin).sort((a,b)=>env.relBetween(k,a)-env.relBetween(k,b))[0];if(o)env.addRel(k,o,-35);return{say:o?k.name+' now believes the worst about '+o.name+'.':'Nobody was left to slander.'}}
 // ---- mysteries: the chains of quests.js, one at a time. 'talk' steps come by letter, 'visit' and 'scout' steps need an army near the place
 const TALE={first:900,next:900,near:8};
-const tales=K=>K.tales=K.tales||{done:[],skip:[],now:null,next:TALE.first};
+const tales=(K,t)=>K.tales=K.tales||{done:[],skip:[],now:null,next:(t||0)+TALE.first};
 const chainOf=(Q,id)=>Q.find(c=>c.id===id),stepOf=(Q,n)=>n&&chainOf(Q,n.id).steps.find(s=>s.id===n.step);
-function nextTale(K,Q,t,dist){const s=tales(K);if(s.now||t<s.next)return null;const L=Q.filter(c=>!s.done.includes(c.id)&&!s.skip.includes(c.id));return L.sort((a,b)=>dist(a)-dist(b))[0]||null}
+function nextTale(K,Q,t,dist){const s=tales(K,t);if(s.now||t<s.next)return null;const L=Q.filter(c=>!s.done.includes(c.id)&&!s.skip.includes(c.id));return L.sort((a,b)=>dist(a)-dist(b))[0]||null}
 function begin(K,c){tales(K).now={id:c.id,step:c.start}}
 function refuse(K,c,t){const s=tales(K);s.skip.push(c.id);s.now=null;s.next=t+TALE.next}
 // answer a step. Gives the ending when that was the last one

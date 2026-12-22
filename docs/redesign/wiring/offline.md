@@ -54,6 +54,7 @@ game/home.js
 game/index.html
 game/kingdoms.js
 game/landmarks.js
+game/lands.js
 game/life.js
 game/lord-cues.js
 game/lord-decide.js
