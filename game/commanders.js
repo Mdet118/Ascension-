@@ -10,8 +10,8 @@ const ORDER=['Common','Uncommon','Rare','Epic','Legendary'];
 const SKILLS={
   'Guard Master':{text:'Guard damage',active:true},'Bowmaster':{text:'Archer damage and range',active:true},'Horse Lord':{text:'Cavalry damage and charge',active:true},
   'Shieldwall Captain':{text:'Armor for the whole army',active:true},'Siege Engineer':{text:'Siege and wall damage',active:true},'Pathfinder':{text:'March speed, less slowdown on rough ground',active:true},
-  'Quartermaster':{text:'Lower upkeep for this army',active:true},'Field Surgeon':{text:'Faster healing',active:false},'Inspiring':{text:'Morale in battle',active:true},
-  'Plunderer':{text:'More loot from fights',active:false},'Scout':{text:'Longer sight on the map',active:true}};
+  'Quartermaster':{text:'Lower upkeep for this army',active:true},'Field Surgeon':{text:'Part of the fallen return after a battle',active:true},'Inspiring':{text:'Morale in battle',active:true},
+  'Plunderer':{text:'More loot from fights',active:true},'Scout':{text:'Longer sight on the map',active:true}};
 // the first batch from the design doc (a pool the Tavern draws from); minor skills are written with a leading '~'
 const POOL=[['Aldric Vane','Common',['Guard Master']],['Brenna Ashford','Common',['Bowmaster']],['Corin Hale','Common',['Pathfinder']],['Dorrik Stone','Common',['Quartermaster']],['Edda Marsh','Common',['Field Surgeon']],['Fenn Tarrow','Common',['Scout']],
   ['Garrick Holt','Uncommon',['Guard Master','~Shieldwall Captain']],['Hilde Rooke','Uncommon',['Bowmaster','~Scout']],['Ivo Kestrel','Uncommon',['Horse Lord','~Pathfinder']],['Jorun Skald','Uncommon',['Inspiring','~Quartermaster']],['Kessa Wren','Uncommon',['Plunderer','~Pathfinder']],
@@ -34,11 +34,11 @@ function offers(k){const s=Math.floor((k.t||0)/SLOT),sets=[];for(let i=Math.max(
 const nextSetIn=k=>SLOT-((k.t||0)%SLOT);
 const entryOf=name=>POOL.find(p=>p[0]===name);
 // what a commander gives his army: level raises everything a little, skills add more (grow with level, capped)
-function mods(c){const m={size:200,dmg:1,armor:1,morale:1,speed:1,upkeep:1,type:{infantry:1,archers:1,cavalry:1},range:1,charge:1,charges:1,moraleFloor:0,siege:1,wall:1,sight:1};if(!c)return m;
+function mods(c){const m={size:200,dmg:1,armor:1,morale:1,speed:1,upkeep:1,type:{infantry:1,archers:1,cavalry:1},range:1,charge:1,charges:1,moraleFloor:0,siege:1,wall:1,sight:1,loot:1,heal:0};if(!c)return m;
   const L=c.level||1,lv=(L-1)/(MAX_LEVEL-1),r=RARITY[c.rarity].mult;m.size=Math.round(200+400*lv);const g=1+.01*(L-1);m.dmg=g;m.armor=g;m.morale=g;m.speed=1+.005*(L-1);
   for(const raw of c.skills){const minor=raw[0]==='~',sk=minor?raw.slice(1):raw,amt=(.1+.2*lv)*r*(minor?.5:1);
     if(sk==='Guard Master')m.type.infantry+=amt;else if(sk==='Bowmaster'){m.type.archers+=amt;m.range+=amt*.5}else if(sk==='Horse Lord'){m.type.cavalry+=amt;m.charge+=amt}
-    else if(sk==='Shieldwall Captain')m.armor+=amt;else if(sk==='Pathfinder')m.speed+=amt*.6;else if(sk==='Quartermaster')m.upkeep-=amt*.8;else if(sk==='Inspiring')m.morale+=amt;else if(sk==='Siege Engineer')m.siege+=amt*2.5;else if(sk==='Scout')m.sight+=amt*1.6}
+    else if(sk==='Shieldwall Captain')m.armor+=amt;else if(sk==='Pathfinder')m.speed+=amt*.6;else if(sk==='Quartermaster')m.upkeep-=amt*.8;else if(sk==='Inspiring')m.morale+=amt;else if(sk==='Siege Engineer')m.siege+=amt*2.5;else if(sk==='Scout')m.sight+=amt*1.6;else if(sk==='Plunderer')m.loot+=amt*3;else if(sk==='Field Surgeon')m.heal+=amt*1.6}
   // legendary uniques (design doc): Aurelian's army morale never drops below half, Khaldun's cavalry charges twice, Isolde's archers on walls shoot 25% farther
   if(c.name==='Aurelian the Unbroken')m.moraleFloor=.5;if(c.name==='Khaldun Swiftblade')m.charges=2;if(c.name==='Isolde of the Pass')m.wall=1.25;
   return m}

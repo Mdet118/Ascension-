@@ -21,7 +21,7 @@ Every later task depends on this.
 - [x] 5. **Stop repeated contact prompts.** In a sped-up idle test the same 160-strong army prompted again and again. *Done when:* after Hold or a timeout, the same army does not ask again unless something changes. **Done 2026-12-21:** tested in home-start.py.
 - [x] 6. **Realms list knows your world.** With fog off by default, the panel still shows eight rows of "An unknown kingdom", including your own. Show your empire first, then known neighbours, then the rest. **Done 2026-12-21:** your empire first, then by distance; with the fog on, unmet realms stay unknown.
 - [ ] 7. **One way into the game.** `game/index.html` opened directly skips the title and does not load the 3D campaign battles, so most browser tests exercise the old battle view. Test the path players use. *Done when:* the main browser tests start from the title screen.
-- [ ] 8. **Safer saves.** Wire `save-migrate.js` / `adapt-save.js`: keep a backup copy, recover from a damaged save, and offer export and import. Saves live only on one device today.
+- [x] 8. **Safer saves.** Wire `save-migrate.js` / `adapt-save.js`: keep a backup copy, recover from a damaged save, and offer export and import. Saves live only on one device today. **Done 2026-12-22:** a second copy is kept each session and used if the save is damaged; the menu saves to a file and loads from one (a wrong file is refused).
 - [ ] 9. **Automatic tests on every pull request** (free GitHub Actions), and fix or retire the flaky and failing ones: `realms.py`, `art-buildings.py` (10 old failures), fog timing.
 - [ ] 10. **Clean up old work.** About 30 open issues describe the old game. List which still apply and ask the owner before closing any.
 
@@ -74,7 +74,7 @@ Make it readable before strangers test it.
 
 ## TEST 1. Is the start fun?
 Stop and check before building more.
-- [ ] 47. **Private play log on the device** (wire `playlog.js`): time to first fight, first capture, and where people stop. Nothing is sent anywhere.
+- [ ] 47. **Private play log on the device** (wire `playlog.js`): time to first fight, first capture, and where people stop. Nothing is sent anywhere. **Partly done 2026-12-22:** reports list every battle and capture with its time, but there is no private play log yet.
 - [ ] 48. **Real-phone check by the owner**: speed, heat, touch, text size.
 - [ ] 49. **Five people play 20 minutes with no help.** Only a person can do this. Ask: what was your goal, what was confusing, do you want to know what happens next?
 - [ ] 50. **Fix the top three problems, then repeat 7.3.**
@@ -82,10 +82,10 @@ Stop and check before building more.
 ## F. Act 1: win your crown
 - [ ] 51. **Lord ambitions**: turn each lord's written wants into trackable goals (wire `goals.js`); hand-check all 192 lords. **Partly done 2026-12-21:** two ambitions per lord with checkable finish lines, all generated from the lore labels; nobody has hand-checked all 192.
 - [ ] 52. **Rewards**: each goal pays renown, influence or a follower. **Partly done 2026-12-21:** 100 gold per goal, 150 for the gift.
-- [ ] 53. **Renown perks work.** The Kingdom tab says rank perks are not active yet.
+- [x] 53. **Renown perks work.** The Kingdom tab says rank perks are not active yet. **Done 2026-12-22:** Baron trains 10% faster, Count leads one more army, Duke's envoys do 50% more, King earns 20% more (game/court.js).
 - [ ] 54. **Steady pressure**: all ruler styles threaten a weak or rich neighbour in their own way.
 - [ ] 55. **Rivals remember and return.** Opinions change with what you do; a beaten rival returns changed. Use our own opinion system, not the patented Nemesis mechanics. **Partly done 2026-12-21:** returns up to 4 times with more men and a line by personality.
-- [ ] 56. **Capture, ransom, release or recruit** beaten lords. No endless escapes.
+- [x] 56. **Capture, ransom, release or recruit** beaten lords. No endless escapes. **Done 2026-12-22:** a beaten lord may be taken: ransom, free, offer a command or keep in the tower (game/court.js, court-ui.js). While held he leads no army.
 - [ ] 57. **Fellow clans act**: they ask for help, answer yours, and compete for places.
 - [x] 58. **Reunite the empire**: progress bar, and the approved finish line of 80% of its towns and castles. **Done 2026-12-21:** 6 of 7 towns and castles counted for Aldmere; box shows progress.
 - [ ] 59. **The council**: wire `council.js`; vote on war, peace, land and trade. **Partly done 2026-12-21:** the other five clans vote on the crown with a reason each. council.js (war, peace, laws) is not wired.
@@ -93,24 +93,24 @@ Stop and check before building more.
 - [ ] 61. **Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally.
 - [ ] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on.
 - [ ] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore.
-- [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today.
+- [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today. **Partly done 2026-12-22:** your empire and allies at 40 relations or better answer a call to arms: one of their lords brings men who obey you for 15 minutes. Allies do not yet come unasked, and there are no joint hosts.
 - [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today.
 
 ## G. City and economy with real choices
 - [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min. **Partly done 2026-12-21:** build tiers now take 30 s, 2, 12, 30 and 60 minutes, and research 1 minute to 2 hours (issue #66 ranges). Costs and income are unchanged, so gathering is now the slow part (tasks 67 and 68).
 - [ ] 67. **Clearer city choices**: fewer obvious builds, more either/or decisions. **Partly done 2026-12-21:** good spots (gold, up to +50%), farms and mines outside the walls, free moving, and family posts give real choices. Either/or buildings are still to do.
 - [ ] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000. **Partly done 2026-12-21:** yields are five times higher, tax four times, plus harvests you tap to collect. Needs a check over a long game.
-- [ ] 69. **Things worth spending gold on**: mercenaries, gifts, bribes, feasts, grand buildings.
-- [ ] 70. **Taxes and laws that matter**: real consequences for high tax, and a few either/or laws.
+- [x] 69. **Things worth spending gold on**: mercenaries, gifts, bribes, feasts, grand buildings. **Done 2026-12-22:** feasts, hired companies at rising prices, a three-stage monument, calls to arms.
+- [x] 70. **Taxes and laws that matter**: real consequences for high tax, and a few either/or laws. **Done 2026-12-22:** three laws with two answers each, both with a price; high tax already lowers happiness.
 - [ ] 71. **Places specialise**: a mine town, a farm village and a fort should each play a different role.
 - [ ] 72. **Clan strengths and flaws**: wire `clan-traits.js` so clans play differently.
-- [ ] 73. **Commander skills that say "coming"**: finish or remove Field Surgeon and Plunderer, and check Siege Engineer and Scout everywhere.
+- [x] 73. **Commander skills that say "coming"**: finish or remove Field Surgeon and Plunderer, and check Siege Engineer and Scout everywhere. **Done 2026-12-22:** Field Surgeon saves part of the fallen after a win, Plunderer takes more loot.
 - [ ] 74. **Veterans and gear**: wire `veterancy.js` and `gear.js` if TEST 1 shows armies need more attachment.
 
 ## H. A living world
-- [ ] 75. **Events**: wire `events.js`. It has only 8; write at least 40, with real trade-offs and named lords in them.
+- [x] 75. **Events**: wire `events.js`. It has only 8; write at least 40, with real trade-offs and named lords in them. **Done 2026-12-22:** 40 written decisions with real prices, some risky, some with a consequence later, some only in one season (game/court.js). They wait while someone marches on you.
 - [ ] 76. **Quest chains**: wire the 7 in `quests.js`, one at a time, each playable to its end.
-- [ ] 77. **Seasons**: wire `seasons.js` so winter changes marching and food.
+- [x] 77. **Seasons**: wire `seasons.js` so winter changes marching and food. **Done 2026-12-22:** a year is one hour: harvest, marching and the look of the land change (game/court.js, world3d.js, town3d.js). seasons.js itself is not used.
 - [ ] 78. **"While you were away" ends with one decision to make.**
 - [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing.
 - [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam.
@@ -126,7 +126,7 @@ Stop and check before building more.
 - [ ] 88. **Each empire looks different**: buildings, banners and soldiers.
 - [ ] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close.
 - [ ] 90. **Damage shows**: buildings break and burn in sieges.
-- [ ] 91. **Weather and season looks**: wire `atmosphere.js`.
+- [ ] 91. **Weather and season looks**: wire `atmosphere.js`. **Partly done 2026-12-22:** autumn leaves and winter snow on the 3D map and town; no rain or storms yet.
 
 ## TEST 2. Is winning the crown fun?
 - [ ] 92. **Five people play Act 1 to the end** over several days. Record where they stop and why.

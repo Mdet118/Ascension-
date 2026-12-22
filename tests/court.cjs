@@ -1,0 +1,11 @@
+const a=require('node:assert/strict'),C=require('../game/court'),E=require('../game/economy');
+const mk=()=>{const k=E.newKingdom();k.cities.push(require('../slice/city').create('castle',7));for(const r in k.res)k.res[r]=5000;return k};
+a.ok(C.TABLE.length>=40);a.equal(new Set(C.TABLE.map(e=>e.id)).size,C.TABLE.length);
+for(const e of C.TABLE){a.equal(e.options.length,2,e.id);for(const [i,o] of e.options.entries()){a.ok(o.label,e.id);for(const r of [0,.999]){const k=mk(),x=C.choose(k,e,i,100,{tier:2,r,addRenown(){},addKin(){}});a.ok(x.say,e.id+' '+o.label);a.ok(Object.values(k.res).every(v=>v>=0&&Number.isFinite(v)));for(const g of x.gain)a.ok(Number.isFinite(g[1]))}for(const f of [o.fx,o.good||{},o.bad||{}])if(f.later)a.ok(C.TABLE.some(q=>q.id===f.later&&q.chained))}}
+{const k=mk(),n={};for(let i=0;i<400;i++){const t=i*300,e=C.draw(k,t,(i*.37)%1);a.ok(e);n[e.id]=(n[e.id]||0)+1;if(e.season)a.equal(e.season,C.season(t).id)}a.ok(C.TABLE.filter(e=>!e.chained).every(e=>n[e.id]),'every decision comes up')}
+{const k=mk();C.choose(k,C.TABLE.find(e=>e.id==='orphans'),0,0,{tier:1,r:0});let seen=false;for(let t=0;t<=480;t+=60)if(C.draw(k,t,.5).id==='orphans2'){seen=true;a.ok(t>=420)}a.ok(seen,'a kindness comes back')}
+// modifiers reach the economy
+{const k=mk(),base=(k.mods=C.mods(k,0,0),E.rates(k)),w=C.mods(k,C.YEAR*.9,0);a.equal(w.food,.6);k.mods=w;a.ok(E.rates(k).food<base.food);a.equal(C.setLaw(k,'roads','open',0),null);k.mods=C.mods(k,0,0);a.ok(E.rates(k).gold>base.gold);a.ok(C.setLaw(k,'roads','guarded',10));const g=k.res.gold;a.equal(C.setLaw(k,'roads','guarded',700),null);a.equal(k.res.gold,g-C.LAW_COST);
+ const m0=E.morale(k);a.equal(C.feast(k,0),null);a.ok(E.morale(k)>m0+.1);a.ok(C.feast(k,10));a.equal(C.hireSwords(k,0),null);a.equal(k.reserve.archers,20);a.ok(C.hireSwords(k,10));a.equal(C.monument(k),null);a.ok(C.mods(k,0,0).wood>1);a.equal(C.extraArmies(200),1);a.equal(C.extraArmies(100),0);a.ok(C.mods(k,0,900).gold>C.mods(k,0,0).gold)}
+{const k=mk(),p={id:'x',name:'X',personality:{L:1,H:1,A:4}},q={personality:{L:5,H:5}};a.ok(C.swayChance(p)>.5&&C.swayChance(q)<.1);a.ok(C.captive(k,p,'k',0));a.equal(C.captive(k,p,'k',0),null);a.equal(C.release(k,'x').id,'x');a.equal(k.captives.length,0)}
+console.log('court OK');

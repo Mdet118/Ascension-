@@ -38,6 +38,8 @@ game/city-art.js
 game/city-plan.js
 game/city-tabs.js
 game/commanders.js
+game/court-ui.js
+game/court.js
 game/crown-dawn.webp
 game/discoveries.js
 game/economy.js
