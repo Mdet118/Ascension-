@@ -21,6 +21,13 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-23, fire raids, hunger, turned spies (thirteenth release)
+- `game/firebrand.js`: rules (pure) and the red button above Scout. At war, an army within 4.2 cells of an enemy place burns its stores: the realm loses up to 400 gold, its armies fed from there tire by .35, you lose a few men (fewer at night). Fifteen minutes until it can burn again.
+- `spite`: a lord who turns back from a place of yours burns a tenth of your food, unless he is merciful, it is the first twenty minutes, or an army of yours stands within 7 cells.
+- `Deeds.JOBS` `turn`: `k.fooled` makes every lord of that realm march on your strongest place for ten minutes (`anger` in kingdoms.js).
+- `mapFire` in game.js draws flames and smoke on any place with `burntAt` on the 3D map.
+- Tests: `firebrand.cjs`, `firebrand.py`.
+
 ## 2026-12-23, a rival who remembers, sieges that wreck the town, you are always blue (twelfth release)
 - `game/grudge.js` (pure): the rival's book (`add`), his letters (`letter`, three voices by temper), your answers (`answer`: respect, mock, pay, peace), `furious` (over 60: bold plan and B 5 in campaign.js, two more raids, more men). `StoryUI.fought` is called by both battle endings, `StoryUI.remember` by the court and the insult. No raids and no letters while he sits in your tower.
 - `siege.js` `keepWalls`: an enemy lord who defends does one thing of his own: bold rides out (`sally`), careful falls back behind the second wall (`fallback`), cunning empties the yard and closes in (`trapSet`). Win rates did not move in the simulation.

@@ -19,7 +19,7 @@ Written 2026-12-21 after a full review, at the owner's request. **This is the on
 4. [x] First hour: fights, timers, income.
 5. [x] A rival who writes about what you did and holds a grudge.
 6. [x] Walls and buildings break and burn during a siege; enemy lords defend in their own style.
-7. [ ] Fire raids, cut supplies, double agents.
+7. [x] Fire raids, cut supplies, double agents.
 8. [ ] Act 2 from the throne: orders to lords, laws, wars.
 9. [ ] Storybook gaps: old names of colours (you are red when you defend), screens nobody restyled, lighter download.
 10. [ ] App version, then the business decision.
@@ -198,7 +198,7 @@ A working test is at `/game/lab3d/`: the real world and the owner's own castle i
 - [x] Every empire fights in its own way, fair in equal armies
 - [x] Rival lords count, chase, avoid, gather, turn and tire; faults you can use; the insult
 - [x] Smarter plans in battle, also for your side in a fight you skip
-- [ ] Fire raids on stores and camps, cut supply lines, double agents
+- [x] Fire raids on stores, hungry armies, double agents (2026-12-23)
 
 ## P. Battles that are fun to play (owner, 2026-12-22)
 - [x] Slower fights, a camera that follows, impact, dust, sounds
