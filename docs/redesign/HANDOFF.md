@@ -358,3 +358,14 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Saves: `ascension-redesign-save-copy` is the second copy (`keepCopy`), used by `loadGame` and by the title screen when the first is damaged.
 - Tests: `court.cjs`, `court.py`.
 
+## 2026-12-23, the game played from the start and its bugs fixed (fifteenth release, asked by the owner)
+- Played by hand in a phone-size browser: new game, first siege, town lessons, tavern, academy, workshop, barracks, scouts, realms, save and reload, an open battle. Random tapping ran beside it. Not on a real iPhone. Act 2 only through `act-two.py`.
+- Research: eight of the sixteen subjects did nothing. `LEARN`, `TECH_DOES`, `learned()` in economy.js; battles get them through `clanHand()`, healing in the end of a battle, sight in `fogSources()`. Test `learning.cjs`: every new subject has to do something. Sizes are GUESS.
+- First target: garrison 50 (was 70). `a.goal` is set in `order()` too, so an army sent to a place in the mist moves in.
+- After a battle the beaten army is in `passed`, so no second question in the same breath.
+- `leavePlace()` closes the Builder. The shop's `.bcard` rules are only for `#bcards`.
+- Sieges: the camera comes back 12 s after you let go; a lord who was sent somewhere joins again after 14 s with no enemy near.
+- One name each: `bname()` (Town Keep, Siege Workshop, Tower). Badge on Reports counts battles and letters not yet seen; soldiers are reported per group.
+- Seen once, not found again: "null reading 'w'" while tapping at random in the painted town. The build screen left open over the map was the likely cause, not proven.
+- Left alone: letters come about once a minute early on; clouds pass in front of the castle when you are zoomed in (visuals session).
+- Test: `play-fixes.py`.
