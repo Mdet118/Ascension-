@@ -21,9 +21,9 @@ try:
     # honours
     pg.wait_for_function('()=>!!slice.K.honours');pg.wait_for_timeout(3500)
     E("()=>slice.note({kind:'battle',icon:'x',title:'Victory at Ashford'})");pg.wait_for_function("()=>slice.K.honours&&slice.K.honours['first-fight']");check('an honour is given and pays',E("()=>slice.toastLog.some(t=>/onour/.test(t.text))"))
-    menu=lambda i:(E("()=>slice.gameMenu()"),pg.locator('#tilepanel [data-life=%s]'%i).click(),pg.wait_for_timeout(200))
+    menu=lambda i:(E({'spies':"()=>slice.realmPanel()",'honours':"()=>{if(!slice.inside){slice.enterPlace(slice.S.places[0]);slice.skipIntro();slice.ctSync()}slice.cityTab('kingdom')}",'moot':"()=>RealmLife.mootPanel()"}.get(i,"()=>slice.gameMenu()")),i=='moot' or pg.locator('#tilepanel [data-life=%s]'%i).click(),pg.wait_for_timeout(200))
     menu('honours');check('the list shows it','First victory' in pg.inner_text('#honourpanel'));shot('honours')
-    menu('log');check('the play log counts','Time played' in pg.inner_text('#logpanel'));menu('text');check('larger text',E("()=>document.body.classList.contains('bigtext')"));shot('bigtext');w=E("()=>slice.panel.scrollWidth-slice.panel.clientWidth");check('still fits the screen %s'%w,w<=2);menu('text')
+    E('()=>{slice.leavePlace();slice.ctSync()}');menu('log');check('the play log counts','Time played' in pg.inner_text('#logpanel'));menu('text');check('larger text',E("()=>document.body.classList.contains('bigtext')"));shot('bigtext');w=E("()=>slice.panel.scrollWidth-slice.panel.clientWidth");check('still fits the screen %s'%w,w<=2);menu('text')
     # spies
     menu('spies');shot('spies');E("()=>{window.__r=Math.random;Math.random=()=>.99}");pg.click('[data-job=steal]');wait('Your spy is back');E("()=>{Math.random=__r}");press();check('a spy brings gold home',E("()=>slice.K.spy.good===1"));menu('spies');check('and rests',pg.locator('[data-job=steal]').is_disabled() or 'rests' in pg.inner_text('#spypanel'));E("()=>{slice.panel.style.display='none'}")
     # a mystery to its end

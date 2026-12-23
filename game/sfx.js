@@ -3,19 +3,22 @@
 (function(root){
   const effects=['sword','arrows','charge','horn','march','impact','building','coin','tap','victory','defeat','clash','hooves','thud','crash','patter','loose','shields','shout'];
   const key='ascension-sound';
-  let ctx,master,music,timer,next,mode,step,random;
+  let ctx,master,musicBus,fxBus,music,timer,next,mode,step,random;
   const usual=0.85;                                             // GUESS: loud enough on a phone speaker
-  let volume=usual,muted=false;
+  let volume=usual,muted=false;const parts={music:1,effects:1};
   try{
     const prefs=JSON.parse(root.localStorage.getItem(key));
     if(Number.isFinite(prefs?.volume)&&prefs.volume!==0.45) volume=Math.max(0,Math.min(1,prefs.volume));
     muted=prefs?.muted===true;
+    for(const k in parts) if(Number.isFinite(prefs?.[k])) parts[k]=Math.max(0,Math.min(1,prefs[k]));
   }catch{}
   function apply(){
     if(master) master.gain.setTargetAtTime(muted?0:volume,ctx.currentTime,0.015);
-    try{root.localStorage.setItem(key,JSON.stringify({volume,muted}));}catch{}
+    try{root.localStorage.setItem(key,JSON.stringify({volume,muted,...parts}));}catch{}
   }
   function setVolume(n){if(Number.isFinite(n)){volume=Math.max(0,Math.min(1,n));apply();}}
+  // music and effects each have their own knob, under the one for everything
+  function setPart(k,n){if(!(k in parts)||!Number.isFinite(n)) return;parts[k]=Math.max(0,Math.min(1,n));const b=k==='music'?musicBus:fxBus;if(b) b.gain.setTargetAtTime(parts[k],ctx.currentTime,0.03);apply();}
   function mute(on=true){muted=!!on;apply();}
   async function start(){
     const Audio=root.AudioContext||root.webkitAudioContext;
@@ -28,6 +31,7 @@
         master=ctx.createGain();
         master.gain.value=muted?0:volume;
         master.connect(ctx.destination);
+        musicBus=ctx.createGain();musicBus.gain.value=parts.music;musicBus.connect(master);fxBus=ctx.createGain();fxBus.gain.value=parts.effects;fxBus.connect(master);
       }
       if(ctx.state!=='running') await ctx.resume();
       return ctx.state==='running';
@@ -59,7 +63,7 @@
     source.connect(filter).connect(gain).connect(bus);source.start(time,(hz*.0137)%.7);source.stop(time+duration+.02);
   }
   function battle(effect,rng,t,gain){
-    const bus=ctx.createGain();bus.gain.value=Math.max(0,Math.min(1,gain));bus.connect(master);root.setTimeout(()=>bus.disconnect(),3500);
+    const bus=ctx.createGain();bus.gain.value=Math.max(0,Math.min(1,gain));bus.connect(fxBus);root.setTimeout(()=>bus.disconnect(),3500);
     if(effect==='clash'){const f=1500+rng()*1900;burst(bus,t,f*1.4,3,.05,.32);for(const m of [1,1.47,2.09]) note(bus,t,f*m,.12+rng()*.2,.035,'sine');}
     else if(effect==='hooves') for(let i=0;i<3;i++){const at=t+i*.062+rng()*.015;burst(bus,at,190+rng()*90,1.4,.07,.5,'lowpass',80);note(bus,at,84+rng()*20,.06,.16,'sine',46);}
     else if(effect==='thud'){burst(bus,t,420,.8,.12,.5,'lowpass',90);note(bus,t,110,.16,.3,'sine',42);}
@@ -262,12 +266,12 @@
   }
   function cue(name){
     if(!ctx||muted) return false;
-    if(!player) player=soundtrack(ctx,master,loadTrack);
+    if(!player) player=soundtrack(ctx,musicBus,loadTrack);
     player.select(name);
     if(name!=='menu') setTimeout(fetchAll,20000);                 // the map and the town come first
     return true;
   }
-  const api={scene,soundtrack,cue,tick:()=>player?.tick(),ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,mute,settings:()=>({volume,muted,mode,playing:player?.playing()||null})};
+  const api={scene,soundtrack,cue,tick:()=>player?.tick(),ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,setPart,mute,settings:()=>({volume,muted,...parts,mode,playing:player?.playing()||null})};
   if(typeof window!=='undefined') window.SFX=api;
   if(typeof module!=='undefined') module.exports=api;
 })(globalThis);

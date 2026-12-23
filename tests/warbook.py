@@ -14,10 +14,10 @@ try:
     for q in ['[data-id=aldmere]','[data-id=house-merrow]','#enterGame']:pg.click(q)
     pg.wait_for_function('()=>window.slice&&window.Builder&&!document.querySelector("#hall")')
     for _ in range(3):pg.wait_for_selector('#letter button');pg.locator('#letter button').first.click();pg.wait_for_timeout(250)
-    E("()=>{window.__noSave=true;const S=slice.S;S.coolUntil=1e9;S.time=3000;window.kk=S.kingdoms.kingdoms.find(k=>!k.kin&&Warbook.faultOf(k.lords.find(l=>l.ruler).personality)==='rash')||S.kingdoms.kingdoms.find(k=>!Warbook.provokable(k,0));kk.met=true;kk.relation=0;slice.K.res.gold=500;slice.realmPanel()}")
+    E("()=>{window.__noSave=true;const S=slice.S;S.coolUntil=1e9;S.time=3000;window.kk=S.kingdoms.kingdoms.find(k=>!k.kin&&Warbook.faultOf(k.lords.find(l=>l.ruler).personality)==='rash')||S.kingdoms.kingdoms.find(k=>!Warbook.provokable(k,0));kk.met=true;kk.relation=0;slice.K.res.gold=500;slice.realmPanel();[...document.querySelectorAll('[data-more]')].find(b=>b.dataset.more===kk.id).click()}")
     name=E('()=>kk.name');card=pg.locator('div',has=pg.locator('b',has_text=name)).filter(has=pg.locator('button',has_text='Insult')).last
     ok('Beat them once or send a spy' in card.inner_text(),'what a lord does wrong has to be learned');E("()=>{kk.spied=1;slice.realmPanel()}");ok(pg.locator('[data-fault]').count()>0,'a spy brings his faults home')
-    pg.locator('[data-fault]').first.scroll_into_view_if_needed();shot('realm')
+    pg.locator('.realmmore:not([hidden]) [data-fault]').first.scroll_into_view_if_needed();shot('realm')
     card.locator('button',has_text='Insult').click();pg.locator('#tilepanel button',has_text='Tap again').click();   # the word on the button changes, so look for it in the whole panel
     ok(E("()=>kk.relation<=-30&&!!kk.provoked"),'the insult means war')
     E("()=>{slice.panel.style.display='none';for(const l of kk.lords)l.personality=Object.assign({},l.personality,{B:5,C:2});const S=slice.S,t=S.places.find(p=>p.id===kk.provoked.place);S.armies=S.armies.filter(a=>a.kid!==kk.id);const a={id:'hot',owner:'foe',role:'kingdom',kid:kk.id,lord:kk.lords[0].id,lordName:kk.lords[0].name,style:'Defensive',x:kk.capital.x,y:kk.capital.y,count:260,troops:{infantry:110,archers:70,cavalry:80},path:null,prog:null,speed:.85,wait:0,look:0};S.armies.push(a);window.hot=a;setInterval(()=>{const b=[...document.querySelectorAll('#letter button')].pop();if(b)b.click();else if(!S.speed)S.speed=1},300)}")

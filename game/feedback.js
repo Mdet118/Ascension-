@@ -33,5 +33,5 @@ function open(asked){if(document.getElementById('fb'))return;const o=Object.assi
  box.querySelector('.go').onclick=async()=>{const text=words(o);try{if(navigator.share){await navigator.share({title:'Ascension',text});say.textContent='Thank you!';d.draft=null;keep();return}}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text);say.textContent='Copied. Paste it into a message to the person who sent you the game. Thank you!'}catch{const t=document.createElement('textarea');t.value=text;t.readOnly=true;say.textContent='Copy this text and send it to the person who sent you the game:';say.after(t);t.select()}};
  document.body.append(box)}
-window.Feedback={open,facts,words,menu(){const b=G.btn('\u{1F4DC} Tell us what you think',null,()=>open(false));const first=G.panel.querySelector('button:nth-of-type(2)');first?first.before(b):G.panel.append(b)}};
+window.Feedback={open,facts,words};
 })();

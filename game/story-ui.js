@@ -36,7 +36,10 @@ function card({who,title,text,list,buttons}){if(!list&&title!=='Your story'&&G.n
 const keep=()=>G.Economy.keepTier?G.Economy.keepTier(K):1;
 const reach=p=>G.T.reachable?G.T.reachable(G.w,S.places[0],p):true;
 
+// the two long letters about you and your empire. After "Play now" they come one by one, once the first town is taken
+const ABOUT={me:(c)=>({who:me,title:'You are '+me.name,text:[me.story,c.story]}),realm:(c,e)=>({title:her(e).replace(/^t/,'T')+' is broken',text:[e.howItBroke]})};
 async function opening(){const st=K.story,c=clan(me),e=empire(c.empire),f=st.friend&&lord(st.friend),t=place(st.target);
+  if(window.ASCENSION_QUICK&&t){st.untold=['me','realm'];await card({who:me,title:'Take '+t.name,text:['You are '+me.name+', and '+t.name+' should be yours. '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' soldiers wait for your word.','Tap the town, and they march.'],buttons:[{id:0,label:'Show me '+t.name}]});return look(t)}
   const skip=await card({who:me,title:'You are '+me.name,text:[me.story,c.story],buttons:[{id:0,label:'Go on'},{id:1,label:'Skip the story',quiet:true}]});if(skip)return look(t);
   if(await card({title:her(e).replace(/^t/,'T')+' is broken',text:[e.howItBroke],buttons:[{id:0,label:'Go on'},{id:1,label:'Skip',quiet:true}]}))return look(t);
   if(t){await card({who:f||me,title:f?'A letter from '+f.name:'Your first step',text:[f?'\u201c'+say(f)+'\u201d':'',Story.heldText(L,t)+' '+(st.why==='aim'?'You have sworn to see it in the right hands.':'Whoever takes it will be heard in the council.')+' Your army of '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' stands ready at '+S.places[0].name+'.'].filter(Boolean),
@@ -111,6 +114,7 @@ function tick(){const st=K.story;if(!st||open)return;if(G.battle||G.offer||G.con
   if(st.step==='first'){const p=place(st.target);if(!p||n.lost){st.target=null;const f=Story.firstTarget(L,me,st.goals,S,reach);if(f){st.target=f.p.id;f.p.promised=me.id}else{st.step='choice';Story.advance(L,S,K,st);announce()}return}
     if(n.done){delete p.promised;if(p.fullMax){p.max=p.fullMax;delete p.fullMax}Story.advance(L,S,K,st);choose()}return}
   if(st.step==='choice'){choose();return}
+  if(st.untold&&st.untold.length&&st.step!=='first'&&mayWrite()&&!G.inside&&G.panel.style.display!=='block'){const k=st.untold.shift(),c=clan(me);if(!st.untold.length)delete st.untold;card({...ABOUT[k](c,empire(c.empire)),buttons:[{id:0,label:'Go on'}]});return}
   if(n.done&&st.step!=='done'){const was=n.title;K.res.gold+=100;K.res.wood+=250;K.res.stone+=250;Story.advance(L,S,K,st);G.toast('Done: '+was+'. +100 gold, +250 wood, +250 stone','\u{1F451}');announce();return}
   rivalTick()}
 if(!K.story){K.story=Story.begin(L,Goals.goalsFor(me.id),S,K,me.id,reach);if(!K.story)return;if(K.story.step!=='first'){K.story.step='choice';Story.advance(L,S,K,K.story)}if(S.time<60)opening()}
