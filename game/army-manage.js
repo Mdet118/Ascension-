@@ -8,7 +8,9 @@ const NAME_MAX=22;   // GUESS: long enough for "The Third Northern Host", short 
 // A player-typed name: control characters and angle brackets dropped, spaces collapsed, cut to NAME_MAX. '' means "no custom name".
 function cleanName(s){if(typeof s!=='string')return'';return s.replace(/<[^<>]*>/g,' ').replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim()}
 // What an army is called: its own name, else its commander's first name ("Aldric's army"), else "Army N" (N = its place in the list).
-function nameOf(a,cm,index){const c=cleanName(a&&a.name);if(c)return c;if(cm&&cm.name)return cm.name.split(' ')[0]+'\u2019s army';return'Army '+((index|0)+1)}
+// a title is not a name: Lady Aveline's army is Aveline's army
+const given=n=>{const t=String(n||'').split(/\s+/).filter(Boolean);while(t.length>1&&/^(Lord|Lady|Sir|Dame|King|Queen|High|Prince|Princess|Duke|Duchess|Jarl|Sultan|Sultana|Emir|Mistress|Master|Captain|Warden|Keeper|Elder|Wise|Old|Young|the)$/i.test(t[0]))t.shift();return t[0]||''};
+function nameOf(a,cm,index){const c=cleanName(a&&a.name);if(c)return c;if(cm&&cm.name)return given(cm.name)+'\u2019s army';return'Army '+((index|0)+1)}
 const num=v=>typeof v==='number'&&isFinite(v)?Math.max(0,Math.floor(v)):0;
 function sum(t){return TYPES.reduce((n,k)=>n+num(t&&t[k]),0)}
 // Take n soldiers out of a troops object in proportion to what is there (largest remainder, ties to infantry first).
@@ -23,6 +25,6 @@ function splitPlan(troops,minNew,minStay){const total=sum(troops),leave=Math.flo
   return{ok:true,leave,take:shareOf(troops,leave)}}
 // A hand-over from one army to another: n soldiers (or fewer when the receiver has less room). Returns how many move.
 function handOver(fromTroops,toCount,toCap,n){const room=Math.max(0,toCap-toCount),m=Math.min(sum(fromTroops),room,Math.max(0,Math.floor(n)||0));return{move:m,take:shareOf(fromTroops,m)}}
-const ArmyManage={TYPES,NAME_MAX,cleanName,nameOf,sum,shareOf,splitPlan,handOver};
+const ArmyManage={TYPES,NAME_MAX,cleanName,nameOf,given,sum,shareOf,splitPlan,handOver};
 if(typeof module!=='undefined'&&module.exports)module.exports=ArmyManage;else root.ArmyManage=ArmyManage;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -20,6 +20,10 @@ try:
     E("()=>document.querySelector('[data-more]').click()");w(100);check('the rest is behind More, for one realm at a time',E("()=>[...document.querySelectorAll('.realmmore')].filter(m=>!m.hidden).length")==1)
     E("()=>{slice.panel.style.display='none'}");w(1200);pg.wait_for_selector('#worldbtn');r=E("()=>{const r=document.querySelector('#worldbtn').getBoundingClientRect();return [r.width,r.height,r.right<=innerWidth]}");check('the world button is thumb sized',r[0]>=44 and r[1]>=44 and r[2])
     pg.tap('#worldbtn');w(500);check('and it opens the world map',bool(E("()=>!!slice.atlas")));E("()=>{const a=slice.S.places[0];slice.leaveAtlas(a.x,a.y)}");w(400)
+    # every order to march says how long it takes
+    for _ in range(4):
+      if pg.locator('#letter button').count():E("()=>document.querySelector('#letter button').click()");w(300)
+    got=E("()=>{const s=slice,a=s.myArmies()[0],g=s.S.goal&&s.S.places.find(p=>p.id===s.S.goal)||s.S.places.filter(p=>p.owner!=='you'&&'garrison'in p&&p.kind!=='den').sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y))[0];s.S.selected=a.id;s.tapForeign(g);const t=document.getElementById('info').textContent;a.path=null;a.prog=null;return t}");print(got);check('an order on a town says when they arrive','Arrives in about' in got)
     # battles
     for led,men in((0,70),(1,160),(2,320)):
       E("([led,men])=>{slice.K.led=led;const s=slice,m=s.myArmies()[0];m.count=200;m.troops={infantry:84,archers:66,cavalry:50};const f=window.FF=window.FF||s.S.armies.find(a=>a.owner!=='you'&&!a.lord);if(!s.S.armies.includes(f))s.S.armies.push(f);f.count=men;f.troops=null;f.x=m.x+1.5;f.y=m.y;s.offerBattle(m,f)}",[led,men]);pg.wait_for_selector('#contact #versus');t=pg.inner_text('#contact')
