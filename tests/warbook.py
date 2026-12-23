@@ -14,7 +14,7 @@ try:
     for q in ['[data-id=aldmere]','[data-id=house-merrow]','#enterGame']:pg.click(q)
     pg.wait_for_function('()=>window.slice&&window.Builder&&!document.querySelector("#hall")')
     for _ in range(3):pg.wait_for_selector('#letter button');pg.locator('#letter button').first.click();pg.wait_for_timeout(250)
-    E("()=>{window.__noSave=true;const S=slice.S;S.coolUntil=1e9;S.time=3000;window.kk=S.kingdoms.kingdoms.find(k=>!k.kin&&Warbook.faultOf(k.lords.find(l=>l.ruler).personality)==='rash')||S.kingdoms.kingdoms.find(k=>!Warbook.provokable(k,0));kk.met=true;kk.relation=0;slice.K.res.gold=500;slice.realmPanel();document.querySelector('[data-more="'+kk.id+'"]').click()}")
+    E("()=>{window.__noSave=true;const S=slice.S;S.coolUntil=1e9;S.time=3000;window.kk=S.kingdoms.kingdoms.find(k=>!k.kin&&Warbook.faultOf(k.lords.find(l=>l.ruler).personality)==='rash')||S.kingdoms.kingdoms.find(k=>!Warbook.provokable(k,0));kk.met=true;kk.relation=0;slice.K.res.gold=500;slice.realmPanel();[...document.querySelectorAll('[data-more]')].find(b=>b.dataset.more===kk.id).click()}")
     name=E('()=>kk.name');card=pg.locator('div',has=pg.locator('b',has_text=name)).filter(has=pg.locator('button',has_text='Insult')).last
     ok('Beat them once or send a spy' in card.inner_text(),'what a lord does wrong has to be learned');E("()=>{kk.spied=1;slice.realmPanel()}");ok(pg.locator('[data-fault]').count()>0,'a spy brings his faults home')
     pg.locator('[data-fault]').first.scroll_into_view_if_needed();shot('realm')
