@@ -22,3 +22,5 @@ button:focus-visible{outline:3px solid #c97b2e;outline-offset:2px}
 #tilepanel{background-image:radial-gradient(120px 60px at 0 0,rgba(201,123,46,.16),transparent),radial-gradient(120px 60px at 100% 100%,rgba(201,123,46,.14),transparent)!important}
 input[type=text],input[type=number],textarea,select{background:#fffaf0;color:var(--ink);border:2px solid var(--edge);border-radius:10px}
 input[type=range],progress,input[type=checkbox]{accent-color:#c97b2e}
+#contact #cmsg small{font-family:AscIcons,system-ui;font-size:14.5px;line-height:1.35}
+.bgo,#btabs button{font-family:Almendra,AscIcons,serif!important}
