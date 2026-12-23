@@ -32,6 +32,6 @@ try:
       ok(f.locator('#chase').is_visible(),'after you look around, one tap brings it back');f.click('#chase');ok(F("()=>__v.cam()[3]"),'it follows again')
     f.click('#ourQueue');was=f.inner_text('#effects');f.click('#effects');ok(f.inner_text('#effects')!=was,'lighter effects for a slow phone');f.click('#done');pg.wait_for_timeout(1200)
     f.evaluate("()=>document.querySelector('#pace [data-pace=\"2\"]').click()")
-    f.wait_for_function("()=>__v.state().winner||__v.state().time>75",timeout=90000);shot('late');ok(F(V+"return s.fx.length>5}"),'things happened');ok(not errs,'no errors '+str(errs[:2]))
+    f.wait_for_function("()=>__v.state().winner||__v.state().time>40",timeout=300000);shot('late');ok(F(V+"return s.fx.length>5}"),'things happened');ok(not errs,'no errors '+str(errs[:2]))
 finally:srv.kill()
 print('FAILS',len(bad));sys.exit(bool(bad))

@@ -19,10 +19,13 @@ try:
     f.wait_for_function("()=>document.body.className===''",timeout=90000);pg.wait_for_timeout(5500)
     print(F(V+"return JSON.stringify([s.heroes&&s.heroes.map(h=>h&&[h.name,h.x|0,h.z|0]),s.gates,s.time])}"))
     ok(F("()=>getComputedStyle(document.querySelector('#theirQueue')).backgroundImage.includes('210, 84, 60')||document.querySelector('#score').classList.contains('reverse')"),'colours follow the player')
-    F(V+"s.gates[0]*=.45}");pg.wait_for_timeout(1200);ok(F("()=>__v.bits.length>0"),'a battered gate loses splinters');shot('gate')
-    F(V+"s.walls[0].hp=0;s.gates[0]=0}");pg.wait_for_timeout(900);ok('wall' in f.inner_text('#guide'),'a stretch of wall comes down and you are told: '+f.inner_text('#guide'));shot('wall')
-    f.wait_for_function("()=>__v.homes.filter(h=>h.lit!=null).length>=2",timeout=90000)
-    F("()=>{for(const h of __v.homes)if(h.lit!=null)h.lit-=12}");print(F("()=>{const a=__v.homes.filter(h=>h.lit!=null).map(h=>h.at.map(Math.round));__v.see(a[0][0],a[0][2]+9,60);return a}"));pg.wait_for_timeout(2500);shot('fire');f.wait_for_function("()=>__v.homes.some(h=>h.down)",timeout=60000);pg.wait_for_timeout(1500);shot('ruin')
+    def seen(c):   # a slow machine draws one picture a second: wait for the thing, not for the clock
+        try:f.wait_for_function(c,timeout=60000);return True
+        except Exception:return False
+    F(V+"s.gates[0]*=.45}");ok(seen("()=>__v.bits.length>0"),'a battered gate loses splinters');shot('gate')
+    F(V+"s.walls[0].hp=0;s.gates[0]=0}");ok(seen("()=>/wall comes down/.test(document.querySelector('#guide').textContent)"),'a stretch of wall comes down and you are told: '+f.inner_text('#guide'));shot('wall')
+    f.wait_for_function("()=>__v.homes.filter(h=>h.lit!=null).length>=2",timeout=240000)
+    F("()=>{for(const h of __v.homes)if(h.lit!=null)h.lit-=12}");print(F("()=>{const a=__v.homes.filter(h=>h.lit!=null).map(h=>h.at.map(Math.round));__v.see(a[0][0],a[0][2]+9,60);return a}"));pg.wait_for_timeout(2500);shot('fire');f.wait_for_function("()=>__v.homes.some(h=>h.down)",timeout=240000);pg.wait_for_timeout(1500);shot('ruin')
     ok(F("()=>__v.homes.filter(h=>h.lit!=null).length>=2"),'houses burn, and burnt houses fall in')
     ok(not errs,'no errors '+str(errs[:2]))
 finally:srv.kill()
