@@ -40,7 +40,7 @@ async function opening(){const st=K.story,c=clan(me),e=empire(c.empire),f=st.fri
       buttons:[{id:0,label:'Show me '+t.name}]})}
   look(t)}
 // put the place in the middle; at the first step your army is already chosen, so one tap on the place sends it
-function look(p){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.inside)G.leavePlace();G.centerOn(p);if(K.story.step==='first'){const a=S.armies.find(a=>a.owner==='you');if(a){S.selected=a.id;if(G.frameBoth)G.frameBoth(a,p);document.getElementById('info').textContent='Your army is ready. Tap '+p.name+' to march there.'}}}
+function look(p){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.inside)G.leavePlace();G.centerOn(p);if(K.story.step==='first'){const a=S.armies.find(a=>a.owner==='you');if(a){S.selected=a.id;const off=G.frameBoth&&G.frameBoth(a,p);document.getElementById('info').textContent='Your army is ready. Tap '+(off?'Show above, then ':'')+p.name+' to march there.'}}}
 
 async function choose(){const st=K.story,p=place(st.target),f=st.friend&&lord(st.friend),rec=L.places.find(x=>x.id===Story.loreId(p));if(!p||!f){Story.advance(L,S,K,st);return}
   const lost=/lost seat/.test(rec&&rec.tenure||'')&&rec.tenure.includes(clan(f).name);

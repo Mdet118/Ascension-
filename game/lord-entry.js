@@ -384,7 +384,7 @@
   // Load just the chosen realm while the player browses its clans.
   let painting;
   function prepareArt(empire){
-    const url='art/realm-'+empire.id+'.webp';
+    const url='look/title.webp';
     if(painting?.getAttribute('src')===url) return;
     painting=new Image();
     painting.alt='';

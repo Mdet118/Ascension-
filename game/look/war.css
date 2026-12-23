@@ -31,3 +31,8 @@ h1,#plan h1,#queue h2,#construction h2,#end h1,dialog h2{font-family:Almendra,Ge
 dialog::backdrop,#queue::backdrop,#construction::backdrop{background:#3a241480}#queue p{color:#5a4028;font-size:14px}
 .row{border-bottom-color:#d9c08c;font-size:14px}.row span:nth-child(2){color:#2f62b4}.row span:nth-child(3){color:#a83424}.row.head{color:#8a5a2c;font-size:13px;letter-spacing:0;text-transform:none}.row input{accent-color:#c97b2e}
 .damage{border-color:#5a4028;background:#5a4028}.damage i{background:#d2622c}
+/* the skills: an empty parchment button that fills with colour as it readies */
+#skills button{border:2px solid var(--edge,#8a6a3f);border-radius:12px;background:#fbf0d4;color:#4a3222}
+#skills button>i{background:linear-gradient(#f3dca6,#e8c47a)}#skills small{color:#6b4a2c}
+#skills .ready{border-color:#b5461f;color:#4a2410}#skills .ready>i{background:linear-gradient(#ffd978,#f2a93b)}
+#skills .live{border-color:#2f62b0;color:#fff}#skills .live small{color:#fff}#skills .live>i{background:linear-gradient(#5a92e0,#2f62b0)}

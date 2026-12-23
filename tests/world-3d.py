@@ -28,8 +28,8 @@ try:
       E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');a.path=null;a.prog=null}");q=E(clear,E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return [a.x,a.y]}"));pg.mouse.move(*q);pg.mouse.down()
       for i in range(1,8):pg.mouse.move(q[0]+(to[2]-q[0])*i/7,q[1]+(to[3]-q[1])*i/7)
       pg.mouse.up();pg.wait_for_timeout(200);check(L+'dragging from the army draws its route',E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return !!a.path&&a.path.length>1}"))
-      # moving about
-      c0=E("()=>[slice.cam.x,slice.cam.y]");sx,sy=(vw*.45,vh*.62);E("()=>{slice.S.selected=null}");pg.mouse.move(sx,sy);pg.mouse.down();pg.mouse.move(sx+50,sy-30,steps=4);pg.mouse.up();c1=E("()=>[slice.cam.x,slice.cam.y]");check(L+'dragging the land moves the view',c1[0]<c0[0]-.5 and c1[1]>c0[1]+.3)
+      # moving about; the view follows a marching army until a finger is down, so measure from there
+      sx,sy=(vw*.45,vh*.62);E("()=>{slice.S.selected=null}");pg.mouse.move(sx,sy);pg.mouse.down();c0=E("()=>[slice.cam.x,slice.cam.y]");pg.mouse.move(sx+50,sy-30,steps=4);pg.mouse.up();c1=E("()=>[slice.cam.x,slice.cam.y]");check(L+'dragging the land moves the view',c1[0]<c0[0]-.5 and c1[1]>c0[1]+.3)
       s0=E("()=>slice.cam.s");pg.mouse.wheel(0,-300);pg.wait_for_timeout(100);check(L+'the wheel zooms in',E("()=>slice.cam.s")>s0)
       for _ in range(40):
         pg.mouse.wheel(0,300)

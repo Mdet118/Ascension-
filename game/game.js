@@ -1553,7 +1553,7 @@ function rosterCard(cm){const d=document.createElement('div'),m=Commanders.mods(
   else if(mine&&!leads)d.append(btn(all.length>1?'Lead the selected army':'Lead your army',null,()=>{const r=kcmds.dispatch({type:'assign',commander:cm.id,army:mine.id});info(r.ok?cm.name+' now leads your army (up to '+m.size+' soldiers).':r.reason);rosterPanel();hud()}));
   return d}
 // show two places at once, as close as they allow
-let frameLater=null;function frameBoth(a,b){if(!W3()){frameLater=[a,b];return centerOn(b)}const d=Math.max(26,Math.min(80,Math.hypot((a.x-b.x)*1.9,a.y-b.y)*1.25+14));cam.s=World3D.smax(cv.height)*13/d;centerOn({x:(a.x+b.x)/2,y:(a.y+b.y)/2+1})}
+let frameLater=null;function frameBoth(a,b){if(!W3()){frameLater=[a,b];centerOn(b);return !flatMap}const d=Math.max(26,Math.min(80,Math.hypot((a.x-b.x)*1.9,a.y-b.y)*1.25+14));const far=Math.abs(a.x-b.x)*1.35>d*cv.width/cv.height*.8,n=Math.hypot(b.x-a.x,b.y-a.y)||1;cam.s=World3D.smax(cv.height)*13/(far?30:d);centerOn(far?{x:a.x+(b.x-a.x)/n*3,y:a.y+(b.y-a.y)/n*4+1}:{x:(a.x+b.x)/2,y:(a.y+b.y)/2+1});return far}
 function centerOn(a){const[sx,sy]=toScreen(a.x,a.y);if(W3()){cam.x=a.x+.5-cv.width/cam.s/2;cam.y=(a.y+.5)*TILT-cv.height/cam.s/2;clamp();return}cam.x+=(sx-cv.width/2)/cam.s;cam.y+=(sy-cv.height/2)/cam.s;clamp()}
 function rosterPanel(){const st=panel.scrollTop;rosterOpen=true;sel=null;panel.innerHTML='';panel.style.display='block';
   const close=document.createElement('button');close.textContent='✕';close.style.cssText='float:right;padding:4px 10px;border-radius:8px;border:1px solid #8a6a48;background:#f6e2b3;color:#4a3222';close.onclick=()=>{rosterOpen=false;panel.style.display='none'};panel.append(close);
