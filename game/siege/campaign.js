@@ -206,5 +206,5 @@ function deeds(s,c){const mine=+!!c.defending,r=result(s,c),kinds={};c.groups.fo
  return {kinds,best:best&&best.felled?best:null,broke:(s.breaks||[]).filter(b=>b.team!==mine).length,ran:(s.breaks||[]).filter(b=>b.team===mine).length}}
 const api={deeds,resolve,conclude,routes,send,settle,encounter,populate,result,apply,install};
 if(typeof module!=='undefined')module.exports=api;
-else{root.CampaignBattle=api;if(root.slice&&root===root.top)install(root.slice);}
+else{root.CampaignBattle=api;if(root.slice)install(root.slice);}
 })(globalThis);

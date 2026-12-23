@@ -159,7 +159,7 @@ cmds.register('move',{
   check:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);if(!a)return 'No such army';
     const p=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});return p?null:'Cannot reach that place'},
   apply:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);
-    if(a.owner==='you')chase={id:a.id,zoom:true,t:performance.now()};a.path=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
+    if(a.owner==='you')chase={id:a.id,v:chase&&chase.id===a.id&&chase.v,t:performance.now()};a.path=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
 cmds.register('halt',{check:(s,c)=>s.armies.some(a=>a.id===c.army)?null:'No such army',apply:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);a.path=null;a.prog=null;a.attack=null;a.rush=false}});
 cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
@@ -418,8 +418,10 @@ let map3Own='',map3Touch=0;addEventListener('pointerdown',()=>{map3Touch=perform
 const WILD_EMP={vellmark:1,emberfell:1};
 // after an order the view goes with the army, close enough to see the men, until you move the map yourself
 let chase=null;const chaseOff=()=>{chase=null};
-function chaseStep(now){const dt=Math.min(.05,(now-(chaseStep.t||now))/1000);chaseStep.t=now;if(!chase||inside||battle||atlas||ptrs.size)return;const a=S.armies.find(q=>q.id===chase.id);if(!a||a.in){chase=null;return}
-  const want=World3D.smax(cv.height)*13/24,e=1-Math.exp(-dt*2.6),c=toMid();if(chase.zoom&&cam.s<want*.98)cam.s*=Math.pow(want/cam.s,e);else chase.zoom=false;const h=a.heading||{x:0,y:0},l=Math.hypot(h.x,h.y)||1,go=a.path&&a.prog&&!a.prog.done,x=c.x+(a.x+.5+(go?h.x/l*2:0)-c.x)*e,y=c.y+(a.y+.5+(go?h.y/l*2:0)+1.2-c.y)*e;cam.x=x-cv.width/cam.s/2;cam.y=y*TILT-cv.height/cam.s/2;clamp();if(!go&&now-chase.t>2500)chase=null}
+// The view keeps the player's own zoom and glides after the army he sent (owner, 2026-12-22): it starts from rest, never jumps, and stays still while the army is near the middle.
+function chaseStep(now){const dt=Math.min(.12,(now-(chaseStep.t||now))/1000);chaseStep.t=now;if(!chase||inside||battle||atlas||ptrs.size||!dt)return;const a=S.armies.find(q=>q.id===chase.id);if(!a||a.in){chase=null;return}
+  const c=toMid(),h=a.heading||{x:0,y:0},l=Math.hypot(h.x,h.y)||1,go=a.path&&a.prog&&!a.prog.done,v=chase.v||(chase.v=[0,0]),span=cv.width/cam.s,lead=go?span*.07:0,gx=a.x+.5+h.x/l*lead-c.x,gy=a.y+.5+h.y/l*lead+span*.04-c.y,g=Math.hypot(gx,gy),f=g?Math.max(0,1-span*.07/g):0,w=2/1.1,q=w*dt,e=1/(1+q+.48*q*q+.235*q*q*q);
+  const step=(to,k)=>{const n=-to,t=(v[k]+w*n)*dt;v[k]=(v[k]-w*t)*e;return to+(n+t)*e},x=c.x+step(gx*f,0),y=c.y+step(gy*f,1);cam.x=x-cv.width/cam.s/2;cam.y=y*TILT-cv.height/cam.s/2;clamp();if(!go&&now-chase.t>2500&&Math.hypot(v[0],v[1])<span*.002)chase=null}
 function drawMap3(){const now=performance.now(),marching=S.armies.some(a=>a.owner==='you'&&a.path&&a.prog&&!a.prog.done);chaseStep(now);if(!marching&&!chase&&now-map3Touch>4000&&(drawMap3.odd=!drawMap3.odd)&&!drawMap3.was)return;drawMap3.was=false;
   const ok=S.places.map(p=>p.owner).join()+S.kingdoms.kingdoms.map(k=>k.id+k.color).join();if(ok!==map3Own){map3Own=ok;World3D.owners(atlasOwners(),o=>o==='bandit'||o==='foe'?null:OWNER_RGB[o])}
   if(fogOn!==drawMap3.fog){drawMap3.fog=fogOn;World3D.mist(FAs,fogOn)}

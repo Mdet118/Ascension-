@@ -20,6 +20,7 @@ def fix(name,s):
     if name.endswith('portraits.js'): s=s.replace("'+here+'look/lords/'+pic+'.webp'+rel+'","'+((typeof window!=='undefined'&&(window.LORD_PICS||window.parent.LORD_PICS)||{})[pic]||'')+'")
     if name.endswith('look/look.js'): s=s.replace("const HERE=(document.currentScript&&document.currentScript.src||'').replace(/look\\.js.*$/,'')||'look/'","const HERE=root.LOOK_HERE||'look/'")
     if name.endswith('game/game.js'): s=s.replace("src:'look/cards/'+nm+'.webp'+(window.__rel||'')","src:(window.CARD_PICS||{})[nm]||''")
+    if name.endswith('siege/campaign.js'): assert 'legacy.add(b);detach();' in s;s=s.replace('legacy.add(b);detach();',"legacy.add(b);detach();root.slice&&slice.toast('The real battle could not open, so this is the old one. Tell Claude.');")
     if name.endswith('lord-entry.js'):
         s=re.sub(r"for\(const file of \['siege/rules'[^\]]*\]\)","for(const file of ['play'])",s);s=re.sub(r"const release='[^']*'","const release=''",s)
     return s
