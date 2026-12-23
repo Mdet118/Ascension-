@@ -16,9 +16,9 @@ Written 2026-12-21 after a full review, at the owner's request. **This is the on
 1. [x] Browser tests green on GitHub.
 2. [x] Burning arrows and real nights in battle (owner).
 3. [x] Feedback page. Then: owner plays on his iPhone, five others play for 20 minutes, fix their top three.
-4. [ ] First hour: fights, timers, income.
-5. [ ] A rival who writes about what you did and holds a grudge.
-6. [ ] Walls and buildings break and burn during a siege; enemy lords defend in their own style.
+4. [x] First hour: fights, timers, income.
+5. [x] A rival who writes about what you did and holds a grudge.
+6. [x] Walls and buildings break and burn during a siege; enemy lords defend in their own style.
 7. [ ] Fire raids, cut supplies, double agents.
 8. [ ] Act 2 from the throne: orders to lords, laws, wars.
 9. [ ] Storybook gaps: old names of colours (you are red when you defend), screens nobody restyled, lighter download.

@@ -57,8 +57,11 @@ function settle(game,r){
  }
 }
 // Who leads the other side decides how it fights in the open: bold charges, careful waits for you, cunning goes round.
+// your rival when he is beside himself (grudge.js): he charges, and he wants you himself
+const furious=(game,id)=>!!id&&game.K?.story?.rival===id&&!!root.Grudge?.furious(game.K.story);
 function styleOf(game,b){
  const f=b.foe,k=f.kid&&game.kingOf?.(f.kid),lord=k?.lords?.find(l=>l.id===f.lord),p=lord?.personality;
+ if(p&&furious(game,f.lord))return 'bold';
  if(p)return p.C>=4?'cunning':p.B>=4?'bold':p.B<=2?'careful':'bold';
  return f.role==='kingdom'?({Aggressive:'bold',Defensive:'careful',Expansionist:'cunning'})[k?.style]||'bold':'bold';
 }
@@ -68,7 +71,7 @@ function lookOf(game,b,defending){const you=game.K?.playerEmpireId||game.S?.king
 // the lords themselves: your commander, and the lord who leads the other army. [attacker, defender]
 // In a siege the lord of the place is one who leads no army; at your own castle you lead yourself.
 function lordsOf(game,b,defending){const f=b.foe,place=b.defend||f.place,k=(f.kid||place?.kingdom)&&game.kingOf?.(f.kid||place.kingdom),strong=b.siege&&!defending&&(place?.capitalOf||['castle','town','fort'].includes(place?.kind)),l=k?.lords?.find(l=>l.id===f.lord)||(strong?(place.capitalOf&&k?.lords?.find(l=>l.ruler)||k?.lords?.find(l=>!game.S?.armies?.some(a=>a.lord===l.id))):null)||null,self=b.siege&&defending&&!b.cmd&&place===game.S?.places?.[0]?game.you?.():null;if(l&&b.siege&&!defending)b.host={lord:l.id,kid:k.id};
- const you=self?{name:self.name,id:self.id,might:3}:b.cmd?{name:b.cmd.name,id:b.cmd.lord||b.cmd.id,might:3+(b.cmd.level>=6?1:0)}:null,foe=l||f.lordName?{name:f.lordName||l.name,id:l?.id||f.lord,p:l?.personality,might:(l?.personality?.B||3)>=4?4:3,bold:(l?.personality?.B||3)>=4}:null;const o=defending?[foe,you]:[you,foe];o.seed=Math.round(b.me.x*31+b.me.y*17);return o}
+ const you=self?{name:self.name,id:self.id,might:3}:b.cmd?{name:b.cmd.name,id:b.cmd.lord||b.cmd.id,might:3+(b.cmd.level>=6?1:0)}:null,foe=l||f.lordName?{name:f.lordName||l.name,id:l?.id||f.lord,p:furious(game,l?.id||f.lord)?Object.assign({},l?.personality,{B:5}):l?.personality,might:(l?.personality?.B||3)>=4?4:3,bold:(l?.personality?.B||3)>=4||furious(game,l?.id||f.lord)}:null;const o=defending?[foe,you]:[you,foe];o.seed=Math.round(b.me.x*31+b.me.y*17);return o}
 // rank of each kind of soldier, for the second skill (veterans.js): yours from the army screen, theirs from how strong the lord has grown
 function ranksOf(game,b,defending){const mine=b.ranks||{},f=b.foe,place=f.place,t=(game.S?.time||0)/3600,n=Math.round(f.count||0),r=f.kid||place?.kingdom?1+(n>=120?1:0)+(t>1.5?1:0)+(t>5?1:0)+(place?.capitalOf?1:0):1,foe={infantry:r,archers:r,cavalry:r};return defending?[foe,mine]:[mine,foe]}
 const groundOf=(game,b,x,y)=>b.siege||!Land?null:Land.make(b.biome||'plains',(Math.imul(x+1,4457)^Math.imul(y+1,76543)^Math.imul(1+Math.floor((game.S?.time||0)/420),9176))>>>0);
@@ -198,7 +201,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;b.duel=r.duel;b.lordDown=r.lordDown;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=31';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=32';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

@@ -21,6 +21,14 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-23, a rival who remembers, sieges that wreck the town, you are always blue (twelfth release)
+- `game/grudge.js` (pure): the rival's book (`add`), his letters (`letter`, three voices by temper), your answers (`answer`: respect, mock, pay, peace), `furious` (over 60: bold plan and B 5 in campaign.js, two more raids, more men). `StoryUI.fought` is called by both battle endings, `StoryUI.remember` by the court and the insult. No raids and no letters while he sits in your tower.
+- `siege.js` `keepWalls`: an enemy lord who defends does one thing of his own: bold rides out (`sally`), careful falls back behind the second wall (`fallback`), cunning empties the yard and closes in (`trapSet`). Win rates did not move in the simulation.
+- `view.js`: `red(team)` decides colours, blue is always the player; use it for anything new. `wreck`, `shatter`, `ignite`, `fallIn`, `homes`: splinters, falling walls, burning houses (picture only).
+- `economy.js` `ready`: a building that is being raised a tier goes on working as it was. Before this, raising the keep counted as tier 1 for the whole time and froze every other upgrade.
+- First hour measured with a simulated player: keep tier 3 after about 30 minutes, hardly ever too poor to act, prices left alone.
+- Tests: `grudge.cjs`, `siege-damage.py`, a letter in `act-one.py`.
+
 ## 2026-12-23, night battles with burning arrows, feedback page (eleventh release)
 - One clock for everything: `BattleField.hour(time)` follows the day of the map (`Look.hour`). `skyOf` in campaign.js gives every battle its sky, sieges too (`s.sky`). In a siege night is only light; in the open the old night rule (archers see less far) still counts. The seed only picks the weather of the day.
 - `view.js`, night: `dark()`, `glow` (additive sprites), `fireArrow`, `burn` (what burns on where an arrow lands), `fires` (torches on the wall, fires on towers), `moon` (uniform that turns ground and walls to moonlight). Yours burn gold, theirs red. `lite` draws a third of it.
