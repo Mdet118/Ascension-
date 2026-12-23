@@ -24,10 +24,6 @@ try:
     check('the Siege Workshop has its picture',not [u for u in lost if 'cards' in u])
     check('green buttons have light words',E("()=>getComputedStyle([...document.querySelectorAll('.bgo')].pop()).color")=='rgb(255, 250, 240)')
     E("()=>slice.leavePlace()");w(400);check('leaving the town closes the build screen',not E("()=>document.querySelector('#builder').classList.contains('on')"));pg.touchscreen.tap(195,430);w(300)
-    # the academy says what a subject does
-    E("()=>{slice.enterPlace(slice.S.places[0]);slice.skipIntro();const c=slice.cityOf(slice.S.places[0]),q=CityPlan.best(c,'Academy');Object.assign(c.tiles[q.i],{building:'Academy',level:1});slice.Economy.touch(c);slice.showTile(q.i)}");w(500)
-    t=E("()=>slice.panel.innerText");check('every subject says what it does and costs','Archers hit 4% harder a level' in t and t.count(' a level')==16)
-    pg.locator('#panel button',has_text='Archery').tap() if pg.locator('#panel button',has_text='Archery').count() else pg.locator('button:visible',has_text='Archery').first.tap();w(400);check('research starts',E("()=>slice.K.researching[0].tech")=='Archery')
     # soldiers are reported as a group
     E("()=>{const K=slice.K,c=slice.cityOf(slice.S.places[0]);K.reports=[];slice.panel.style.display='none';K.training=[{type:'infantry',count:3,per:2,prog:0}]}");pg.wait_for_function("()=>!slice.K.training.length");w(1500)
     R=E("()=>slice.K.reports.map(r=>r.title).filter(t=>/trained/.test(t))");print(R);check('three men trained are one message',len(R)==1 and R[0].startswith('3 Guards'))

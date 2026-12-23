@@ -37,9 +37,9 @@ try:
       # harvest
       E("()=>{for(const c of slice.K.cities)for(const t of c.tiles)if(slice.Economy.BUILDINGS[t.building]?.makes)t.basket=600}");pg.wait_for_selector('#gather',state='visible',timeout=6000);shot('harvest');w=E("()=>slice.K.res.wood+slice.K.res.food");pg.click('#gather');pg.wait_for_timeout(200);check(L+'collecting fills the stores',E("()=>slice.K.res.wood+slice.K.res.food")>w+50)
       # move and remove by hand
-      i=E("()=>slice.cityOf(slice.S.places[0]).tiles.findIndex(t=>t.building==='Farm')");E("i=>slice.showTile(i)",i);pg.get_by_role('button',name='Move (free)').click();pg.locator('#binfo .alt').click();pg.click('[data-do=drop]');pg.wait_for_timeout(200)
+      i=E("()=>slice.cityOf(slice.S.places[0]).tiles.findIndex(t=>t.building==='Farm')");E("i=>slice.showTile(i)",i);pg.click('#tilemore');pg.get_by_role('button',name='Move (free)').click();pg.locator('#binfo .alt').click();pg.click('[data-do=drop]');pg.wait_for_timeout(200)
       j=E("()=>slice.cityOf(slice.S.places[0]).tiles.findIndex(t=>t.building==='Farm')");check(L+'the farm moved',j!=i);E("i=>slice.showTile(i)",j);pg.wait_for_timeout(200);t=pg.inner_text('#tilepanel');check(L+'the panel says what it gives now and next','an hour' in t and 'tier 2' in t);shot('panel')
-      pg.get_by_role('button',name='Remove').click();pg.get_by_role('button',name='Tap again').click();check(L+'two taps remove it',E("()=>!slice.cityOf(slice.S.places[0]).tiles.some(t=>t.building==='Farm')"))
+      pg.click('#tilemore');pg.get_by_role('button',name='Remove',exact=True).click();pg.get_by_role('button',name='Tap again').click();check(L+'two taps remove it',E("()=>!slice.cityOf(slice.S.places[0]).tiles.some(t=>t.building==='Farm')"))
       E("()=>slice.familyPanel()");n=E("()=>slice.kinsfolk().length");pg.locator('#familypanel button',has_text='faster building').nth(1).click();check(L+'a relative (of %d) takes the post'%n,n>0 and E("()=>slice.K.posts.steward.v")>0);shot('family')
       # reports
       E("()=>slice.note({kind:'battle',icon:'\u2694',title:'Victory at Test',text:'You: 10 fought',place:{x:30,y:30}})");pg.wait_for_timeout(1100);check(L+'the badge counts unread reports',int(pg.inner_text('#pbtn i'))>0);pg.click('#pbtn');pg.wait_for_timeout(200);shot('reports')

@@ -6,9 +6,9 @@ const YEAR=3600,SEASONS=[{id:'spring',name:'Spring',icon:'\u{1F331}',food:1,marc
 const season=t=>SEASONS[Math.floor(((t%YEAR)+YEAR)%YEAR/(YEAR/4))],seasonAt=t=>((t%YEAR)+YEAR)%YEAR/YEAR;
 // ---- laws: three questions, two answers each, both with a price
 const LAWS=[
- {id:'bread',title:'Who feeds the poor?',a:{id:'dole',name:'Free bread',text:'Happiness +8%, food \u221220%',mods:{happy:.08,food:.8}},b:{id:'quota',name:'Grain quota',text:'Food +20%, happiness \u22126%',mods:{happy:-.06,food:1.2}}},
+ {id:'bread',title:'Who feeds the poor?',a:{id:'dole',name:'Free bread',text:'Mood +8%, food \u221220%',mods:{happy:.08,food:.8}},b:{id:'quota',name:'Grain quota',text:'Food +20%, mood \u22126%',mods:{happy:-.06,food:1.2}}},
  {id:'arms',title:'Who fights for you?',a:{id:'levy',name:'Village levy',text:'Training +35%, gold \u221210%',mods:{train:1.35,gold:.9}},b:{id:'guild',name:'Craft before war',text:'Building +25%, training \u221220%',mods:{build:1.25,train:.8}}},
- {id:'roads',title:'Who may use the roads?',a:{id:'open',name:'Open roads',text:'Gold +20%, happiness \u22124%',mods:{gold:1.2,happy:-.04}},b:{id:'guarded',name:'Guarded roads',text:'Wood, stone and iron +15%, gold \u221210%',mods:{wood:1.15,stone:1.15,iron:1.15,gold:.9}}}];
+ {id:'roads',title:'Who may use the roads?',a:{id:'open',name:'Open roads',text:'Gold +20%, mood \u22124%',mods:{gold:1.2,happy:-.04}},b:{id:'guarded',name:'Guarded roads',text:'Wood, stone and iron +15%, gold \u221210%',mods:{wood:1.15,stone:1.15,iron:1.15,gold:.9}}}];
 const LAW_COST=150,LAW_WAIT=600,FEAST={gold:250,food:200,happy:.14,span:720,wait:720},MONUMENT=[2000,6000,15000],SWORDS={men:60,gold:300,more:120,wait:300};
 const PERKS={Baron:{text:'Training +10%',mods:{train:1.1}},Count:{text:'One more army',armies:1},Duke:{text:'Envoys bring 50% more goodwill',envoy:1.5},King:{text:'Tax +20%',mods:{gold:1.2}}},RANKS=[[60,'Baron'],[180,'Count'],[400,'Duke'],[800,'King']];
 const court=k=>k.court=k.court||{laws:{},lawAt:{},monument:0,swords:0,used:{},waiting:[]};
@@ -89,7 +89,7 @@ const block=(k,o,tier)=>{const f=scale(tier);for(const x of RES)if(o.fx[x]<0&&k.
 // apply a choice. host: {tier, r (0..1), addRenown(n), addKin(n)}. Returns {say, gain:[[name, amount]]}
 function choose(k,e,i,t,host){const o=e.options[i],risky=o.chance!=null,win=!risky||host.r<o.chance,fx=Object.assign({},o.fx,risky?(win?o.fx2||o.win||{}:o.bad):{}),f=scale(host.tier),gain=[];if(risky&&win&&o.good)Object.assign(fx,o.good);
   for(const x of RES)if(fx[x]){const v=Math.round(fx[x]*f),got=Math.max(-k.res[x],v);k.res[x]+=got;gain.push([x,Math.round(got)])}
-  if(fx.happy){mood(k,fx.happy/100,600);gain.push(['happiness',fx.happy])}if(fx.men){k.reserve=k.reserve||{infantry:0,archers:0,cavalry:0};const v=fx.men>0?Math.round(fx.men*f):Math.max(-k.reserve.infantry,fx.men);k.reserve.infantry+=v;if(v)gain.push(['soldiers',v])}
+  if(fx.happy){mood(k,fx.happy/100,600);gain.push(['mood',fx.happy])}if(fx.men){k.reserve=k.reserve||{infantry:0,archers:0,cavalry:0};const v=fx.men>0?Math.round(fx.men*f):Math.max(-k.reserve.infantry,fx.men);k.reserve.infantry+=v;if(v)gain.push(['soldiers',v])}
   if(fx.renown&&host.addRenown){host.addRenown(fx.renown);gain.push(['renown',fx.renown])}if(fx.kin&&host.addKin){host.addKin(fx.kin);gain.push(['goodwill of your empire',fx.kin])}
   if(fx.later)court(k).waiting.push({id:fx.later,at:t+420});return{say:risky?(win?o.goodSay||o.say:o.badSay):o.say,gain}}
 // a risky option is written {chance, fx, say, bad, badSay}: fx and say are the good outcome
