@@ -21,6 +21,14 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-23, siege engines and lords as units, tap to enter (fourteenth release, asked by the owner)
+- Economy: `Workshop` (shown as Siege Workshop, one per town), `ENGINES`, command `forge`, `K.forge` (line), `K.engines` (yard), `forgeTick`. Every save gets one of each once (`firstGuns`, `K.gunsGiven`).
+- Armies: `a.engines={bolt,stone}`, at most 4 and two of a kind, `loadGun` at one of your towns, `bandSpeed` x .9 with engines, back to the yard when the army is disbanded.
+- Battle: `enginesOf` and `arm` in campaign.js make mobile engines (`mobile:true`) from both armies; `result().guns` and `keepGuns` take the lost ones away. siege.js: `haul` (roll there and stay), `crews` (rolling, swords break them, enemy riders hunt unguarded ones), `attack(s,q,'e'+id)` sends a squad at an engine, `gunOf`. `OPEN` lowers their damage in the open: one of each wins an even fight by a little, not by itself. Platforms of a town are still fixed.
+- view.js: `gunBars` (health bars), `gunAt`, crew in `showBattery`; `rider`, `pickLord`, `sendLord`, button `#lord`. A lord nobody commands now joins the nearest fight and keeps back only below 35% health.
+- Map: `tapHome` (chosen army goes inside, second tap or no army opens the town), `tapForeign` and `visitPanel`, `a.goal` (the army moves in after it takes the place), `labelAt` (name plates can be tapped). The old question "Send the army inside?" is gone.
+- Tests: `engines.cjs`, `map-tap.py`, `battle-units.py`.
+
 ## 2026-12-23, fire raids, hunger, turned spies (thirteenth release)
 - `game/firebrand.js`: rules (pure) and the red button above Scout. At war, an army within 4.2 cells of an enemy place burns its stores: the realm loses up to 400 gold, its armies fed from there tire by .35, you lose a few men (fewer at night). Fifteen minutes until it can burn again.
 - `spite`: a lord who turns back from a place of yours burns a tenth of your food, unless he is merciful, it is the first twenty minutes, or an army of yours stands within 7 cells.

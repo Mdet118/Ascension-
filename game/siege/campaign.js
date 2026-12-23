@@ -74,6 +74,14 @@ function lordsOf(game,b,defending){const f=b.foe,place=b.defend||f.place,k=(f.ki
  const you=self?{name:self.name,id:self.id,might:3}:b.cmd?{name:b.cmd.name,id:b.cmd.lord||b.cmd.id,might:3+(b.cmd.level>=6?1:0)}:null,foe=l||f.lordName?{name:f.lordName||l.name,id:l?.id||f.lord,p:furious(game,l?.id||f.lord)?Object.assign({},l?.personality,{B:5}):l?.personality,might:(l?.personality?.B||3)>=4?4:3,bold:(l?.personality?.B||3)>=4||furious(game,l?.id||f.lord)}:null;const o=defending?[foe,you]:[you,foe];o.seed=Math.round(b.me.x*31+b.me.y*17);return o}
 // rank of each kind of soldier, for the second skill (veterans.js): yours from the army screen, theirs from how strong the lord has grown
 function ranksOf(game,b,defending){const mine=b.ranks||{},f=b.foe,place=f.place,t=(game.S?.time||0)/3600,n=Math.round(f.count||0),r=f.kid||place?.kingdom?1+(n>=120?1:0)+(t>1.5?1:0)+(t>5?1:0)+(place?.capitalOf?1:0):1,foe={infantry:r,archers:r,cavalry:r};return defending?[foe,mine]:[mine,foe]}
+// siege engines on the field: yours are the ones your army brought (built in the Siege Workshop); a realm brings some with a big army. [attacker, defender]. GUESS
+const gunners=(game,b)=>b.defend?(game.defendersAt?.(b.defend)||[]):[b.me];
+function enginesOf(game,b,defending){const mine={bolt:0,stone:0},n=Math.round(b.foe.count||0);for(const a of gunners(game,b))for(const t in mine)mine[t]+=a?.engines?.[t]||0;for(const t in mine)mine[t]=Math.min(2,mine[t]);
+ const foe=b.siege?defending?{bolt:1,stone:n>=180?2:1}:{}:b.foe.role==='kingdom'?{bolt:n>=100?1:0,stone:n>=180?1:0}:{};return defending?[foe,mine]:[mine,foe]}
+// lost engines are gone; the others go on with the army
+function keepGuns(game,b,left){const now={...left};for(const a of gunners(game,b))if(a?.engines)for(const t of ['bolt','stone']){const n=Math.min(a.engines[t]||0,now[t]||0),over=Math.max(0,(a.engines[t]||0)-2);now[t]=(now[t]||0)-n;a.engines[t]=n+over;}}
+function arm(s,list){if(!list)return;for(const e of s.engines)if(s.field||!e.team)e.removed=true;
+ list.forEach((o,team)=>{for(const type of ['bolt','stone'])for(let i=0;i<(o?.[type]||0);i++){const sg=type==='bolt'?-1:1,rock=type==='stone',x=s.field?sg*(11+i*11)*(team?-1:1):team?sg*(6+i*4):sg*(13+i*10),z=s.field?(team?-1:1)*70:team?-20-i*4:48;s.engines.push({id:s.engines.length,type,team,x,z,y:rock?2:1.6,hp:100,cool:2+s.engines.length*.3,period:rock?8:5,range:rock?64:50,angle:team?0:Math.PI,shots:0,mobile:true});}});}
 const groundOf=(game,b,x,y)=>b.siege||!Land?null:Land.make(b.biome||'plains',(Math.imul(x+1,4457)^Math.imul(y+1,76543)^Math.imul(1+Math.floor((game.S?.time||0)/420),9176))>>>0);
 const skyOf=(game,g)=>Land?Land.sky(g,game.S?.time):'clear';
 function encounter(game,b){
@@ -85,7 +93,7 @@ function encounter(game,b){
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy],ground=place&&b.siege?null:groundOf(game,b,x,y),sky=skyOf(game,ground);if(ground)ground.sky=sky;   // night on the map is night in the battle; in a siege it is only light and fire
  const looks=lookOf(game,b,defending),own=(team,type)=>War?War.mods(looks[team],type,b.biome):{},spirit=team=>War?War.heart((team===0)===!defending?b.me:b.foe):1;   // how each empire fights, and who is tired from the road
- return {ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
+ return {ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),engines:enginesOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>{const team=Number((q.side==='you')===defending),m=own(team,q.type);return {index,team,type:q.type,
    count:Math.round(q.count),damage:(q.mult||1)*(m.damage||1),armor:(q.armor||1)*(m.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(m.range||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:(q.moraleMul||1)*(m.morale||1)*spirit(team),floor:q.moraleFloor||0,charge:(q.chargeMul||1)*(m.charge||1),pace:m.pace||1,brace:m.brace||0,terror:m.terror||1}}),
   fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
@@ -118,6 +126,7 @@ function populate(s,c,S){
   }
  }
  s.initial=s.score.slice();if(S.Skills)S.Skills.setup(s,c.looks,S.kind);if(S.Vets)S.Vets.setup(s,c.ranks,u=>u.bow?'archers':S.kind(u.squad)===2?'cavalry':'infantry');if(s.field)s.land=c.ground||null;s.sky=c.sky||s.land?.sky||'clear';if(c.heroes&&S.Hero&&!(s.village&&!s.field&&!c.heroes[1]))S.Hero.setup(s,c.heroes);
+ arm(s,c.engines);
  // the garrison stands together: behind the second wall when there is one, else behind the gate
  if(s.front)for(const u of s.units)if(u.team&&!u.high&&u.stage==='guard'){const to=s.front.second?2:1;if(u.zone!==to){u.z+=to===2?-34:30;u.zone=to;}}
  // a big army must not run through a drawn wall in a blink: its gates count in time, not in points (200 attackers is the measure)
@@ -136,7 +145,8 @@ function result(s,c){
   for(const u of s.units)if(u.march===m.index&&u.hp>0)left[u.type]+=u.weight;
   return {...m,left,elapsed:s.time-m.sent,joined:!!m.joined,lost:!!m.team===attackerWon};
  });
- return {counts,marches,won:attackerWon!==c.defending,gate:s.front?s.gates[0]*100/s.gateMax[0]:s.village?s.gates[0]*100/55:s.gates[1],side:s.side,usedPower:!!(s.spent&&s.spent[+!!c.defending]),duel:s.duelWon==null?null:s.duelWon,lordDown:!!(s.heroes&&s.heroes[s.foe]&&s.heroes[s.foe].hp<=0)};
+ const guns=s.engines.some(e=>e.mobile)||c.engines?['bolt','stone'].reduce((o,t)=>(o[t]=s.engines.filter(e=>e.mobile&&e.team===+!!c.defending&&e.type===t&&e.hp>0).length,o),{}):null;
+ return {guns,counts,marches,won:attackerWon!==c.defending,gate:s.front?s.gates[0]*100/s.gateMax[0]:s.village?s.gates[0]*100/55:s.gates[1],side:s.side,usedPower:!!(s.spent&&s.spent[+!!c.defending]),duel:s.duelWon==null?null:s.duelWon,lordDown:!!(s.heroes&&s.heroes[s.foe]&&s.heroes[s.foe].hp<=0)};
 }
 function apply(b,r){
  if(b.over||typeof r?.won!=='boolean'||!Array.isArray(r.counts)||r.counts.length!==b.squads.length||
@@ -166,7 +176,7 @@ function resolve(game,b,E){
  }
  if(!s.winner)s.winner=s.field?(s.score[0]>s.score[1]?'Merrow wins':'Ravenhost wins'):'Defenders hold';
  const r=result(s,c);r.time=s.time;
- return apply(b,r)?r:null;
+ if(!apply(b,r))return null;if(r.guns)keepGuns(game,b,r.guns);return r;
 }
 // Hand the result to the campaign, then place the armies that marched in.
 function conclude(game,b,r){
@@ -198,10 +208,11 @@ function install(game){
    frame.complete=r=>{
     if(active!==frame||game.battle!==b)return;
     if(!apply(b,r)){fallback();return;}
+    if(r.guns)keepGuns(game,b,r.guns);
     detach();b.usedPower=!!r.usedPower;b.duel=r.duel;b.lordDown=r.lordDown;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=33';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=34';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

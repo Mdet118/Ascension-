@@ -6,7 +6,7 @@
    Farm:'The army eats what these fields yield.',Lumbermill:'Logs become beams before the sawdust settles.',
    Quarry:'Each block brings the walls a little higher.',Mine:'Iron comes up black before it shines.',
    Warehouse:'A dry roof between the harvest and hunger.',Well:'Cool water even at high noon.',
-   Garden:'A quiet patch behind the busy streets.',Barracks:'Recruits learn to hold a line here.',
+   Garden:'A quiet patch behind the busy streets.',Barracks:'Recruits learn to hold a line here.',Workshop:'Sawdust, tar and the smell of trouble for somebody\u2019s wall.',
    Academy:'A few hours at a desk can spare a season in the field.',Tavern:'Listen for a captain between songs.',
    Platform:'Bolts and boulders wait here for company.',
    Watchtower:'A lantern here buys warning below.',Wall:'Stone takes the blow meant for the town.',
