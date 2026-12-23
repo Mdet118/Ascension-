@@ -26,4 +26,6 @@ const wins=(o,B=3,might=3)=>{let w=0;for(let k=1;k<=30;k++){const s=mk({seed:k,B
 for(const k of[3,11,29]){const s=mk({ground:F.make('river',k),style:'careful'});s.deputy='careful';while(!s.winner&&s.time<400)S.tick(s,1/15);A(s.winner,'the battle ends');A(s.units.every(u=>Number.isFinite(u.x+u.z+u.y)))}
 // two functions with one name in the battle picture: the later one silently wins (it broke defending a wall once)
 {const names=require('node:fs').readFileSync(require('node:path').join(__dirname,'../game/siege/view.js'),'utf8').match(/^function (\w+)/gm);A.equal(new Set(names).size,names.length,'every function has its own name')}
+// the clock of the map decides whether it is night
+{const g=F.make('plains',5);const at=p=>((p-.18+1)%1)*720;A.equal(F.hour(at(.5)),'day');A.equal(F.hour(at(.85)),'night');A.equal(F.hour(at(.7)),'dusk');A.equal(F.sky(g,at(.85)),'night');A.equal(F.sky(null,at(.85)),'night','a siege too');A(!['night','dusk'].includes(F.sky({sky:'night'},at(.4))));A.equal(F.sky({sky:'rain'},at(.4)),'rain')}
 console.log('lords-field: ok');

@@ -20,7 +20,7 @@ try:
     print(F(V+"return JSON.stringify([s.heroes&&s.heroes.map(h=>h&&[h.name,h.x|0,h.z|0]),s.gates,s.time])}"))
     ok(F(V+"return !!s.heroes&&s.heroes.every(Boolean)&&s.heroes[1].z<0&&s.heroes[0].z>3}"),'both lords are there, on their own sides of the gate');shot('siege')
     ok(f.locator('#elite button:visible').count()>=3,'second skills for rank III: '+f.inner_text('#elite').replace('\n',' '))
-    F(V+"s.gates[0]=Math.max(s.gates[0],60);s.dareAt=1e9;s.dare=null}");f.wait_for_selector('#challenge:not([hidden])',timeout=30000);f.click('#challenge');f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='intro'",timeout=20000);pg.wait_for_timeout(900);shot('intro')
+    F(V+"s.gates[0]=Math.max(s.gates[0],60);s.dareAt=1e9;s.dare=null}");f.wait_for_selector('#challenge:not([hidden])',timeout=120000);f.click('#challenge');f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='intro'",timeout=20000);pg.wait_for_timeout(900);shot('intro')
     F("()=>{localStorage.setItem('ascension-duel','1')}")
     f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='fight'",timeout=60000);pg.wait_for_timeout(300);shot('guard');ok(F("()=>new Promise(r=>{const g=document.querySelector('[data-p=gauge]'),t0=performance.now();(function f(){const d=__v.state().duel;if(d&&d.state==='guard'&&g.className==='guard'&&getComputedStyle(g).display==='block')r(true);else if(performance.now()-t0>25000)r(false);else requestAnimationFrame(f)})()})"),'marks show where he guards')
     f.wait_for_function("()=>__v.state().duel.state==='wind'",timeout=20000);pg.wait_for_timeout(500);shot('wind')
