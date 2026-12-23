@@ -17,7 +17,7 @@ try:
     for q in ['#guest','#newCampaign','[data-id=aldmere]','[data-id=house-merrow]','#enterGame']:pg.click(q)
     pg.wait_for_function('()=>window.slice&&window.RealmLife&&!document.querySelector("#hall")')
     for _ in range(3):pg.wait_for_selector('#letter button');press()
-    E("()=>{const K=slice.K;K.court.next=1e9;K.story.rival=null;for(const r in K.res)K.res[r]=3000;for(const a of slice.S.armies)if(a.owner==='foe')a.wait=1e9}")
+    E("()=>{const K=slice.K;K.court.next=1e9;StoryUI.POST.gap=0;K.story.rival=null;for(const r in K.res)K.res[r]=3000;for(const a of slice.S.armies)if(a.owner==='foe')a.wait=1e9}")
     E("()=>{Deeds.tales(slice.K).next=1e9;Lands.favours(slice.K).next=1e9;window.__kin=slice.S.kingdoms.kingdoms.find(k=>k.kin);__kin.relation=80;slice.K.renownLedger={points:300,ids:[]}}")
     # the council
     E("()=>RealmLife.mootPanel()");shot('council');check('the council can be called','The council' in pg.inner_text('#mootpanel') and pg.locator('[data-motion=war]').count()>=1);g=E("()=>slice.K.res.gold");pg.click('[data-motion=purse]');wait('A common purse');shot('vote');t=pg.inner_text('#letter');check('five heads give their reasons',t.count('\u2714')+t.count('\u2718')==5);press();check('a passed motion pays',E("()=>slice.K.res.gold")>g+80 if 'passes' in t else True);E("()=>RealmLife.mootPanel()");check('then the council rests','meets again' in pg.inner_text('#mootpanel'));E("()=>{slice.panel.style.display='none';slice.K.moot.at=-1e9;window.__t=slice.S.kingdoms.kingdoms.find(k=>!k.kin);RealmLife.propose(Moot.MOTIONS[0],__t)}");wait('War with');p2='passes' in pg.inner_text('#letter h2');press();check('a vote for war is war',(not p2) or E("()=>slice.Kingdoms.relBetween(__kin,__t)<=-80&&__t.relation<=-55"))

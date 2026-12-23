@@ -17,7 +17,7 @@ try:
     for q in ['#guest','#newCampaign','[data-id=aldmere]','[data-id=house-merrow]','#enterGame']:pg.click(q)
     pg.wait_for_function('()=>window.slice&&window.RealmLife&&!document.querySelector("#hall")')
     for _ in range(3):pg.wait_for_selector('#letter button');press()
-    E("()=>{const K=slice.K;K.court.next=1e9;K.story.rival=null;for(const r in K.res)K.res[r]=3000;for(const a of slice.S.armies)if(a.owner==='foe')a.wait=1e9}")
+    E("()=>{const K=slice.K;K.court.next=1e9;StoryUI.POST.gap=0;K.story.rival=null;for(const r in K.res)K.res[r]=3000;for(const a of slice.S.armies)if(a.owner==='foe')a.wait=1e9}")
     # clan and lands
     pg.wait_for_function('()=>slice.K.mods&&slice.K.mods.plus');check('your clan shapes the numbers',E("()=>slice.K.mods.stone>1.1"));E("()=>{const v=slice.S.places.filter(p=>p.kind==='village'||p.kind==='town').slice(0,3);window.__v=v;for(const p of v){slice.Places.capture(p,'you');p.unrest=0}}");pg.wait_for_timeout(1300);check('places you hold send something in',E("()=>Object.values(slice.K.mods.plus).reduce((a,b)=>a+b,0)>=330"));E("()=>CourtUI.panel()");t=pg.inner_text('#courtpanel');check('the court shows both','Your lands' in t and 'House Merrow' in t and 'an hour' in t);E("()=>{const e=document.getElementById('landline');e&&e.scrollIntoView()}");shot('court');E("()=>{slice.panel.style.display='none'}")
     # a clan asks twice, then helps
