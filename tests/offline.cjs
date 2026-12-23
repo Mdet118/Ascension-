@@ -10,7 +10,9 @@ for(const name of html.match(/file of \[([^\]]+)/)[1].replaceAll("'","").split('
 for(const [,src] of read('game/lord-entry.css').matchAll(/url\(([^)]+)\)/g)) files.add('game/'+src);
 for(const [,src] of read('game/lord-entry.js').matchAll(/\.src='([^']+\.\w+)'/g)) files.add('game/'+src);
 files.add('game/siege/index.html');
-for(const [,src] of read('game/world3d.js').matchAll(/new Worker\('([^']+)'/g)) files.add('game/'+src);
+for(const [,src] of read('game/storymap.js').matchAll(/new Worker\('([^']+)'/g)) files.add('game/'+src);
+files.add('game/world3d-land.js');                                             // the map's worker reads it
+const walk=dir=>{for(const e of fs.readdirSync(path.join(root,dir),{withFileTypes:true}))e.isDirectory()?walk(dir+'/'+e.name):files.add(dir+'/'+e.name)};walk('game/look');
 for(const name of read('game/lord-entry.js').match(/const file of \[('siege[^\]]+)/)[1].replaceAll("'",'').split(','))files.add('game/'+name+'.js');
 for(const [,src] of read('game/siege/index.html').matchAll(/src="([^"?]+)(?:\?[^"]*)?"/g))
  files.add(path.join('game/siege',src));
