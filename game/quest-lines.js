@@ -2,15 +2,15 @@
 // Pure code. A quest is done when the game shows it is done, never by pressing a button. GUESS: rewards.
 (function(root){
 'use strict';
-const blds=(E,k,n)=>E.allBuildings(k).filter(b=>(!n||b.building===n)&&!(b.remaining>0)),wins=k=>((k.renownLedger&&k.renownLedger.ids)||[]).length,held=S=>S.places.filter(p=>p.owner==='you'&&p.kind!=='camp').length;
+const blds=(E,k,n)=>E.allBuildings(k).filter(b=>(!n||b.building===n)&&(n||!(b.remaining>0))),wins=k=>((k.renownLedger&&k.renownLedger.ids)||[]).length,held=S=>S.places.filter(p=>p.owner==='you'&&p.kind!=='camp').length;
 const Q=(id,title,how,go,have,need,pay)=>({id,title,how,go,have,need:need||1,pay});
 const LINES=[
  {id:'learn',name:'Learn to rule',icon:'\u{1F393}',about:'Every part of the game, one step at a time.',quests:[
   Q('enter','Visit your home','Tap your castle on the map, then Enter.','home',x=>x.flags.entered?1:0,1,{wood:100}),
   Q('collect','Collect a harvest','Three signs are waiting. Tap the round sign above the farm, the mill and the quarry.','home',x=>x.K.collected||0,3,{food:150}),
-  Q('house','Build a House','Tap Build, then People. New families move in and pay tax.','build:House',x=>blds(x.E,x.K,'House').length,10,{wood:100,gold:60}),
+  Q('house','Build a House','Tap Build, then People. New families move in and pay tax.','build:House',x=>blds(x.E,x.K,'House').length-(x.K.homes0||0),1,{wood:100,gold:60}),
   Q('mine','Dig for iron','Build a Mine. Soldiers need iron.','build:Mine',x=>blds(x.E,x.K,'Mine').length,1,{iron:80}),
-  Q('mill','Build a second Lumbermill','In town: Build, then Resources. The gold spots beside a forest give more wood.','build:Lumbermill',x=>blds(x.E,x.K,'Lumbermill').length,2,{wood:150}),
+  Q('mill','Have two Lumbermills','In town: Build, then Resources. The gold spots beside a forest give more wood.','build:Lumbermill',x=>blds(x.E,x.K,'Lumbermill').length,2,{wood:150}),
   Q('move','Move a building','Tap a building, then Move. It is free, so try a better spot.','home',x=>x.K.moved||0,1,{gold:50}),
   Q('keep2','Raise your keep to tier 2','Tap the keep in the middle of town. Other buildings can only grow as high as the keep.','hall',x=>x.E.keepTier(x.K),2,{gold:150}),
   Q('upgrade','Upgrade any other building','Tap a building with a green arrow.','home',x=>blds(x.E,x.K).filter(b=>b.building!=='Hall'&&(b.level||1)>1).length,1,{wood:200,stone:200}),
