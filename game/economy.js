@@ -33,12 +33,18 @@ const BUILDINGS={
 // research: 4 branches x 4 techs, 5 levels each (the design doc's table)
 const TECHS={Agriculture:'Economy',Forestry:'Economy',Masonry:'Economy',Mining:'Economy',Weaponry:'Military',Armor:'Military',Drill:'Military',Medicine:'Military',
   Fortification:'Defense',Archery:'Defense',Siegecraft:'Defense',Watchcraft:'Defense',Commerce:'Governance',Civics:'Governance',Engineering:'Governance',Logistics:'Governance'};
+// what one level of each subject does. Every line here is true in the rules: rates(), tick(), morale() and storage() below, and learned() in the battles. GUESS on the sizes
+const LEARN={Weaponry:.03,Armor:.03,Archery:.04,Fortification:.04,Siegecraft:.15,Medicine:.04,Watchcraft:.06,Commerce:.05};
+const TECH_DOES={Agriculture:'+10% food',Forestry:'+10% wood',Masonry:'+10% stone',Mining:'+10% iron',Weaponry:'Guards and cavalry hit 3% harder',Armor:'All your soldiers take 3% more to bring down',Drill:'Soldiers train 8% faster',Medicine:'After a victory 4% of your fallen come back',Fortification:'Your men hold walls 4% better',Archery:'Archers hit 4% harder',Siegecraft:'Engines are built 15% faster',Watchcraft:'Your men see 6% farther',Commerce:'+5% gold from tax',Civics:'+2% happiness, and tax hurts less',Engineering:'Building is 5% faster; tiers 4 and 5 need it',Logistics:'Warehouses hold 5% more'};
+const techCost=(k,n)=>{const c={};for(const r in TECH_BASE)c[r]=TECH_BASE[r]*TECH_COST[Math.min(4,techLevel(k,n))];return c};
+// your soldiers with what your scholars know: q.mult is how hard they hit, q.armor how much they take
+function learned(k,squads,defending){const l=n=>LEARN[n]*techLevel(k,n);for(const q of squads)if(q.side==='you'){q.mult=(q.mult||1)*(1+(q.type==='archers'?l('Archery'):l('Weaponry')));q.armor=(q.armor||1)*(1+l('Armor'))*(defending?1+l('Fortification'):1)}}
 const TECH_TIME_H=[1/60,.1,.35,1,2],TECH_COST=[1,4,15,60,250],TECH_BASE={gold:40,iron:10};
 // troops: iron is spent only to train (design doc). Seconds per soldier at Barracks tier 1 (GUESS); Drill research trains faster.
 const TROOPS={infantry:{label:'Guards',cost:{food:20,gold:10,iron:5},time:20},archers:{label:'Archers',cost:{food:20,gold:12,wood:10,iron:3},time:25},cavalry:{label:'Cavalry',cost:{food:40,gold:30,iron:12},time:45}};
 // siege engines: built one after the other in the Workshop, they wait in its yard until an army takes them along. GUESS
 const ENGINES={bolt:{label:'Ballista',cost:{wood:90,iron:15,gold:50},time:90},stone:{label:'Catapult',cost:{wood:140,stone:60,iron:15,gold:70},time:130}};
-const forgeTier=k=>{let m=0;for(const b of allBuildings(k))if(b.building==='Workshop'&&ready(b))m=Math.max(m,bTier(b));return m},forgeSpeed=k=>{const t=forgeTier(k);return t?1+.25*(t-1):0},forgeCap=k=>forgeTier(k)*2;
+const forgeTier=k=>{let m=0;for(const b of allBuildings(k))if(b.building==='Workshop'&&ready(b))m=Math.max(m,bTier(b));return m},forgeSpeed=k=>{const t=forgeTier(k);return t?(1+.25*(t-1))*(1+LEARN.Siegecraft*techLevel(k,'Siegecraft')):0},forgeCap=k=>forgeTier(k)*2;
 function forgeTick(k,dt){let left=dt*forgeSpeed(k);const Q=k.forge;if(!Q)return;while(left>0&&Q.length){const q=Q[0],need=ENGINES[q.type].time-q.prog;if(left<need){q.prog+=left;return}left-=need;Q.shift();k.engines=k.engines||{bolt:0,stone:0};k.engines[q.type]++;k.forged=(k.forged||0)+1}}
 const MORALE_FLOOR=.5,BASE_STORE=3000,SOLDIER_UPKEEP={food:.25,gold:.12};
 
@@ -59,7 +65,7 @@ function tierAllowed(k,tier){if(tier>keepTier(k)+(tier===1?1:0))return'The Town 
 const LIMIT={Tavern:()=>1,Workshop:()=>1,Academy:()=>1,Barracks:t=>2+(t>=3?1:0)+(t>=5?1:0),Warehouse:t=>1+t,Well:t=>2+2*t,Garden:t=>2+2*t};
 const limitOf=(k,name)=>LIMIT[name]?LIMIT[name](keepTier(k)):Infinity;
 const countIn=(c,name)=>c?built(c).reduce((n,i)=>n+(c.tiles[i].building===name?1:0),0):0;
-function limitWhy(k,city,name){const m=limitOf(k,name);if(countIn(k.cities.find(c=>c.id===city),name)<m)return null;const next=[2,3,4,5].find(t=>t>keepTier(k)&&LIMIT[name](t)>m);return(m===1?'One '+name+' is all a town needs':'This town has its '+m+' '+(name==='Barracks'?name:name+'s'))+(next?'. More at keep tier '+next:'')}
+function limitWhy(k,city,name){const m=limitOf(k,name);if(countIn(k.cities.find(c=>c.id===city),name)<m)return null;const next=[2,3,4,5].find(t=>t>keepTier(k)&&LIMIT[name](t)>m);return(m===1?'One '+(name==='Workshop'?'Siege Workshop':name)+' is all a town needs':'This town has its '+m+' '+(name==='Barracks'?name:name+'s'))+(next?'. More at keep tier '+next:'')}
 // your people lend a hand with the first buildings, so a new game moves at once: six seconds each, then the usual time. The first step up is quick too. GUESS
 const EARLY=6,EARLY_BUILD=6,EARLY_UP=30;
 const buildTime=(k,name,tier)=>BUILDINGS[name]&&BUILDINGS[name].defense&&tier===1?QUICK:tier===1&&(k.raised||0)<EARLY?EARLY_BUILD:tier===2&&(k.lifted||0)<2?EARLY_UP:Math.max(1,TIER_TIME_H[tier-1]*HOUR);
@@ -80,7 +86,7 @@ function storage(k){let s=BASE_STORE;for(const b of allBuildings(k))if(ready(b)&
 // income per real hour, with upkeep taken out (this is what the screen shows)
 function rates(k){const r={food:0,wood:0,stone:0,iron:0,gold:0},mm=moraleMult(k);
   for(const b of allBuildings(k)){if(!ready(b))continue;const mk=BUILDINGS[b.building].makes;if(!mk)continue;for(const x in mk)r[x]+=mk[x]*PACE*(1+(b.bonus||0))*TIER_OUT[bTier(b)-1]*(1+.1*techLevel(k,TECH_FOR[x]))*mm*mod(k,x)}
-  r.gold+=k.tax*Math.min(popOf(k),housing(k)+10)*24*(1+post(k,'treasurer'))*mod(k,'gold');        // tax: gold per person per hour (GUESS)
+  r.gold+=k.tax*Math.min(popOf(k),housing(k)+10)*24*(1+post(k,'treasurer')+LEARN.Commerce*techLevel(k,'Commerce'))*mod(k,'gold');        // tax: gold per person per hour (GUESS)
   for(const x in (k.mods&&k.mods.plus)||{})r[x]+=k.mods.plus[x];                                // what the villages and towns you hold send in (lands.js)
   const men=soldierCount(k);for(const x in SOLDIER_UPKEEP)r[x]-=men*SOLDIER_UPKEEP[x];
   return r}
@@ -146,6 +152,6 @@ function install(cmds){
   cmds.register('clearStop',{check(k){return k.clearing&&k.clearing.length?null:'Nobody is clearing land'},apply(k){const n=k.clearing.length;k.clearing=[];k.clearT=0;return n}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={ENGINES,forgeTier,forgeSpeed,forgeCap,limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={LEARN,TECH_DOES,techCost,techLevel,learned,ENGINES,forgeTier,forgeSpeed,forgeCap,limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);
