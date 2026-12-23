@@ -25,9 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - act-one act-two court realm-life moot lands garrison army-sheet feedback firebrand
+          - act-one act-two court realm-life moot lands garrison army-sheet feedback firebrand map-tap
           - builder own-walls town-3d trade city-revamp
-          - warbook battle-skills lords-duel siege-lords siege-damage
+          - warbook battle-skills lords-duel siege-lords siege-damage battle-units
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

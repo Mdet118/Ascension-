@@ -18,7 +18,7 @@ try:
     f.wait_for_function("()=>document.body.className===''",timeout=60000);pg.wait_for_timeout(1200)
     V="()=>{const s=__v.state();"
     ok(f.locator('#skills button:visible').count()==4 and 'Brace' in f.inner_text('#skills'),'four skills after the weapons: '+f.inner_text('#skills').replace('\n',' '))
-    ok('Spearmen' in f.inner_text('#cards') and f.locator('#cards button:visible').count()==4,'the cards name your men, and no empty ones')
+    ok('Spearmen' in f.inner_text('#cards') and f.locator('#cards button:visible').count()==6,'the cards name your men and engines, and no empty ones')
     F(V+"for(const q in s.skill)if(!s.skill[q].team)s.skill[q].fill=1}")
     r=F(V+"const l=s.lines[2];return __v.toScreen(l.x,l.z)}");pg.mouse.move(r[0],r[1]-6);pg.mouse.down();t0=F(V+"return s.time}")
     for x,y in [(335,310),(345,250),(330,200),(290,160)]:pg.mouse.move(x,y,steps=4)

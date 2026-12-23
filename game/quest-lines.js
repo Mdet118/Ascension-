@@ -41,7 +41,8 @@ const LINES=[
   Q('w10','Win 10 battles','','map',x=>wins(x.K),10,{gold:500,iron:200}),
   Q('army300','Command 300 soldiers','','barracks',x=>Math.floor(x.E.soldierCount(x.K)),300,{food:600}),
   Q('p5','Hold 5 places','','map',x=>held(x.S),5,{gold:800}),
-  Q('burn','Burn an enemy\u2019s stores','At war, stand an army beside one of their places. The red button appears. Night is safer.','map',x=>x.K.burnt||0,1,{gold:250})]},
+  Q('burn','Burn an enemy\u2019s stores','At war, stand an army beside one of their places. The red button appears. Night is safer.','map',x=>x.K.burnt||0,1,{gold:250}),
+  Q('engine','Build a siege engine','The Siege Workshop builds catapults and ballistas. Take them along from the army screen.','build:Workshop',x=>x.K.forged||0,1,{wood:200,iron:40})]},
  {id:'explore',name:'Pathfinder',icon:'\u{1F9ED}',about:'See what the Long Winter left behind.',quests:[
   Q('r1','Search a ruin','Stop an army beside one.','map',x=>(x.S.sites||[]).filter(s=>s.searched).length,1,{gold:100}),
   Q('den','Clear a monster den','','map',x=>x.K.dens||0,1,{gold:200}),
