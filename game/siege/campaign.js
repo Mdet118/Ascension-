@@ -93,7 +93,7 @@ function encounter(game,b){
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy],ground=place&&b.siege?null:groundOf(game,b,x,y),sky=skyOf(game,ground);if(ground)ground.sky=sky;   // night on the map is night in the battle; in a siege it is only light and fire
  const looks=lookOf(game,b,defending),own=(team,type)=>War?War.mods(looks[team],type,b.biome):{},spirit=team=>War?War.heart((team===0)===!defending?b.me:b.foe):1;   // how each empire fights, and who is tired from the road
- return {ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),engines:enginesOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
+ return {newcomer:root.navigator?.webdriver&&!root.__lessons?9:game.K?.led||9,ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),engines:enginesOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>{const team=Number((q.side==='you')===defending),m=own(team,q.type);return {index,team,type:q.type,
    count:Math.round(q.count),damage:(q.mult||1)*(m.damage||1),armor:(q.armor||1)*(m.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(m.range||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:(q.moraleMul||1)*(m.morale||1)*spirit(team),floor:q.moraleFloor||0,charge:(q.chargeMul||1)*(m.charge||1),pace:m.pace||1,brace:m.brace||0,terror:m.terror||1}}),
   fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
@@ -212,14 +212,21 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;b.duel=r.duel;b.lordDown=r.lordDown;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=36';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=37';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }
 // What your men did, for the results screen: per kind how many marched and how many still stand, and the squad that felled the most.
 function deeds(s,c){const mine=+!!c.defending,r=result(s,c),kinds={};c.groups.forEach((g,i)=>{if(g.team!==mine||!g.count)return;const k=kinds[g.type]=kinds[g.type]||{from:0,left:0};k.from+=g.count;k.left+=r.counts[i]});let best=null;for(const q in s.deeds||{}){const u=s.units.find(u=>u.squad===+q);if(u&&u.team===mine&&(!best||s.deeds[q]>best.felled))best={squad:+q,felled:Math.round(s.deeds[q])}}
  return {kinds,best:best&&best.felled?best:null,broke:(s.breaks||[]).filter(b=>b.team!==mine).length,ran:(s.breaks||[]).filter(b=>b.team===mine).length}}
-const api={deeds,resolve,conclude,routes,send,settle,encounter,populate,result,apply,install};
+// one line after the battle: what decided it, and what to do about it next time
+const BEAT={infantry:'cavalry',cavalry:'archers',archers:'infantry'},SAY={infantry:'guards',archers:'archers',cavalry:'cavalry'};
+function why(s,c){const mine=+!!c.defending,r=result(s,c),d=deeds(s,c),n=[0,0],by=[{},{}];for(const g of c.groups){n[g.team]+=g.count;by[g.team][g.type]=(by[g.team][g.type]||0)+g.count}
+ const me=n[mine],foe=n[1-mine],main=o=>Object.keys(o).sort((a,b)=>o[b]-o[a])[0],theirs=main(by[1-mine]),ours=main(by[mine]),answer=Object.keys(BEAT).find(k=>BEAT[k]===theirs),strong=t=>(by[mine][t]||0)>=me*.4;
+ if(s.surrendered)return r.won?'They gave up before the end.':'You called your men back.';
+ if(r.won)return foe>me*1.15?'You beat a bigger army.'+(d.broke?' Their line broke before yours did.':''):r.lordDown?'Their lord fell, and his men lost heart.':me>=foe*1.8?'You had far more men, and that settled it.':d.broke>=2?'You broke their nerve: '+d.broke+' squads ran.':answer&&strong(answer)?'The right men for the job: '+SAY[answer]+' beat '+SAY[theirs]+'.':'Your men stood longer than theirs.';
+ if(foe>=me*1.5)return'They had far more men. Come back with a bigger army, or pick a weaker place.';if(c.city&&!c.defending&&(s.gates||[])[0]>25)return'You never got through the gate. Bring catapults, or send one group at the gate.';if(BEAT[theirs]===ours&&strong(ours))return'Their '+SAY[theirs]+' beat your '+SAY[ours]+'. Bring more '+SAY[answer]+' next time.';if(d.ran>=2)return d.ran+' of your squads ran. Let tired men rest, and keep your squads close together.';return'It was close. Use your skills and your lord\u2019s order at the right moment.'}
+const api={why,deeds,resolve,conclude,routes,send,settle,encounter,populate,result,apply,install};
 if(typeof module!=='undefined')module.exports=api;
 else{root.CampaignBattle=api;if(root.slice)install(root.slice);}
 })(globalThis);
