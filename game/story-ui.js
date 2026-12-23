@@ -40,7 +40,10 @@ async function opening(){const st=K.story,c=clan(me),e=empire(c.empire),f=st.fri
       buttons:[{id:0,label:'Show me '+t.name}]})}
   look(t)}
 // put the place in the middle; at the first step your army is already chosen, so one tap on the place sends it
-function look(p){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.inside)G.leavePlace();G.centerOn(p);if(K.story.step==='first'){const a=S.armies.find(a=>a.owner==='you');if(a){S.selected=a.id;const off=G.frameBoth&&G.frameBoth(a,p);document.getElementById('info').textContent='Your army is ready. Tap '+(off?'Show above, then ':'')+p.name+' to march there.'}}}
+function look(p,tap){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.inside)G.leavePlace();const mine=S.armies.find(a=>a.owner==='you');
+  // Show goes to the goal; tapped again there, it goes back to your army
+  if(tap&&G.W3&&G.W3()&&G.glideTo){const q=G.toScreen(p.x+.5,p.y+.5),c=document.querySelector('canvas'),there=Math.hypot(q[0]/c.width-.5,q[1]/c.height-.5)<.12;if(there&&mine){G.glideTo(mine);G.info('Your army. Tap Show again for '+p.name+'.')}else{G.glideTo(p);if(mine&&!mine.path){S.selected=mine.id;G.info('Tap '+p.name+' to send your army there.')}}return}
+  G.centerOn(p);if(K.story.step==='first'){const a=S.armies.find(a=>a.owner==='you');if(a){S.selected=a.id;const off=G.frameBoth&&G.frameBoth(a,p);document.getElementById('info').textContent='Your army is ready. Tap '+(off?'Show above, then ':'')+p.name+' to march there.'}}}
 
 async function choose(){const st=K.story,p=place(st.target),f=st.friend&&lord(st.friend),rec=L.places.find(x=>x.id===Story.loreId(p));if(!p||!f){Story.advance(L,S,K,st);return}
   const lost=/lost seat/.test(rec&&rec.tenure||'')&&rec.tenure.includes(clan(f).name);
@@ -82,7 +85,7 @@ function paint(force){const st=K.story;if(!st)return;const n=st.step==='done'&&w
   const key=n.title+n.have+n.ready+(st.step==='done'?n.text:'');if(key!==last||force){last=key;const p=n.place&&place(n.place);go.innerHTML='<b>'+esc(n.title)+'</b><br><small>'+(st.step==='crown'?(n.have+' of '+(n.need*2-2)+' clans with you'):n.need>1&&st.step!=='done'?Math.min(n.have,n.need)+' of '+n.need+(st.trial&&st.trial.kind==='renown'?' \u00b7 win battles to earn it':''):n.text||'')+(p||st.step==='crown'||st.step==='done'?' \u00b7 <u>'+(st.step==='crown'?'See the votes':'Show')+'</u>':'')+'</small>';goal.lastChild.style.setProperty('--w',(n.need?100*Math.min(1,n.have/n.need):0)+'%')}
   {const t=document.getElementById('toasts');if(t&&goal.style.display==='block')t.style.top=(goal.getBoundingClientRect().bottom+8)+'px'}   // messages go under the goal, not over it
   return n}
-go.onclick=()=>{const st=K.story;if(open)return;if(st.step==='done'&&window.ReunionUI&&ReunionUI.goal())return ReunionUI.view();if(st.step==='crown')return council();const n=Story.now(L,S,K,st,keep()),p=n.place&&place(n.place);if(p)return look(p);
+go.onclick=()=>{const st=K.story;if(open)return;if(st.step==='done'&&window.ReunionUI&&ReunionUI.goal())return ReunionUI.view();if(st.step==='crown')return council();const n=Story.now(L,S,K,st,keep()),p=n.place&&place(n.place);if(p)return look(p,true);
   card({who:me,title:'Your story',text:n.text?[n.text]:[],list:steps(),buttons:[{id:0,label:'Back'}]})};
 function steps(){const st=K.story,at=Story.STEPS.indexOf(st.step),names=['Win your first place','Decide its fate','Your ambition','Your greater ambition','Reunite your empire','Win the council vote'];return names.map((t,i)=>(i<at?'\u2714 ':i===at?'<b>\u25B6 ':'')+t+(i===at?'</b>':''))}
 // follow the marked place on the screen

@@ -384,12 +384,21 @@
   // Load just the chosen realm while the player browses its clans.
   let painting;
   function prepareArt(empire){
-    const url='look/title.webp';
-    if(painting?.getAttribute('src')===url) return;
-    painting=new Image();
-    painting.alt='';
-    painting.onerror=event=>{event.target.hidden=true;};
-    painting.setAttribute('src',url);
+    const url='look/realms/'+(empire.id||'aldmere')+'.webp';
+    if(painting?.dataset.src===url) return;
+    // the realm is a pencil drawing first, and the colour washes over it
+    painting=document.createElement('div');
+    painting.className='arrival-art';
+    painting.dataset.src=url;
+    for(const [name,src] of [['pen',url.replace('.webp','pen.webp')],['wash',url]]){
+      const img=new Image();
+      img.alt='';
+      img.className=name;
+      img.onload=()=>img.classList.add('in');
+      img.onerror=()=>{img.hidden=true;};
+      img.setAttribute('src',src);
+      painting.append(img);
+    }
   }
   if(saved) prepareArt(realm(saved));
   function opening(){
@@ -431,7 +440,25 @@
     nextTip();
     const rotation=setInterval(nextTip,6500);
     document.body.append(overlay);
-    return ()=>{clearInterval(rotation);overlay.remove();};
+    if(returning) overlay.classList.add('back');
+    const began=performance.now();
+    // a new ruler sees the drawing take its colour before the gates open; someone coming back is not kept waiting
+    return now=>{
+      const leave=()=>{clearInterval(rotation);overlay.classList.add('gone');setTimeout(()=>overlay.remove(),450);};
+      if(now===true){clearInterval(rotation);overlay.remove();return;}
+      // the old flat map never shows for a moment while the land is still being built
+      const land=()=>{
+        try{return slice.W3()||!window.World3D||World3D.state()==='no'||localStorage.getItem('ascension-map')==='flat';}catch{return true;}
+      };
+      const quick=returning||matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const wash=overlay.querySelector('.wash');
+      let seen=0;
+      const wait=setInterval(()=>{
+        const time=performance.now();
+        if(!seen&&(land()||time-began>12000)){seen=time;overlay.classList.add('ready');}   // the drawing waits through the building, then the colour comes
+        if(seen&&(quick||wash?.hidden||(wash?.classList.contains('in')&&time-seen>1900)||time-seen>4000)){clearInterval(wait);leave();}
+      },100);
+    };
   }
   $('enterGame').onclick=enter;
   function enter(){
@@ -489,7 +516,7 @@
       });
     };
     function fail(){
-      finishOpening();
+      finishOpening(true);
       stopAudio();
       root.inert=false;
       if(!returning&&stored){

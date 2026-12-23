@@ -24,3 +24,6 @@ input[type=text],input[type=number],textarea,select{background:#fffaf0;color:var
 input[type=range],progress,input[type=checkbox]{accent-color:#c97b2e}
 #contact #cmsg small{font-family:AscIcons,system-ui;font-size:14.5px;line-height:1.35}
 .bgo,#btabs button{font-family:Almendra,AscIcons,serif!important}
+
+/* sideways: the bar stays thin */
+@media(max-height:500px) and (orientation:landscape){#top>b{font-size:17px!important;line-height:1.15!important}}

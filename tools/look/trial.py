@@ -46,6 +46,7 @@ for f in('lord-entry.css','world3d-land.js','storymap-land.js'): wr(f,clean(rd('
 for d in('look','art','audio'):
     for f in os.listdir(R+'/game/'+d):
         if os.path.isfile(f'{R}/game/{d}/{f}') and not f.endswith('.md') and f not in('look.js',): cp(f'game/{d}/{f}')
+for f in os.listdir(R+'/game/look/realms'): cp('game/look/realms/'+f)
 for f in os.listdir(R+'/slice/art'): cp('slice/art/'+f,'slice/art/'+f)
 if APP:
     for f in os.listdir(R+'/game/app'): cp('game/app/'+f)
