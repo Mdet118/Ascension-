@@ -36,3 +36,16 @@ dialog::backdrop,#queue::backdrop,#construction::backdrop{background:#3a241480}#
 #skills button>i{background:linear-gradient(#f3dca6,#e8c47a)}#skills small{color:#6b4a2c}
 #skills .ready{border-color:#b5461f;color:#4a2410}#skills .ready>i{background:linear-gradient(#ffd978,#f2a93b)}
 #skills .live{border-color:#2f62b0;color:#fff}#skills .live small{color:#fff}#skills .live>i{background:linear-gradient(#5a92e0,#2f62b0)}
+/* the duel: a page of the story book, between two strips of parchment */
+#duel{font-family:"Alegreya Sans",AscIcons,sans-serif;color:#fff6df}
+#duel .bar{background:linear-gradient(#f8ebc9,#efdcae)}#duel .top{border-bottom:3px solid #8a6a3f;box-shadow:0 3px 0 #d9a83a,0 8px 18px rgba(40,24,8,.35)}#duel .low{border-top:3px solid #8a6a3f;box-shadow:0 -3px 0 #d9a83a,0 -8px 18px rgba(40,24,8,.35)}
+#duel.ask .bar{box-shadow:none;border:0}#duel.ask{background:rgba(58,36,16,.62)}
+#duel [data-p=title] b{font-family:Almendra,AscIcons,serif;letter-spacing:0;color:#fff6df;-webkit-text-stroke:5px #4a2412;paint-order:stroke fill;text-shadow:none}
+#duel [data-p=title]{text-shadow:none}#duel [data-p=title] small{color:#fff6df;font-weight:700;-webkit-text-stroke:4px #4a2412;paint-order:stroke fill}
+#duel [data-p=title] q{font:700 clamp(22px,6.2vw,34px)/1.15 Almendra,AscIcons,serif;color:#fff6df;-webkit-text-stroke:5px #4a2412;paint-order:stroke fill}#duel q.won{color:#ffdf7a}#duel q.lost{color:#ffc0a8}
+#duel .pic svg{border:3px solid #8a6a3f;border-radius:14px;box-shadow:0 0 0 3px #e8c06a,0 8px 22px rgba(40,24,8,.5)}
+#duel [data-p=hearts]{color:#4a3222;font-weight:700;font-size:15px}#duel [data-p=hearts] u{height:12px;background:#d9c193;border:2px solid #6b4a2c;border-radius:8px}#duel [data-p=hearts] u i{background:linear-gradient(#7fb0f2,#2f62b0)}#duel [data-p=hearts] .foe u i{background:linear-gradient(#f0866a,#b8321f)}
+#duel.turn .how{color:#4a3222;font-weight:600;font-size:15px}#duel.turn [data-p=leave]{background:#fbf0d4;border:2px solid #8a6a3f;border-radius:14px;color:#4a3222;font-weight:700;box-shadow:0 3px 0 rgba(138,106,72,.45)}
+#duel .ask button{border-radius:16px;font:700 19px/1 Almendra,AscIcons,serif;color:#4a3222;background:linear-gradient(#fdf3d8,#f2dcaa);border:2px solid #8a6a3f;box-shadow:0 4px 0 rgba(74,36,18,.45)}#duel .ask [data-p=yes]{color:#fff6df;background:linear-gradient(#d9652f,#b5461f);border-color:#6f260c}
+#duel [data-p=gauge] i{opacity:.92;background:linear-gradient(#ffe48a,#e8a326);filter:drop-shadow(0 0 1px #4a2412) drop-shadow(0 0 1px #4a2412) drop-shadow(0 2px 2px rgba(60,30,8,.5))}#duel .wind i.on{background:linear-gradient(#ff7a55,#c92c14)!important}#duel .guard i.on{background:linear-gradient(#9cc4f0,#3a6fb8)!important}
+#duel [data-p=gauge] em{border-color:#ffd662;box-shadow:0 0 0 2px rgba(74,36,18,.55),inset 0 0 0 2px rgba(74,36,18,.35)}#duel [data-p=gauge] u{border-color:#d9432a;box-shadow:0 0 0 2px rgba(74,36,18,.45)}

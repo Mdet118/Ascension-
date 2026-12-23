@@ -51,7 +51,7 @@
     }
     return key;
   }
-  const api={features,portraitSVG,known,guest};
+  const api={features,portraitSVG,known,guest,pic:id=>(sitters.get(id)||{}).pic||id,clan:id=>(sitters.get(id)||{}).clan};
   if(typeof window!=='undefined') window.Portraits=api;
   if(typeof module!=='undefined') module.exports=api;
 })(typeof module!=='undefined'?require('./lore'):window.Lore);

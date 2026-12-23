@@ -6,7 +6,7 @@ srv=subprocess.Popen([sys.executable,'-m','http.server','8778'],stdout=-3,stderr
 def ok(c,m):print(('ok   ' if c else 'FAIL ')+m,flush=True);bad.append(m) if not c else None
 try:
   with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=C,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);cx=b.new_context(viewport={'width':390,'height':700},has_touch=True);src=open('game/siege/view.js').read();k=src.rindex('})');cx.route('**/siege/view.js*',lambda r:r.fulfill(body=src[:k]+';window.__v={toScreen,state:()=>state,cam:()=>[tx,tz,dist,auto],cine:()=>cine&&[cine.phase,cine.t]};'+src[k:],content_type='text/javascript'));cx.add_init_script("localStorage.setItem('ascension-map','flat')");pg=cx.new_page();pg.set_default_timeout(90000);errs=[];pg.on('pageerror',lambda x:errs.append(str(x)));E=pg.evaluate
+    b=p.chromium.launch(executable_path=C,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);cx=b.new_context(viewport={'width':390,'height':700},has_touch=True);src=open('game/siege/view.js').read();k=src.rindex('})');cx.route('**/siege/view.js*',lambda r:r.fulfill(body=src[:k]+';window.__v={load:()=>[renderer.info.render.triangles,renderer.info.render.calls],toScreen,state:()=>state,cam:()=>[tx,tz,dist,auto],cine:()=>cine&&[cine.phase,cine.t]};'+src[k:],content_type='text/javascript'));cx.add_init_script("localStorage.setItem('ascension-map','flat')");pg=cx.new_page();pg.set_default_timeout(90000);errs=[];pg.on('pageerror',lambda x:errs.append(str(x)));E=pg.evaluate
     shot=lambda n:SHOT and pg.screenshot(path=os.path.join(SHOT,'L_d_%s.png'%n))
     pg.goto('http://localhost:8778/game/')
     for q in ['#guest','#newCampaign']:pg.click(q)
@@ -23,7 +23,7 @@ try:
     f.wait_for_function("()=>!document.getElementById('challenge').hidden",timeout=30000);F(V+"s.heroes[1].p.B=4}");f.click('#challenge');f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='intro'",timeout=20000);pg.wait_for_timeout(700)
     ok(f.locator('#hud').is_hidden() and len(f.inner_text('[data-p=title]'))>4,'the screen becomes a film: '+f.inner_text('[data-p=title]').replace('\n',' | '));shot('intro')
     F("()=>{localStorage.setItem('ascension-duel','1')}")
-    f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='fight'",timeout=60000);pg.wait_for_timeout(300);shot('guard');ok(F("()=>document.querySelector('[data-p=gauge]').className==='guard'&&getComputedStyle(document.querySelector('[data-p=gauge]')).display==='block'"),'marks show where he guards')
+    f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='fight'",timeout=60000);pg.wait_for_timeout(300);shot('guard');n=F('()=>__v.load()');ok(n[0]<260000 and n[1]<220,'light enough for a phone: %d triangles, %d draws'%tuple(n));ok(F("()=>document.querySelector('[data-p=gauge]').className==='guard'&&getComputedStyle(document.querySelector('[data-p=gauge]')).display==='block'"),'marks show where he guards')
     f.wait_for_function("()=>__v.state().duel.state==='wind'",timeout=20000);pg.wait_for_timeout(500);shot('wind')
     d=F("()=>({left:[-90,0],right:[90,0],high:[0,-90],low:[0,90]})[__v.state().duel.dir]");pg.mouse.move(200,330);pg.mouse.down();pg.mouse.move(200+d[0],330+d[1],steps=3);pg.mouse.up();ok(F("()=>__v.state().duel.log.some(e=>['guard','parry'].includes(e.kind))"),'a swipe towards his blade turns it')
     # from here a steady hand plays: late parries, and strokes past his guard
