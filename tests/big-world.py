@@ -14,7 +14,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(**({'executable_path':CHROME} if CHROME else {}))
     for vw,vh,label in [(1000,640,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
-      ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2);pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+      ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=2);ctx.add_init_script("localStorage.setItem('ascension-sketch','0')");pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
       E=lambda js,a=None:pg.evaluate(js,a) if a is not None else pg.evaluate(js)
       shot=lambda n:SHOTS and pg.screenshot(path=SHOTS+'/bw-'+n+'-'+label.replace(' ','-')+'.png')
       # a save from the 192 world is set aside whole and never overwritten

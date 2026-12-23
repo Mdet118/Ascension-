@@ -7,7 +7,7 @@ const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;
 const noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),f=x-a,g=y-b,s=f*f*(3-2*f),t=g*g*(3-2*g);return(hash(a,b)*(1-s)+hash(a+1,b)*s)*(1-t)+(hash(a,b+1)*(1-s)+hash(a+1,b+1)*s)*t};
 const COL={ocean:[40,92,126],coast:[204,190,138],plains:[122,160,84],forest:[82,122,66],desert:[218,184,112],snow:[236,240,244],hills:[136,146,88],mountain:[112,132,84],swamp:[84,106,72],badlands:[180,106,72],tundra:[150,160,132]};
 const grid=(G,W,x,y)=>{const a=Math.max(0,Math.min(W-1.001,x)),b=Math.max(0,Math.min(W-1.001,y)),i=a|0,j=b|0,f=a-i,g=b-j,o=j*W+i;return(G[o]*(1-f)+G[o+1]*f)*(1-g)+(G[o+W]*(1-f)+G[o+W+1]*f)*g};
-function build(D){const N=D.N,NM=D.names,W=N*FN+1,H=Float32Array.from(D.H),id=n=>NM.indexOf(n),base=(x,y)=>grid(H,N+1,x,y)*UP;
+function build(D,own){own=own||{};const N=D.N,NM=D.names,W=N*FN+1,H=Float32Array.from(D.H),id=n=>NM.indexOf(n),base=(x,y)=>grid(H,N+1,x,y)*UP;
   // level ground under every place, eased into the land around it
   for(const p of D.places){const R=p.big?3.4:p.kind==='castle'||p.kind==='town'||p.kind==='fort'?2.6:1.8,cx=p.x+.5,cy=p.y+.5;let sum=0,n=0;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){sum+=base(cx+x,cy+y);n++}const h=sum/n/UP;
     for(let y=Math.max(0,Math.floor(cy-R-5));y<=Math.min(N,cy+R+5);y++)for(let x=Math.max(0,Math.floor(cx-R-5));x<=Math.min(N,cx+R+5);x++){const t=Math.min(1,Math.max(0,Math.hypot(x-cx,y-cy)-R)/4),k=t*t*(3-2*t);H[y*(N+1)+x]=h*(1-k)+H[y*(N+1)+x]*k}}
@@ -34,7 +34,7 @@ function build(D){const N=D.N,NM=D.names,W=N*FN+1,H=Float32Array.from(D.H),id=n=
   settle(FH,FM,W,14,.5);rain(FH,FM,W);settle(FH,FM,W,3,.62);
   for(const l of D.rivers)for(let k=0;k<l.length;k+=2){const[x,y]=l[k];for(let j=Math.max(0,Math.ceil((y-1.1)*FN));j<=Math.min(W-1,(y+1.1)*FN);j++)for(let i=Math.max(0,Math.ceil((x-1.1)*FN));i<=Math.min(W-1,(x+1.1)*FN);i++){const q=Math.hypot(i/FN-x,j/FN-y);if(q<1.1){const o=j*W+i,t=base(i/FN,j/FN)-.28*(1-q/1.1);if(FH[o]>t)FH[o]=t}}}
   const hAt=(x,y)=>grid(FH,W,x*FN,y*FN),mAt=(x,y)=>grid(FM,W,x*FN,y*FN);
-  return{N,FN,FH,FM,PX,pic:picture(D,wet),chunks:chunks(D,hAt,mAt),trees:trees(D,hAt,mAt,wet)}}
+  return{N,FN,FH,FM,PX,pic:(own.picture||picture)(D,wet),chunks:chunks(D,hAt,mAt),trees:(own.trees||trees)(D,hAt,mAt,wet)}}
 // slopes that are too steep slide until they rest, as loose rock does
 function settle(FH,FM,W,times,max){for(let t=0;t<times;t++)for(let j=1;j<W-1;j++)for(let i=1;i<W-1;i++){const o=j*W+i;if(FM[o]<.3)continue;const h=FH[o];let lo=o,d=max,e;if((e=h-FH[o-1])>d){d=e;lo=o-1}if((e=h-FH[o+1])>d){d=e;lo=o+1}if((e=h-FH[o-W])>d){d=e;lo=o-W}if((e=h-FH[o+W])>d){d=e;lo=o+W}if(lo!==o){const v=(d-max)*.42;FH[o]-=v;FH[lo]+=v;FM[o]=Math.max(.3,FM[o]-v);if(FM[lo]>.1)FM[lo]+=v}}}
 // thousands of drops run downhill, cut gullies and leave their load at the foot
@@ -65,7 +65,7 @@ function trees(D,hAt,mAt,wet){const N=D.N,NM=D.names,out=[],near=new Uint8Array(
         let k=b==='forest'?v<.35?0:1:b==='mountain'||b==='hills'?v<.3?2:0:b==='badlands'?2:b==='desert'?v<.8?3:2:b==='coast'?4:b==='snow'||b==='tundra'?5:v<.4?0:1;L[k].push(X,hAt(X,Y)-.03,Y,(.6+hash(x+q,y+9)*.55)*(k===2?.8:1.05),hash(q+x,y))}}
     L.forEach((l,k)=>{const n=l.length/5;if(!n)return;const M=new Float32Array(n*16),C=new Float32Array(n*3);for(let i=0;i<n;i++){const[x,h,y,s,t]=l.slice(i*5,i*5+5),a=x*9,c=Math.cos(a)*s,e=Math.sin(a)*s;M.set([c,0,-e,0,0,s,0,0,e,0,c,0,x,h,y,1],i*16);const g=.8+t*.4;C[i*3]=g*(1+(hash(i,k)-.5)*.16);C[i*3+1]=g;C[i*3+2]=g}out.push({k,n,M,C,mid:[cx+B/2,cy+B/2]})})}
   return out}
-const Land={build,KIND,UP,FN,S};
+const Land={build,KIND,UP,FN,S,PX,noise,hash,grid};root.World3DLand=Land;
 if(typeof importScripts==='function')root.onmessage=e=>{const r=build(e.data),t=[r.FH.buffer,r.FM.buffer,r.pic.buffer];for(const c of r.chunks)for(const l of c.levels)t.push(l.P.buffer,l.Q.buffer,l.A.buffer);for(const q of r.trees)t.push(q.M.buffer,q.C.buffer);root.postMessage(r,t)};
 else if(typeof module!=='undefined'&&module.exports)module.exports=Land;else root.World3DLand=Land;
 })(typeof self!=='undefined'?self:globalThis);

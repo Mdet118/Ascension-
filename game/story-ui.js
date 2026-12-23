@@ -4,19 +4,19 @@
 'use strict';
 const G=window.slice,L=window.Lore,{S,K}=G;if(window.__noStory||!G||!L||!window.Story||!window.Goals||!K.playerLordId)return;
 const css=document.createElement('style');css.textContent=`
-#goal{position:fixed;z-index:7;left:8px;display:none;max-width:min(330px,calc(100vw - 178px));border:2px solid #c9a24a;border-radius:12px;background:rgba(32,24,14,.94);color:#f1e6c8;box-shadow:0 3px 10px rgba(0,0,0,.45);overflow:hidden}
+#goal{position:fixed;z-index:7;left:8px;display:none;max-width:min(330px,calc(100vw - 178px));border:2px solid #8a6a48;border-radius:12px;background:rgba(251,240,212,0.94);color:#4a3222;box-shadow:0 3px 10px rgba(0,0,0,.45);overflow:hidden}
 #goal button{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;background:none;color:inherit;font:14px/1.3 AscIcons,system-ui;text-align:left}
-#goal b{color:#ffd978}#goal small{color:#cbbd98;font-size:12.5px}#goal i{display:block;height:4px;background:#4a3a20}#goal i::before{content:'';display:block;height:100%;width:var(--w,0%);background:#e2b84f}
+#goal b{color:#8a3b16}#goal small{color:#7a6146;font-size:12.5px}#goal i{display:block;height:4px;background:#f6e2b3}#goal i::before{content:'';display:block;height:100%;width:var(--w,0%);background:#e2b84f}
 #goalmark{position:fixed;z-index:4;width:0;height:0;pointer-events:none;display:none}
-#goalmark::before{content:'';position:absolute;left:-26px;top:-26px;width:52px;height:52px;border:3px solid #ffd978;border-radius:50%;animation:gm 1.6s ease-out infinite}
-#goalmark::after{content:'\\25BC';position:absolute;left:-11px;top:-62px;font-size:22px;color:#ffd978;text-shadow:0 2px 3px #000}
+#goalmark::before{content:'';position:absolute;left:-26px;top:-26px;width:52px;height:52px;border:3px solid #8a6a48;border-radius:50%;animation:gm 1.6s ease-out infinite}
+#goalmark::after{content:'\\25BC';position:absolute;left:-11px;top:-62px;font-size:22px;color:#b5301f;text-shadow:0 0 3px #fdf6e3,0 0 3px #fdf6e3}
 @keyframes gm{from{transform:scale(.55);opacity:1}to{transform:scale(1.25);opacity:0}}
-#letter{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(10,8,5,.72);padding:16px}
-#letter section{width:min(420px,100%);max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;padding:18px;border:2px solid #c9a24a;border-radius:16px;background:linear-gradient(#2c2114,#1c150c);color:#f1e6c8;font:16px/1.5 AscIcons,Georgia,serif;text-align:center}
-#letter svg{width:112px;height:auto;border-radius:12px}#letter h2{margin:8px 0 2px;font-size:22px;color:#ffd978}#letter .who{font:13px AscIcons,system-ui;color:#cbbd98}#letter p{margin:10px 0}
-#letter .row{display:grid;gap:8px;margin-top:14px}#letter button{min-height:48px;padding:10px 14px;border:2px solid #c9a24a;border-radius:12px;background:#5b3b1a;color:#fff;font:600 16px AscIcons,system-ui}
-#letter button small{display:block;font-weight:400;font-size:13px;color:#e8d9b0}#letter button.quiet{background:none;border-color:#6b5530;color:#cbbd98}
-#letter ul{list-style:none;margin:10px 0;padding:0;text-align:left;font:14px/1.4 AscIcons,system-ui}#letter li{padding:7px 4px;border-bottom:1px solid #4a3a20}#letter li b{color:#ffd978}
+#letter{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(58,36,20,.55);padding:16px}
+#letter section{width:min(420px,100%);max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;padding:18px;border:2px solid #8a6a48;border-radius:16px;background:linear-gradient(#fbf0d4,#fbf0d4);color:#4a3222;font:16px/1.5 AscIcons,Georgia,serif;text-align:center}
+#letter svg{width:112px;height:auto;border-radius:12px}#letter h2{margin:8px 0 2px;font-size:22px;color:#8a3b16}#letter .who{font:13px AscIcons,system-ui;color:#7a6146}#letter p{margin:10px 0}
+#letter .row{display:grid;gap:8px;margin-top:14px}#letter button{min-height:48px;padding:10px 14px;border:2px solid #8a6a48;border-radius:12px;background:#f6e2b3;color:#4a3222;font:600 16px AscIcons,system-ui}
+#letter button small{display:block;font-weight:400;font-size:13px;color:#4a3222}#letter button.quiet{background:none;border-color:#cdb283;color:#7a6146}
+#letter ul{list-style:none;margin:10px 0;padding:0;text-align:left;font:14px/1.4 AscIcons,system-ui}#letter li{padding:7px 4px;border-bottom:1px solid #cdb283}#letter li b{color:#8a3b16}
 @media(prefers-reduced-motion:reduce){#goalmark::before{animation:none}}`;document.head.append(css);
 const lord=id=>L.lords.find(l=>l.id===id),clan=l=>L.clans.find(c=>c.id===l.clan),empire=id=>L.empires.find(e=>e.id===id),me=lord(K.playerLordId);
 if(!me||!Story.kinOf(S))return;                                                 // a game from before lords had homes has no empire to win: it plays on as it was
@@ -40,7 +40,10 @@ async function opening(){const st=K.story,c=clan(me),e=empire(c.empire),f=st.fri
       buttons:[{id:0,label:'Show me '+t.name}]})}
   look(t)}
 // put the place in the middle; at the first step your army is already chosen, so one tap on the place sends it
-function look(p){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.inside)G.leavePlace();G.centerOn(p);if(K.story.step==='first'){const a=S.armies.find(a=>a.owner==='you');if(a){S.selected=a.id;document.getElementById('info').textContent='Your army is ready. Tap '+p.name+' to march there.'}}}
+function look(p,tap){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.inside)G.leavePlace();const mine=S.armies.find(a=>a.owner==='you');
+  // Show goes to the goal; tapped again there, it goes back to your army
+  if(tap&&G.W3&&G.W3()&&G.glideTo){const q=G.toScreen(p.x+.5,p.y+.5),c=document.querySelector('canvas'),there=Math.hypot(q[0]/c.width-.5,q[1]/c.height-.5)<.12;if(there&&mine){G.glideTo(mine);G.info('Your army. Tap Show again for '+p.name+'.')}else{G.glideTo(p);if(mine&&!mine.path){S.selected=mine.id;G.info('Tap '+p.name+' to send your army there.')}}return}
+  G.centerOn(p);if(K.story.step==='first'){const a=S.armies.find(a=>a.owner==='you');if(a){S.selected=a.id;const off=G.frameBoth&&G.frameBoth(a,p);document.getElementById('info').textContent='Your army is ready. Tap '+(off?'Show above, then ':'')+p.name+' to march there.'}}}
 
 async function choose(){const st=K.story,p=place(st.target),f=st.friend&&lord(st.friend),rec=L.places.find(x=>x.id===Story.loreId(p));if(!p||!f){Story.advance(L,S,K,st);return}
   const lost=/lost seat/.test(rec&&rec.tenure||'')&&rec.tenure.includes(clan(f).name);
@@ -82,7 +85,7 @@ function paint(force){const st=K.story;if(!st)return;const n=st.step==='done'&&w
   const key=n.title+n.have+n.ready+(st.step==='done'?n.text:'');if(key!==last||force){last=key;const p=n.place&&place(n.place);go.innerHTML='<b>'+esc(n.title)+'</b><br><small>'+(st.step==='crown'?(n.have+' of '+(n.need*2-2)+' clans with you'):n.need>1&&st.step!=='done'?Math.min(n.have,n.need)+' of '+n.need+(st.trial&&st.trial.kind==='renown'?' \u00b7 win battles to earn it':''):n.text||'')+(p||st.step==='crown'||st.step==='done'?' \u00b7 <u>'+(st.step==='crown'?'See the votes':'Show')+'</u>':'')+'</small>';goal.lastChild.style.setProperty('--w',(n.need?100*Math.min(1,n.have/n.need):0)+'%')}
   {const t=document.getElementById('toasts');if(t&&goal.style.display==='block')t.style.top=(goal.getBoundingClientRect().bottom+8)+'px'}   // messages go under the goal, not over it
   return n}
-go.onclick=()=>{const st=K.story;if(open)return;if(st.step==='done'&&window.ReunionUI&&ReunionUI.goal())return ReunionUI.view();if(st.step==='crown')return council();const n=Story.now(L,S,K,st,keep()),p=n.place&&place(n.place);if(p)return look(p);
+go.onclick=()=>{const st=K.story;if(open)return;if(st.step==='done'&&window.ReunionUI&&ReunionUI.goal())return ReunionUI.view();if(st.step==='crown')return council();const n=Story.now(L,S,K,st,keep()),p=n.place&&place(n.place);if(p)return look(p,true);
   card({who:me,title:'Your story',text:n.text?[n.text]:[],list:steps(),buttons:[{id:0,label:'Back'}]})};
 function steps(){const st=K.story,at=Story.STEPS.indexOf(st.step),names=['Win your first place','Decide its fate','Your ambition','Your greater ambition','Reunite your empire','Win the council vote'];return names.map((t,i)=>(i<at?'\u2714 ':i===at?'<b>\u25B6 ':'')+t+(i===at?'</b>':''))}
 // follow the marked place on the screen

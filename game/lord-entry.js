@@ -168,7 +168,7 @@
       if(panel.querySelector('b')?.textContent!=='Game'||document.getElementById('realmSound')) return;
       const button=document.createElement('button');
       button.id='realmSound';
-      button.style.cssText='display:block;min-height:44px;margin:6px;padding:8px 14px;background:#382811;color:#ffe8ad;border:1px solid #c9a24a;border-radius:8px';
+      button.style.cssText='display:block;min-height:44px;margin:6px;padding:8px 14px;background:#fbf0d4;color:#8a3b16;border:1px solid #8a6a48;border-radius:8px';
       function label(){
         button.textContent=SFX.settings().muted?'Enable sound':'Mute sound';
       }
@@ -384,12 +384,21 @@
   // Load just the chosen realm while the player browses its clans.
   let painting;
   function prepareArt(empire){
-    const url='art/realm-'+empire.id+'.webp';
-    if(painting?.getAttribute('src')===url) return;
-    painting=new Image();
-    painting.alt='';
-    painting.onerror=event=>{event.target.hidden=true;};
-    painting.setAttribute('src',url);
+    const url='look/realms/'+(empire.id||'aldmere')+'.webp';
+    if(painting?.dataset.src===url) return;
+    // the realm is a pencil drawing first, and the colour washes over it
+    painting=document.createElement('div');
+    painting.className='arrival-art';
+    painting.dataset.src=url;
+    for(const [name,src] of [['pen',url.replace('.webp','pen.webp')],['wash',url]]){
+      const img=new Image();
+      img.alt='';
+      img.className=name;
+      img.onload=()=>img.classList.add('in');
+      img.onerror=()=>{img.hidden=true;};
+      img.setAttribute('src',src);
+      painting.append(img);
+    }
   }
   if(saved) prepareArt(realm(saved));
   function opening(){
@@ -431,7 +440,25 @@
     nextTip();
     const rotation=setInterval(nextTip,6500);
     document.body.append(overlay);
-    return ()=>{clearInterval(rotation);overlay.remove();};
+    if(returning) overlay.classList.add('back');
+    const began=performance.now();
+    // a new ruler sees the drawing take its colour before the gates open; someone coming back is not kept waiting
+    return now=>{
+      const leave=()=>{clearInterval(rotation);overlay.classList.add('gone');setTimeout(()=>overlay.remove(),450);};
+      if(now===true){clearInterval(rotation);overlay.remove();return;}
+      // the old flat map never shows for a moment while the land is still being built
+      const land=()=>{
+        try{return slice.W3()||!window.World3D||World3D.state()==='no'||localStorage.getItem('ascension-map')==='flat';}catch{return true;}
+      };
+      const quick=returning||matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const wash=overlay.querySelector('.wash');
+      let seen=0;
+      const wait=setInterval(()=>{
+        const time=performance.now();
+        if(!seen&&(land()||time-began>12000)){seen=time;overlay.classList.add('ready');}   // the drawing waits through the building, then the colour comes
+        if(seen&&(quick||wash?.hidden||(wash?.classList.contains('in')&&time-seen>1900)||time-seen>4000)){clearInterval(wait);leave();}
+      },100);
+    };
   }
   $('enterGame').onclick=enter;
   function enter(){
@@ -460,12 +487,12 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261222u';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261223a';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
       if(!window.slice){fail();return;}
-      for(const file of ['siege/rules','siege/field','siege/hero','siege/veterans','siege/skills','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','story-ui','quest-lines','quest-ui','gl3','town3d','world3d','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','moot','realm-life','units','art-units','warband','army-sheet','fort','builder','trade','trade-ui']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
+      for(const file of ['siege/rules','siege/field','siege/hero','siege/veterans','siege/skills','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','story-ui','quest-lines','quest-ui','gl3','look/look','town3d','storymap','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','moot','realm-life','units','art-units','warband','army-sheet','fort','builder','trade','trade-ui']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
       if(slice.K.playerLordId!==selected.id){
         LordCues.bind(slice,selected,returning);
         if(!slice.saveGame('lord selection')) slice.toast('Progress could not be saved on this device.');
@@ -489,7 +516,7 @@
       });
     };
     function fail(){
-      finishOpening();
+      finishOpening(true);
       stopAudio();
       root.inert=false;
       if(!returning&&stored){

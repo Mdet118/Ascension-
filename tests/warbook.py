@@ -18,7 +18,8 @@ try:
     name=E('()=>kk.name');card=pg.locator('div',has=pg.locator('b',has_text=name)).filter(has=pg.locator('button',has_text='Insult')).last
     ok('Beat them once or send a spy' in card.inner_text(),'what a lord does wrong has to be learned');E("()=>{kk.spied=1;slice.realmPanel()}");ok(pg.locator('[data-fault]').count()>0,'a spy brings his faults home')
     pg.locator('[data-fault]').first.scroll_into_view_if_needed();shot('realm')
-    bt=card.locator('button',has_text='Insult');bt.click();card.locator('button',has_text='Tap again').click();ok(E("()=>kk.relation<=-30&&!!kk.provoked"),'the insult means war')
+    card.locator('button',has_text='Insult').click();pg.locator('#tilepanel button',has_text='Tap again').click();   # the word on the button changes, so look for it in the whole panel
+    ok(E("()=>kk.relation<=-30&&!!kk.provoked"),'the insult means war')
     E("()=>{slice.panel.style.display='none';for(const l of kk.lords)l.personality=Object.assign({},l.personality,{B:5,C:2});const S=slice.S,t=S.places.find(p=>p.id===kk.provoked.place);S.armies=S.armies.filter(a=>a.kid!==kk.id);const a={id:'hot',owner:'foe',role:'kingdom',kid:kk.id,lord:kk.lords[0].id,lordName:kk.lords[0].name,style:'Defensive',x:kk.capital.x,y:kk.capital.y,count:260,troops:{infantry:110,archers:70,cavalry:80},path:null,prog:null,speed:.85,wait:0,look:0};S.armies.push(a);window.hot=a;setInterval(()=>{const b=[...document.querySelectorAll('#letter button')].pop();if(b)b.click();else if(!S.speed)S.speed=1},300)}")
     pg.wait_for_function("()=>hot.target===kk.provoked.place&&hot.path",timeout=60000);ok(True,'and the hot head marches on the place you chose')
     pg.wait_for_function("()=>hot.tired>0");ok(True,'the road tires his men')

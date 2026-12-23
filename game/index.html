@@ -1,17 +1,17 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Ascension</title><link rel="icon" href="data:,">
+<title>Ascension</title><link rel="icon" href="app/icon-192.png"><link rel="apple-touch-icon" href="app/icon-180.png"><link rel="manifest" href="app.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ascension"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#f6e3b6">
 <link rel="preload" href="art/icons.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="look/ui.css">
 <style>
-@font-face{font-family:AscIcons;src:url(art/icons.woff2) format('woff2');font-display:swap}
 button,input,select{font-family:AscIcons,system-ui,sans-serif}
-html,body{margin:0;height:100%;background:#1b1a14;color:#f1e6c8;font-family:AscIcons,system-ui,sans-serif;overflow:hidden;touch-action:none}
+html,body{margin:0;height:100%;background:#fbf0d4;color:#4a3222;font-family:AscIcons,system-ui,sans-serif;overflow:hidden;touch-action:none}
 #wrap{position:fixed;inset:0}canvas{position:absolute;inset:0;width:100%;height:100%}
-#top{position:fixed;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:linear-gradient(#3a2d1a,#2a2013);border-bottom:2px solid #c9a24a;display:flex;gap:14px;align-items:center;font-size:14px}
-#top b{color:#ffd978}
-#info{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:10px 14px;border-radius:12px;background:rgba(32,24,14,.92);border:2px solid #c9a24a;font-size:14px;line-height:1.4}
-#contact{position:fixed;width:min(290px,86vw);box-sizing:border-box;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px;border-radius:14px;background:rgba(32,24,14,.96);border:2px solid #c9a24a;text-align:center;display:none}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:linear-gradient(#f6e2b3,#fbf0d4);border-bottom:2px solid #8a6a48;display:flex;gap:14px;align-items:center;font-size:14px}
+#top b{color:#8a3b16}
+#info{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:10px 14px;border-radius:12px;background:rgba(251,240,212,0.93);border:2px solid #8a6a48;font-size:14px;line-height:1.4}
+#contact{position:fixed;width:min(290px,86vw);box-sizing:border-box;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px;border-radius:14px;background:rgba(251,240,212,0.96);border:2px solid #8a6a48;text-align:center;display:none}
 #cface svg{width:96px;height:96px;border-radius:12px}
-#contact button{margin:4px;padding:12px 16px;min-width:96px;font-size:16px;border-radius:10px;border:2px solid #c9a24a;background:#5b3b1a;color:#fff}
+#contact button{margin:4px;padding:12px 16px;min-width:96px;font-size:16px;border-radius:10px;border:2px solid #8a6a48;background:#f6e2b3;color:#4a3222}
 /* every tap target is at least 44 px */
 #top button,#tilepanel button,#contact button,#away button,#atlasUI button,#atlasUI select{min-height:44px!important;min-width:44px!important}
 #top b{line-height:1.2}
@@ -31,14 +31,14 @@ html,body{margin:0;height:100%;background:#1b1a14;color:#f1e6c8;font-family:AscI
 <div id="contact"><div id="cface" aria-hidden="true"></div><div id="cmsg"></div><div id="ctime"></div>
 <button data-c="attack">Attack</button><button data-c="withdraw">Withdraw</button><button data-c="hold">Hold</button></div>
 <script>window.ASCENSION_ART="../slice/art/"</script>
-<script src="../sim-core.js"></script><script src="../slice/terrain.js"></script><script src="../slice/art/manifest.js"></script><script src="../slice/sprites.js"></script><script src="../slice/squads.js"></script><script src="../slice/places.js"></script><script src="../slice/city.js"></script><script src="fog.js"></script><script src="discoveries.js"></script><script src="landmarks.js"></script><script src="life.js"></script><script src="warbook.js"></script><script src="kingdoms.js"></script><script src="rival-lore.js"></script><script src="rival-lords.js"></script><script src="world-plan.js"></script><script src="home.js"></script><script src="treaties.js"></script><script src="adapt-treaties.js"></script><script>window.Goals=window.Goals||{goalsFor:function(){return[]},served:function(){return 0}}</script><script src="opinions.js"></script><script src="lord-decide.js"></script><script src="adapt-lord-decide.js"></script><script src="renown.js"></script><script src="adapt-renown.js"></script><script src="economy.js"></script><script src="city-plan.js"></script><script src="reports.js"></script><script src="market.js"></script><script src="adapt-market.js"></script><script src="commanders.js"></script><script src="art/b-atlas.js"></script><script src="building-sprites.js"></script><script src="city-art.js"></script><script src="scouts.js"></script><script src="ground.js"></script><script src="army-manage.js"></script><script src="battle-fx.js"></script><script src="city-tabs.js"></script><script>
+<script src="../sim-core.js"></script><script src="../slice/terrain.js"></script><script src="../slice/art/manifest.js"></script><script src="../slice/sprites.js"></script><script src="../slice/squads.js"></script><script src="../slice/places.js"></script><script src="../slice/city.js"></script><script src="fog.js"></script><script src="discoveries.js"></script><script src="landmarks.js"></script><script src="life.js"></script><script src="scribble.js"></script><script src="warbook.js"></script><script src="kingdoms.js"></script><script src="rival-lore.js"></script><script src="rival-lords.js"></script><script src="world-plan.js"></script><script src="home.js"></script><script src="treaties.js"></script><script src="adapt-treaties.js"></script><script>window.Goals=window.Goals||{goalsFor:function(){return[]},served:function(){return 0}}</script><script src="opinions.js"></script><script src="lord-decide.js"></script><script src="adapt-lord-decide.js"></script><script src="renown.js"></script><script src="adapt-renown.js"></script><script src="economy.js"></script><script src="city-plan.js"></script><script src="reports.js"></script><script src="market.js"></script><script src="adapt-market.js"></script><script src="commanders.js"></script><script src="art/b-atlas.js"></script><script src="building-sprites.js"></script><script src="city-art.js"></script><script src="scouts.js"></script><script src="ground.js"></script><script src="army-manage.js"></script><script src="battle-fx.js"></script><script src="city-tabs.js"></script><script>
 // Public launch and the game directory start at the hall. The explicit, unfragmented
 // game/index.html remains the direct simulation entry used by game tools.
 if(location.hash==='#choose'||location.pathname.endsWith('/')){
   document.body.classList.add('choosing');
   document.write('<link rel="stylesheet" href="lord-entry.css">');
   for(const file of ['lore','banners','portraits','sfx','lord-cues','lord-stage','lord-entry'])
-    document.write('<script src="'+file+'.js?r=20261222u"><\/script>');
+    document.write('<script src="'+file+'.js?r=20261223a"><\/script>');
 }else document.write('<script src="game.js"><\/script>');
 </script>
 </body></html>

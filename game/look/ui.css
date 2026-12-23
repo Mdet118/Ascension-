@@ -1,0 +1,29 @@
+/* The storybook look for everything that is not the map: two typefaces and the feel of the buttons. Colours live in the panels themselves
+   (tools/look/restyle.py turned them to parchment). "AscIcons" is asked for first everywhere, so giving that name letters changes all text at once. */
+@font-face{font-family:AscIcons;src:url(alegreya-sans-latin-500-normal.woff2) format('woff2');font-weight:100 599;font-display:swap;unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2013-2014,U+2018-201E,U+2022,U+2026,U+2039-203A,U+20AC}
+@font-face{font-family:AscIcons;src:url(alegreya-sans-latin-700-normal.woff2) format('woff2');font-weight:600 900;font-display:swap;unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2013-2014,U+2018-201E,U+2022,U+2026,U+2039-203A,U+20AC}
+@font-face{font-family:Almendra;src:url(almendra.woff2) format('woff2');font-weight:400 900;font-display:swap}
+@font-face{font-family:AscIcons;src:url(../art/icons.woff2) format('woff2');font-weight:100 599;font-display:swap;unicode-range:U+2190-2BFF,U+FE0F,U+1F000-1FAFF}
+@font-face{font-family:AscIcons;src:url(../art/icons.woff2) format('woff2');font-weight:600 900;font-display:swap;unicode-range:U+2190-2BFF,U+FE0F,U+1F000-1FAFF}
+:root{--page:#fbf0d4;--raised:#f6e2b3;--ink:#4a3222;--head:#8a3b16;--edge:#8a6a48;--tale:Almendra,AscIcons,Georgia,serif}
+html,body{background:#f6f2e6;color:var(--ink)}
+/* buttons: thick parchment with a lip you can press */
+body button{letter-spacing:.005em}
+#top button,#tilepanel button,#contact button,#away button,#atlasUI button,#atlasUI select,#letter button,#leave,#keepbtn,#fitbtn,#citytabs button,#cityTabs button,#scoutbtn,#sheet button,.plain{box-shadow:0 2px 0 rgba(138,106,72,.55),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .08s,box-shadow .08s}
+#top button:active,#tilepanel button:active,#contact button:active,#letter button:active,#away button:active{transform:translateY(2px);box-shadow:0 0 0 rgba(138,106,72,.55)}
+button:disabled{filter:saturate(.45);opacity:.62}
+button:focus-visible{outline:3px solid #c97b2e;outline-offset:2px}
+#top{background:linear-gradient(#fdf4dc,#f3deae)!important;border-bottom:2px solid var(--edge)!important;box-shadow:0 2px 0 rgba(138,106,72,.35)}
+#top>b,#tilepanel>b:first-child,#tilepanel h2,#tilepanel h3,#letter h2,#contact #cmsg,#goal b,#quest b{font-family:var(--tale)}
+#top>b{color:var(--head)!important;font-size:19px!important}
+#info,#tilepanel,#contact,#away,#letter>div,#goal button{box-shadow:0 3px 0 rgba(138,106,72,.35),0 8px 22px rgba(60,36,16,.22)!important}
+#tilepanel,#info,#contact{border-radius:18px!important}
+/* a corner flourish on the big page, like the corner of an old book */
+#tilepanel{background-image:radial-gradient(120px 60px at 0 0,rgba(201,123,46,.16),transparent),radial-gradient(120px 60px at 100% 100%,rgba(201,123,46,.14),transparent)!important}
+input[type=text],input[type=number],textarea,select{background:#fffaf0;color:var(--ink);border:2px solid var(--edge);border-radius:10px}
+input[type=range],progress,input[type=checkbox]{accent-color:#c97b2e}
+#contact #cmsg small{font-family:AscIcons,system-ui;font-size:14.5px;line-height:1.35}
+.bgo,#btabs button{font-family:Almendra,AscIcons,serif!important}
+
+/* sideways: the bar stays thin */
+@media(max-height:500px) and (orientation:landscape){#top>b{font-size:17px!important;line-height:1.15!important}}

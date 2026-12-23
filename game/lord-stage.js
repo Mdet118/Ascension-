@@ -30,7 +30,7 @@
     el.innerHTML=Portraits.portraitSVG(l.id,300);
     const svg=el.firstElementChild;
     // Namespace the gradients because the same lord can also be in the roster.
-    for(const grad of svg.querySelectorAll('linearGradient')){
+    for(const grad of svg.querySelectorAll('linearGradient,radialGradient')){
       const id=grad.id;
       grad.id='hero-'+id;
       for(const n of svg.querySelectorAll('[fill="url(#'+id+')"]')) n.setAttribute('fill','url(#hero-'+id+')');

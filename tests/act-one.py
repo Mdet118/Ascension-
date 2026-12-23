@@ -18,7 +18,7 @@ try:
     for q in ['#guest','#newCampaign','[data-id=aldmere]','[data-id=house-merrow]','#enterGame']:pg.click(q)
     pg.wait_for_function('()=>window.slice&&window.StoryUI&&!document.querySelector("#hall")',timeout=60000)
     wait('You are Lady Aveline Merrow');shot('1');check('the game stands still while you read',E('slice.S.speed')==0);press('Go on');wait('is broken');shot('2');press('Go on');wait('Ulric Varn');shot('3');check('the letter names Varnholt and who holds it','Varnholt' in pg.inner_text('#letter') and 'Ravenhost' in pg.inner_text('#letter'));press()
-    pg.wait_for_timeout(1500);shot('4');check('the goal is on screen','Take Varnholt' in pg.inner_text('#goal'));m=pg.locator('#goalmark').bounding_box();check('a marker stands on the map near the middle',m and 60<m['x']<330 and 200<m['y']<700)
+    pg.wait_for_timeout(1500);shot('4');check('the goal is on screen','Take Varnholt' in pg.inner_text('#goal'));pg.click('#goalgo');pg.wait_for_timeout(1500);m=pg.locator('#goalmark').bounding_box();check('a marker stands on the map near the middle',m and 60<m['x']<330 and 200<m['y']<700)
     check('time runs again',E('slice.S.speed')>0)
     g=pg.locator('#goal').bounding_box();mini=E("()=>{const r=slice.miniBox.getBoundingClientRect();return r.left}");check('the goal does not cover the small map',g['x']+g['width']<=mini+1)
     E("()=>{slice.K.court.next=1e9;CourtUI.beaten=()=>false}")   # chance has no place in this test
