@@ -43,6 +43,7 @@ game/discoveries.js
 game/economy.js
 game/entry-landscape.svg
 game/feedback.js
+game/firebrand.js
 game/fog.js
 game/fort.js
 game/game.js

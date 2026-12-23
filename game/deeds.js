@@ -12,7 +12,7 @@ const HONOURS=[
 const HONOUR_GOLD=50;
 function earned(x){const h=x.K.honours=x.K.honours||{},out=[];for(const a of HONOURS)if(!h[a.id]){let y=false;try{y=a.done(x)}catch{}if(y){h[a.id]=1;out.push(a)}}return out}
 // ---- spies: four jobs, each with a price and an honest risk
-const SPY={gold:120,wait:300},JOBS=[{id:'listen',name:'Listen at their tables',text:'where their armies are going, and their weakest place',risk:.1},{id:'steal',name:'Rob the tax wagon',text:'gold for you',risk:.25},{id:'gate',name:'Bribe the gatekeepers',text:'their weakest place loses a third of its garrison',risk:.35},{id:'rumour',name:'Spread a rumour',text:'turn them against a neighbour',risk:.15}];
+const SPY={gold:120,wait:300},JOBS=[{id:'listen',name:'Listen at their tables',text:'where their armies are going, and their weakest place',risk:.1},{id:'steal',name:'Rob the tax wagon',text:'gold for you',risk:.25},{id:'gate',name:'Bribe the gatekeepers',text:'their weakest place loses a third of its garrison',risk:.35},{id:'rumour',name:'Spread a rumour',text:'turn them against a neighbour',risk:.15},{id:'turn',name:'Turn one of their spies',text:'for ten minutes their lords believe your strongest place is weak, and march on it. Only while you are at war',risk:.3,war:true}];
 const spyRisk=(k,job,far)=>Math.max(.05,Math.min(.9,job.risk+({Defensive:.12,Aggressive:0}[k.style]||.04)+(far>110?.08:0)-.03*((k.spied||0)?0:1)));
 const spyWait=(K,t)=>Math.max(0,((K.spy&&K.spy.free)||0)-t);
 // env: {S, far, tier, r, relBetween(a,b), addRel(a,b,n)}. Gives {caught} or {say, ...}; null with a reason when it cannot start
@@ -22,6 +22,7 @@ function spy(K,k,id,t,env){const job=JOBS.find(j=>j.id===id);if(!job||spyWait(K,
   if(id==='listen'){const L=env.S.armies.filter(a=>a.kid===k.id&&a.target&&a.target!=='home').map(a=>{const p=env.S.places.find(p=>p===a.target||p.id===(a.target.id||a.target));return(a.lordName||'An army')+' ('+Math.round(a.count)+' men)'+(p?' marches on '+p.name:' is on the road')});return{say:(L.length?L.slice(0,3).join('. ')+'. ':'Their armies are resting. ')+(weak?'Their weakest place is '+weak.name+', '+Math.round(weak.garrison)+' men.':''),place:weak}}
   if(id==='steal'){const g=Math.round(180+90*(env.tier||1));K.res.gold+=g;return{say:'The wagon arrived lighter than it left. +'+g+' gold.',gold:g}}
   if(id==='gate'){if(!weak)return{say:'There was no gate left to open.'};const was=Math.round(weak.garrison);weak.garrison=Math.max(1,Math.round(weak.garrison*.66));return{say:was-weak.garrison+' men at '+weak.name+' took your gold and went home. '+weak.garrison+' are left.',place:weak}}
+  if(id==='turn'){if(env.fool)env.fool(k,t);return{say:'Their own man now tells '+k.name+' what you want them to hear: '+(env.bait?env.bait.name:'your strongest place')+' is almost empty. Bring your army there and wait for them.',place:env.bait}}
   const o=env.S.kingdoms.kingdoms.filter(o=>o!==k&&!o.fallen&&!o.kin).sort((a,b)=>env.relBetween(k,a)-env.relBetween(k,b))[0];if(o)env.addRel(k,o,-35);return{say:o?k.name+' now believes the worst about '+o.name+'.':'Nobody was left to slander.'}}
 // ---- mysteries: the chains of quests.js, one at a time. 'talk' steps come by letter, 'visit' and 'scout' steps need an army near the place
 const TALE={first:900,next:900,near:8};

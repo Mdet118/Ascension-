@@ -17,5 +17,6 @@ Source: Sun Tzu, *The Art of War*, translated by Lionel Giles, 1910 (public doma
 | Signs of the enemy (9) | Your scouts report hosts joining, armies turning, men going home |
 | Ground (10) | Woods, bog and sand suit Thornwood, Fenmoor and Kharaz |
 | Spies (13) | Already there: four spy jobs. Now they also tell you a lord's fault |
+| Attack by fire (12) and feed on the enemy (2) | Burn the stores of an enemy place: gold lost, and the armies fed from there go hungry and tire. Lords who cannot take your town burn your fields |
+| The double agent (13) | Turn one of their spies: for ten minutes their lords march on your strongest place |
 
-Left for later: burning stores and camps (12), cutting supply lines (2, 7), double agents (13).
