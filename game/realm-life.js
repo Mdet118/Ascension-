@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const G=window.slice,D=window.Deeds;if(!G||!D||window.__noStory)return;const{S,K}=G,Kd=G.Kingdoms,E=G.Economy,panel=G.panel,Q=(window.Quests&&Quests.chains)||[],L=window.RivalLore;
-const show=o=>StoryUI.card(o),quiet=()=>!G.battle&&!G.offer&&!G.contact&&!G.atlas&&!G.place&&!G.inside&&panel.style.display!=='block'&&!StoryUI.open&&!document.getElementById('letter')&&!document.getElementById('away')&&!document.hidden;
+const show=o=>StoryUI.card(o),quiet=()=>!(window.TownScreens&&TownScreens.on)&&!G.battle&&!G.offer&&!G.contact&&!G.atlas&&!G.place&&!G.inside&&panel.style.display!=='block'&&!StoryUI.open&&!document.getElementById('letter')&&!document.getElementById('away')&&!document.hidden;
 const realms=()=>K.reunion&&window.Reunion?Reunion.count(S,K):0,x=()=>({S,K,points:G.points(),soldiers:E.soldierCount(K),realms:realms()}),mins=s=>Math.max(1,Math.ceil(s/60))+' min';
 const lord=id=>L&&(L.lords.find(l=>l.id===id)||(L.freeLeaders||[]).find(l=>l.id===id))||null,placeOf=id=>{const n=((L&&L.places||[]).find(p=>p.id===id)||{}).name;return S.places.find(p=>p.id===id)||S.places.find(p=>p.name===n||p.homeName===n)||null};
 let busy=false;async function letter(o){busy=true;try{return await show(o)}finally{busy=false}}

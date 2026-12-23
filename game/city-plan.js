@@ -44,7 +44,7 @@ function effect(E,k,name,tier,bonus){const m=E.TIER_OUT[tier-1]*(1+(bonus||0)),B
   if(B.makes)return Object.keys(B.makes).map(r=>'+'+Math.round(B.makes[r]*E.PACE*m)+' '+IC[r]).join(' ')+' an hour';
   if(B.housing)return'Homes for '+Math.round(B.housing*tier*(1+(bonus||0)))+' people';
   if(B.store)return'Stores '+Math.round(B.store*E.TIER_OUT[tier-1]/1000)+'k more';
-  if(B.morale)return'+'+(B.morale*tier*100).toFixed(1).replace('.0','')+'% happiness';
+  if(B.morale)return'+'+(B.morale*tier*100).toFixed(1).replace('.0','')+'% mood';
   return{Workshop:'Builds at '+Math.round(100+25*(tier-1))+'% speed, '+tier*2+' engines in line',Barracks:'Trains '+Math.round((1+.25*(tier-1))*(1+(bonus||0))*100)+'% speed, queue '+tier*20,Academy:(tier>=5?3:tier>=3?2:1)+' research at a time',Tavern:'Commanders to hire',Hall:'Lets other buildings reach tier '+tier+', '+(tier>=4?4:tier>=2?3:2)+' builders',Watchtower:'A high post for archers',Wall:'Stops attackers, carries archers',Gate:'The way in and out',Platform:'Bolt or stone thrower, up to 6 fight'}[name]||''}
 // ---- the family: other lords of your clan hold posts in the keep. Who fits is read from their personality in the lore.
 const POSTS={steward:{label:'Steward',does:'faster building',trait:'L',word:'loyalty'},treasurer:{label:'Treasurer',does:'more tax',trait:'G',word:'love of gold'},marshal:{label:'Marshal',does:'faster training',trait:'B',word:'boldness'},reeve:{label:'Reeve',does:'bigger harvests',trait:'H',word:'honour'}};
