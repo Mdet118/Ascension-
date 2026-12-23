@@ -264,7 +264,7 @@
     if(!ctx||muted) return false;
     if(!player) player=soundtrack(ctx,master,loadTrack);
     player.select(name);
-    if(name!=='menu') fetchAll();
+    if(name!=='menu') setTimeout(fetchAll,20000);                 // the map and the town come first
     return true;
   }
   const api={scene,soundtrack,cue,tick:()=>player?.tick(),ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,mute,settings:()=>({volume,muted,mode,playing:player?.playing()||null})};
