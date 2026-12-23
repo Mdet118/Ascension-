@@ -12,6 +12,8 @@ Use `redesign` for development and `main` for the published build. Check older i
 
 [Play Ascension](https://mdet118.github.io/Ascension-/game/) · [Browse lore](https://mdet118.github.io/Ascension-/game/lore.html) · [View portraits](https://mdet118.github.io/Ascension-/game/portrait-gallery.html)
 
+© 2026 Matthew (Mdet118). All rights reserved. You may play Ascension at the link above. Copying or reusing its code, story, art or music needs written permission. See [the full notice](LICENSE.txt).
+
 ---
 
 ## Historical reference · Classic game

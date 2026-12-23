@@ -1,0 +1,16 @@
+Ascension
+Copyright (c) 2026 Matthew (GitHub: Mdet118). All rights reserved.
+
+You may play the game at its official address:
+https://mdet118.github.io/Ascension-/game/
+
+No permission is given to copy, change, republish, sell or otherwise reuse
+the game or its parts without written permission from the owner. Its parts
+include the code, story, characters, names, art, music and design documents.
+Being able to see these files does not give permission to use them. Rights
+that the law or GitHub's Terms of Service give are not affected.
+
+Parts made by other people are not covered by this notice and keep their own
+licences. Among them are:
+- three.js, MIT licence: game/siege/three-LICENSE.txt
+- instrument recordings used in the music: game/audio/README.md
