@@ -50,6 +50,11 @@ function keepTier(k){let m=0;for(const b of allBuildings(k))if(BUILDINGS[b.build
 const techLevel=(k,n)=>k.tech[n]||0;
 // a tier above 3 needs Engineering level 4 or 5 (design doc: research gates the top two tiers)
 function tierAllowed(k,tier){if(tier>keepTier(k)+(tier===1?1:0))return'The Town Keep must be tier '+tier+' first';if(tier>=4&&techLevel(k,'Engineering')<tier)return'Needs Engineering level '+tier;return null}
+// how many of a kind one town may have: one tavern and one academy are enough for anybody, the rest grows with the keep. Not listed: no limit. GUESS
+const LIMIT={Tavern:()=>1,Academy:()=>1,Barracks:t=>2+(t>=3?1:0)+(t>=5?1:0),Warehouse:t=>1+t,Well:t=>2+2*t,Garden:t=>2+2*t};
+const limitOf=(k,name)=>LIMIT[name]?LIMIT[name](keepTier(k)):Infinity;
+const countIn=(c,name)=>c?built(c).reduce((n,i)=>n+(c.tiles[i].building===name?1:0),0):0;
+function limitWhy(k,city,name){const m=limitOf(k,name);if(countIn(k.cities.find(c=>c.id===city),name)<m)return null;const next=[2,3,4,5].find(t=>t>keepTier(k)&&LIMIT[name](t)>m);return(m===1?'One '+name+' is all a town needs':'This town has its '+m+' '+(name==='Barracks'?name:name+'s'))+(next?'. More at keep tier '+next:'')}
 // your people lend a hand with the first buildings, so a new game moves at once: six seconds each, then the usual time. The first step up is quick too. GUESS
 const EARLY=6,EARLY_BUILD=6,EARLY_UP=30;
 const buildTime=(k,name,tier)=>BUILDINGS[name]&&BUILDINGS[name].defense&&tier===1?QUICK:tier===1&&(k.raised||0)<EARLY?EARLY_BUILD:tier===2&&(k.lifted||0)<2?EARLY_UP:Math.max(1,TIER_TIME_H[tier-1]*HOUR);
@@ -111,6 +116,7 @@ function install(cmds){
   const tileOf=(k,c)=>{const city=k.cities.find(x=>x.id===c.city);return city&&city.tiles[c.tile]};
   cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building&&!(BUILDINGS[c.name].defense&&(BUILDINGS[t.building]||{}).defense&&t.building!==c.name))return'The tile is taken';if(t.terrain==='rock'&&!BUILDINGS[c.name].defense||t.terrain==='water')return'Cannot build there';
     if(c.name!=='Hall'&&!allBuildings(k).some(b=>b.building==='Hall'))return'Build the Town Keep first';
+    const full=limitWhy(k,c.city,c.name);if(full)return full;
     if(!BUILDINGS[c.name].defense&&busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(c.name,1))},
     apply(k,c){const t=tileOf(k,c);pay(k,costOf(c.name,1));const d=BUILDINGS[c.name].defense;t.building=c.name;t.level=1;t.remaining=buildTime(k,c.name,1);if(!d)k.raised=(k.raised||0)+1;delete t.gateWear;delete t.weapon;if(d)t.quick=true;else delete t.quick;if(!(d&&c.ox==null))stand(t,c);touch(k.cities.find(x=>x.id===c.city));return t}});
   cmds.register('upgrade',{check(k,c){const t=tileOf(k,c);if(!t||!t.building||!BUILDINGS[t.building])return'Nothing to upgrade';if(t.remaining>0)return'Still being built';const next=bTier(t)+1;if(next>TIERS)return'Already at the top tier';
@@ -125,13 +131,14 @@ function install(cmds){
   cmds.register('move',{check(k,c){const t=tileOf(k,c),city=k.cities.find(x=>x.id===c.city),to=city&&city.tiles[c.to];if(!t||!t.building||!to)return'Nothing to move';if(t.building==='Hall')return'That stays where it is';if(t.remaining>0)return'Wait until it is finished';if(to.building||to.terrain!=='grass')return'That spot is taken';return null},
     apply(k,c){const city=k.cities.find(x=>x.id===c.city),a=city.tiles[c.tile],b=city.tiles[c.to];city.tiles[c.tile]={terrain:a.terrain};const n=Object.assign({},a,{terrain:b.terrain});stand(n,c);touch(city);city.tiles[c.to]=n;k.moved=(k.moved||0)+1;return n}});
   cmds.register('demolish',{check(k,c){const t=tileOf(k,c);if(!t||!t.building)return'Nothing there';if(t.building==='Hall')return'That stays where it is';return null},
-    apply(k,c){const city=k.cities.find(x=>x.id===c.city),t=city.tiles[c.tile],back=costOf(t.building,1);for(const x in back)k.res[x]+=Math.floor(back[x]/2);city.tiles[c.tile]={terrain:t.terrain};touch(city);return back}});
+    apply(k,c){const city=k.cities.find(x=>x.id===c.city),t=city.tiles[c.tile],back=costOf(t.building,1),spare=countIn(city,t.building)>limitOf(k,t.building);for(const x in back)k.res[x]+=spare?back[x]:Math.floor(back[x]/2);   // one too many gives everything back
+      city.tiles[c.tile]={terrain:t.terrain};touch(city);return back}});
   // tiles: a list; first: do these before the rest (somebody is waiting to build there)
   cmds.register('clear',{check(k,c){const L=(c.tiles||[]).filter(i=>clearAt(k,[c.city,i]));if(!L.length)return'Nothing to clear here';return null},
     apply(k,c){const Q=k.clearing=k.clearing||[],has=i=>Q.findIndex(q=>q[0]===c.city&&q[1]===i),add=[];for(const i of new Set(c.tiles)){if(!clearAt(k,[c.city,i]))continue;const at=has(i);if(at>=0){if(!c.first)continue;if(at===0)continue;Q.splice(at,1)}add.push([c.city,i])}if(c.first)Q.unshift(...add);else Q.push(...add);Q.length=Math.min(Q.length,CLEAR_MAX);return add.length}});
   cmds.register('clearStop',{check(k){return k.clearing&&k.clearing.length?null:'Nobody is clearing land'},apply(k){const n=k.clearing.length;k.clearing=[];k.clearT=0;return n}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);

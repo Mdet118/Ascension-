@@ -21,6 +21,13 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-22, a duel of skill, building limits (tenth release)
+- The duel is a sword fight in real time now, on foot. Rules in `hero.js` (pure): `fight(s,dt)` runs the other lord (guard, draw back, strike, sometimes change side), `swipe(s,dir)` is your hand (left, right, high, low). `PERFECT` is the window for a parry that leaves him open. Three strokes from three sides are a great blow. The old strike, guard, feint game is gone.
+- `view.js`: `gauge` (marks round him and the closing ring), `seen` (what each event looks and sounds like), `wish` and `fighter` (poses and the man), `teach` (the first duel waits for you; `ascension-duel` in localStorage). Input: swipe, tap beside him, arrow keys.
+- `Economy.limitOf`, `limitWhy`: one Tavern, one Academy, more Barracks, Warehouses, Wells and Gardens with the keep. Extra ones in old saves stay; taking one down gives its whole cost back.
+- Lessons that ask for a building count it from the moment it is placed, and count one you already have.
+- Tests: `lords-field.cjs` plays duels with good, new and blind hands; `veterans.cjs` has the limits.
+
 ## 2026-12-22, lords in sieges, second skills, a quicker start in town (ninth release)
 - `hero.js` works in sieges: `lead` keeps each lord on his side of a standing gate and takes him through an open one. A duel in a siege is fought before the gate; `duel.back` brings both home afterwards. `lordsOf` in campaign.js picks the host of a place (a lord who leads no army) and lets you lead yourself at your own castle (`slice.you`). A host you beat in a duel can be taken prisoner when the place falls (`b.host`).
 - `game/siege/veterans.js` (pure): the second skill from rank III, one per first skill. Your ranks come from the army screen (`battle.ranks` in `bandHand`), theirs from `ranksOf`. Buttons: `#elite`, `paintVets`.

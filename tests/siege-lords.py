@@ -21,14 +21,14 @@ try:
     ok(F(V+"return !!s.heroes&&s.heroes.every(Boolean)&&s.heroes[1].z<0&&s.heroes[0].z>3}"),'both lords are there, on their own sides of the gate');shot('siege')
     ok(f.locator('#elite button:visible').count()>=3,'second skills for rank III: '+f.inner_text('#elite').replace('\n',' '))
     F(V+"s.gates[0]=Math.max(s.gates[0],60);s.dareAt=1e9;s.dare=null}");f.wait_for_selector('#challenge:not([hidden])',timeout=30000);f.click('#challenge');f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='intro'",timeout=20000);pg.wait_for_timeout(900);shot('intro')
-    n=0
-    while n<9:
-      f.wait_for_function("()=>!__v.cine()||['ready','end'].includes(__v.cine()[0])",timeout=60000)
-      if F("()=>!__v.cine()||__v.cine()[0]==='end'"):break
-      if not n:pg.wait_for_timeout(500);shot('ready')
-      m=F(V+"return {strike:'guard',guard:'feint',feint:'strike'}[s.duel.real]}");F("m=>document.querySelector('[data-move='+m+']').click()",m);n+=1
-      if n==1:f.wait_for_function("()=>__v.cine()[1]>.6",timeout=20000);shot('clash')
-      f.wait_for_function("()=>!__v.cine()||__v.cine()[0]!=='clash'",timeout=60000)
+    F("()=>{localStorage.setItem('ascension-duel','1')}")
+    f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='fight'",timeout=60000);pg.wait_for_timeout(300);shot('guard');ok(F("()=>document.querySelector('[data-p=gauge]').className==='guard'&&getComputedStyle(document.querySelector('[data-p=gauge]')).display==='block'"),'marks show where he guards')
+    f.wait_for_function("()=>__v.state().duel.state==='wind'",timeout=20000);pg.wait_for_timeout(500);shot('wind')
+    d=F("()=>({left:[-90,0],right:[90,0],high:[0,-90],low:[0,90]})[__v.state().duel.dir]");pg.mouse.move(200,330);pg.mouse.down();pg.mouse.move(200+d[0],330+d[1],steps=3);pg.mouse.up();ok(F("()=>__v.state().duel.log.some(e=>['guard','parry'].includes(e.kind))"),'a swipe towards his blade turns it')
+    # from here a steady hand plays: late parries, and strokes past his guard
+    F("()=>{window.HAND=setInterval(()=>{const d=__v.state().duel;if(!d||d.t<d.me.busy||window.WAIT)return;const go=k=>document.dispatchEvent(new KeyboardEvent('keydown',{key:{left:'ArrowLeft',right:'ArrowRight',high:'ArrowUp',low:'ArrowDown'}[k],bubbles:true}));const S=['left','right','high','low'];if(d.state==='wind'){if(d.until-d.t<.3)go(d.dir)}else if(d.state==='guard'){if(d.t-d.since>.35)go(S.find(x=>x!==d.dir))}else go(S.find(x=>!d.combo.includes(x))||'left')},30)}")
+    f.wait_for_function("()=>{const d=__v.state().duel;return !d||d.state==='open'}",timeout=60000);pg.wait_for_timeout(120);shot('open');pg.wait_for_timeout(330);shot('strike')
+    f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='end'||!__v.cine()",timeout=90000);F("()=>clearInterval(window.HAND)");pg.wait_for_timeout(700);shot('fall')
     pg.wait_for_timeout(2500);shot('end');ok(F(V+"return s.duelWon===true}"),'the duel before the gate is won');f.wait_for_function("()=>!__v.cine()",timeout=60000)
     F(V+"for(const q in s.elite)if(s.elite[q].team===1)s.elite[q].fill=1}");pg.wait_for_timeout(400);shot('vets');b=f.locator('#elite button');i=F("()=>[...document.querySelectorAll('#elite button')].findIndex(b=>/Fire/.test(b.textContent))");b.nth(i).click();f.wait_for_function("()=>__v.state().fires.length>0||__v.state().winner",timeout=30000);pg.wait_for_timeout(700);shot('fire');print(F(V+"return JSON.stringify([s.fires,s.time,Object.values(s.lines).filter(l=>!l.team).map(l=>[l.x|0,l.z|0])])}"));ok(F(V+"return s.fires.length>0||!!s.winner}"),'fire arrows burn the ground')
     ok(not errs,'no errors '+str(errs[:2]))
