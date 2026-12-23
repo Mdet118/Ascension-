@@ -22,7 +22,7 @@ try:
     ok(f.locator('#elite button:visible').count()>=3,'second skills for rank III: '+f.inner_text('#elite').replace('\n',' '))
     F(V+"s.gates[0]=Math.max(s.gates[0],60);s.dareAt=1e9;s.dare=null}");f.wait_for_selector('#challenge:not([hidden])',timeout=30000);f.click('#challenge');f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='intro'",timeout=20000);pg.wait_for_timeout(900);shot('intro')
     F("()=>{localStorage.setItem('ascension-duel','1')}")
-    f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='fight'",timeout=60000);pg.wait_for_timeout(300);shot('guard');ok(F("()=>document.querySelector('[data-p=gauge]').className==='guard'&&getComputedStyle(document.querySelector('[data-p=gauge]')).display==='block'"),'marks show where he guards')
+    f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='fight'",timeout=60000);pg.wait_for_timeout(300);shot('guard');ok(F("()=>new Promise(r=>{const g=document.querySelector('[data-p=gauge]'),t0=performance.now();(function f(){const d=__v.state().duel;if(d&&d.state==='guard'&&g.className==='guard'&&getComputedStyle(g).display==='block')r(true);else if(performance.now()-t0>25000)r(false);else requestAnimationFrame(f)})()})"),'marks show where he guards')
     f.wait_for_function("()=>__v.state().duel.state==='wind'",timeout=20000);pg.wait_for_timeout(500);shot('wind')
     d=F("()=>({left:[-90,0],right:[90,0],high:[0,-90],low:[0,90]})[__v.state().duel.dir]");pg.mouse.move(200,330);pg.mouse.down();pg.mouse.move(200+d[0],330+d[1],steps=3);pg.mouse.up();ok(F("()=>__v.state().duel.log.some(e=>['guard','parry'].includes(e.kind))"),'a swipe towards his blade turns it')
     # from here a steady hand plays: late parries, and strokes past his guard
