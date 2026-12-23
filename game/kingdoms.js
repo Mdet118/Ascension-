@@ -163,7 +163,8 @@ function spawnArmy(k,env,home){const size=Math.max(ARMY_MIN,Math.min(ARMY_MAX,Ma
 const HUNT=17,HOST_MAX=280,LOOK=11,WEARY=900;
 const angryAt=(k,o,env)=>o.owner==='you'?statusOf(k)==='War'&&!pactActive(k)&&env.time>=GRACE:o.role==='kingdom'&&o.kid!==k.id&&(()=>{const b=(env.kingdoms||[]).find(x=>x.id===o.kid);return !!b&&relBetween(k,b)<=WAR_AT})();
 // a hot-headed lord who was insulted marches on the place you named, whatever stands there
-function anger(k,env,a){const p=k.provoked;if(!p||env.time>p.until||!War.hot(mindOf(k,a)))return null;const t=env.places.find(q=>q.id===p.place);return t&&env.isHeld(t)?t:null}
+function anger(k,env,a){if(k.fooled){if(env.time>=k.fooled.until)delete k.fooled;else if(statusOf(k)==='War'&&!pactActive(k)){const t=env.places.find(q=>q.id===k.fooled.place);if(t&&env.isHeld(t))return t}}   // a turned spy told them it is weak (firebrand.js)
+  const p=k.provoked;if(!p||env.time>p.until||!War.hot(mindOf(k,a)))return null;const t=env.places.find(q=>q.id===p.place);return t&&env.isHeld(t)?t:null}
 const fightOf=(k,a,b)=>resolve(War.strengthOf(a),War.strengthOf(b));
 function lose(k,env,a){const i=env.armies.indexOf(a);if(i>=0)env.armies.splice(i,1);if(k){if(k.armyId===a.id)k.armyId=null;k.rearmAt=env.time+REARM}}
 function think(k,env,a,dt,mayRoute){
@@ -230,7 +231,7 @@ function tick(env,L,dt,fight){
       if(routes>=ROUTES_PER_TICK){queued=true;continue}                             // its turn comes on a later tick: the realm keeps thinking until every idle army has had one
       routes++;
       if((a.tired||0)>.55){a.wait=15;continue}                                     // rested men win battles: no new march with a worn-out army
-      const an=anger(k,env,a),lp=an?null:pickByLord(k,env,a),t=an||(lp?lp.place:pickTarget(k,env,a));if(t&&setPath(env,a,t)){a.target=t.id;a.look=env.time+10;a.why=an?'stung by your insult':lp?lp.reason:armyStyle(a,k)+' · long-standing aim';if(env.isHeld(t)&&env.onEvent){let len=0;const pp=a.path;for(let i=1;i<pp.length;i++)len+=Math.hypot(pp[i].x-pp[i-1].x,pp[i].y-pp[i-1].y);env.onEvent({type:'incoming',kingdom:k,army:a,place:t,eta:len/(.9*(a.speed||.85))})}}
+      const an=anger(k,env,a),lp=an?null:pickByLord(k,env,a),t=an||(lp?lp.place:pickTarget(k,env,a));if(t&&setPath(env,a,t)){a.target=t.id;a.look=env.time+10;a.why=an?(k.fooled?'a spy says it is weak':'stung by your insult'):lp?lp.reason:armyStyle(a,k)+' · long-standing aim';if(env.isHeld(t)&&env.onEvent){let len=0;const pp=a.path;for(let i=1;i<pp.length;i++)len+=Math.hypot(pp[i].x-pp[i-1].x,pp[i].y-pp[i-1].y);env.onEvent({type:'incoming',kingdom:k,army:a,place:t,eta:len/(.9*(a.speed||.85))})}}
       else{const h=mine.find(p=>p.capitalOf===k.id)||mine[0];      // nothing it can beat: a worn-down army marches home and fills its ranks from the treasury (without this every army ended up too small to act and the wars stopped)
         if(h&&a.count<ARMY_MAX*REFILL_BELOW&&k.gold>=ARMY_COST*20){if(dist(a,h)<2.5){const add=Math.max(0,Math.min(ARMY_MAX-a.count,Math.floor(k.gold/ARMY_COST)));a.count+=add;k.gold-=add*ARMY_COST;a.troops=troopsFor(a.count,armyStyle(a,k),k.empire);a.wait=12}else{a.target='home';a.why='falling back to recruit'}}
         else if(!muster(k,env,a))a.wait=THINK+k.num}}
