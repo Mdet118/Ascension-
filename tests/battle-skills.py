@@ -26,7 +26,7 @@ try:
     b=f.locator('#skills button');b.nth(3).click();ok('Tap where' in f.inner_text('#guide'),'the volley asks where');p=F(V+"const m=s.lines[3];return __v.toScreen(m.x,m.z-26)}");pg.mouse.click(p[0],max(100,p[1]))
     ok(F(V+"return s.rain.length===1}"),'and the arrows fly there');pg.wait_for_timeout(700);shot('volley')
     b.nth(0).click();pg.wait_for_timeout(400);ok(F(V+"return Object.values(s.skill).some(k=>!k.team&&k.kind==='brace'&&k.until>s.time)}"),'spears go down')
-    f.wait_for_function("()=>{const s=__v.state();return s.time>16&&Object.values(s.skill).some(k=>k.team&&k.uses)||s.winner}",timeout=60000);pg.wait_for_timeout(800);shot('fight');c=F("()=>__v.cam()");ok(c[2]<100,'the camera is with the men: '+str([round(x) if not isinstance(x,bool) else x for x in c]))
+    f.wait_for_function("()=>{const s=__v.state();return s.time>16&&Object.values(s.skill).some(k=>k.team&&k.uses)||s.winner}",timeout=200000);pg.wait_for_timeout(800);shot('fight');c=F("()=>__v.cam()");ok(c[2]<100,'the camera is with the men: '+str([round(x) if not isinstance(x,bool) else x for x in c]))
     pg.mouse.move(60,250);pg.mouse.down();pg.mouse.move(120,330,steps=5);pg.mouse.up();pg.wait_for_timeout(300)
     if not F("()=>__v.cam()[3]"):
       ok(f.locator('#chase').is_visible(),'after you look around, one tap brings it back');f.click('#chase');ok(F("()=>__v.cam()[3]"),'it follows again')

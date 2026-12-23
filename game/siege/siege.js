@@ -262,6 +262,19 @@ function power(s,team){
  if(kindOf==='volley')s.volleys={team,left:2,at:s.time};
  return true;
 }
+// An enemy lord who defends does it in his own way, once, with the men he has:
+// the bold open the gate and ride out at the men who batter it; the careful fall back behind the second wall before the first gate gives;
+// the cunning clear the yard behind the gate and fall on whoever comes through, from both sides. GUESS: the moments.
+function keepWalls(s){
+ const say=kind=>s.fx&&s.fx.push({n:s.fxn++,kind,team:1,x:0,z:kind==='sally'?4:-12,t:s.time}),share=s.gates[0]/((s.gateMax&&s.gateMax[0])||100);
+ const squads=()=>{const o={};for(const u of s.units)if(u.team&&!u.high&&!u.ally&&u.hp>0&&u.zone===1&&u.stage==='guard')(o[u.squad]=o[u.squad]||[]).push(u);return Object.entries(o).filter(([q,l])=>!l[0].bow&&!s.rout[q]).map(([q,l])=>({q:+q,l,men:l.reduce((n,u)=>n+(u.weight||1),0)}))};
+ if(!s.plan1){
+  if(s.style==='bold'&&share<.6&&share>0&&s.time>8){const all=squads(),out=all.filter(g=>kind(g.q)===2).sort((a,b)=>b.men-a.men)[0]||(all.length>1?all.sort((a,b)=>b.men-a.men)[0]:null);s.plan1='sally';if(out){for(const u of out.l)u.sally=true;delete s.guards[out.q];s.fixed[out.q]=false;say('sally')}}
+  else if(s.style==='careful'&&share<.35&&s.gates[1]>0&&s.inner==='gate'){s.plan1='back';const all=squads();if(all.length){s.fallback=true;all.forEach((g,i)=>{s.fixed[g.q]=false;s.guards[g.q]={zone:2,x:(i-(all.length-1)/2)*6,z:-44}});say('back')}}
+  else if(s.style==='cunning'&&share<.3){s.plan1='trap';const all=squads();if(all.length>1){all.forEach((g,i)=>{s.fixed[g.q]=false;s.guards[g.q]={zone:1,x:i%2?9.5:-9.5,z:-24-Math.floor(i/2)*5}});s.trapSet=true}}
+ }
+ if(s.trapSet){const inside=s.units.filter(u=>!u.team&&u.hp>0&&u.zone===1).reduce((n,u)=>n+(u.weight||1),0);if(inside>=Math.max(8,s.score[0]*.18)||s.gates[0]<=0&&(s.trapAt=s.trapAt||s.time)&&s.time-s.trapAt>14){s.trapSet=false;for(const g of squads())delete s.guards[g.q];say('trap')}}
+}
 // The other side's plan in the open field. No bonuses: only orders you could give too. Style comes from who leads it.
 function command(s){
  // in a siege the enemy lord picks his moment by temper: the bold early, the cunning when one of yours breaks, the careful when his own men waver
@@ -274,6 +287,7 @@ function command(s){
   if(s.style==='bold')order(s,0,1);
   else{const on=[-1,1].map(d=>s.units.filter(u=>u.team&&u.high&&u.hp>0&&u.zone<2&&u.x*d>4).reduce((n,u)=>n+(u.weight||1),0));if(Math.abs(on[0]-on[1])>3){const lane=on[0]<on[1]?0:2;for(const q of s.style==='cunning'?[0,4]:[0])order(s,q,lane);}}
  }
+ if(!s.field&&s.campaign&&s.style&&s.foe===1&&!s.winner)keepWalls(s);
  if(!s.field||!s.style||s.time<(s.planned||0))return;s.planned=s.time+.5;
  lead(s,1,s.style);if(s.deputy)lead(s,0,s.deputy);
 }
@@ -685,7 +699,7 @@ function tick(s,dt){
   if(s.field||a.stage==='sortie'){openFight(s,a,sides[1-a.team],marks[a.squad],dt);continue;}
   if(a.stage==='gate'){
    if(move(a,a.slot,gates[a.cross]-3*a.dir,3,dt)){
-    a.zone+=a.dir;a.stage=a.team?'guard':a.zone?'street':'field';
+    a.zone+=a.dir;a.stage=a.team?a.zone?'guard':'sortie':a.zone?'street':'field';
    }
    continue;
   }
@@ -774,7 +788,8 @@ function tick(s,dt){
    continue;
   }
   const post=s.guards[a.squad];
-  if(a.team&&post&&a.zone!==post.zone&&!s.gates[1]){cross(a,1,post.zone===2?1:-1,dt);continue;}
+  if(a.sally&&a.team&&a.zone===1&&a.stage==='guard'){cross(a,0,-1,dt);continue;}
+  if(a.team&&post&&a.zone!==post.zone&&(!s.gates[1]||s.fallback&&post.zone===2)){cross(a,1,post.zone===2?1:-1,dt);continue;}
   let target=null,best=Infinity;
   if(a.zone||a.bow||a.stage==='wall'){
    for(const b of sides[1-a.team]){

@@ -49,6 +49,7 @@ game/game.js
 game/gl3.js
 game/goals.js
 game/ground.js
+game/grudge.js
 game/home.js
 game/index.html
 game/kingdoms.js
