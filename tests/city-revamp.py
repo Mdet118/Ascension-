@@ -23,6 +23,8 @@ try:
       check(L+'goal, lesson and small map do not overlap',q['y']>=g['y']+g['height']-1 and not hit(q,*m))
       over=E("()=>{const t=document.getElementById('top');return [t.scrollWidth-t.clientWidth,Math.max(...[...document.querySelectorAll('#topbtns button')].map(b=>b.getBoundingClientRect().right))]}");check(L+'the top buttons fit %s'%over,over[1]<=vw)
       pg.click('#quest');pg.wait_for_timeout(300);check(L+'the lesson takes you home',E("()=>!!slice.inside"));pg.wait_for_function("()=>slice.K.quests&&slice.K.quests.at.learn===1",timeout=8000)
+      r=E("()=>{const r=slice.Economy.rates(slice.K);return [r.wood,r.stone,slice.K.pop,slice.Economy.housing(slice.K)+10]}");check(L+'a new town already earns wood and stone, and has room %s'%r,r[0]>0 and r[1]>0 and r[2]<r[3])
+      pg.wait_for_function("()=>document.getElementById('qhand').style.display==='block'",timeout=15000);check(L+'a gold hand points at the first sign',True);E("()=>slice.collectAll()");pg.wait_for_function("()=>slice.K.quests.at.learn===2",timeout=9000);check(L+'the first harvest is the first lesson',True)
       pg.click('#citytabs button[aria-label=Build]');pg.wait_for_timeout(300);pg.click('#btabs [data-tab=work]');pg.click('[data-card=Farm]');t=pg.inner_text('#binfo');check(L+'the shop says what a Farm gives, its price and time','an hour' in t and '15' in t and 'ready in' in t);shot('build')
       check(L+'the screen does not run over the side',E("()=>document.getElementById('binfo').scrollWidth<=innerWidth"))
       pg.click('#btabs [data-tab=civic]');check(L+'People holds the House card',pg.locator('[data-card=House]').count()==1);pg.click('#btabs [data-tab=work]')

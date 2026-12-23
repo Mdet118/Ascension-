@@ -95,6 +95,7 @@ game/siege/settlement.js
 game/siege/siege.js
 game/siege/skills.js
 game/siege/three.min.js
+game/siege/veterans.js
 game/siege/view.js
 game/story-ui.js
 game/story.js
