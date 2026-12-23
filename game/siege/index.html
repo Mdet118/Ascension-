@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ascension · Siege of Varnholt</title><link rel="icon" href="data:,">
+<link rel="preload" href="../art/icons.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../look/ui.css">
 <style>
-@font-face{font-family:AscIcons;src:url(../art/icons.woff2) format('woff2');font-display:swap}
 button,input,select{font-family:AscIcons,system-ui,sans-serif}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -294,7 +294,8 @@ body.duel #hud,body.duel #tags{display:none!important}
 @keyframes glow{from{box-shadow:0 0 3px #ffc54a}to{box-shadow:0 0 15px #ffc54a}}@media(prefers-reduced-motion:reduce){#skills .ready{animation:none}}
 .tag[data-doing]:not([data-doing=""]):after{content:attr(data-doing);position:absolute;left:0;bottom:100%;white-space:nowrap;font:700 11px AscIcons,system-ui;color:#fff;background:#1b4f79e0;border-radius:4px;padding:1px 5px;margin-bottom:2px}
 .tag.foe:after{background:#6b2a20e0!important}.tag.omen:after{background:#b3271ae8!important}
-</style></head>
+</style><link rel="stylesheet" href="../look/war.css">
+</head>
 <body class="planning">
 <canvas id="world" aria-label="Battlefield. Tap to rally, drag to pan, pinch or scroll to zoom."></canvas>
 <section id="plan">
@@ -329,4 +330,4 @@ body.duel #hud,body.duel #tags{display:none!important}
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
 <div id="rows"></div><div id="dispatch"></div><div id="options"><button id="home">Overview</button><button id="effects"></button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/terrain.js"></script><script src="encounter.js?v=29"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=29"></script><script src="settlement.js?v=29"></script><script src="three.min.js"></script><script src="../warbook.js?v=29"></script><script src="rules.js?v=29"></script><script src="field.js?v=29"></script><script src="hero.js?v=29"></script><script src="veterans.js?v=29"></script><script src="skills.js?v=29"></script><script src="defense.js?v=29"></script><script src="siege.js?v=29"></script><script src="campaign.js?v=29"></script><script src="view.js?v=29"></script></body></html>
+<script src="../../slice/terrain.js"></script><script src="encounter.js?v=30"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=30"></script><script src="settlement.js?v=30"></script><script src="three.min.js"></script><script src="../look/look.js?v=30"></script><script src="heads.js?v=30"></script><script src="duelist.js?v=30"></script><script src="../warbook.js?v=30"></script><script src="rules.js?v=30"></script><script src="field.js?v=30"></script><script src="hero.js?v=30"></script><script src="veterans.js?v=30"></script><script src="skills.js?v=30"></script><script src="defense.js?v=30"></script><script src="siege.js?v=30"></script><script src="campaign.js?v=30"></script><script src="view.js?v=30"></script></body></html>

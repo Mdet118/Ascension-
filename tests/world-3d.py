@@ -28,8 +28,8 @@ try:
       E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');a.path=null;a.prog=null}");q=E(clear,E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return [a.x,a.y]}"));pg.mouse.move(*q);pg.mouse.down()
       for i in range(1,8):pg.mouse.move(q[0]+(to[2]-q[0])*i/7,q[1]+(to[3]-q[1])*i/7)
       pg.mouse.up();pg.wait_for_timeout(200);check(L+'dragging from the army draws its route',E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return !!a.path&&a.path.length>1}"))
-      # moving about
-      c0=E("()=>[slice.cam.x,slice.cam.y]");sx,sy=(vw*.45,vh*.62);E("()=>{slice.S.selected=null}");pg.mouse.move(sx,sy);pg.mouse.down();pg.mouse.move(sx+50,sy-30,steps=4);pg.mouse.up();c1=E("()=>[slice.cam.x,slice.cam.y]");check(L+'dragging the land moves the view',c1[0]<c0[0]-.5 and c1[1]>c0[1]+.3)
+      # moving about; the view follows a marching army until a finger is down, so measure from there
+      sx,sy=(vw*.45,vh*.62);E("()=>{slice.S.selected=null}");pg.mouse.move(sx,sy);pg.mouse.down();c0=E("()=>[slice.cam.x,slice.cam.y]");pg.mouse.move(sx+50,sy-30,steps=4);pg.mouse.up();c1=E("()=>[slice.cam.x,slice.cam.y]");check(L+'dragging the land moves the view',c1[0]<c0[0]-.5 and c1[1]>c0[1]+.3)
       s0=E("()=>slice.cam.s");pg.mouse.wheel(0,-300);pg.wait_for_timeout(100);check(L+'the wheel zooms in',E("()=>slice.cam.s")>s0)
       for _ in range(40):
         pg.mouse.wheel(0,300)
@@ -39,9 +39,13 @@ try:
         pg.mouse.wheel(0,-300)
         if E("()=>!slice.atlas"):break
       pg.wait_for_timeout(500);check(L+'and back into 3D',E("()=>slice.W3()&&document.getElementById('town3d').style.display==='block'"))
-      # fog: far land is dark, home is not
-      px="([x,y])=>{const q=slice.toScreen(x+.5,y+.5),c=document.getElementById('town3d'),r=c.width/innerWidth/devicePixelRatio,t=document.createElement('canvas');t.width=t.height=1;const g=t.getContext('2d');return new Promise(z=>requestAnimationFrame(()=>{World3D.draw(window.__lastDraw);g.drawImage(c,q[0]*r-8,q[1]*r-8,16,16,0,0,1,1);const d=g.getImageData(0,0,1,1).data;z(d[0]+d[1]+d[2])}))}"
-      E("()=>{const f=World3D.draw;World3D.draw=o=>{window.__lastDraw=o;return f(o)}}");E("()=>slice.gameMenu()");pg.locator('#tilepanel button',has_text='Fog of war').click();E("()=>{slice.panel.style.display='none'}");E(GO,[home[0]+45,home[1],60]);pg.wait_for_timeout(1500);dark=E(px,[home[0]+45,home[1]+3]);E(GO,home+[60]);pg.wait_for_timeout(600);lit=E(px,[home[0]+4,home[1]+4]);check(L+'fog hides far land and not home (%d, %d)'%(dark,lit),dark<lit*.6)
+      # land nobody has seen is a pencil drawing (no colour in it), home is painted
+      px="([x,y])=>{const q=slice.toScreen(x+.5,y+.5),c=document.getElementById('town3d'),r=c.width/innerWidth/devicePixelRatio,t=document.createElement('canvas');t.width=t.height=1;const g=t.getContext('2d');return new Promise(z=>requestAnimationFrame(()=>{World3D.draw(window.__lastDraw);g.drawImage(c,q[0]*r-8,q[1]*r-8,16,16,0,0,1,1);const d=g.getImageData(0,0,1,1).data;z(Math.max(d[0],d[1],d[2])-Math.min(d[0],d[1],d[2]))}))}"
+      E("()=>{const f=World3D.draw;World3D.draw=o=>{window.__lastDraw=o;return f(o)}}");E(GO,[home[0]+45,home[1],60]);pg.wait_for_timeout(1500);bare=E(px,[home[0]+45,home[1]+3]);E(GO,home+[60]);pg.wait_for_timeout(600);lit=E(px,[home[0]+4,home[1]+4]);check(L+'unexplored land is a drawing and home is in colour (%d, %d)'%(bare,lit),bare<40 and lit>70)
+      E("()=>slice.gameMenu()");pg.locator('#tilepanel button',has_text='Unexplored land').click();pg.wait_for_timeout(300);check(L+'the sketch can be switched off',E("()=>!slice.fogOn"));E("()=>{slice.gameMenu()}");pg.locator('#tilepanel button',has_text='Unexplored land').click();E("()=>{slice.panel.style.display='none'}")
+      # little creatures run from an army
+      E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');slice.centerOn(a)}");E(GO,E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return [a.x,a.y,24]}"));pg.wait_for_timeout(1500)
+      far=E("""async()=>{const a=slice.S.armies.find(a=>a.owner==='you');let p=null;for(const G of World3D.pets.values())for(const q of G)if(!q.baby&&World3D.seen(q.x,q.y)>.6)p=p||q;if(!p)return -1;const x=a.x,y=a.y;a.x=p.x-1.2;a.y=p.y-.5;const x0=p.x,y0=p.y;let d=0;for(let i=0;i<40&&d<=.8;i++){await new Promise(r=>setTimeout(r,200));d=Math.hypot(p.x-x0,p.y-y0)}a.x=x;a.y=y;return d}""");check(L+'a creature runs when an army comes close (%.1f cells)'%far,far>.8)
       # town, battle and back
       E("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_function("()=>slice.D3()&&Town3D.stats().built>0");pg.wait_for_timeout(600);check(L+'the town opens on the same picture',pg.locator('#town3d').count()==1);E("()=>slice.leavePlace()");pg.wait_for_timeout(500);check(L+'leaving it shows the map again',E("()=>slice.W3()&&document.getElementById('town3d').style.display==='block'"))
       E("()=>GL3.close()");pg.wait_for_timeout(1500);check(L+'the map comes back after a battle took the memory',E("()=>slice.W3()&&document.querySelectorAll('#town3d').length===1&&World3D.stats().tris>5000"))
