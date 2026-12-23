@@ -365,6 +365,7 @@ game/reunion.js
 game/rival-lords.js
 game/rival-lore.js
 game/scouts.js
+game/scribble.js
 game/sfx.js
 game/siege/campaign.js
 game/siege/defense.js

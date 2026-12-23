@@ -271,11 +271,12 @@ const known=(x,y)=>!fogOn||Fog.explored(FG,x,y),seeFoe=a=>!fogOn||!!a.trade||Fog
 let atlas=null,atlasKey='',atlasSel=null;
 const AU=BIGW?3:4,atlasCv=document.createElement('canvas');atlasCv.width=atlasCv.height=N*AU;const atx=atlasCv.getContext('2d');
 const mapMinS=()=>Math.max(cv.width/NV,cv.height/(NV*TILT+HMAX));                                    // the smallest zoom of the painted map (it fills the screen)
-function atlasArea(){const top=barY()*devicePixelRatio,bot=($('info').getBoundingClientRect().height+16)*devicePixelRatio,wide=cv.width>cv.height*1.2&&cv.width>=700*devicePixelRatio,side=wide?Math.min(300*devicePixelRatio,cv.width*.3):0;
+function atlasArea(){const top=barY()*devicePixelRatio,bot=(innerHeight-$('info').getBoundingClientRect().top+8)*devicePixelRatio,wide=cv.width>cv.height*1.2&&cv.width>=700*devicePixelRatio,side=wide?Math.min(300*devicePixelRatio,cv.width*.3):0;
   return{x:8*devicePixelRatio,y:top+8*devicePixelRatio,w:cv.width-side-16*devicePixelRatio,h:Math.max(60,cv.height-top-bot-(wide?16:(atlasUI.getBoundingClientRect().height||104)+14)*devicePixelRatio)}}
 const atlasMinK=()=>{const A=atlasArea();return Math.min(A.w,A.h)/N*.96};
 function atlasFit(){const A=atlasArea();atlas.k=atlasMinK();atlas.x=N/2-(A.x+A.w/2-cv.width/2)/atlas.k;atlas.y=N/2-(A.y+A.h/2-cv.height/2)/atlas.k}
-function atlasClamp(){if(!atlas)return;atlas.k=Math.max(atlasMinK(),Math.min(mapMinS()*1.02,atlas.k));atlas.x=Math.max(-N*.1,Math.min(N*1.1,atlas.x));atlas.y=Math.max(-N*.1,Math.min(N*1.1,atlas.y))}
+function atlasClamp(){if(!atlas)return;atlas.k=Math.max(atlasMinK(),Math.min(mapMinS()*1.02,atlas.k));const A=atlasArea(),half=N*atlas.k/2,mx=A.x+A.w/2-cv.width/2,my=A.y+A.h/2-cv.height/2,   // smaller than its room: centred in it. Larger: no edge comes further in than the edge of the room
+    hold=(c,m,room)=>{const slack=Math.max(0,half-room/2)/atlas.k+(half>room/2?6:0),mid=N/2-m/atlas.k;return Math.max(mid-slack,Math.min(mid+slack,c))};atlas.x=hold(atlas.x,mx,A.w);atlas.y=hold(atlas.y,my,A.h)}
 const atlasToScreen=(x,y)=>[(x-atlas.x)*atlas.k+cv.width/2,(y-atlas.y)*atlas.k+cv.height/2];
 const atlasToWorld=(px,py)=>({x:atlas.x+(px*devicePixelRatio-cv.width/2)/atlas.k,y:atlas.y+(py*devicePixelRatio-cv.height/2)/atlas.k});
 function enterAtlas(x,y,k){atlas={x,y,k};atlasClamp();atlasKey='';S.sel=null;if(scoutMode){scoutMode=false}
@@ -291,58 +292,72 @@ function atlasOwners(){const own=new Array(N*N).fill(null),best=new Float32Array
     for(let y=b;y<=d;y++)for(let x=a;x<=c;x++){const i=y*N+x;if(F[i]>best[i]){best[i]=F[i];own[i]=o}}}
   return own}
 const realmOf=o=>o==='you'?{name:'Your realm',color:OWNER_RGB.you}:kingOf(o)?{name:kingOf(o).name,color:kingOf(o).color}:o==='bandit'||o==='foe'?{name:'Outlaws',color:[120,70,60]}:{name:o,color:[160,160,160]};
-function atlasBuild(){const own=atlasOwners(),img=atx.createImageData(N*AU,N*AU),D=img.data,ex=(x,y)=>!fogOn||Fog.explored(FG,x,y),pc=[216,201,160],W=N*AU;
-  // per chart pixel: sea from the smooth height (round coasts, not cell steps), land tinted from its biome on paper, hill shade,
-  // the realm colour from the same soft territory field as the map (stronger here), unexplored land a blank dim sheet
-  for(let py=0;py<W;py++)for(let px=0;px<W;px++){const u=(px+.5)/AU-.5,v=(py+.5)/AU-.5,uw=u+(vnoise(u*1.7+11,v*1.7)-.5)*.9,vw=v+(vnoise(u*1.7,v*1.7+37)-.5)*.9,   // the same edge warp as the painted map, so biome edges are not cell steps
-      cx=Math.min(N-1,Math.max(0,Math.round(uw))),cy=Math.min(N-1,Math.max(0,Math.round(vw))),k=cy*N+cx,
-      e=elevAt(u,v),sea=e<w.sea,b=T.NAMES[w.biome[k]],bc=COL[b]||COL.plains,shade=1+Math.max(-.3,Math.min(.3,(elevAt(u-.7,v-.7)-e)*3)),seen=ex(cx,cy);
-    let r,g,bl;
-    if(sea){const d=Math.min(1,(w.sea-e)/.12);r=seen?92-d*30:214-d*8;g=seen?176-d*36:210-d*8;bl=seen?186-d*26:200-d*4}
-    else if(!seen){const q=1+(shade-1)*.55;r=243*q;g=237*q;bl=221*q}
-    else{r=(pc[0]*.34+bc[0]*.78)*shade;g=(pc[1]*.34+bc[1]*.78)*shade;bl=(pc[2]*.30+bc[2]*.72)*shade;
-      const tx=Math.max(0,Math.min(TGN-1.001,u)),ty=Math.max(0,Math.min(TGN-1.001,v)),x0=tx|0,y0=ty|0,fx=tx-x0,fy=ty-y0,i0=y0*TGN+x0,w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy,
-        ta=(TAl[i0]*w00+TAl[i0+1]*w10+TAl[i0+TGN]*w01+TAl[i0+TGN+1]*w11)/.3*.55;
-      if(ta>.01){r+=((TR[i0]*w00+TR[i0+1]*w10+TR[i0+TGN]*w01+TR[i0+TGN+1]*w11)-r)*ta;g+=((TGc[i0]*w00+TGc[i0+1]*w10+TGc[i0+TGN]*w01+TGc[i0+TGN+1]*w11)-g)*ta;bl+=((TB[i0]*w00+TB[i0+1]*w10+TB[i0+TGN]*w01+TB[i0+TGN+1]*w11)-bl)*ta}}
-    const q=(py*W+px)*4,n=((px*7+py*13)%9)/9*8-4;D[q]=r+n;D[q+1]=g+n;D[q+2]=bl+n;D[q+3]=255}
+// The chart itself (scribble.js holds the pen). `atlasBuild` paints the paper: bare where you have not been, washed with colour where you have, the wash
+// soaking out into the paper at its edge. Shores, ripples, rivers, roads, borders and all the little drawings are pen lines, drawn on top at the
+// sharpness of the screen, so they stay crisp however far you zoom in.
+const WASH={ocean:[126,186,196],coast:[240,217,156],plains:[186,206,112],forest:[142,180,94],desert:[243,214,140],snow:[236,243,250],hills:[172,192,108],mountain:[186,172,140],river:[126,186,196],swamp:[122,164,130],badlands:[212,142,100],tundra:[200,216,220]};
+let inked=null,chartInk=null,chartKey='';const chartCv=document.createElement('canvas');
+function atlasInk(){if(inked)return inked;const P=Scribble,L=P.lay({N,biome:w.biome,names:T.NAMES,elev:w.elev,sea:w.sea,places:S.places,home:S.places[0],volcano:VOLC}),D=P.blur(L.D,N,1);
+  return inked={art:L.out,shore:P.path(P.contour(w.elev,N,w.sea),110),ponds:P.path(P.contour(w.elev,N,w.sea),6,110),ripples:[1.9,3.7,5.9].map(v=>P.path(P.contour(D,N,v),40))}}
+function atlasBuild(){const own=atlasOwners(),img=atx.createImageData(N*AU,N*AU),D=img.data,ex=(x,y)=>!fogOn||Fog.explored(FG,x,y),W=N*AU,V=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++)V[y*N+x]=ex(x,y)?1:0;const F=Scribble.blur(V,N,2);
+  for(let py=0;py<W;py++)for(let px=0;px<W;px++){const u=(px+.5)/AU-.5,v=(py+.5)/AU-.5,x0=Math.max(0,Math.min(N-2,Math.floor(u))),y0=Math.max(0,Math.min(N-2,Math.floor(v))),fx=Math.max(0,Math.min(1,u-x0)),fy=Math.max(0,Math.min(1,v-y0)),i0=y0*N+x0,w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy,
+      f=F[i0]*w00+F[i0+1]*w10+F[i0+N]*w01+F[i0+N+1]*w11,e=elevAt(u,v),sea=e<w.sea,g0=((px*7+py*13)%11)/11*5-2.5+(vnoise(u*.045+3,v*.045)-.5)*20+(vnoise(u*.6,v*.6+9)-.5)*5;
+    let r=(sea?226:246)+g0,g=(sea?226:238)+g0,b=(sea?208:217)+g0*1.2,a=f<=0?0:f>=1?1:f+(vnoise(u*.7+5,v*.7)-.5)*.34;a=a<=.36?0:a>=.56?1:(a-.36)/.2;
+    if(a>0){const uw=u+(vnoise(u*1.7+11,v*1.7)-.5)*1.6,vw=v+(vnoise(u*1.7,v*1.7+37)-.5)*1.6,c=WASH[sea?'ocean':T.NAMES[w.biome[Math.min(N-1,Math.max(0,Math.round(vw)))*N+Math.min(N-1,Math.max(0,Math.round(uw)))]]]||WASH.plains,sh=1+Math.max(-.09,Math.min(.09,(elevAt(u-1.5,v-1.5)-e)*.6))+(vnoise(u*.28+7,v*.28)-.5)*.16;
+      let R=c[0]*sh,G=c[1]*sh,B=c[2]*sh;if(sea){const d=Math.min(1,(w.sea-e)/.12);R-=d*34;G-=d*26;B-=d*16}
+      else{const ta=(TAl[i0]*w00+TAl[i0+1]*w10+TAl[i0+N]*w01+TAl[i0+N+1]*w11)*.8;if(ta>.01){R+=((TR[i0]*w00+TR[i0+1]*w10+TR[i0+N]*w01+TR[i0+N+1]*w11)-R)*ta;G+=((TGc[i0]*w00+TGc[i0+1]*w10+TGc[i0+N]*w01+TGc[i0+N+1]*w11)-G)*ta;B+=((TB[i0]*w00+TB[i0+1]*w10+TB[i0+N]*w01+TB[i0+N+1]*w11)-B)*ta}}
+      const rim=1-.2*4*a*(1-a);r+=(R*rim-r)*a;g+=(G*rim-g)*a;b+=(B*rim-b)*a}
+    const q=(py*W+px)*4;D[q]=r;D[q+1]=g;D[q+2]=b;D[q+3]=255}
   atx.putImageData(img,0,0);
-  // rivers as fine blue lines, then dashed borders where the holder changes (only on explored land)
-  atx.strokeStyle='rgba(60,120,150,.9)';atx.lineWidth=AU*.5;atx.lineCap='round';atx.lineJoin='round';atx.beginPath();   // rivers you have seen, on their smoothed course
-  for(const ch of w.riverChains){const P=chainPts(ch,.35);let on=false;for(const q of P){const cx=q[0]/RES,cy=q[1]/RES,X=cx*AU,Y=cy*AU;if(ex(Math.floor(cx),Math.floor(cy))){on?atx.lineTo(X,Y):atx.moveTo(X,Y);on=true}else on=false}}atx.stroke();
-  atx.filter='blur(0.7px)';atx.strokeStyle='rgba(40,28,16,.85)';atx.lineWidth=Math.max(1,AU*.35);atx.setLineDash([AU*1.2,AU*.8]);atx.beginPath();   // soft dashed borders
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const o=own[y*N+x];if(!ex(x,y))continue;
-    if(x+1<N&&own[y*N+x+1]!==o&&ex(x+1,y)&&(o||own[y*N+x+1])){atx.moveTo((x+1)*AU,y*AU);atx.lineTo((x+1)*AU,(y+1)*AU)}
-    if(y+1<N&&own[(y+1)*N+x]!==o&&ex(x,y+1)&&(o||own[(y+1)*N+x])){atx.moveTo(x*AU,(y+1)*AU);atx.lineTo((x+1)*AU,(y+1)*AU)}}
-  atx.stroke();atx.setLineDash([]);atx.filter='none'}
+  const rivers=new Path2D(),known=new Path2D(),run=(P,all,seen)=>{let on=false;P.forEach((q,i)=>{const X=q[0]/RES,Y=q[1]/RES;if(all)i?all.lineTo(X,Y):all.moveTo(X,Y);if(seen){if(ex(Math.max(0,Math.min(N-1,Math.floor(X))),Math.max(0,Math.min(N-1,Math.floor(Y))))){on?seen.lineTo(X,Y):seen.moveTo(X,Y);on=true}else on=false}})},roads=new Path2D();
+  for(const ch of w.riverChains)run(chainPts(ch,.35),rivers,known);for(const t of GR.TRAILS)run(t.P,null,roads);
+  const who=new Set();for(let i=0;i<N*N;i++)if(V[i]&&own[i])who.add(own[i]);const borders=[];
+  for(const o of who){const I=new Float32Array(N*N);for(let i=0;i<N*N;i++)I[i]=own[i]===o?1:0;borders.push([Scribble.path(Scribble.contour(Scribble.blur(I,N,1),N,.5,(x,y)=>V[y*N+x])),realmOf(o).color])}
+  chartInk={rivers,known,roads,borders,ex};chartKey=''}
+function chartFrame(c,x,y,s,dpr){const b=7*dpr,g=3*dpr,ink='#4a3222',R=(q,lw,col)=>{c.lineWidth=lw;c.strokeStyle=col;c.strokeRect(x-q,y-q,s+2*q,s+2*q)};
+  c.fillStyle='#f3e4bc';c.fillRect(x-b-g,y-b-g,s+2*(b+g),b+g);c.fillRect(x-b-g,y+s,s+2*(b+g),b+g);c.fillRect(x-b-g,y,b+g,s);c.fillRect(x+s,y,b+g,s);
+  c.fillStyle='#8a3b26';const n=16;for(let i=0;i<n;i+=2){const q=x+s*i/n,t=y+s*i/n,l=s/n;c.fillRect(q,y-b+dpr,l,b-3*dpr);c.fillRect(q+l,y+s+2*dpr,l,b-3*dpr);c.fillRect(x-b+dpr,t+l,b-3*dpr,l);c.fillRect(x+s+2*dpr,t,b-3*dpr,l)}
+  R(b+g,1.6*dpr,ink);R(b,.8*dpr,ink);R(0,1.4*dpr,ink)}
+function chartTitle(c,x,y,fs,dpr){c.font='bold '+Math.round(fs*1.55)+'px Almendra,AscIcons,serif';c.textAlign='center';c.textBaseline='middle';const tw=c.measureText('The Realms').width/2+fs*1.1,h=fs*1.15,ink='#4a3222';c.lineWidth=1.5*dpr;c.strokeStyle=ink;c.lineJoin='round';
+  for(const d of[-1,1]){c.fillStyle='#c9854f';c.beginPath();c.moveTo(x+d*(tw-fs*.5),y-h*.55);c.lineTo(x+d*(tw+fs*1.5),y-h*.35);c.lineTo(x+d*(tw+fs*.8),y+h*.42);c.lineTo(x+d*(tw+fs*1.5),y+h*1.25);c.lineTo(x+d*(tw-fs*.5),y+h*1.12);c.closePath();c.fill();c.stroke()}
+  c.fillStyle='#fbf0d4';c.beginPath();c.moveTo(x-tw,y-h*.75);c.quadraticCurveTo(x,y-h*1.35,x+tw,y-h*.75);c.lineTo(x+tw,y+h*.95);c.quadraticCurveTo(x,y+h*.4,x-tw,y+h*.95);c.closePath();c.fill();c.stroke();c.fillStyle='#8a2f14';c.fillText('The Realms',x,y-h*.13)}
+function drawChart(k,dpr,x0,y0){const c=chartCv.getContext('2d'),zoomed=k/atlasMinK(),I=atlasInk(),J=chartInk,S0=N*k;if(chartCv.width!==cv.width||chartCv.height!==cv.height){chartCv.width=cv.width;chartCv.height=cv.height}
+  const g=c.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.7);g.addColorStop(0,'#ecdcb2');g.addColorStop(1,'#c39a62');c.fillStyle=g;c.fillRect(0,0,cv.width,cv.height);
+  c.save();c.shadowColor='rgba(60,36,16,.6)';c.shadowBlur=18*dpr;c.fillStyle='#f3e4bc';c.fillRect(x0-9*dpr,y0-9*dpr,S0+18*dpr,S0+18*dpr);c.restore();
+  c.save();c.beginPath();c.rect(x0,y0,S0,S0);c.clip();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(atlasCv,x0,y0,S0,S0);
+  c.save();c.setTransform(k,0,0,k,x0,y0);c.lineCap=c.lineJoin='round';const line=(p,wd,col,dash)=>{c.lineWidth=wd*dpr/k;c.strokeStyle=col;c.setLineDash((dash||[]).map(d=>d*dpr/k));c.stroke(p)};
+  I.ripples.forEach((p,i)=>line(p,.9-.15*i,'rgba(70,92,104,'+(.62-.17*i)+')'));line(I.shore,2.1,'rgba(74,58,44,.35)');line(I.shore,1.3,'#5a4634');line(I.ponds,1,'rgba(90,70,52,.8)');
+  line(J.rivers,1.1,'rgba(92,104,112,.6)');line(J.known,1.9,'#4d93ad');if(zoomed>1.25)line(J.roads,1.5,'rgba(138,59,38,.75)',[.1,4]);
+  for(const[p,col]of J.borders){line(p,4.2,'rgba('+col.join(',')+',.5)');line(p,1.4,'#7a2a1a',[5,4])}c.restore();c.setLineDash([]);
+  const late=Math.max(0,Math.min(1,(zoomed-1.45)/.5)),shrink=Math.pow(zoomed,-.42),M=cv.width;
+  for(const q of I.art){if(q.lv&&!late)continue;const seen=J.ex(Math.min(N-1,q.x|0),Math.max(0,Math.min(N-1,q.y-2|0)));if(q.wild&&seen)continue;const x=x0+q.x*k,y=y0+q.y*k,s=q.s*k*(q.lv?shrink*1.15:shrink);if(x<-s||x>M+s||y<-s||y>cv.height+s)continue;
+    if(q.text){c.font='italic '+Math.round(Math.max(11*dpr,s))+'px Almendra,serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#6b5c4c';c.fillText(q.text,x,y);continue}
+    c.globalAlpha=(q.soft?.42:seen||q.always?1:.86)*(q.lv?late:1);const A=Scribble.get(q.k,!!(seen||q.always),s,null,q.hand);if(q.flip){c.save();c.translate(x,y);c.scale(-1,1);c.drawImage(A,-s/2,-s*.87,s,s);c.restore()}else c.drawImage(A,x-s/2,y-s*.87,s,s)}
+  c.globalAlpha=1;c.restore();chartFrame(c,x0,y0,S0,dpr);
+  const top=atlasArea().y,fs=15*dpr;if(y0-top>fs*3){const ty=Math.max(top+fs*1.8,y0-fs*2.5);chartTitle(c,cv.width/2,ty,fs,dpr);const m=Math.min(46*dpr,y0-top-14*dpr);if(cv.width>300*dpr){c.globalAlpha=.8;c.drawImage(Scribble.get('moon',true,m),cv.width*.1-m*.3,ty-m*.55,m,m);c.save();c.translate(cv.width*.9+m*.3,ty-m*.55);c.scale(-1,1);c.drawImage(Scribble.get('moon',true,m),0,0,m,m);c.restore();c.globalAlpha=1}}}
 function atlasMarks(){const out=[];
   for(const p of S.places){if(!seePlace(p)||p.kind==='den')continue;const seat=p.kind==='castle'&&p.owner==='you'&&p===S.places[0]||(p.kingdom&&kingOf(p.kingdom)&&kingOf(p.kingdom).capital&&kingOf(p.kingdom).capital.x===p.x&&kingOf(p.kingdom).capital.y===p.y);
     out.push({p,seat,label:seat?realmOf(p.owner==='you'?'you':p.kingdom).name:p.kind==='town'||p.kind==='hub'||p.kind==='fort'?p.name:''})}
   return out.sort((a,b)=>b.seat-a.seat||RANKS.indexOf(a.p.kind)-RANKS.indexOf(b.p.kind))}   // the ones that matter most first: they get the room for a name
 const RANKS=['castle','town','hub','fort','village','camp'];
 function drawAtlas(){atlasClamp();const k=atlas.k,dpr=devicePixelRatio;
-  const g=ctx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.7);g.addColorStop(0,'#e9d6a8');g.addColorStop(1,'#b98f56');ctx.fillStyle=g;ctx.fillRect(0,0,cv.width,cv.height);
   const key=FG.rev+':'+fogOn+':'+S.places.map(p=>p.owner).join('');if(key!==atlasKey){atlasKey=key;atlasBuild()}
-  const[x0,y0]=atlasToScreen(0,0);ctx.save();ctx.shadowColor='rgba(60,36,16,.6)';ctx.shadowBlur=18*dpr;ctx.fillStyle='#f3ecd8';ctx.fillRect(x0,y0,N*k,N*k);ctx.restore();
-  ctx.imageSmoothingEnabled=true;ctx.drawImage(atlasCv,x0,y0,N*k,N*k);
-  ctx.strokeStyle='#c9a24a';ctx.lineWidth=2*dpr;ctx.strokeRect(x0,y0,N*k,N*k);
+  const[x0,y0]=atlasToScreen(0,0),look=[k,x0,y0,cv.width,cv.height,barY()].map(v=>v.toFixed(2)).join();if(look!==chartKey){chartKey=look;drawChart(k,dpr,x0,y0)}   // the chart is only drawn again when it moved
+  ctx.drawImage(chartCv,0,0);
   // armies: yours always, foes only in sight
-  for(const a of S.armies){if(a.in||a.owner!=='you'&&!seeFoe(a))continue;const[x,y]=atlasToScreen(a.x+.5,a.y+.5);ctx.fillStyle=a.owner==='you'?'#4f8cff':a.role==='caravan'?'#d8a640':'#d24a3a';ctx.strokeStyle='#fff';ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.arc(x,y,4*dpr,0,7);ctx.fill();ctx.stroke()}
+  for(const a of S.armies){if(a.in||a.owner!=='you'&&!seeFoe(a))continue;const[x,y]=atlasToScreen(a.x+.5,a.y+.5);const q=dpr*(a.owner==='you'?1.25:1);ctx.lineJoin='round';ctx.strokeStyle='#3f2a1a';ctx.lineWidth=1.4*dpr;ctx.fillStyle=a.owner==='you'?'#3f7be0':a.role==='caravan'?'#e0a93a':'#cf3f2e';ctx.beginPath();ctx.moveTo(x,y+3*q);ctx.lineTo(x,y-13*q);ctx.lineTo(x+11*q,y-9*q);ctx.lineTo(x,y-5*q);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(x,y+3*q,2.2*q,0,7);ctx.fill();ctx.stroke()}
   // places: a small keep or hut in the holder's colour; realm seats get a banner and a name plate
   const fs=Math.round(Math.max(11,Math.min(15,k/dpr*2.4))*dpr);ctx.font='600 '+fs+'px AscIcons,Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
   // names are written where there is room: realm seats first, then towns; towns, hubs and castles wait until you zoom in, so a phone is not buried in labels
   const zoomed=atlas.k/atlasMinK(),marks=atlasMarks().filter(m=>!BIGW||zoomed>=1.7||m.seat||m.p.id===atlasSel||(m.p.owner!=='neutral'&&m.p.kind!=='camp')||m.p.kind==='town'),   // zoomed right out: free villages, castles, markets and camps wait
     plates=[],showName=m=>m.label&&(m.seat||atlasSel===m.p.id||!BIGW||zoomed>(m.p.kind==='fort'?2.6:1.7));
   for(const m of marks.slice().reverse()){const p=m.p,[x,y]=atlasToScreen(p.x+.5,p.y+.5),m0x=x,R=realmOf(p.owner==='you'?'you':p.kingdom||p.owner),col=p.owner==='neutral'?'#b8b0a0':'rgb('+R.color.join(',')+')',sz=(m.seat?9:p.kind==='village'||p.kind==='camp'?BIGW&&zoomed<1.7?2.4:4:BIGW&&zoomed<1.7?4:6)*dpr;m.col=col;m.sz=sz;
-    ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x+sz*.3,y+sz*.6,sz*1.1,sz*.4,0,0,7);ctx.fill();
-    ctx.fillStyle=col;ctx.strokeStyle='#2a2013';ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.rect(x-sz*.7,y-sz*.9,sz*1.4,sz*1.3);ctx.fill();ctx.stroke();
-    if(m.seat){ctx.beginPath();ctx.moveTo(x,y-sz*.9);ctx.lineTo(x,y-sz*2.4);ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y-sz*2.4);ctx.lineTo(x+sz*1.2,y-sz*2.05);ctx.lineTo(x,y-sz*1.7);ctx.fill();ctx.stroke()}
+    const art=m.seat?'seat':{castle:'fort',fort:'fort',town:'town',hub:'market',village:'hamlet',camp:'tent'}[p.kind]||'hamlet',S1=sz*(m.seat?4.6:4);ctx.save();ctx.shadowColor='#fbf3df';ctx.shadowBlur=5*dpr;const A=Scribble.get(art,true,S1,col);ctx.drawImage(A,x-S1/2,y+sz*.7-S1*.87,S1,S1);ctx.drawImage(A,x-S1/2,y+sz*.7-S1*.87,S1,S1);ctx.restore();
     m.sx=x;m.sy=y}
   for(const m of marks){const p=m.p,x0=m.sx,y=m.sy,sz=m.sz,m0x=x0;if(m.sx==null)continue;
     if(showName(m)){const tw=ctx.measureText(m.label).width+10*dpr,x=Math.max(tw/2+2*dpr,Math.min(cv.width-tw/2-2*dpr,m0x)),hits=l=>plates.some(q=>q[0]<x+tw/2+2&&q[2]>x-tw/2-2&&q[1]<l+fs*.65+2&&q[3]>l-fs*.65-2);let ly=y+sz*1.4+fs*.7;   // the name goes under the mark, or above it when that spot is taken
-      if(hits(ly)){const up=y-sz*(m.seat?2.5:1)-fs*.8;if(!hits(up))ly=up;else if(atlasSel!==p.id)continue}plates.push([x-tw/2,ly-fs*.65,x+tw/2,ly+fs*.65]);ctx.fillStyle=atlasSel===p.id?'rgba(90,62,20,.95)':'rgba(251,240,212,.95)';ctx.fillRect(x-tw/2,ly-fs*.65,tw,fs*1.3);ctx.strokeStyle=atlasSel===p.id?'#c97b2e':'#8a6a48';ctx.lineWidth=1*dpr;ctx.strokeRect(x-tw/2,ly-fs*.65,tw,fs*1.3);ctx.fillStyle=atlasSel===p.id?'#fff6dc':'#4a3222';ctx.fillText(m.label,x,ly)}}
-  window.__plates=plates;   // for the overlap test
-  // title above the chart when there is room
-  const top=atlasArea().y;if(y0-top>fs*2.2){ctx.fillStyle='#8a2f14';ctx.font='bold '+Math.round(fs*1.5)+'px Almendra,AscIcons,serif';ctx.fillText('The Realms',cv.width/2,y0-fs*1.2)}}
+      if(hits(ly)){const up=y-sz*(m.seat?2.5:1)-fs*.8;if(!hits(up))ly=up;else if(atlasSel!==p.id)continue}plates.push([x-tw/2,ly-fs*.65,x+tw/2,ly+fs*.65]);ctx.fillStyle=atlasSel===p.id?'#8a2f14':'rgba(251,240,212,.95)';ctx.fillRect(x-tw/2,ly-fs*.65,tw,fs*1.3);ctx.strokeStyle=atlasSel===p.id?'#4a1c0c':'#8a6a48';ctx.lineWidth=1*dpr;ctx.strokeRect(x-tw/2,ly-fs*.65,tw,fs*1.3);ctx.fillStyle=atlasSel===p.id?'#fff6dc':'#4a3222';ctx.fillText(m.label,x,ly)}}
+  window.__plates=plates}   // for the overlap test
 function atlasTap(px,py){const sx=px*devicePixelRatio,sy=py*devicePixelRatio;let best=null,bd=26*devicePixelRatio;
   for(const m of atlasMarks()){const[x,y]=atlasToScreen(m.p.x+.5,m.p.y+.5),d=Math.hypot(x-sx,y-sy);if(d<bd){bd=d;best=m.p}}
   if(best){atlasSel=best.id;const o=best.owner==='you'?'you':best.kingdom||best.owner,R=realmOf(o),held=S.places.filter(q=>(q.owner==='you'?'you':q.kingdom||q.owner)===o).length;
@@ -364,7 +379,7 @@ $('atlasFit').addEventListener('click',()=>{if(atlas)atlasFit()});
 $('atlasCap').addEventListener('click',()=>{const c=S.places[0];leaveAtlas(c.x+.5,c.y+.5,null);info((c.homeName||'Your castle')+'.')});
 function atlasSync(){const on=!!atlas;atlasUI.style.display=on?'block':'none';if(!on)return;
   const wide=innerWidth>innerHeight*1.2&&innerWidth>=700;   // wide screens: legend top right beside the chart; phones: a strip above the info bar
-  if(wide){atlasUI.style.top=(barY()+8)+'px';atlasUI.style.bottom='';atlasUI.style.left='';atlasUI.style.width=''}else{atlasUI.style.top='';atlasUI.style.bottom=($('info').getBoundingClientRect().height+18)+'px';atlasUI.style.left='10px';atlasUI.style.width='calc(100vw - 20px)';atlasUI.style.maxWidth='none'}
+  if(wide){atlasUI.style.top=(barY()+8)+'px';atlasUI.style.bottom='';atlasUI.style.left='';atlasUI.style.width=''}else{atlasUI.style.top='';atlasUI.style.bottom=(innerHeight-$('info').getBoundingClientRect().top+8)+'px';atlasUI.style.left='10px';atlasUI.style.width='calc(100vw - 20px)';atlasUI.style.maxWidth='none'}
   atlasPanelSync()}
 
 // water glints (7z-7): little star sparkles that twinkle on the sea, lakes and rivers. Sampled once from the baked water mask and
@@ -1768,11 +1783,13 @@ function miniRebuild(){const mc=miniBase.getContext('2d'),id=mc.createImageData(
     const k0=y*TGN+x,ta=TAl[k0]*1.9;     // territory tint (about 2x stronger than on the map)
     if(ta>.02){r+=(TR[k0]-r)*ta;g+=(TGc[k0]-g)*ta;b+=(TB[k0]-b)*ta}
     const st=fogOn?Fog.state(FG,x,y):2;                    // fog: hidden = nearly black, remembered = dimmed
-    if(st===0){const wat=nm==='ocean'||nm==='river',v=wat?206:238+sh*90,o=i*4;d[o]=v;d[o+1]=v-4;d[o+2]=v-(wat?-4:18);d[o+3]=255;continue}r=r*1.12+14;g=g*1.12+14;b=b*1.02+6;const f=st===1?.86:1,o=i*4;d[o]=Math.max(0,Math.min(255,r*f+(st===0?10:0)));d[o+1]=Math.max(0,Math.min(255,g*f+(st===0?12:0)));d[o+2]=Math.max(0,Math.min(255,b*f+(st===0?18:0)));d[o+3]=255}
+    if(st===0){const wat=nm==='ocean'||nm==='river',v=wat?212:246,o=i*4;d[o]=v;d[o+1]=v-6;d[o+2]=v-(wat?6:28);d[o+3]=255;continue}r=r*1.12+14;g=g*1.12+14;b=b*1.02+6;const f=st===1?.86:1,o=i*4;d[o]=Math.max(0,Math.min(255,r*f+(st===0?10:0)));d[o+1]=Math.max(0,Math.min(255,g*f+(st===0?12:0)));d[o+2]=Math.max(0,Math.min(255,b*f+(st===0?18:0)));d[o+3]=255}
   mc.putImageData(id,0,0)}
 function miniLayout(){const portrait=innerHeight>innerWidth,sz=Math.round(Math.max(96,Math.min(portrait?124:150,innerWidth*.34,innerHeight*.36)));
   const top=barY()+8;if(sz!==miniSize||top!==miniTop){miniSize=sz;miniTop=top;miniBox.style.width=miniBox.style.height=sz+'px';miniBox.style.top=top+'px';miniBtn.style.top=top+'px';const px=Math.round(sz*devicePixelRatio);if(miniCv.width!==px||miniCv.height!==px){miniCv.width=miniCv.height=px}}}
-function miniDraw(){const c=miniCv.getContext('2d'),S0=miniCv.width,k=S0/N;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.clearRect(0,0,S0,S0);c.drawImage(miniBase,0,0,S0,S0);
+let miniPen=null;function miniInk(S0){if(miniPen&&miniPen.width===S0)return miniPen;miniPen=document.createElement('canvas');miniPen.width=miniPen.height=S0;const c=miniPen.getContext('2d'),I=atlasInk(),k=S0/N;c.save();c.scale(k,k);c.strokeStyle='rgba(74,58,44,.75)';c.lineWidth=1.1*devicePixelRatio/k;c.stroke(I.shore);c.restore();c.globalAlpha=.62;
+  for(const q of I.art){if(q.lv||q.soft||q.text||q.k==='tufts'||q.k==='rose')continue;const s=q.s*k*1.12;c.drawImage(Scribble.get(q.k,false,s,null,q.hand),q.x*k-s/2,q.y*k-s*.87,s,s)}return miniPen}
+function miniDraw(){const c=miniCv.getContext('2d'),S0=miniCv.width,k=S0/N;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.clearRect(0,0,S0,S0);c.drawImage(miniBase,0,0,S0,S0);c.drawImage(miniInk(S0),0,0);
   const dot=(x,y,r,fill,stroke)=>{c.beginPath();c.arc((x+.5)*k,(y+.5)*k,r*devicePixelRatio,0,7);c.fillStyle=fill;c.fill();if(stroke){c.lineWidth=1.2*devicePixelRatio;c.strokeStyle=stroke;c.stroke()}};
   const rgb=o=>{const q=OWNER_RGB[o]||[200,200,200];return 'rgb('+q.join(',')+')'};
   if(VOLC&&known(VOLC.x,VOLC.y)){c.save();c.translate((VOLC.x+.5)*k,(VOLC.y+.5)*k);const q=3.6*devicePixelRatio;c.beginPath();c.moveTo(0,-q);c.lineTo(q,q*.8);c.lineTo(-q,q*.8);c.closePath();c.fillStyle='#e0572a';c.strokeStyle='#2a1208';c.lineWidth=1.2*devicePixelRatio;c.fill();c.stroke();c.restore()}   // volcano marker
