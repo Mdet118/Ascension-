@@ -48,6 +48,6 @@ try:
       # holding a building picks it up
       E("()=>{Town3D.fit();Town3D.settle()}");pg.wait_for_timeout(400);i=E("()=>%s.tiles.findIndex(t=>t.building==='Barracks')"%C);x,y=E("i=>slice.tileScreen(i)",i);pg.wait_for_timeout(300);m.move(x,y);m.down();pg.wait_for_timeout(800);check(L+'a long press picks a building up',E("()=>Builder.mode==='place'&&Builder.ghost.from===%d"%i));m.up();pg.wait_for_timeout(200);pg.click('[aria-label=Cancel]');pg.wait_for_timeout(300)
       # moving a building uses the same hand
-      i=E("()=>%s.tiles.findIndex(t=>t.building==='House'&&!(t.remaining>0))"%C);E("i=>slice.showTile(i)",i);pg.get_by_role('button',name='Move (free)').click();pg.wait_for_timeout(300);pg.locator('#binfo .alt').click();pg.click('[data-do=drop]');pg.wait_for_timeout(200);check(L+'a building is moved',E("i=>!%s.tiles[i].building"%C,i));check(L+'no errors %s'%errs[:2],not errs);cx.close()
+      i=E("()=>%s.tiles.findIndex(t=>t.building==='House'&&!(t.remaining>0))"%C);E("i=>slice.showTile(i)",i);pg.click('#tilemore');pg.get_by_role('button',name='Move (free)').click();pg.wait_for_timeout(300);pg.locator('#binfo .alt').click();pg.click('[data-do=drop]');pg.wait_for_timeout(200);check(L+'a building is moved',E("i=>!%s.tiles[i].building"%C,i));check(L+'no errors %s'%errs[:2],not errs);cx.close()
 finally:srv.kill()
 print('ALL PASS' if not fails else 'FAILED '+str(fails));sys.exit(1 if fails else 0)

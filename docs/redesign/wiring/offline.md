@@ -398,6 +398,7 @@ game/story-ui.js
 game/story.js
 game/storymap-land.js
 game/storymap.js
+game/town-screens.js
 game/town3d.js
 game/trade-ui.js
 game/trade.js
