@@ -77,6 +77,7 @@ game/look/cards/Wall.webp
 game/look/cards/Warehouse.webp
 game/look/cards/Watchtower.webp
 game/look/cards/Well.webp
+game/look/cards/Workshop.webp
 game/look/critters.webp
 game/look/critterspen.webp
 game/look/flora.webp

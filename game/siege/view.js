@@ -1137,7 +1137,7 @@ $('change').onclick=()=>{clearInterval(timer);
 
 let aimY=1;
 let yaw=.14,pitch=.52,dist=112,tx=0,tz=4;
-function deployment(){if(state.field){aimY=0;yaw=defending?pi:0;pitch=1;dist=camera.aspect<1?Math.max(92,72/camera.aspect):104;tx=0;tz=defending?-44:44;return;}aimY=1;yaw=defending?pi:0;pitch=defending?1.13:.77;dist=camera.aspect<1?Math.max(128,94/camera.aspect):128;tx=0;tz=defending?-23:67;}
+function deployment(){if(state.field){aimY=0;yaw=defending?pi:0;pitch=1;dist=camera.aspect<1?Math.max(92,72/camera.aspect):104;tx=0;tz=defending?-44:44;return;}aimY=1;yaw=defending?pi:0;pitch=defending?1.13:.77;dist=camera.aspect<1?Math.max(118,76/camera.aspect):128;tx=0;tz=defending?-23:camera.aspect<1?58:67;}
 function resize(){
  dirty=true;
  renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(1500000/(innerWidth*innerHeight))));
@@ -1575,7 +1575,7 @@ function refresh(){
   const holding=i>=4?s.engines[id-20]?.held:defending?s.fixed[id]:s.held[id];
   b.classList.toggle('hot',hot);
   const nerve=i<4&&count?Siege.moraleState(s,id):'';b.dataset.nerve=nerve;
-  b.querySelector('small').textContent=!count?'—':nerve?(nerve==='Routing'?'⚑ ':'▼ ')+nerve:hot?'⚔ Engaging':holding?'◆ Holding':s.guards[id]||s.targets[id]?'↗ Moving':s.focus?.[id]!=null?'◎ Target':'◇ Ready';
+  b.querySelector('small').textContent=!count?'—':nerve?(nerve==='Routing'?'⚑ ':'▼ ')+nerve:hot?'⚔ Fights':holding?'◆ Holding':s.guards[id]||s.targets[id]?'↗ Moving':s.focus?.[id]!=null?'◎ Target':'◇ Ready';
   b.querySelector('strong').textContent=count;
   const foe=s.campaign&&i<4&&Siege.Rules.BEATS[Siege.Rules.TYPE[i]];if(foe&&!b.dataset.vs){b.dataset.vs=1;const v=document.createElement('i');v.className='vs';v.textContent='beats '+foe;b.querySelector('em').append(v);}
   b.querySelector('.track i').style.width=hp+'%';
@@ -1594,7 +1594,7 @@ function refresh(){
  if(gift){const a=Siege.Rules.ABILITY[gift];$('ability').textContent=s.spent[side]?a.label+' used':'♛ '+a.label;$('ability').disabled=s.spent[side];}
  for(;(s.breaks?.length||0)>seenBreaks;seenBreaks++){const k=s.breaks[seenBreaks],own=k.team===side,at=s.lines?.[k.q];until=performance.now()+2600;slow=performance.now()+700;if(at)moment(at.x,at.z,true);horn();notice=((own?'Your ':'Enemy ')+name(Siege.kind(k.q),k.team).toLowerCase()+(own?' break and run!':' break and run!'));}
  for(;(s.traps?.length||0)>seenTraps;seenTraps++){const k=s.traps[seenTraps];if(seenTraps>5)continue;until=performance.now()+3200;notice=k.team===side?'Your '+name(Siege.kind(k.q),k.team).toLowerCase()+' are surrounded: they fight to the last man':'Surrounded, the enemy '+name(Siege.kind(k.q),k.team).toLowerCase()+' will not run. Leave them a way out';}
- {const h=whereIs('lord'),b=$('lord');b.hidden=!started||!h||h.hp<=0||!!s.winner;if(!b.hidden){const n='\u265B '+h.name.replace(/^(Lord|Lady|Sir|King|Queen|Duke|Duchess) /,'').split(' ')[0];if(b.firstChild.textContent!==n)b.firstChild.textContent=n;b.lastChild.firstChild.style.width=Math.round(100*h.hp/h.max)+'%';b.setAttribute('aria-pressed',String(rider));}}
+ {const h=whereIs('lord'),b=$('lord');b.hidden=!started||!h||h.hp<=0||!!s.winner;if(!b.hidden){const n='\u265E '+h.name.replace(/^(Lord|Lady|Sir|King|Queen|Duke|Duchess) /,'').split(' ')[0];if(b.firstChild.textContent!==n)b.firstChild.textContent=n;b.lastChild.firstChild.style.width=Math.round(100*h.hp/h.max)+'%';b.setAttribute('aria-pressed',String(rider));}}
  $('challenge').hidden=!s.heroes||!Hero.mayCall(s);lordTag(s);
  $('hold').disabled=!hp;$('hold').textContent=held?'Engage':'Hold';
  $('hold').setAttribute('aria-pressed',String(!!held));
@@ -1625,7 +1625,7 @@ function refresh(){
    $('losses').textContent=[d.best?'Best squad: '+Siege.names[Siege.kind(d.best.squad)].toLowerCase()+', '+d.best.felled+' enemies down':'',d.broke?d.broke+(d.broke>1?' enemy squads broke':' enemy squad broke')+' and ran':'',d.ran?d.ran+' of yours ran':''].filter(Boolean).join(' · ');
    $('again').textContent='Return to campaign';
    $('again').onclick=()=>host.complete(outcome);
-   $('end').querySelector('small').textContent=campaign.kind||'Field battle';
+   $('end').querySelector('small').textContent={fort:'Castle',den:'Monster den',camp:'Bandit camp'}[campaign.kind]||(campaign.kind?campaign.kind[0].toUpperCase()+campaign.kind.slice(1):'Field battle');
   }
   $('end').hidden=false;
  }
@@ -1666,7 +1666,7 @@ function frame(s){
 }
 // after you moved the camera yourself it comes back when you leave it alone; a slow phone gets lighter effects by itself
 function watch(now,dt){
- if(auto||fingers.size)left=now;else if(state.field&&now-left>9000){auto=true;aimY=0;}
+ if(auto||fingers.size)left=now;else if(now-left>(state.field?9000:12000)){auto=true;aimY=state.field?0:1;}   // sieges too: tapping a card must not leave you looking at an empty field
  $('chase').hidden=auto;
  if(!lite){sluggish+=dt>.055?1:-1.5;sluggish=Math.max(0,sluggish);if(sluggish>110){lite=true;closeAt=0;paintEffects();}}
 }

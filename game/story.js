@@ -59,7 +59,7 @@ function heldText(L,p){const rec=L.places.find(x=>x.id===loreId(p)),h=rec&&rec.h
 const STEPS=['first','choice','ambition','ambition2','reunite','crown','done'];
 function begin(L,goals,S,K,lord,reach){const me=lordById(L,lord);if(!me||!kinOf(S))return null;
   const f=firstTarget(L,me,goals,S,reach||(()=>true)),friend=friendFor(L,me),rival=rivalFor(L,me,S);
-  if(f){f.p.fullMax=f.p.max;f.p.max=Math.min(f.p.max,70);f.p.garrison=Math.min(f.p.garrison,70)}   // GUESS: a thin garrison, so a first fight is won with real losses and not by luck
+  if(f){f.p.fullMax=f.p.max;f.p.max=Math.min(f.p.max,50);f.p.garrison=Math.min(f.p.garrison,50)}   // GUESS (70 until the play-through of 2026-12-23: a beginner lost up to 147 of 200 men): a thin garrison, so a first fight is won with real losses and not by luck
   if(f)f.p.promised=lord;                                                       // the rest of the world leaves your first prize to you
   return{v:1,lord,step:f?'first':'ambition',target:f?f.p.id:null,why:f?f.why:null,friend:friend&&friend.id,rival:rival&&rival.lord,rivalWhy:rival?rival.why:'',raids:0,nextRaid:0,given:null,done:[],goals:goals.map(g=>({type:g.type,text:g.text,target:g.target})),trial:null,started:S.time}}
 // the empire's towns and castles, and how many are in your hands or your fellow clans'
