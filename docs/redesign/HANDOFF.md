@@ -367,5 +367,9 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Sieges: the camera comes back 12 s after you let go; a lord who was sent somewhere joins again after 14 s with no enemy near.
 - One name each: `bname()` (Town Keep, Siege Workshop, Tower). Badge on Reports counts battles and letters not yet seen; soldiers are reported per group.
 - Seen once, not found again: "null reading 'w'" while tapping at random in the painted town. The build screen left open over the map was the likely cause, not proven.
-- Left alone: letters come about once a minute early on; clouds pass in front of the castle when you are zoomed in (visuals session).
+- Left alone: clouds pass in front of the castle when you are zoomed in (visuals session).
 - Test: `play-fixes.py`.
+
+## 2026-12-23, fewer letters (sixteenth release, asked by the owner)
+- `StoryUI.POST.gap` (180 s of play, GUESS) and `StoryUI.mayWrite()`: court decisions, favours, plots, new mysteries, the rival's taunts and his first letter wait until the last card is that old (`K.wroteAt`). Your own story, raid warnings and answers to what you did come at once. A new sender of unasked letters should ask `mayWrite()` too.
+- Tests: `letter-pace.py`; tests that need a letter at once set `StoryUI.POST.gap=0`.
