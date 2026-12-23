@@ -1,0 +1,33 @@
+/* Battles in the storybook look: parchment cards, brown ink, the two sides keep their blue and red */
+body{background:#f1e3bd;color:#4a3222;--line:#8a6a48;--gold:#8a3b16;--panel:linear-gradient(#fdf4dc,#f3deae)}
+button,.plate{background:var(--panel);border:2px solid #8a6a48;border-radius:14px;box-shadow:0 2px 0 #8a6a4899,inset 0 1px 0 #fff9}
+button:hover,button[aria-pressed=true]{background:#ffd98a;color:#4a3222;border-color:#b5461f}
+button:active{transform:translateY(2px);box-shadow:0 0 0 #8a6a48}
+button.gold{color:#fffaf0;background:linear-gradient(#d2622c,#b5461f);border:2px solid #7c2c10;box-shadow:0 3px 0 #7c2c10,inset 0 1px 0 #ffc79a88;font:700 19px Almendra,AscIcons,serif;letter-spacing:0}
+small,.caps{font-size:12px;letter-spacing:0;text-transform:none;color:#8a5a2c}
+h1,#plan h1,#queue h2,#construction h2,#end h1,dialog h2{font-family:Almendra,Georgia,serif;font-weight:700;color:#8a2f14}
+#score{background:#fbf0d4;border:2px solid #8a6a48;border-radius:14px;box-shadow:0 3px 0 #8a6a4888}
+#score .wing{--accent:#bfe2ff;--side:#3a78cc;background:linear-gradient(#4a8ae0,#2f62b4);color:#fffaf0}
+#score .enemy{--accent:#ffd0c2;--side:#b03a26;background:linear-gradient(#d2543c,#a83424)}
+#score small{font-size:12px;letter-spacing:0;text-transform:none;color:#fffaf0;font-family:Almendra,AscIcons,serif}#score .res:after{color:#ffe9a8}
+#score .track,.track{background:#00000038;height:6px;border-radius:4px}#score .track i{background:#fff2cf}
+#time{background:#fbf0d4;border-inline:2px solid #8a6a48}#clock{color:#8a2f14;font-family:Almendra,AscIcons,serif}#wave{color:#7a5a36;font-size:12px}
+#guide{font:600 14px AscIcons,system-ui;letter-spacing:0;color:#4a3222;background:#fdf4dcf0;border:2px solid #8a6a48;border-radius:12px;padding:4px 12px}
+#cards{background:#f3e2b8f2;border:2px solid #8a6a48;border-radius:16px;padding:5px;box-shadow:0 3px 0 #8a6a4888}
+#cards button{background:linear-gradient(#fdf6e2,#f3deae);border:2px solid #b08d5e;border-radius:12px;color:#4a3222}
+#cards button[aria-pressed=true]{background:linear-gradient(#ffeab4,#ffcf73);border-color:#b5461f;box-shadow:inset 0 -3px #d2622c}
+#cards strong{color:#8a2f14;font-family:Almendra,AscIcons,serif}#cards small{color:#2f62b4;font-size:12px}#cards svg{fill:#8a5a2c;stroke:none}
+#cards .track i{background:linear-gradient(#7fb0f0,#3a78cc)}#cards .track i.low{background:#d2622c}
+#cards button.hot{background:linear-gradient(#ffd9c8,#f0a288);border-color:#b03a26;box-shadow:inset 0 0 0 1px #b03a26}#cards .hot small{color:#8a2412}
+.tag{--tone:#4a8ae0;--base:#2f62b4;filter:drop-shadow(0 1px 1px #5a3a1a88)}.tag.foe{--tone:#d2543c;--base:#a83424}
+.tag b{font:700 12px/17px AscIcons,system-ui;height:19px;min-width:20px;border:1.5px solid #fff6df}.tag span{background:#5a4028;border-color:#5a4028;height:8px;border-radius:5px}
+.tag.active b,.tag.active span{border-color:#ffd76a;box-shadow:0 0 0 1.5px #b5461f}
+#pace button{font-size:14px;opacity:.95}#pace button[aria-pressed=true]{color:#8a2f14;border-color:#b5461f;background:#ffd98a}
+#plan{background:radial-gradient(circle,transparent 30%,#f1e3bd66 70%,#e6cf98cc)}
+#plan header,#plan footer{background:#fbf0d4f2;border:2px solid #8a6a48;border-radius:18px;box-shadow:0 3px 0 #8a6a4888;text-shadow:none}#plan footer div,#stock{color:#5a4028;font-size:14px}
+#compass button{background:#fbf0d4;color:#4a3222}#compass button[aria-pressed=true],#roles button[aria-pressed=true]{background:#d2622c;color:#fffaf0;border-color:#7c2c10}
+#source,#construction select{background:#fffaf0;color:#4a3222;border:2px solid #8a6a48;border-radius:12px;font:600 16px AscIcons,system-ui}
+#end{background:#3a241480}#queue,#construction,dialog{background:#fbf0d4;color:#4a3222;border:3px solid #8a6a48;border-radius:20px;box-shadow:0 14px 40px #3a241477}
+dialog::backdrop,#queue::backdrop,#construction::backdrop{background:#3a241480}#queue p{color:#5a4028;font-size:14px}
+.row{border-bottom-color:#d9c08c;font-size:14px}.row span:nth-child(2){color:#2f62b4}.row span:nth-child(3){color:#a83424}.row.head{color:#8a5a2c;font-size:13px;letter-spacing:0;text-transform:none}.row input{accent-color:#c97b2e}
+.damage{border-color:#5a4028;background:#5a4028}.damage i{background:#d2622c}
