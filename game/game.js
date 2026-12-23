@@ -159,7 +159,7 @@ cmds.register('move',{
   check:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);if(!a)return 'No such army';
     const p=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});return p?null:'Cannot reach that place'},
   apply:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);
-    a.path=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
+    if(a.owner==='you')chase={id:a.id,zoom:true,t:performance.now()};a.path=c.path||T.findPath(w,{x:a.x,y:a.y},c.to,ROAD,{snapTo:!!c.chase});a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0};return a.path}});
 cmds.register('halt',{check:(s,c)=>s.armies.some(a=>a.id===c.army)?null:'No such army',apply:(s,c)=>{const a=s.armies.find(a=>a.id===c.army);a.path=null;a.prog=null;a.attack=null;a.rush=false}});
 cmds.register('setSpeed',{apply:(s,c)=>{s.speed=c.value}});
 
@@ -254,7 +254,7 @@ function fogSources(){const out=[];
   for(const p of S.places)if(p.owner==='you')out.push({x:p.x,y:p.y,r:Fog.radiusOf(Fog.SIGHT[p.kind]||8,elevCell(p.x,p.y))});
   for(const a of S.armies)if(a.owner==='you'){const cm=typeof commanderOf==='function'?commanderOf(a):null;out.push({x:a.x,y:a.y,r:Fog.radiusOf(Fog.SIGHT.army,elevCell(a.x,a.y),cm?Commanders.mods(cm).sight:1)})}
   return out}
-let fogOn=(()=>{const q=/[?&]fog=([01])/.exec(location.search);if(q)return q[1]==='1';try{return localStorage.getItem('ascension-fog')==='1'}catch(e){return false}})(),fogClock=0,fogBuilt=0,fogDirty=true,fogSnap=true;
+let fogOn=(()=>{const q=/[?&]fog=([01])/.exec(location.search);if(q)return q[1]==='1';try{return localStorage.getItem('ascension-sketch')!=='0'}catch(e){return true}})(),fogClock=0,fogBuilt=0,fogDirty=true,fogSnap=true;
 // every frame on the map: refresh sight a few times a second, ease the mist toward it, redraw it when it moved
 function fogTick(rdt,force){fogClock+=rdt;
   if(force||fogClock>.15){fogClock=0;Fog.update(FG,fogSources())}
@@ -412,15 +412,20 @@ function looks3(y){if(!window.Court)return{};const p=Court.seasonAt(S.time),e=(a
 const colOf=o=>OWNER_RGB[o]||(o==='neutral'?[176,168,148]:[150,120,110]);
 // ---- the 3D map: hand it what may be seen, then write the names, counts and routes on top
 function map3Start(){if(flatMap||!window.World3D||World3D.state()!=='none')return;const M=N+1,H=new Float32Array(M*M),line=L=>L.map(r=>Array.from(r.P,p=>[p[0]/RES,p[1]/RES]));for(let y=0;y<M;y++)for(let x=0;x<M;x++)H[y*M+x]=GR.coarseH(x,y);
-  World3D.start({N,H,biome:Uint8Array.from(w.biome),names:T.NAMES,rivers:line(GR.RIVERS),trails:line(GR.TRAILS),volcano:VOLC?{x:VOLC.x,y:VOLC.y,r:VOLC.r}:null,places:S.places.concat(S.sites||[],S.nodes||[]).map(p=>({x:p.x,y:p.y,kind:p.kind||'ruin',big:!!(p.capitalOf||p===S.places[0])}))},ok=>{if(!ok||flatMap)return;const u=World3D.smax(cv.height)*13/62,c=toMid();if(cam.s<u){cam.s=u;cam.x=c.x-cv.width/cam.s/2;cam.y=c.y*TILT-cv.height/cam.s/2;clamp()}fogDirty=true;fogBuild()})}
+  World3D.start({N,H,biome:Uint8Array.from(w.biome),names:T.NAMES,rivers:line(GR.RIVERS),trails:line(GR.TRAILS),volcano:VOLC?{x:VOLC.x,y:VOLC.y,r:VOLC.r}:null,places:S.places.concat(S.sites||[],S.nodes||[]).map(p=>({x:p.x,y:p.y,kind:p.kind||'ruin',big:!!(p.capitalOf||p===S.places[0])}))},ok=>{if(!ok||flatMap)return;const u=World3D.smax(cv.height)*13/26,c=toMid();if(cam.s<u){cam.s=u;cam.x=c.x-cv.width/cam.s/2;cam.y=c.y*TILT-cv.height/cam.s/2;clamp()}fogDirty=true;fogBuild()})}
 const toMid=()=>({x:cam.x+cv.width/cam.s/2,y:(cam.y+cv.height/cam.s/2)/TILT});
 let map3Own='',map3Touch=0;addEventListener('pointerdown',()=>{map3Touch=performance.now()},true);addEventListener('pointermove',()=>{map3Touch=performance.now()},true);addEventListener('wheel',()=>{map3Touch=performance.now()},true);
-function drawMap3(){const now=performance.now(),marching=S.armies.some(a=>a.owner==='you'&&a.path&&a.prog&&!a.prog.done);if(now-map3Touch>2500&&(drawMap3.odd=!drawMap3.odd)&&!drawMap3.was)return;drawMap3.was=false;
+const WILD_EMP={vellmark:1,emberfell:1};
+// after an order the view goes with the army, close enough to see the men, until you move the map yourself
+let chase=null;const chaseOff=()=>{chase=null};
+function chaseStep(now){const dt=Math.min(.05,(now-(chaseStep.t||now))/1000);chaseStep.t=now;if(!chase||inside||battle||atlas||ptrs.size)return;const a=S.armies.find(q=>q.id===chase.id);if(!a||a.in){chase=null;return}
+  const want=World3D.smax(cv.height)*13/24,e=1-Math.exp(-dt*2.6),c=toMid();if(chase.zoom&&cam.s<want*.98)cam.s*=Math.pow(want/cam.s,e);else chase.zoom=false;const h=a.heading||{x:0,y:0},l=Math.hypot(h.x,h.y)||1,go=a.path&&a.prog&&!a.prog.done,x=c.x+(a.x+.5+(go?h.x/l*2:0)-c.x)*e,y=c.y+(a.y+.5+(go?h.y/l*2:0)+1.2-c.y)*e;cam.x=x-cv.width/cam.s/2;cam.y=y*TILT-cv.height/cam.s/2;clamp();if(!go&&now-chase.t>2500)chase=null}
+function drawMap3(){const now=performance.now(),marching=S.armies.some(a=>a.owner==='you'&&a.path&&a.prog&&!a.prog.done);chaseStep(now);if(!marching&&!chase&&now-map3Touch>4000&&(drawMap3.odd=!drawMap3.odd)&&!drawMap3.was)return;drawMap3.was=false;
   const ok=S.places.map(p=>p.owner).join()+S.kingdoms.kingdoms.map(k=>k.id+k.color).join();if(ok!==map3Own){map3Own=ok;World3D.owners(atlasOwners(),o=>o==='bandit'||o==='foe'?null:OWNER_RGB[o])}
   if(fogOn!==drawMap3.fog){drawMap3.fog=fogOn;World3D.mist(FAs,fogOn)}
   const P=[],add=(o,kind)=>P.push({x:o.x+.5,y:o.y+.5,kind,big:!!(o.capitalOf||o===S.places[0]),col:kind==='camp'?[122,48,48]:colOf(o.owner==='you'?'you':o.kingdom||o.owner||'neutral')});for(const p of S.places)if(seePlace(p))add(p,p.kind);for(const r of S.sites||[])if(known(r.x,r.y))add(r,'ruin');for(const r of S.nodes||[])if(known(r.x,r.y))add(r,r.kind);
-  const A=[];for(const a of S.armies){if(a.in||a.owner==='foe'&&!seeFoe(a))continue;const h=a.heading||{x:a.owner==='you'?.6:-.6,y:.8},tot=a.troops?Object.values(a.troops).reduce((n,v)=>n+v,0):0;A.push({x:a.x+.5,y:a.y+.5,n:a.count,kind:a.role==='caravan'?'caravan':'army',cav:tot?(a.troops.cavalry||0)/tot:.2,hx:h.x,hy:h.y,moving:!!(a.path&&a.prog&&!a.prog.done),col:a.owner==='you'?OWNER_RGB.you:a.role==='caravan'?[200,150,60]:a.role==='kingdom'?colOf(a.kid):[150,52,48]})}
-  for(const sc of S.scouts.list)A.push({x:sc.x+.5,y:sc.y+.5,n:2,kind:'scout',cav:1,hx:(sc.to&&sc.phase==='out'?sc.to.x-sc.x:-1),hy:(sc.to&&sc.phase==='out'?sc.to.y-sc.y:.5),moving:true,col:OWNER_RGB.you});
+  const A=[];for(const a of S.armies){if(a.in||a.owner==='foe'&&!seeFoe(a))continue;const h=a.heading||{x:a.owner==='you'?.6:-.6,y:.8},tot=a.troops?Object.values(a.troops).reduce((n,v)=>n+v,0):0;A.push({id:a.id,wild:a.owner!=='you'&&(a.role!=='kingdom'||WILD_EMP[(kingOf(a.kid)||{}).empire]),fight:contact&&(contact.me===a||contact.foe===a)||offer&&(offer.me===a||offer.foe===a),x:a.x+.5,y:a.y+.5,n:a.count,kind:a.role==='caravan'?'caravan':'army',cav:tot?(a.troops.cavalry||0)/tot:.2,hx:h.x,hy:h.y,moving:!!(a.path&&a.prog&&!a.prog.done),col:a.owner==='you'?OWNER_RGB.you:a.role==='caravan'?[200,150,60]:a.role==='kingdom'?colOf(a.kid):[150,52,48]})}
+  for(const sc of S.scouts.list)A.push({id:'scout'+sc.id,x:sc.x+.5,y:sc.y+.5,n:2,kind:'scout',cav:1,hx:(sc.to&&sc.phase==='out'?sc.to.x-sc.x:-1),hy:(sc.to&&sc.phase==='out'?sc.to.y-sc.y:.5),moving:true,col:OWNER_RGB.you});
   const me=S.armies.find(a=>a.id===S.selected);if(!World3D.draw({...looks3(),cam,W:cv.width,H:cv.height,time:S.time,places:P,placeKey:P.map(p=>p.kind[0]+p.x+','+p.y+p.col).join('|'),armies:A,sel:me&&{x:me.x+.5,y:me.y+.5},live:now-map3Touch<2000}))return false;
   ctx.clearRect(0,0,cv.width,cv.height);labels3();return true}
 function labels3(){const k=devicePixelRatio,d=World3D.view.d,took=[],free=(x,y,w2,h2)=>!took.some(r=>Math.abs(r[0]-x)<(r[2]+w2)/2&&Math.abs(r[1]-y)<(r[3]+h2)/2),off=(x,y)=>x<-60*k||y<-40*k||x>cv.width+60*k||y>cv.height+40*k,css=c=>'rgb('+c.join(',')+')',rr=(x,y,w2,h2,r)=>{ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w2,h2,r):ctx.rect(x,y,w2,h2)};
@@ -636,11 +641,11 @@ cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return
   if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);zoom(pinch.s*d/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2);return}
   if(!drag)return;
   if(drag.mode==='pan'&&atlas){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);atlas.x-=dx*devicePixelRatio/atlas.k;atlas.y-=dy*devicePixelRatio/atlas.k;atlasClamp();drag.x=e.clientX;drag.y=e.clientY;return}
-  if(drag.mode==='pan'){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);cam.x-=dx*devicePixelRatio/cam.s;cam.y-=dy*devicePixelRatio/cam.s*(W3()?TILT/Math.sin(World3D.pitch()):1);clamp();drag.x=e.clientX;drag.y=e.clientY}
+  if(drag.mode==='pan'){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);if(drag.moved>8)chaseOff();cam.x-=dx*devicePixelRatio/cam.s;cam.y-=dy*devicePixelRatio/cam.s*(W3()?TILT/Math.sin(World3D.pitch()):1);clamp();drag.x=e.clientX;drag.y=e.clientY}
   else{const wp=toWorld(e.clientX,e.clientY),l=drag.pts[drag.pts.length-1];if(Math.hypot(wp.x-l.x,wp.y-l.y)>.5){drag.pts.push({x:wp.x,y:wp.y});drag.moved+=1;S.sel={pts:drag.pts}}}});
 cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!drag)return;const d=drag;drag=null;
   if(d.mode==='draw'&&d.moved>3){S.sel=null;drawnPath(d.pts);return}
-  S.sel=null;if(d.mode==='pan'&&d.moved<8||d.mode==='draw'){if(atlas)atlasTap(d.sx,d.sy);else if(d.start)tap(d.start)}});
+  S.sel=null;if(d.mode==='pan'&&d.moved<8||d.mode==='draw'){if(atlas)atlasTap(d.sx,d.sy);else if(d.start){if(W3()&&World3D.boo)World3D.boo(d.start.x+.5,d.start.y+.5);tap(d.start)}}});
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch=null});
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom((atlas?atlas.k:cam.s)*(e.deltaY<0?1.12:.89),e.clientX,e.clientY)},{passive:false});
 function zoom(s,px,py){
@@ -1698,7 +1703,7 @@ function gameMenu(){rosterOpen=false;sel=null;panel.innerHTML='';panel.style.dis
   const close=document.createElement('button');close.textContent='✕';close.style.cssText='float:right;padding:4px 10px;border-radius:8px;border:1px solid #c9a24a;background:#3a2a18;color:#fff';close.onclick=()=>{panel.style.display='none'};panel.append(close);
   h('<b>Game</b><br><small>Your game saves itself on this device every '+AUTOSAVE_S+' seconds and when you leave the page. '+(lastSave?'Last saved '+fmtTime((Date.now()-lastSave)/1000)+' ago.':'Not saved yet.')+' Time keeps running while you are away (up to 14 days).</small>');
   panel.append(btn('Save now',battle||offer||contact?'Not during a battle':null,()=>{h(saveGame('menu')?'Saved.':'Could not save on this device (storage is blocked or full).')}));
-  panel.append(btn('Fog of war: '+(fogOn?'ON (tap to turn off)':'OFF (tap to turn on)'),null,()=>{fogOn=!fogOn;fogDirty=true;fogSnap=true;try{localStorage.setItem('ascension-fog',fogOn?'1':'0')}catch(e){}if(typeof miniKey!=='undefined')miniKey='';gameMenu()}));
+  panel.append(btn('Unexplored land: '+(fogOn?'A SKETCH (tap to show everything)':'SHOWN (tap for the sketch)'),null,()=>{fogOn=!fogOn;fogDirty=true;fogSnap=true;try{localStorage.setItem('ascension-sketch',fogOn?'1':'0')}catch(e){}if(typeof miniKey!=='undefined')miniKey='';gameMenu()}));
   panel.append(btn('Save to a file',battle||offer||contact?'Not during a battle':null,()=>{h(exportSave()?'The file is on its way to your downloads.':'Nothing to save yet.')}));
   panel.append(btn('Load from a file',battle||offer||contact?'Not during a battle':null,()=>{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=()=>{const x=f.files[0];if(x)x.text().then(t=>{const e=importSave(t);if(e)h(e)})};f.click()}));
   if(window.Town3D&&Town3D.state()!=='no')panel.append(btn('Town: '+(flatTown?'PAINTED (tap for 3D)':'3D (tap for painted)'),null,()=>{flatTown=!flatTown;try{localStorage.setItem('ascension-town',flatTown?'flat':'3d')}catch(e){}if(flatTown){if(W3())Town3D.drop();else Town3D.release()}else Town3D.start();gameMenu()}));

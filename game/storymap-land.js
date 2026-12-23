@@ -4,13 +4,13 @@
 importScripts('world3d-land.js'+self.location.search);
 (function(root){
 const L=root.World3DLand,{noise,hash,PX}=L,FL=[1,1,1,1,0,0,0,0,1,1,0,1,1,0,1,0,1,1,1,0,1,0,0,0];
-const COL={ocean:[52,140,160],coast:[240,217,156],plains:[158,184,70],forest:[104,152,58],desert:[240,204,120],snow:[232,240,250],hills:[150,178,84],mountain:[142,156,104],swamp:[82,136,104],badlands:[192,106,72],tundra:[182,192,204]},GROVE=[134,122,160];
+const COL={ocean:[52,140,160],coast:[240,217,156],plains:[164,194,72],forest:[112,164,60],desert:[240,204,120],snow:[232,240,250],hills:[150,178,84],mountain:[142,156,104],swamp:[82,136,104],badlands:[192,106,72],tundra:[176,200,206]},GROVE=[134,122,160];
 const grove=(x,y)=>noise(x*.055+11,y*.055+4)*.75+noise(x*.19,y*.19+2)*.25;
 let aux=null;
 function picture(D,wet){const N=D.N,NM=D.names,Z=N*PX,o=new Uint8Array(Z*Z*4);aux=new Uint8Array(Z*Z*2);
   for(let j=0;j<Z;j++)for(let i=0;i<Z;i++){const u=(i+.5)/PX,v=(j+.5)/PX,wx=u+(noise(u*.55,v*.55)-.5)*2.6+(noise(u*1.9,v*1.9)-.5)*.9,wy=v+(noise(u*.55+50,v*.55)-.5)*2.6+(noise(u*1.9+30,v*1.9)-.5)*.9,a=Math.max(0,Math.min(N-1,wx|0)),b=Math.max(0,Math.min(N-1,wy|0));let k=NM[D.biome[b*N+a]];if(k==='river'||k==='ocean')k='plains';const w=wet(u,v);if(w>.24&&k!=='snow'&&k!=='tundra')k='coast';
     const C=COL[k]||COL.plains,g=.88+noise(u*1.7,v*1.7)*.15+noise(u*.23,v*.23)*.12,q=(j*Z+i)*4;let r=C[0],e=C[1],f=C[2];
-    if(k==='plains'||k==='hills'){const d=noise(u*.075+20,v*.075)-.42;r+=d*70;e+=d*24;const p=noise(u*.31+7,v*.31);if(p>.72){r+=26;e-=6;f-=8}}else if(k==='forest'){const m=Math.max(0,Math.min(1,(grove(u,v)-.56)*9));r+=(GROVE[0]-r)*m*.8;e+=(GROVE[1]-e)*m*.8;f+=(GROVE[2]-f)*m*.8}
+    if(k==='plains'||k==='hills'){const d=noise(u*.075+20,v*.075)-.42;r+=d*70;e+=d*24;const p=noise(u*.31+7,v*.31);{const m=Math.max(0,Math.min(1,(p-.60)*4));r+=24*m;e-=2*m;f-=6*m}}else if(k==='forest'){const m=Math.max(0,Math.min(1,(grove(u,v)-.56)*9));r+=(GROVE[0]-r)*m*.8;e+=(GROVE[1]-e)*m*.8;f+=(GROVE[2]-f)*m*.8}
     o[q]=Math.min(255,r*g);o[q+1]=Math.min(255,e*g);o[q+2]=Math.min(255,f*g);o[q+3]=Math.max(0,Math.min(255,(.5-w)*620+128))}
   // rivers: dig the water in; roads: a soft ridge the graphics chip turns into a clean path or two pencil lines
   const walk=(L0,r,fn)=>{for(const l of L0)for(let k=0;k<l.length;k++){const p=l[k],q=l[k+1]||p,n=Math.max(1,Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])*PX/1.5));for(let s=0;s<n;s++){const cx=(p[0]+(q[0]-p[0])*s/n)*PX,cy=(p[1]+(q[1]-p[1])*s/n)*PX,R=r*PX;for(let j=Math.max(0,Math.floor(cy-R));j<=Math.min(Z-1,cy+R);j++)for(let i=Math.max(0,Math.floor(cx-R));i<=Math.min(Z-1,cx+R);i++){const d=Math.hypot(i+.5-cx,j+.5-cy)/R;if(d<1)fn(j*Z+i,d)}}}};
