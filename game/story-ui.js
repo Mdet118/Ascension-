@@ -67,18 +67,30 @@ async function council(){const st=K.story,v=Story.votes(L,S,K,st),t=Story.tally(
 
 // ---- the rival: a letter early on, then he comes himself; beaten, he returns with more men and a different tone. GUESS timings.
 const RAID={intro:240,first:480,again:780,warn:75,max:4};
+// what happened between you two: called by the battle code, the court and the realms list. It ends up in his book (grudge.js)
+function remember(lordId,kind,place){const st=K.story;if(!st||!st.rival||lordId!==st.rival||!window.Grudge)return false;Grudge.add(st,kind,S.time,place&&place.name||place||null);return true}
+function fought(b,won){const id=b.foe&&b.foe.lord||b.host&&b.host.lord,pl=b.defend||b.foe&&b.foe.place;if(!id)return;if(b.duel!=null)remember(id,b.duel?'duel-won':'duel-lost',pl);if(won)remember(id,b.defend?'beat-wall':'beat-field',pl);else if(b.defend)remember(id,'took-mine',pl);
+  if(won&&b.foe.place&&!b.defend){const st=K.story,k=S.kingdoms.kingdoms.find(k=>k.id===b.foe.place.kingdom),his=k&&st&&st.rival&&k.empire===clan(lord(st.rival)).empire;if(his)remember(st.rival,(st.grudge?.book||[]).some(e=>e.kind==='took-mine'&&e.place===pl.name)?'retook':'took-his',pl)}}
+async function write(r,k){const st=K.story,m=Grudge.letter(st,r.personality,S.time);if(!m)return false;Grudge.sent(st,S.time);
+  const text=m.text.map(t=>'\u201c'+t+'\u201d'),B=[{id:'civil',label:'Answer with respect',note:'He calms down a little'},{id:'mock',label:'Mock him',note:'He comes sooner, with more men and less sense'}];
+  if(K.res.gold>=Grudge.PRICE&&st.party==null)B.push({id:'pay',label:'Send '+Grudge.PRICE+' gold',note:'He stays away for fifteen minutes'});B.push({id:'none',label:'Do not answer',quiet:true});
+  if(m.peace){text.push('\u201cI am tired of this, and you have never lied to me. Shall we end it?\u201d');B.unshift({id:'peace',label:'Make peace',note:'He will never march on you again'})}
+  const how=await card({who:r,title:'A letter from '+r.name,text,buttons:B}),out=Grudge.answer(st,how);if(out.gold)K.res.gold-=out.gold;if(out.later)st.nextRaid=Math.max(st.nextRaid,S.time)+out.later;if(out.sooner)st.nextRaid=Math.min(st.nextRaid,S.time+out.sooner);
+  if(out.peace){k.relation=Math.max(k.relation||0,25);G.toast(r.name+' lays down the feud','\u{1F91D}')}return true}
 function rivalTick(){const st=K.story;if(!st.rival||open||G.battle||G.offer||G.contact||document.hidden)return;const r=lord(st.rival),t=S.time-st.started,k=S.kingdoms.kingdoms.find(k=>k.empire===clan(r).empire);if(!k||k.fallen)return;
+  if((K.captives||[]).some(c=>c.id===r.id)){if(st.party)st.party=null;st.held=true;return}if(st.held){st.held=false;st.nextRaid=S.time+RAID.again}   // he sits in your tower: no raids and no letters
+  if(st.met&&!st.party&&window.Grudge){const n=S.places.filter(p=>p.owner==='you'&&p.kind!=='camp').length;if(n>=6&&!st.grew){st.grew=true;remember(r.id,'grew')}if(st.crowned&&!st.toldCrown){st.toldCrown=true;remember(r.id,'crowned')}write(r,k);if(open)return}
   if(!st.met&&t>RAID.intro&&st.step!=='first'||!st.met&&t>RAID.first-90){st.met=true;st.nextRaid=S.time+Math.max(120,RAID.first-t);k.met=true;
     card({who:r,title:'A rival',text:['\u201c'+say(r)+'\u201d',(st.rivalWhy?short(r)+': '+st.rivalWhy+'. ':'')+r.name+' of '+her(empire(clan(r).empire))+' has heard your name and does not like it. Expect a visit.'],buttons:[{id:0,label:'Let them come'}]});return}
   const party=st.party&&S.armies.find(a=>a.id===st.party);
   if(st.party&&!party){st.beaten=(st.beaten||0)+1;st.party=null;st.nextRaid=S.time+RAID.again;                    // his army is gone
     card({who:r,title:short(r)+' is beaten',text:[r.personality.C>=4?'\u201cYou fight like a book I have now read. We will meet again.\u201d':r.personality.M>=4?'\u201cYou spared more of my men than I would have asked. I will remember that too.\u201d':'\u201cCount your dead tonight. Next time I bring more.\u201d'],buttons:[{id:0,label:'We will be ready'}]});return}
   if(st.party&&party&&party.target!==st.aim&&!party.held){party.grudge=false;st.party=null;st.nextRaid=S.time+RAID.again;return}   // he did what he came for and goes home as an ordinary army
-  if(st.met&&!st.party&&st.raids<RAID.max&&S.time>st.nextRaid&&!Kingdoms.pactActive(k)&&Kingdoms.statusOf(k)!=='Ally'){
+  if(st.met&&!st.party&&st.raids<(window.Grudge?Grudge.raids(st,RAID.max):RAID.max)&&S.time>st.nextRaid&&!Kingdoms.pactActive(k)&&Kingdoms.statusOf(k)!=='Ally'){
     const mine=S.places.filter(p=>p.owner==='you'&&p.kind!=='camp'),aim=mine.slice(1).sort((a,b)=>a.garrison-b.garrison)[0]||mine[0];if(!aim)return;
-    const men=Math.max(70,Math.min(260,Math.round(Kingdoms.defenceOf(aim)*(.75+.2*st.raids)+25*st.raids))),a=Kingdoms.raidParty(G.kingEnv(),k,{id:r.id,name:r.name,style:clan(r).style},aim,men,RAID.warn);if(!a){st.nextRaid=S.time+120;return}
+    const men=Math.max(70,Math.min(280,(window.Grudge?n=>Grudge.men(st,n):Math.round)(Kingdoms.defenceOf(aim)*(.75+.2*st.raids)+25*st.raids))),a=Kingdoms.raidParty(G.kingEnv(),k,{id:r.id,name:r.name,style:clan(r).style},aim,men,RAID.warn);if(!a){st.nextRaid=S.time+120;return}
     st.party=a.id;st.aim=aim.id;st.raids++;k.relation=Math.min(k.relation||0,Kingdoms.WAR_AT-5);
-    card({who:r,title:short(r)+(st.raids>1?' is back':' is coming'),text:[men+' soldiers march on '+aim.name+'. They will be there in about '+RAID.warn+' seconds.','Bring your army home to stand with the garrison, or meet them on the road.'],buttons:[{id:0,label:'Show me '+aim.name}]}).then(()=>{G.centerOn(aim)})}}
+    card({who:r,title:short(r)+(st.raids>1?' is back':' is coming'),text:[(window.Grudge&&Grudge.furious(st)?'He is '+Grudge.mood(st.grudge)+': he will look for you in the fight. ':'')+men+' soldiers march on '+aim.name+'. They will be there in about '+RAID.warn+' seconds.','Bring your army home to stand with the garrison, or meet them on the road.'],buttons:[{id:0,label:'Show me '+aim.name}]}).then(()=>{G.centerOn(aim)})}}
 // ---- the goal that is always in view
 let last='';
 function paint(force){const st=K.story;if(!st)return;const n=st.step==='done'&&window.ReunionUI&&ReunionUI.goal()||Story.now(L,S,K,st,keep()),busy=G.battle||G.inside||G.atlas||G.offer||G.contact;goal.style.display=busy||!n.title?'none':'block';goal.style.top=(document.getElementById('top').getBoundingClientRect().bottom+8)+'px';
@@ -87,7 +99,8 @@ function paint(force){const st=K.story;if(!st)return;const n=st.step==='done'&&w
   return n}
 go.onclick=()=>{const st=K.story;if(open)return;if(st.step==='done'&&window.ReunionUI&&ReunionUI.goal())return ReunionUI.view();if(st.step==='crown')return council();const n=Story.now(L,S,K,st,keep()),p=n.place&&place(n.place);if(p)return look(p,true);
   card({who:me,title:'Your story',text:n.text?[n.text]:[],list:steps(),buttons:[{id:0,label:'Back'}]})};
-function steps(){const st=K.story,at=Story.STEPS.indexOf(st.step),names=['Win your first place','Decide its fate','Your ambition','Your greater ambition','Reunite your empire','Win the council vote'];return names.map((t,i)=>(i<at?'\u2714 ':i===at?'<b>\u25B6 ':'')+t+(i===at?'</b>':''))}
+function rivalLine(){const st=K.story,g=st.grudge;if(!st.met||!st.rival)return[];const r=lord(st.rival);return['<b>\u2694 '+esc(r.name)+'</b> \u00b7 '+esc(g&&window.Grudge?Grudge.mood(g):'your rival')+(st.beaten?' \u00b7 beaten '+st.beaten+(st.beaten>1?' times':' time'):'')]}
+function steps(){const st=K.story,at=Story.STEPS.indexOf(st.step),names=['Win your first place','Decide its fate','Your ambition','Your greater ambition','Reunite your empire','Win the council vote'];return names.map((t,i)=>(i<at?'\u2714 ':i===at?'<b>\u25B6 ':'')+t+(i===at?'</b>':'')).concat(rivalLine())}
 // follow the marked place on the screen
 (function track(){const st=K.story,n=st&&Story.now(L,S,K,st,1),p=n&&n.place&&place(n.place);if(!p||G.battle||G.inside||G.atlas||G.offer||G.contact||open){mark.style.display='none'}else{const [x,y]=G.toScreen(p.x+.5,p.y+.5).map(v=>v/devicePixelRatio),top=document.getElementById('top').getBoundingClientRect().bottom;if(x<0||y<top+40||x>innerWidth||y>innerHeight)mark.style.display='none';else{mark.style.display='block';mark.style.transform='translate('+x+'px,'+y+'px)'}}requestAnimationFrame(track)})();
 function tick(){const st=K.story;if(!st||open)return;if(G.battle||G.offer||G.contact){paint();return}
@@ -99,5 +112,5 @@ function tick(){const st=K.story;if(!st||open)return;if(G.battle||G.offer||G.con
   rivalTick()}
 if(!K.story){K.story=Story.begin(L,Goals.goalsFor(me.id),S,K,me.id,reach);if(!K.story)return;if(K.story.step!=='first'){K.story.step='choice';Story.advance(L,S,K,K.story)}if(S.time<60)opening()}
 paint(true);setInterval(tick,1000);
-window.StoryUI={council,opening,choose,rivalTick,RAID,tick,card,get open(){return !!open}};
+window.StoryUI={remember,fought,council,opening,choose,rivalTick,RAID,tick,card,get open(){return !!open}};
 })();

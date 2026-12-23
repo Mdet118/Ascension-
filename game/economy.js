@@ -45,7 +45,7 @@ const touch=c=>{if(c&&c.$built)c.$built=null};
 function allBuildings(k){const out=[];for(const c of k.cities)if(c.w<=12){for(const t of c.tiles)if(t.building&&BUILDINGS[t.building])out.push(t)}else for(const i of built(c))if(BUILDINGS[c.tiles[i].building])out.push(c.tiles[i]);return out}
 // a building may stand off the middle of its tile (ox, oz, in tiles) and be turned (rot): that is only where it is drawn and what it bumps into
 const stand=(t,c)=>{for(const k of['ox','oz','rot'])if(Number.isFinite(c[k])&&c[k])t[k]=Math.round(c[k]*1000)/1000;else delete t[k]};
-const ready=b=>!(b.remaining>0);
+const ready=b=>!(b.remaining>0)||b.pending>0;               // while it is raised a tier a building goes on working as it was; only a new one has to wait
 function keepTier(k){let m=0;for(const b of allBuildings(k))if(BUILDINGS[b.building].keep&&ready(b))m=Math.max(m,bTier(b));return m||1}
 const techLevel=(k,n)=>k.tech[n]||0;
 // a tier above 3 needs Engineering level 4 or 5 (design doc: research gates the top two tiers)
