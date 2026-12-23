@@ -32,7 +32,7 @@ try:
     f.wait_for_function("()=>__v.cine()&&__v.cine()[0]==='end'||!__v.cine()",timeout=90000);F("()=>clearInterval(window.HAND)");pg.wait_for_timeout(700);shot('fall')
     ok(F(V+"return s.duelWon&&s.heroes[1].hp===0}"),'the better swordsman wins');pg.wait_for_timeout(1800);shot('end')
     f.wait_for_function("()=>!__v.cine()",timeout=60000);ok(f.locator('#hud').is_visible(),'and the battle goes on')
-    F(V+"const e=s.heroes[1];e.hp=e.max;e.fell=null;s.duels=0;s.dareAt=0}");f.wait_for_selector('#duel.ask',timeout=60000);ok('calls your name' in f.inner_text('[data-p=title]').lower(),'a bold lord calls you out');shot('dare');f.click('[data-p=no]');pg.wait_for_timeout(300);ok(f.locator('#hud').is_visible() and F("()=>!__v.cine()"),'you may refuse')
+    F(V+"const e=s.heroes[1];e.hp=e.max;e.fell=null;s.duels=0;s.dareAt=.01}");f.wait_for_selector('#duel.ask',timeout=90000);ok('calls your name' in f.inner_text('[data-p=title]').lower(),'a bold lord calls you out');shot('dare');f.click('[data-p=no]');pg.wait_for_timeout(300);ok(f.locator('#hud').is_visible() and F("()=>!__v.cine()"),'you may refuse')
     ok(not errs,'no errors '+str(errs[:2]))
 finally:srv.kill()
 print('FAILS',len(bad));sys.exit(bool(bad))

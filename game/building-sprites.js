@@ -24,5 +24,5 @@
     stats[s]=(stats[s]||0)+1;ctx.drawImage(img[s],sp.x,sp.y,sp.w,sp.h,cx-sp.ox*xs,cy-sp.oy*ys,sp.w*xs,sp.h*ys);
     if(o.smoke&&sp.smoke.length)for(const p of sp.smoke)o.smoke(cx+p[0]*xs,cy+p[1]*ys);
     return true}
-  if(typeof setTimeout==='function')setTimeout(()=>load('ok'),12000);root.BSprite={draw,ready,sprite,stateOf,kindOf,NOM,RATIO,NAME,tier,version:()=>ver,stats,preload:()=>{load('ok')},loaded:s=>st[s||'ok']===2};
+  if(typeof setTimeout==='function')setTimeout(()=>{let flat=!root.WebGL2RenderingContext;try{flat=flat||['map','town'].some(k=>root.localStorage.getItem('ascension-'+k)==='flat')}catch{}if(flat)load('ok')},12000);root.BSprite={draw,ready,sprite,stateOf,kindOf,NOM,RATIO,NAME,tier,version:()=>ver,stats,preload:()=>{load('ok')},loaded:s=>st[s||'ok']===2};
 })(typeof window!=='undefined'?window:globalThis);

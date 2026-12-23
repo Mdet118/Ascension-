@@ -27,7 +27,8 @@ renderer.shadowMap.type=T.PCFShadowMap;
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-110,right:110,top:116,bottom:-116,near:1,far:245});
 sun.shadow.normalBias=.085;sun.shadow.bias=-.0003;
-const painted=(m,kind)=>{m.onBeforeCompile=s=>{if(K.tex.grass)K.brush(s,kind,.19);};m.customProgramCacheKey=()=>kind+!!K.tex.grass;return m;};
+const moon={value:0};   // 1 at night: ground and walls turn to moonlight, so fire is the brightest thing there is
+const painted=(m,kind)=>{m.onBeforeCompile=s=>{if(K.tex.grass)K.brush(s,kind,.19);s.uniforms.moon=moon;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float moon;').replace('#include <dithering_fragment>','{float ml=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(gl_FragColor.rgb,vec3(ml),.5)*vec3(.62,.76,1.22),moon);}\n#include <dithering_fragment>');};m.customProgramCacheKey=()=>kind+!!K.tex.grass;return m;};
 const solid=painted(new T.MeshLambertMaterial({flatShading:true,side:T.DoubleSide}),'town'),lit=new T.MeshBasicMaterial();
 function batch(geo,n,mat=solid){
  const m=new T.InstancedMesh(geo,mat,n);m.castShadow=m.receiveShadow=mat===solid;m.frustumCulled=false;m.count=0;scene.add(m);return m;
@@ -86,7 +87,9 @@ function wall(x,z,len,side=false){
   cube(x+(side?0:a),2,z+(side?a:0),side?3.2:.7,4.2,side?.7:3.2,0x827969);
  }
 }
+const beacons=[];   // where fires burn at night: the tops of towers
 function tower(x,z,h,w){
+ if(turn){const c=Math.cos(turn),n=Math.sin(turn);beacons.push([c*x+n*(z+74),h,c*(z+74)-n*x-74]);}else beacons.push([x,h,z]);
  shade(x+1,z,w*1.7,w*1.4);
  put(towers,x,h/2,z,w,h,w,stone);
  for(const y of [.35,h-1,h])put(towers,x,y,z,w+.6,.47,w+.6,0x756b63);
@@ -273,7 +276,7 @@ const templateSeed=seed;
 function drawCity(side){
  if(openTile)return;
  seed=templateSeed;
- worldParts.forEach((m,i)=>m.count=counts[i]);
+ worldParts.forEach((m,i)=>m.count=counts[i]);beacons.length=0;
  rural=sources[+$('source').value].city.kind==='village';
  const drawn=sources[+$('source').value].city.fronted?ownWard(sources[+$('source').value].city,side):null;
  if(drawn);else if(rural)timberWard();else stoneWard(sources[+$('source').value].city.kind==='fort');
@@ -602,16 +605,17 @@ function soldiers(s){
   }
  }
  show(s);
- if(!cine?.phase)for(const v of s.arrows){
+ const night=dark();if(!cine?.phase)for(const v of s.arrows){
   const a=v.life/v.total,b=v.b,dx=b.x-v.x,dz=b.z-v.z;
   // Three tapered segments trace the projectile arc at tactical zoom.
   const scale=T.MathUtils.clamp(dist/80,.7,2.6),enemy=v.team===1;
   const lift=Math.min(38,Math.hypot(dx,dz)*1.28);
+  if(night){const X=v.x,Y=v.y,Z=v.z;fireArrow(t=>[X+t*dx,Y+(b.y+1-Y)*t+lift*t*(1-t),Z+t*dz],a,!enemy===!Number(defending),Math.min(1.7,.75*scale),lite?1:scale>1.6?2:4);if(a>.9&&!landed.has(v)){landed.add(v);burn(b.x+Math.sin(v.x*9)*.8,H(b.x,b.z)+(b.high?b.y:0),b.z+Math.cos(v.z*9)*.8,!enemy===!Number(defending));}}
   for(let k=0;k<3;k++){
    const t=Math.max(0,a-k*.043),width=(.22-k*.047)*scale;
    const y=v.y+(b.y+1-v.y)*t+lift*t*(1-t);
-   const color=k===0?0xfff3c5:enemy?(k===1?0xff9a4d:0xd64b24):(k===1?0xa4edff:0x499fe2);
-   put(glints,v.x+t*dx,y,v.z+t*dz,width,width,1.55*scale,color,
+   const color=night?(k?0x2a1a10:0xffe2a0):k===0?0xfff3c5:enemy?(k===1?0xff9a4d:0xd64b24):(k===1?0xa4edff:0x499fe2);
+   if(night&&!k)continue;put(glints,v.x+t*dx,y,v.z+t*dz,width,width,1.55*scale,color,
     Math.atan2(lift*(2*t-1)+v.y-b.y-1,Math.hypot(dx,dz)),Math.atan2(dx,dz));
   }
  }
@@ -623,6 +627,19 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lite=(()=>{try{return localStorage.getItem('ascension-effects')==='light';}catch{return false;}})(),closeAt=lite?0:83;
 const puffs=batch(new T.CircleGeometry(.5,9),320,new T.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false})),veil=batch(new T.CircleGeometry(1,28),12,new T.MeshBasicMaterial({transparent:true,opacity:.24,depthWrite:false}));
 const flames=batch(new T.ConeGeometry(.5,1,5),150,lit);flames.castShadow=flames.receiveShadow=false;troops.push(flames);
+// light in the dark: soft round glows that add up. Burning arrows, embers and the fires on towers use them (only at night)
+const glowMap=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.22,'rgba(255,255,255,.62)');g.addColorStop(.55,'rgba(255,255,255,.17)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new T.CanvasTexture(c);})();
+const glow=batch(new T.PlaneGeometry(1,1),900,new T.MeshBasicMaterial({map:glowMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false,toneMapped:false}));glow.castShadow=glow.receiveShadow=false;troops.push(glow);
+const dark=()=>state.sky==='night'&&!planning,burns=[],landed=new WeakSet();
+function shine(x,y,z,size,color,flat){if(glow.count<900)put(glow,x,y,z,size,size,1,color,flat?-pi/2:eye?eye.p:-pitch,flat?0:eye?eye.y:yaw);}
+// one burning arrow: a white-hot head, a flame round it and embers that fall behind. at(t) gives its place in the sky
+function fireArrow(at,a,own,size,embers){const [x,y,z]=at(a),f=1+Math.sin(elapsed*31+x*3)*.18;shine(x,y,z,4.2*size*f,own?0xd06a0e:0xc8300a);shine(x,y,z,1.5*size,own?0xffdf96:0xffc09a);if(!lite)shine(x,H(x,z)+.1,z,6*size,own?0x2c1405:0x2a0a03,true);
+ for(let k=1;k<=embers;k++){const t=a-k*.03;if(t<=0)break;const p=at(t);shine(p[0]+Math.sin(k*5+x)*.12*k,p[1]-.07*k*k,p[2],(2.7-k*.36)*size,own?[0xb85a0c,0x8a3a08,0x5a2206,0x301203][k-1]:[0xa82a08,0x7c1a06,0x4e0e03,0x2a0701][k-1]);}}
+// where it lands it burns on for a moment
+function burn(x,y,z,own,span=2.4){if(burns.length>=(lite?16:70))burns.shift();burns.push({x,y,z,own,born:elapsed,span});}
+function fires(s){for(let i=burns.length-1;i>=0;i--){const b=burns[i],a=(elapsed-b.born)/b.span;if(a>=1||a<0||!dark()){burns.splice(i,1);continue;}const k=Math.min(1,(1-a)*2),w=1+Math.sin(elapsed*13+b.x*7)*.22;put(flames,b.x,b.y+.45*k*w,b.z,.34,.95*k*w,.34,0xffb13d);shine(b.x,b.y+.5,b.z,2.1*k*w,0xff7a1c);shine(b.x,b.y+.08,b.z,4.6*k,0x7a2f08,true);}
+ if(!dark()||s.field)return;const step=lite?16:7;for(let i=0,k=0;i<s.units.length;i++){const u=s.units[i];if(!u.high||k++%step)continue;const w=1+Math.sin(elapsed*10+i)*.2;put(men,u.x,u.y+1.3,u.z-.5,.09,2.6,.09,0x4d3520);put(flames,u.x,u.y+2.9,u.z-.5,.42,.95*w,.42,0xffb13d);shine(u.x,u.y+2.9,u.z-.5,5*w,0xb85210);shine(u.x,u.y+.1,u.z,7,0x4a1d06,true);}const n=lite?10:28,near=beacons.length>n?[...beacons].sort((a,b)=>Math.hypot(a[0]-tx,a[2]-tz)-Math.hypot(b[0]-tx,b[2]-tz)).slice(0,n):beacons;
+ for(const [x,h,z] of near){const w=1+Math.sin(elapsed*8+x+z)*.14;put(flames,x,h+1.5*w,z,1.15,2.3*w,1.15,0xffa52e);put(flames,x,h+1.2,z,.6,1.5*w,.6,0xffe9a0);shine(x,h+1.6,z,9*w,0xc85a14);shine(x,h+.7,z,15,0x4a1d06,true);}}
 puffs.castShadow=puffs.receiveShadow=veil.castShadow=veil.receiveShadow=false;troops.push(puffs,veil);
 const DUST={desert:0xe0c48a,snow:0xf2f6fa,tundra:0xd9dde0,swamp:0x7c7458,forest:0x9a8a62,volcanic:0x6a5a52},parts=[],stuck=[];
 const rings=[];let seenFx=-1,shake=0,punch=null,frozen=0,lastPunch=-9e9,puffAt=0;
@@ -639,7 +656,7 @@ function events(s){
   if(f.kind==='crash'){puff(f.x,f.z,f.big?20:7,f.big?3.4:2,f.big?7:3.5,dustColor());moment(f.x,f.z,f.big);noise(f.big?'crash':'thud',f.big?1:.45);}
   else if(f.kind==='spikes'){puff(f.x,f.z,9,1.9,4,dustColor());moment(f.x,f.z,true);noise('crash',.8);if(mine)tell('Their horses run onto your spears!');}
   else if(f.kind==='shatter'){puff(f.x,f.z,6,1.2,5,0xd9b98a);noise('thud',.8);tell(mine?'Axes break your shield wall!':'You broke their shield wall!');}
-  else if(f.kind==='rain'){shake=Math.max(shake,.35);puff(f.x,f.z,10,1.5,3,dustColor());noise('patter',.9);for(let i=0;i<(lite?8:22);i++){const a=i*2.4,r=Math.sqrt((i+.5)/22)*Skills.RAIN_R;stuck.push({x:f.x+Math.cos(a)*r,z:f.z+Math.sin(a)*r,r:i*.4,until:s.time+9});}}
+  else if(f.kind==='rain'){shake=Math.max(shake,.35);puff(f.x,f.z,10,1.5,3,dustColor());noise('patter',.9);for(let i=0;i<(lite?8:22);i++){const a=i*2.4,r=Math.sqrt((i+.5)/22)*Skills.RAIN_R;stuck.push({x:f.x+Math.cos(a)*r,z:f.z+Math.sin(a)*r,r:i*.4,until:s.time+9});if(dark()&&i%2===0)burn(f.x+Math.cos(a)*r,H(f.x+Math.cos(a)*r,f.z+Math.sin(a)*r),f.z+Math.sin(a)*r,mine,3+i%5*.5);}}
   else if(f.kind==='volley'||f.kind==='pierce')noise('loose',1);
   else if(f.kind==='charge')noise('charge',1);
   else if(f.kind==='wall'||f.kind==='brace')noise('shields',.8);
@@ -653,14 +670,14 @@ function events(s){
  }
 }
 function show(s){
- const t=s.time,side=Number(defending),g=s.land;
+ const t=s.time,side=Number(defending),g=s.land,night=dark();fires(s);
  if(g?.river)for(let i=0;i<16;i++){const x=((i*17+elapsed*4.5)%132)-66,z=Land.bed(g,x)+Math.sin(i*2.3)*2.6;put(glints,x,.09,z,1.7,.02,.09,g.sky==='night'?0x5d86b5:0xbfe3f0);}
  for(const h of s.heroes||[])if(h&&!(cine&&cine.phase))lordOnField(h,t);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i],a=(elapsed-p.born)/p.span;if(a>=1||a<0){parts.splice(i,1);continue;}const e=1-(1-a)*(1-a),w=p.size*(.55+e*1.5)*(a>.6?(1-a)/.4:1);put(puffs,p.x+p.vx*e*.5,p.y+p.vy*e,p.z+p.vz*e*.5,w*(eye?.55:1),w*(eye?.55:1),1,p.color,eye?eye.p:-pitch,eye?eye.y:yaw);}
  for(let i=stuck.length-1;i>=0;i--){const v=stuck[i];if(t>v.until){stuck.splice(i,1);continue;}const vy=H(v.x,v.z);put(men,v.x,vy+.5,v.z,.07,1.2,.07,0xe8dcc0,.35,v.r);put(men,v.x,vy+1.05,v.z,.2,.26,.05,v.r%1>.5?0xd9d2c4:0xb9b2a4,.35,v.r);}
  // arrows of a volley, all the way through the sky
  for(const r of s.rain||[]){const a=Math.min(1,(t-r.born)/(r.at-r.born)),n=lite?14:42,own=r.team===side;
-  for(let i=0;i<n;i++){const g=i*2.4,q=Math.sqrt((i+.5)/n)*Skills.RAIN_R*.95,b=Math.max(0,Math.min(1,a*1.12-(i%6)*.02)),x0=r.from.x+Math.cos(g)*4,z0=r.from.z+Math.sin(g)*3,x1=r.x+Math.cos(g)*q,z1=r.z+Math.sin(g)*q,L=Math.hypot(x1-x0,z1-z0),up=11+L*.28;put(glints,x0+(x1-x0)*b,1.4+(r.y||0)*(1-b)+up*4*b*(1-b),z0+(z1-z0)*b,.13,.13,1.9,own?0xd8f1ff:0xffc08a,Math.atan2(up*4*(2*b-1),L),Math.atan2(x1-x0,z1-z0));}
+  for(let i=0;i<n;i++){const g=i*2.4,q=Math.sqrt((i+.5)/n)*Skills.RAIN_R*.95,b=Math.max(0,Math.min(1,a*1.12-(i%6)*.02)),x0=r.from.x+Math.cos(g)*4,z0=r.from.z+Math.sin(g)*3,x1=r.x+Math.cos(g)*q,z1=r.z+Math.sin(g)*q,L=Math.hypot(x1-x0,z1-z0),up=11+L*.28;if(night&&b>0&&b<1)fireArrow(e=>[x0+(x1-x0)*e,1.4+(r.y||0)*(1-e)+up*4*e*(1-e),z0+(z1-z0)*e],b,own,T.MathUtils.clamp(dist/80,.8,1.5),lite?1:3);put(glints,x0+(x1-x0)*b,1.4+(r.y||0)*(1-b)+up*4*b*(1-b),z0+(z1-z0)*b,.13,.13,1.9,night?0x3a2212:own?0xd8f1ff:0xffc08a,Math.atan2(up*4*(2*b-1),L),Math.atan2(x1-x0,z1-z0));}
   danger(r.x,r.z,Skills.RAIN_R,own,t,(r.at-t)/(r.at-r.born));}
  for(let i=rings.length-1;i>=0;i--){const r=rings[i],a=(t-r.t)/1.1;if(a>=1||a<0){rings.splice(i,1);continue;}const q=2+a*13;for(const n of [0,.22])put(marker,r.x,H(r.x,r.z)+.14,r.z,q*(1-n),q*(1-n),1,r.own?0xffe07a:0xff5a3c,-pi/2);}
  for(const f of s.fires||[]){const n=lite?8:22,age=t-f.born,end=Math.min(1,(f.until-t)/1.5);put(veil,f.x,H(f.x,f.z)+.1,f.z,f.r,f.r,1,0xff6a1f,-pi/2);for(let i=0;i<n;i++){const a=i*2.4,r=Math.sqrt((i+.5)/n)*f.r,x=f.x+Math.cos(a)*r,z=f.z+Math.sin(a)*r,h=(1.5+Math.sin(elapsed*9+i*3)*.7)*end*Math.min(1,age*3);put(flames,x,H(x,z)+h*.5,z,.75,h*1.6,.75,i%3?0xff7a1c:0xffc04a);}if(running&&!lite&&Math.floor(t*4)!==Math.floor((t-.03)*4))puff(f.x,f.z,1,2.2,1,0x3c322c);}
@@ -886,11 +903,11 @@ const hills=new T.Mesh(new T.PlaneGeometry(134,196,67,98),painted(new T.MeshLamb
 const ribbon=(col,op)=>{const m=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,side:T.DoubleSide}));m.visible=false;m.frustumCulled=false;scene.add(m);return m;};
 const water=ribbon(0x3d84a6,.93),shore=ribbon(0xb9a674,.75),shallows=ribbon(0xcdbb8a,.55),drops=batch(box,420,new T.MeshBasicMaterial({transparent:true,opacity:.5}));drops.castShadow=drops.receiveShadow=false;
 function strip(mesh,g,wide,y,from,to,step=3){const p=[],ix=[];let n=0;for(let x=from;x<=to+.01;x+=step){const z=Land.bed(g,x);p.push(x,y,z-wide,x,y,z+wide);if(n)ix.push(2*n-2,2*n-1,2*n,2*n-1,2*n+1,2*n);n++;}mesh.geometry.setAttribute('position',new T.Float32BufferAttribute(p,3));mesh.geometry.setIndex(ix);mesh.visible=true;}
-const LIGHT={dusk:{bg:0xe8a678,sun:0xff9c52,s:2.3,h:.95,low:1},night:{bg:0x16203a,sun:0x9db8ff,s:.75,h:.62},rain:{bg:0x8b9ba6,sun:0xd5dde6,s:.9,h:1.25},fog:{bg:0xc9d0d2,sun:0xf2ead8,s:.9,h:1.5},sand:{bg:0xd9b27a,sun:0xffd9a0,s:1.2,h:1.35},snow:{bg:0xdbe4ec,sun:0xf4f2ee,s:1.2,h:1.5}};
-let landBuilt=null;
-function buildLand(g){
- if(landBuilt===g)return;landBuilt=g;for(const m of [hills,water,shore,shallows])m.visible=false;
- hemi.intensity=1.65;sun.intensity=2.2;sun.color.set(0xffe0aa);sun.position.set(-72,110,63);if(!g)return;
+const LIGHT={dusk:{bg:0xe8a678,sun:0xff9c52,s:2.3,h:.95,low:1},night:{bg:0x0d1426,sun:0x86a4f2,s:.5,h:.42},rain:{bg:0x8b9ba6,sun:0xd5dde6,s:.9,h:1.25},fog:{bg:0xc9d0d2,sun:0xf2ead8,s:.9,h:1.5},sand:{bg:0xd9b27a,sun:0xffd9a0,s:1.2,h:1.35},snow:{bg:0xdbe4ec,sun:0xf4f2ee,s:1.2,h:1.5}};
+let landBuilt=null,skyBuilt='clear';
+function buildLand(g,sky=g?.sky||'clear'){
+ if(landBuilt===g&&skyBuilt===sky)return;landBuilt=g;skyBuilt=sky;for(const m of [hills,water,shore,shallows])m.visible=false;
+ hemi.intensity=1.65;sun.intensity=2.2;sun.color.set(0xffe0aa);sun.position.set(-72,110,63);const L=LIGHT[sky];if(L){scene.background.set(L.bg);scene.fog.color.set(L.bg);sun.color.set(L.sun);sun.intensity=L.s;hemi.intensity=L.h;if(L.low)sun.position.set(-120,46,40);}if(!g)return;
  const pos=hills.geometry.attributes.position,uv=hills.geometry.attributes.uv,col=new Float32Array(pos.count*3);if(hills.rotation.x!==0||!hills.done){hills.done=true;}
  for(let i=0;i<=98;i++)for(let j=0;j<=67;j++){const k=i*68+j,x=j*2-67,z=i*2-98,h=Land.rise(g,x,z),w=Land.wooded(g,x,z),t=w?.74:1+h*.035;pos.setXYZ(k,x,h+.02,z);uv.setXY(k,(x+550)/1100,(550-z)/1100);col[k*3]=t;col[k*3+1]=t*(w?1.04:1);col[k*3+2]=t*(h>.2?.9:1);}
  hills.geometry.setAttribute('color',new T.BufferAttribute(col,3));pos.needsUpdate=uv.needsUpdate=true;hills.geometry.computeVertexNormals();hills.visible=true;
@@ -900,7 +917,7 @@ function buildLand(g){
   if(g.river.bridge){const W=Land.WIDE+1.4,B=Land.BRIDGE;for(let z=-W;z<=W;z+=.75)put(wood,0,.62,z,B*2,.2,.66,Math.round(z*4)%2?0x8a6238:0x7a5530);for(const v of [-1,1]){put(wood,v*B,1.45,0,.18,.18,W*2,0x5b3c20);for(let z=-W;z<=W;z+=W/2)put(wood,v*B,.9,z,.26,1.5,.26,0x4d3219);}}}
  for(const [i,w] of g.woods.entries())for(let k=0;k<11;k++){const a=k*2.4+i,r=Math.sqrt((k+.5)/11)*w.r*.95,x=w.x+Math.cos(a)*r,z=w.z+Math.sin(a)*r,h=5+k%4*1.1,y=Land.rise(g,x,z),cold=['snow','tundra'].includes(g.biome);if(grove){sow(g.biome,x,y,z,h*1.15,true);continue;}put(wood,x,y+h*.24,z,.5,h*.5,.5,oak);for(let j=0;j<3;j++)put(woods,x,y+h*(.5+j*.19),z,h*(.46-j*.08),h*.5,h*(.46-j*.08),cold&&j?0xe5eff4:[0x27493a,0x35583a,0x4a7444][j]);}
  if(grove){grove.done();canopy.instanceMatrix.needsUpdate=true;}for(const m of [wood,woods,crags]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
- const L=LIGHT[g.sky];if(L){scene.background.set(L.bg);scene.fog.color.set(L.bg);sun.color.set(L.sun);sun.intensity=L.s;hemi.intensity=L.h;if(L.low)sun.position.set(-120,46,40);}
+
  renderer.shadowMap.needsUpdate=true;
 }
 // rain, snow and sand fall round the place you look at
@@ -920,7 +937,7 @@ const TINTS={plains:['#a9c650','#c6d066'],forest:['#7fb245','#9cc050'],hills:['#
 const GROWS={plains:[[0,1,0,1,2],[6,7,4]],river:[[0,1,1,2],[22,7,6]],forest:[[0,1,3,9,8],[4,7,6]],hills:[[20,0,20,1],[7,6,5]],snow:[[12,12,12],[13,13,5]],tundra:[[12,12,3],[13,5,23]],desert:[[16,17,16],[5,23,5]],swamp:[[11,11,9],[10,22,10]],badlands:[[14,14],[15,15]],mountain:[[3,3,20],[5,23,5]],coast:[[18,18,18],[19,5,19]]};
 function paintGround(b){const [c0,c1]=TINTS[b]||TINTS.plains;ctx.fillStyle=c0;ctx.fillRect(0,0,1024,1024);let q=77;const n=()=>((q=Math.imul(q,1664525)+1013904223>>>0)/4294967296);for(let i=0;i<150;i++){const x=n()*1024,y=n()*1024,R=30+n()*110;for(const [X,Y] of [[0,0],[1024,0],[-1024,0],[0,1024],[0,-1024]]){const g=ctx.createRadialGradient(x+X,y+Y,0,x+X,y+Y,R);g.addColorStop(0,c1+'66');g.addColorStop(1,c1+'00');ctx.fillStyle=g;ctx.fillRect(x+X-R,y+Y-R,2*R,2*R);}}tex.needsUpdate=true;}
 let gn=0;function sow(b,x,y,z,h,tall){const G=GROWS[b]||GROWS.plains,L=G[tall?0:1],k=L[Math.floor(Math.abs(Math.sin(++gn*12.9898+x))*43758.5)%L.length],s=tall?h*.72:Math.min(4.5,h*1.15);grove.add(x,y,z,s,k);if(canopy.count<2400)put(canopy,x+s*(tall?.42:.2),y+.05,z-s*(tall?.2:.1),s*(tall?1.25:.8),s*(tall?.8:.5),1,0xffffff,-pi/2);}
-K.load(ok=>{if(!ok)return;grove=new K.Garden(scene,2400);crowd=new K.Crowd(scene,1200);riders=new K.Crowd(scene,8);poles3=new K.Flags(scene,40);for(const m of [solid,ground.material,hills.material])m.needsUpdate=true;trees.count=Math.min(trees.count,116);landscape(openTile);if(!openTile)grove.done(),canopy.instanceMatrix.needsUpdate=true;landBuilt=null;buildLand(state.land||null);dirty=rebuild=true;});
+K.load(ok=>{if(!ok)return;grove=new K.Garden(scene,2400);crowd=new K.Crowd(scene,1200);riders=new K.Crowd(scene,8);poles3=new K.Flags(scene,40);for(const m of [solid,ground.material,hills.material])m.needsUpdate=true;trees.count=Math.min(trees.count,116);landscape(openTile);if(!openTile)grove.done(),canopy.instanceMatrix.needsUpdate=true;landBuilt=undefined;buildLand(state.land||null,state.sky);dirty=rebuild=true;});
 function landscape(p){
  renderer.shadowMap.needsUpdate=true;
  fortress.visible=terrain.visible=treeShade.visible=trees.visible=!p;
@@ -1036,7 +1053,7 @@ function prepare(){
  try{plan=JSON.parse(localStorage.getItem(planKey())||'{}');}catch{}
  if(campaign)CampaignBattle.populate(state,campaign,Siege);
  Siege.loadDefense(state,plan);
- drawCity(approach);orient(approach);
+ drawCity(approach);orient(approach);buildLand(null,state.sky);
 }
 for(let i=0;i<4;i++){
  const label=document.createElement('label'),input=document.createElement('select');
@@ -1478,7 +1495,7 @@ function refresh(){
   $(team?'theirRes':'ourRes').textContent=n?'+'+n+' incoming':'Reinforcements';
  }
  if($('queue').open)drawQueue();
- $('wave').textContent=started?'Siege':'Starts in';
+ $('wave').textContent=started?state.sky==='night'?'Night siege':'Siege':'Starts in';
  $('change').hidden=s.round>1;
  $('engine').hidden=started;
  $('engine').textContent=({both:'Both engines',bolt:'Ballistas',stone:'Catapults'})[s.mode];
@@ -1662,8 +1679,9 @@ function render(now){
  if(!running&&!planning){if($('tactical').offsetWidth)mini();$('follow').setAttribute('aria-pressed',String(auto));}
  if(path)drawPath();
  if(running&&(now-ui>160||state.winner)){ui=now;refresh();}
+ moon.value=!planning&&state.sky==='night'?1:0;
  scene.fog.density=planning||defending&&!started?.0008:state.field?(cine?.phase?.011:state.land?.sky==='fog'?.0085:state.land?.sky==='sand'?.006:.0017):cine?.phase?.009:.0022;
- if(crowd){const U=K.uniforms(),g=state.land&&state.land.sky;U.mistOn.value=0;U.tm.value=running?elapsed%3600:U.tm.value;U.px.value=renderer.getPixelRatio();U.night.value=g==='night'?.62:0;U.day.value.set(g==='dusk'?1.08:1,g==='dusk'?.9:1,g==='dusk'?.76:.98);}
+ if(crowd){const U=K.uniforms(),g=planning?'clear':state.sky;U.mistOn.value=0;U.tm.value=running?elapsed%3600:U.tm.value;U.px.value=renderer.getPixelRatio();U.night.value=g==='night'?.97:0;U.day.value.set(g==='dusk'?1.08:1,g==='dusk'?.9:1,g==='dusk'?.76:.98);}
  renderer.render(scene,planning?overhead:camera);drawBars();requestAnimationFrame(render);
 }
 if(campaign){

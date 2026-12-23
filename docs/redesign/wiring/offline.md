@@ -42,6 +42,7 @@ game/deeds.js
 game/discoveries.js
 game/economy.js
 game/entry-landscape.svg
+game/feedback.js
 game/fog.js
 game/fort.js
 game/game.js
