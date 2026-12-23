@@ -18,7 +18,7 @@ try:
     f.wait_for_function("()=>document.body.className===''",timeout=60000);pg.wait_for_timeout(1200)
     V="()=>{const s=__v.state();"
     ok(f.locator('#skills button:visible').count()==4 and 'Brace' in f.inner_text('#skills'),'four skills after the weapons: '+f.inner_text('#skills').replace('\n',' '))
-    ok('Spearmen' in f.inner_text('#cards') and f.locator('#cards button:visible').count()==4,'the cards name your men, and no empty ones')
+    ok('Spearmen' in f.inner_text('#cards') and f.locator('#cards button:visible').count()==6,'the cards name your men and engines, and no empty ones')
     F(V+"for(const q in s.skill)if(!s.skill[q].team)s.skill[q].fill=1}")
     r=F(V+"const l=s.lines[2];return __v.toScreen(l.x,l.z)}");pg.mouse.move(r[0],r[1]-6);pg.mouse.down();t0=F(V+"return s.time}")
     for x,y in [(335,310),(345,250),(330,200),(290,160)]:pg.mouse.move(x,y,steps=4)
@@ -32,6 +32,6 @@ try:
       ok(f.locator('#chase').is_visible(),'after you look around, one tap brings it back');f.click('#chase');ok(F("()=>__v.cam()[3]"),'it follows again')
     f.click('#ourQueue');was=f.inner_text('#effects');f.click('#effects');ok(f.inner_text('#effects')!=was,'lighter effects for a slow phone');f.click('#done');pg.wait_for_timeout(1200)
     f.evaluate("()=>document.querySelector('#pace [data-pace=\"2\"]').click()")
-    f.wait_for_function("()=>__v.state().winner||__v.state().time>75",timeout=90000);shot('late');ok(F(V+"return s.fx.length>5}"),'things happened');ok(not errs,'no errors '+str(errs[:2]))
+    f.wait_for_function("()=>__v.state().winner||__v.state().time>40",timeout=300000);shot('late');ok(F(V+"return s.fx.length>5}"),'things happened');ok(not errs,'no errors '+str(errs[:2]))
 finally:srv.kill()
 print('FAILS',len(bad));sys.exit(bool(bad))

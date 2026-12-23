@@ -2,7 +2,7 @@
 // Pure rules, no screen, no clock. The dice are seeded, so the same battle rolls the same. GUESS: all numbers.
 (function(root){
 'use strict';
-const HP=700,NEAR=15,HEART=.9,ZEAL=1.06,REACH=2.7,EVERY=1.15,HIT=22,BITE=4.2,RIDE=5.4,FALL=16,LIFT=8,REFUSE=7;
+const HP=700,NEAR=15,HEART=.9,ZEAL=1.06,REACH=2.7,EVERY=1.1,HIT=30,BITE=4.2,RIDE=5.4,FALL=16,LIFT=8,REFUSE=7;
 const roll=s=>(s.dice=(Math.imul((s.dice||616)>>>0,1664525)+1013904223)>>>0)/4294967296;
 function setup(s,list){s.heroes=[null,null];s.inspired={};s.duel=s.dare=null;s.duels=0;for(const t of[0,1]){const h=list&&list[t];if(!h)continue;const sg=t?-1:1;s.heroes[t]={team:t,name:h.name,id:h.id,p:h.p||{},might:Math.max(3,Math.min(5,h.might||3)),hp:HP,max:HP,x:0,z:s.field?sg*62:t?-9:74,y:0,angle:t?0:Math.PI,cool:1,swing:0,walk:0,moving:false,way:null,foe:null,bold:!!h.bold}}s.dice=(616+(list&&list.seed||0))>>>0;}
 const up=h=>!!h&&h.hp>0,both=s=>!!s.heroes&&up(s.heroes[0])&&up(s.heroes[1]);
@@ -25,8 +25,9 @@ function tick(s,dt,api){if(!s.heroes)return;s.inspired={};
   const hurt=h.hp<h.max*.35,go=h.way&&h.way[0];
   if(go){const [x,z]=lead(s,h,go.x,go.z),there=ride(h,x,z,v,dt);if(there&&(Math.hypot(h.x-go.x,h.z-go.z)<1||!s.field&&ward(z)===ward(h.z)&&Math.abs(z-h.z)<.5&&Math.abs(x-h.x)<.5&&(ward(go.z)===ward(h.z)||h.team||s.gates[ward(h.z)]>0)))h.way.shift();if(!h.way.length)h.way=null}
   else if(h.foe!=null&&foes.some(f=>f.q===h.foe&&!f.run)){const f=foes.find(f=>f.q===h.foe);if(Math.hypot(f.x-h.x,f.z-h.z)>3)ride(h,...lead(s,h,f.x,f.z),v,dt)}
+  else if(!s.field&&!h.told&&!hurt&&(()=>{const f=foes.filter(f=>!f.run&&ward(f.z)===ward(h.z)&&(f.z<1||f.z>2)).sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0];if(!f||Math.hypot(f.x-h.x,f.z-h.z)>13)return false;if(Math.hypot(f.x-h.x,f.z-h.z)>2)ride(h,...lead(s,h,f.x,f.z),v,dt);return true})());   // the fight has come to him: he joins it
   else if(!s.field&&!h.told){h.foe=null;const l=mine.filter(m=>!m.run).sort((a,b)=>b.n-a.n)[0],inside=foes.filter(f=>ward(f.z)>0).length;const at=h.team?[2.5,inside?s.gates[1]>0?-22:-44:-10]:l?[l.x*.4+3,Math.max(s.gates[0]>0?30:-61,l.z+9)]:[h.x,h.z];const [x,z]=lead(s,h,...at);if(Math.hypot(x-h.x,z-h.z)>1.5)ride(h,x,z,v,dt)}
-  else if(!h.told||h.foe!=null){h.foe=null;const l=mine.filter(m=>!m.run).sort((a,b)=>b.n-a.n)[0];if(l){const near=foes.filter(f=>!f.run).sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0];if(h.bold&&!hurt&&near&&Math.hypot(near.x-l.x,near.z-l.z)<9)ride(h,near.x,near.z+sg*1.5,v,dt);else ride(h,l.x+3,l.z+sg*6.5,Math.min(v,Math.hypot(l.x+3-h.x,l.z+sg*6.5-h.z)*2),dt)}}
+  else if(!h.told||h.foe!=null){h.foe=null;const l=mine.filter(m=>!m.run).sort((a,b)=>b.n-a.n)[0];if(l){const near=foes.filter(f=>!f.run).sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0];if(!hurt&&near&&Math.hypot(near.x-l.x,near.z-l.z)<(h.bold?12:8))ride(h,near.x,near.z+sg*1.5,v,dt);else ride(h,l.x+3,l.z+sg*6.5,Math.min(v,Math.hypot(l.x+3-h.x,l.z+sg*6.5-h.z)*2),dt)}}
   const near=[];for(const u of api.live)if(u.team!==h.team&&u.hp>0&&!u.high&&(s.field||(u.zone||0)===ward(h.z))){const d=Math.hypot(u.x-h.x,u.z-h.z);if(d<REACH&&!s.rout[u.squad])near.push([d,u])}
   if(near.length){near.sort((a,b)=>a[0]-b[0]);h.hp-=Math.min(7,near.length)*BITE*dt;const u=near[0][1];if(!go)h.angle=Math.atan2(u.x-h.x,u.z-h.z);if(h.cool<=0){h.cool=EVERY;h.swing=.43;for(const [,b]of near.slice(0,3))api.hurt(b,HIT*(b.weight||1),1.5)}if(h.hp<=0){h.hp=1;down(s,h,'cut down')}}
   else if(h.hp<h.max)h.hp=Math.min(h.max,h.hp+dt*2.5)}

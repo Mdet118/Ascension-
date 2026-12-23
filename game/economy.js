@@ -23,6 +23,7 @@ const BUILDINGS={
   Well:{cost:{wood:10,stone:15},morale:.01},
   Garden:{cost:{wood:25,stone:20},morale:.015},
   Barracks:{cost:{wood:30,stone:30,iron:10},trains:true},
+  Workshop:{cost:{wood:60,stone:40,iron:10},forge:true},   // builds siege engines
   Academy:{cost:{wood:30,stone:25},research:true},
   Tavern:{cost:{wood:30,stone:20,gold:20},tavern:true},
   Watchtower:{cost:{wood:15,stone:25},defense:true},
@@ -35,6 +36,10 @@ const TECHS={Agriculture:'Economy',Forestry:'Economy',Masonry:'Economy',Mining:'
 const TECH_TIME_H=[1/60,.1,.35,1,2],TECH_COST=[1,4,15,60,250],TECH_BASE={gold:40,iron:10};
 // troops: iron is spent only to train (design doc). Seconds per soldier at Barracks tier 1 (GUESS); Drill research trains faster.
 const TROOPS={infantry:{label:'Guards',cost:{food:20,gold:10,iron:5},time:20},archers:{label:'Archers',cost:{food:20,gold:12,wood:10,iron:3},time:25},cavalry:{label:'Cavalry',cost:{food:40,gold:30,iron:12},time:45}};
+// siege engines: built one after the other in the Workshop, they wait in its yard until an army takes them along. GUESS
+const ENGINES={bolt:{label:'Ballista',cost:{wood:90,iron:15,gold:50},time:90},stone:{label:'Catapult',cost:{wood:140,stone:60,iron:15,gold:70},time:130}};
+const forgeTier=k=>{let m=0;for(const b of allBuildings(k))if(b.building==='Workshop'&&ready(b))m=Math.max(m,bTier(b));return m},forgeSpeed=k=>{const t=forgeTier(k);return t?1+.25*(t-1):0},forgeCap=k=>forgeTier(k)*2;
+function forgeTick(k,dt){let left=dt*forgeSpeed(k);const Q=k.forge;if(!Q)return;while(left>0&&Q.length){const q=Q[0],need=ENGINES[q.type].time-q.prog;if(left<need){q.prog+=left;return}left-=need;Q.shift();k.engines=k.engines||{bolt:0,stone:0};k.engines[q.type]++;k.forged=(k.forged||0)+1}}
 const MORALE_FLOOR=.5,BASE_STORE=3000,SOLDIER_UPKEEP={food:.25,gold:.12};
 
 function newKingdom(){return{t:0,res:{food:600,wood:600,stone:600,iron:80,gold:300},tax:.3,moraleMods:[],soldiers:0,fielded:0,reserve:{infantry:0,archers:0,cavalry:0},training:[],tech:{},researching:[],cities:[],built:0}}
@@ -51,7 +56,7 @@ const techLevel=(k,n)=>k.tech[n]||0;
 // a tier above 3 needs Engineering level 4 or 5 (design doc: research gates the top two tiers)
 function tierAllowed(k,tier){if(tier>keepTier(k)+(tier===1?1:0))return'The Town Keep must be tier '+tier+' first';if(tier>=4&&techLevel(k,'Engineering')<tier)return'Needs Engineering level '+tier;return null}
 // how many of a kind one town may have: one tavern and one academy are enough for anybody, the rest grows with the keep. Not listed: no limit. GUESS
-const LIMIT={Tavern:()=>1,Academy:()=>1,Barracks:t=>2+(t>=3?1:0)+(t>=5?1:0),Warehouse:t=>1+t,Well:t=>2+2*t,Garden:t=>2+2*t};
+const LIMIT={Tavern:()=>1,Workshop:()=>1,Academy:()=>1,Barracks:t=>2+(t>=3?1:0)+(t>=5?1:0),Warehouse:t=>1+t,Well:t=>2+2*t,Garden:t=>2+2*t};
 const limitOf=(k,name)=>LIMIT[name]?LIMIT[name](keepTier(k)):Infinity;
 const countIn=(c,name)=>c?built(c).reduce((n,i)=>n+(c.tiles[i].building===name?1:0),0):0;
 function limitWhy(k,city,name){const m=limitOf(k,name);if(countIn(k.cities.find(c=>c.id===city),name)<m)return null;const next=[2,3,4,5].find(t=>t>keepTier(k)&&LIMIT[name](t)>m);return(m===1?'One '+name+' is all a town needs':'This town has its '+m+' '+(name==='Barracks'?name:name+'s'))+(next?'. More at keep tier '+next:'')}
@@ -94,7 +99,7 @@ function tick(k,dt){clearTick(k,dt); // dt in real seconds; the caller passes wh
   for(const b of allBuildings(k))if(b.remaining>0){b.remaining=Math.max(0,b.remaining-dt*(1+.05*techLevel(k,'Engineering')+post(k,'steward'))*mod(k,'build'));if(!(b.remaining>0)){b.remaining=0;if(b.pending){b.level=b.pending;b.pending=0}k.built++}}
   for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].makes)b.basket=Math.min(BASKET,(b.basket||0)+dt);
   for(const q of k.researching){q.remaining=Math.max(0,q.remaining-dt);if(q.remaining<=0){k.tech[q.tech]=q.level}}
-  k.researching=k.researching.filter(q=>q.remaining>0);
+  k.researching=k.researching.filter(q=>q.remaining>0);forgeTick(k,dt);
   {let left=dt*trainSpeed(k);k.training=k.training||[];while(left>0&&k.training.length){const q=k.training[0],need=q.per-q.prog;if(left>=need){left-=need;q.prog=0;q.count--;k.reserve[q.type]=(k.reserve[q.type]||0)+1;k.trained=(k.trained||0)+1;if(q.count<=0)k.training.shift()}else{q.prog+=left;left=0}}}k.moraleMods=k.moraleMods.filter(x=>x.until>k.t);
   if(soldierCount(k)>0&&(k.res.food<=0||k.res.gold<=0))k.unpaid=(k.unpaid||0)+dt;else k.unpaid=0;
   if(k.unpaid>3*24*HOUR){for(const t in k.reserve)k.reserve[t]=Math.floor(k.reserve[t]*.95);k.deserted=(k.deserted||0)+1;k.unpaid=0}      // after a few days unpaid troops start to desert
@@ -113,6 +118,8 @@ function install(cmds){
   cmds.register('train',{check(k,c){if(!TROOPS[c.troop])return'Unknown troop type';const n=Math.floor(c.count);if(!(n>=1))return'Train at least one soldier';if(!barracksTier(k))return'Build a Barracks first';
     if(queued(k)+n>queueCap(k))return'The Barracks queue holds '+queueCap(k)+' soldiers at this tier';return canPay(k,trainCost(c.troop,n))},
     apply(k,c){const n=Math.floor(c.count);pay(k,trainCost(c.troop,n));const last=k.training[k.training.length-1];if(last&&last.type===c.troop)last.count+=n;else k.training.push({type:c.troop,count:n,per:TROOPS[c.troop].time,prog:0});return n}});
+  cmds.register('forge',{check(k,c){if(!ENGINES[c.engine])return'Unknown engine';if(!forgeTier(k))return'Build a Siege Workshop first';if((k.forge||[]).length>=forgeCap(k))return'The workshop has work for now';return canPay(k,ENGINES[c.engine].cost)},
+    apply(k,c){pay(k,ENGINES[c.engine].cost);(k.forge=k.forge||[]).push({type:c.engine,prog:0});return k.forge.length}});
   const tileOf=(k,c)=>{const city=k.cities.find(x=>x.id===c.city);return city&&city.tiles[c.tile]};
   cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building&&!(BUILDINGS[c.name].defense&&(BUILDINGS[t.building]||{}).defense&&t.building!==c.name))return'The tile is taken';if(t.terrain==='rock'&&!BUILDINGS[c.name].defense||t.terrain==='water')return'Cannot build there';
     if(c.name!=='Hall'&&!allBuildings(k).some(b=>b.building==='Hall'))return'Build the Town Keep first';
@@ -139,6 +146,6 @@ function install(cmds){
   cmds.register('clearStop',{check(k){return k.clearing&&k.clearing.length?null:'Nobody is clearing land'},apply(k){const n=k.clearing.length;k.clearing=[];k.clearT=0;return n}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={ENGINES,forgeTier,forgeSpeed,forgeCap,limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);

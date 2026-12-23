@@ -388,6 +388,31 @@ function battery(){
   ])
  ].map((e,i)=>({...e,id:i,hp:100,cool:1+i*.32,angle:e.team?0:Math.PI,shots:0}));
 }
+// ---- engines that came with an army (campaign.js, arm). They are units: a crew rolls them where you say, they stop and shoot from there,
+// and enemies who reach them with swords break them. GUESS: speed, damage
+const ROLL=2.1,HACK=1.5,OPEN=.2;   // OPEN: men in the open see the stone coming
+function haul(s,id,points){
+ const e=s.engines[id];if(!e?.mobile||!e.hp||e.removed||s.winner||!points?.length)return false;
+ const way=points.filter(p=>Number.isFinite(p.x+p.z)).map(p=>s.field?{x:clamp(p.x,-52,52),z:clamp(p.z,-80,80)}:e.team?{x:clamp(p.x,-12,12),z:clamp(p.z,-30,-6)}:{x:clamp(p.x,-50,50),z:clamp(p.z,9,92)});
+ if(!way.length)return false;
+ if(!s.time){const p=way.at(-1),z=s.field?(e.team?clamp(p.z,-80,-32):clamp(p.z,32,80)):e.team?p.z:clamp(p.z,46,92);e.x=p.x;e.z=z;e.post=true;return true;}
+ e.way=way;e.held=false;e.post=true;e.aim=null;delete e.wall;delete s.focus?.[20+id];return true;
+}
+const gunOf=(s,q)=>{const v=s.focus?.[q];if(typeof v!=='string')return null;const e=s.engines[+v.slice(1)];return e&&e.hp>0&&!e.removed?e:null;};
+function crews(s,live,dt){
+ for(const e of s.engines){
+  if(!e.mobile||e.removed||!e.hp)continue;e.rolling=false;
+  if(e.way?.length){const p=e.way[0],dx=p.x-e.x,dz=p.z-e.z,d=Math.hypot(dx,dz),n=ROLL*(Rules?Rules.STRIDE:1)*(s.land?Land.pace(s.land,e):1)*dt;if(d<=Math.max(.3,n)){e.way.shift();if(!e.way.length)e.way=null;}else{e.x+=dx/d*n;e.z+=dz/d*n;e.angle=Math.atan2(dx,dz);e.rolling=true;e.turn=(e.turn||0)+n;}}
+  let near=0;for(const u of live)if(u.team!==e.team&&!u.bow&&!u.high&&u.hp>0&&!s.rout?.[u.squad]&&Math.hypot(u.x-e.x,u.z-e.z)<3.1&&(s.field||(e.team?u.zone===1:u.zone===0))){near++;if(u.cool<=0&&gunOf(s,u.squad)===e){u.cool=1.1;u.swing=.43;u.angle=Math.atan2(e.x-u.x,e.z-u.z);}}
+  if(near){e.hp=Math.max(0,e.hp-Math.min(6,near)*HACK*dt);heat(s,20+e.id);if(!e.hp){e.way=null;if(s.fx)s.fx.push({n:s.fxn++,kind:'gun',team:e.team,x:e.x,z:e.z,t:s.time,type:e.type});}}
+ }
+ // the other side sends its riders at engines nobody guards
+ if(!s.field||!s.style||s.time<(s.hunt||12))return;s.hunt=s.time+3;
+ for(const t of [0,1]){if(t!==s.foe&&!s.deputy)continue;
+  const riders=Object.entries(s.lines||{}).filter(([q,l])=>l.team===t&&+q<20&&kind(+q)===2&&!s.rout[q]&&s.focus[q]==null);if(!riders.length)continue;
+  const open=s.engines.find(e=>e.mobile&&e.team!==t&&e.hp>0&&!e.removed&&Math.hypot(riders[0][1].x-e.x,riders[0][1].z-e.z)<30&&!Object.entries(s.lines).some(([q,l])=>l.team===e.team&&kind(+q)!==3&&!s.rout[q]&&Math.hypot(l.x-e.x,l.z-e.z)<13));
+  if(open){s.focus[riders[0][0]]='e'+open.id;delete s.guards[riders[0][0]];}}
+}
 function artillery(s,dt){
  s.shells=s.shells.filter(v=>{
   v.life+=dt;if(v.life<v.total)return true;
@@ -404,8 +429,8 @@ function artillery(s,dt){
   }
   if(v.unit!==undefined||v.ground&&rock){
    if(rock){
-    for(const u of s.units)if(u.team!==v.team&&u.hp>0&&Math.hypot(u.x-v.tx,u.z-v.tz)<4.6)hurt(s,u,47);
-   }else hurt(s,s.units[v.unit],115);
+    for(const u of s.units)if(u.team!==v.team&&u.hp>0&&Math.hypot(u.x-v.tx,u.z-v.tz)<4.6)hurt(s,u,47*(s.field&&s.campaign?OPEN:1));
+   }else hurt(s,s.units[v.unit],115*(s.field&&s.campaign?OPEN:1));
   }
   s.impacts.push({x:v.tx,z:v.tz,y:v.ty,t:.55,rock});
   return false;
@@ -413,9 +438,12 @@ function artillery(s,dt){
  s.impacts=s.impacts.filter(v=>(v.t-=dt)>0);
  if(!s.enabled)return;
  for(const e of s.engines){
-  if(e.removed||e.held||!e.hp||s.mode!=='both'&&s.mode!==e.type)continue;
-  if(s.field&&!e.aim)e.z+=(e.team?1:-1)*Math.min(dt*2.8,Math.max(0,Math.abs(e.z)-19));
-  if(!s.field&&!e.team&&!e.aim){
+  if(e.removed||e.held&&!e.mobile||!e.hp||s.mode!=='both'&&s.mode!==e.type)continue;
+  if(e.mobile){e.cool-=dt;if(e.way)continue;e.cool+=dt;}
+  const still=e.mobile&&(e.post||e.held);
+  if(e.mobile&&s.field){if(!still&&!e.aim){let d=1e9;for(const u of s.units)if(u.hp>0&&u.team!==e.team)d=Math.min(d,Math.hypot(u.x-e.x,u.z-e.z));if(d>e.range*.8)e.z+=(e.team?1:-1)*ROLL*Rules.STRIDE*dt;}}
+  else if(s.field&&!e.aim)e.z+=(e.team?1:-1)*Math.min(dt*2.8,Math.max(0,Math.abs(e.z)-19));
+  if(!s.field&&!e.team&&!e.aim&&!still){
    if(!s.pending&&s.held.every(Boolean))continue;
    e.z=Math.max(e.type==='bolt'?16:24,e.z-dt*2.8);
   }
@@ -448,7 +476,7 @@ function artillery(s,dt){
    let best=e.range,target=null;
    for(const a of s.units){
     if(a.hp<=0||a.team===e.team)continue;
-    if(!s.field&&(e.team?(e.z<0?a.zone===0:a.zone!==0):(!a.high&&s.gates[0]||a.zone===2&&s.gates[1])))continue;
+    if(!s.field&&!(e.mobile&&e.team)&&(e.team?(e.z<0?a.zone===0:a.zone!==0):(!a.high&&s.gates[0]||a.zone===2&&s.gates[1])))continue;
     const d=distance(a);
     if(d<best){best=d;target=a;}
    }
@@ -559,9 +587,9 @@ function arrive(s){
 function stance(s,q,hold){
  if(s.winner)return false;
  if(s.ways)delete s.ways[q];
- if(q>=20&&q<26){
-  const e=s.engines[q-20];if(!e.hp||e.removed)return false;
-  e.held=hold;e.aim=null;delete e.wall;
+ if(q>=20&&q<(s.campaign?100:26)){
+  const e=s.engines[q-20];if(!e||!e.hp||e.removed)return false;
+  e.held=hold;e.way=null;e.post=false;e.aim=null;delete e.wall;
  }else{
   const a=s.units.find(a=>a.squad===q&&a.hp>0&&!a.ally);
   if(!a)return false;
@@ -572,6 +600,7 @@ function stance(s,q,hold){
  delete s.focus[q];return true;
 }
 function attack(s,q,id){
+ if(typeof id==='string'){const e=s.engines[+id.slice(1)],u=s.units.find(u=>u.squad===q&&u.hp>0);if(!e||!e.mobile||!e.hp||!u||u.team===e.team||u.bow||!s.field&&u.stage!=='sortie'||!stance(s,q,false))return false;if(s.ways)delete s.ways[q];s.focus[q]=id;return true;}
  const t=s.units.find(u=>u.squad===id&&u.hp>0);
  const a=q>=20?s.engines[q-20]:s.units.find(u=>u.squad===q&&u.hp>0);
  if(!t||!a||a.team===t.team||!stance(s,q,false))return false;
@@ -646,6 +675,7 @@ function openFight(s,a,enemies,marked,dt){
   const r=(a.x-b.x)**2+(a.z-b.z)**2;
   if(r<d){target=b;d=r;}
  }
+ const gun=!a.bow&&gunOf(s,q);if(gun&&!(target&&d<3.2)){if(Math.hypot(gun.x-a.x,gun.z-a.z)>2.4)move(a,gun.x+a.dx*.35,gun.z,3.55,dt);return;}
  const reach=a.bow?bowRange(a):1.9;
  if(target&&d<=reach*reach){strike(s,a,target,a.bow);return;}
  if(hold)return;
@@ -669,7 +699,7 @@ function tick(s,dt){
  artillery(s,dt);
  const live=s.units.filter(a=>a.hp>0);
  if(s.campaign){
-  steady(s,live,dt);command(s);follow(s);
+  crews(s,live,dt);steady(s,live,dt);command(s);follow(s);
   if(s.heroes)Hero.tick(s,dt,{live,siege:!s.field,stride:Rules.STRIDE,pace:h=>s.land?Land.pace(s.land,h,true):1,hurt:(u,n,shake)=>hurt(s,u,n,shake)});
   const arrow=(u,n,terror)=>{const land=s.field&&Rules.GROUND[s.field.biome];hurt(s,u,n*Rules.ARROW*(s.field?Rules.ARROW_PACE:1)*(land?land.arrow:1)*(typeOf(u)==='cavalry'?Rules.ARROW_AT_HORSE*1.5:typeOf(u)==='infantry'?Rules.COUNTER:1)*(u.high?1-wallProtection:1),terror);};
   Skills.tick(s,dt,kind,arrow);
@@ -681,6 +711,7 @@ function tick(s,dt){
  s.reinforced=sides[1].some(u=>u.stage==="relief"||u.stage==="sortie");
  const marks={};
  if(s.focus)for(const [q,id] of Object.entries(s.focus)){
+  if(typeof id==='string'){if(!gunOf(s,q))delete s.focus[q];continue;}
   marks[q]=live.filter(a=>a.squad===id);
   if(!marks[q].length)delete s.focus[q];
  }
@@ -924,7 +955,7 @@ function togglePin(s,q){
  }else s.pins[q]=snapshot(s)[q];
  return true;
 }
-const api={Vets,Land,Hero,Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+const api={haul,gunOf,Vets,Land,Hero,Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();

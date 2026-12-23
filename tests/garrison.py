@@ -22,8 +22,8 @@ try:
     # tap the army, tap the town, send it inside: all by touch
     at=lambda js:E("()=>{const o=%s,p=slice.toScreen(o.x+.5,o.y+.5);return[p[0]/devicePixelRatio,p[1]/devicePixelRatio]}"%js)
     A="slice.S.armies.find(a=>a.owner==='you')";H="slice.S.places[0]"
-    E("()=>{slice.S.selected=null;slice.centerOn(%s)}"%H);pg.wait_for_timeout(300);pg.touchscreen.tap(*at(A));pg.wait_for_timeout(200);check('the army is selected',E("()=>slice.S.selected===%s.id"%A));pg.touchscreen.tap(*at(H));pg.wait_for_timeout(300);check('the town asks what you want',pg.locator('#askpanel').count()==1);shot('ask')
-    g=E("()=>slice.defenceTroops(%s)"%H);pg.locator('#askpanel button',has_text='Send the army inside').click();pg.wait_for_timeout(400);check('it is inside',E("()=>%s.in===%s.id&&slice.armiesIn(%s).length===1"%(A,H,H)));t=E("()=>slice.defenceTroops(%s)"%H);check('and defends the walls',sum(t.values())>=200);shot('inside')
+    E("()=>{slice.S.selected=null;slice.centerOn(%s)}"%H);pg.wait_for_timeout(300);pg.touchscreen.tap(*at(A));pg.wait_for_timeout(200);check('the army is selected',E("()=>slice.S.selected===%s.id"%A));pg.touchscreen.tap(*at(H));pg.wait_for_timeout(300)
+    pg.wait_for_function("()=>!!%s.in"%A);check('one tap on the town and it goes inside',E("()=>%s.in===%s.id&&slice.armiesIn(%s).length===1"%(A,H,H)));t=E("()=>slice.defenceTroops(%s)"%H);check('and defends the walls',sum(t.values())>=200);shot('inside')
     # nobody can catch it there
     E("()=>{const h=%s;slice.S.coolUntil=0;slice.S.armies.push({id:'t-foe',owner:'foe',role:'patrol',x:h.x+.5,y:h.y+.5,count:60,troops:{infantry:60,archers:0,cavalry:0},path:null,prog:null,wait:1e9})}"%H);pg.wait_for_timeout(700);check('patrols cannot pick a fight with it',E("()=>!slice.contact"));E("()=>{slice.S.armies=slice.S.armies.filter(a=>a.id!=='t-foe');slice.S.coolUntil=1e9}")
     # with nothing selected the town opens, and its Army tab lets the army out
