@@ -10,7 +10,7 @@ const TEAM={you:[38,107,230],foe:[217,41,31]};
 // Paint the cloth-and-shield mask in the team colour onto a copy of the sheet, once per type and team.
 function sheet(type,team){
   const k=type+team;if(tinted[k])return tinted[k];
-  const f=FILE[type],base=img[f],mask=img[f+'-mask'];if(!base||!base.complete||!base.naturalWidth)return null;
+  if(!img.guard)init(null);const f=FILE[type],base=img[f],mask=img[f+'-mask'];if(!base||!base.complete||!base.naturalWidth)return null;
   const c=document.createElement('canvas');c.width=base.naturalWidth;c.height=base.naturalHeight;const x=c.getContext('2d');x.drawImage(base,0,0);
   if(mask&&mask.complete&&mask.naturalWidth){const t=document.createElement('canvas');t.width=c.width;t.height=c.height;const y=t.getContext('2d');
     y.drawImage(mask,0,0);y.globalCompositeOperation='source-in';const[r,g,b]=TEAM[team];y.fillStyle='rgb('+r+','+g+','+b+')';y.fillRect(0,0,t.width,t.height);

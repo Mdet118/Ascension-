@@ -1733,7 +1733,7 @@ function gameMenu(){rosterOpen=false;sel=null;panel.innerHTML='';panel.style.dis
   if(window.Town3D&&Town3D.state()!=='no')panel.append(btn('Town: '+(flatTown?'PAINTED (tap for 3D)':'3D (tap for painted)'),null,()=>{flatTown=!flatTown;try{localStorage.setItem('ascension-town',flatTown?'flat':'3d')}catch(e){}if(flatTown){if(W3())Town3D.drop();else Town3D.release()}else Town3D.start();gameMenu()}));
   if(window.World3D&&World3D.state()!=='no')panel.append(btn('Map: '+(flatMap?'PAINTED (tap for 3D)':World3D.state()==='ready'?'3D (tap for painted)':'3D is being built (tap for painted)'),null,()=>{flatMap=!flatMap;try{localStorage.setItem('ascension-map',flatMap?'flat':'3d')}catch(e){}cam.s=Math.min(cam.s,S_MAX());clamp();fogSnap=true;if(!flatMap)map3Start();gameMenu()}));
   panel.append(btn('New game (erases this save)',null,()=>{if(!confirm('Start a new game? Your current kingdom on this device will be erased.'))return;store.del(SAVE_KEY);newGame=true;location.reload()}));
-  if(window.RealmLife)RealmLife.menu();
+  if(window.Feedback)Feedback.menu();if(window.RealmLife)RealmLife.menu();
 }
 let newGame=false;
 {const gb=document.createElement('button');gb.id='gbtn';gb.textContent='⚙';gb.title='Game: save, new game';gb.setAttribute('aria-label','Game menu');gb.style.cssText='margin-left:auto;flex:none;min-width:44px;min-height:40px;padding:4px 10px;border-radius:10px;border:2px solid #8a6a48;background:#f6e2b3;color:#4a3222;font-size:20px';
@@ -1758,7 +1758,7 @@ addEventListener('pagehide',()=>{if(!newGame)saveGame('leave')});document.addEve
 {const r=loadGame();if(r&&r.bad)setTimeout(()=>info(r.full?'Your old save does not fit this version, and there is no room on this device to set it aside. It has been left untouched; this game will not be saved.':r.old?'The world is four times bigger now, with eight empires, so a new game has started. Your old kingdom is kept safe on this device.':'Your save could not be read, so a new game has started. (The old save is kept on this device.)'),50);
   else if(r){setTimeout(rebake,30);const sum=catchUpAway(r.away);if(sum)awayPanel(sum);hud()}else if(HOMEP&&!window.__noStory){headStart();hud()}}
 const baseFrame=frame;
-Sprites.init(()=>{});
+if(flatMap)Sprites.init(()=>{});   // the 3D map draws its own men; the painted one asks for these when it needs them
 // ---- 7z-2 minimap: the whole N x N world (384 x 384 since 2026-12-21) in a corner. One pixel per map cell (hillshaded biome colours, territory tint, fog),
 // scaled up with smoothing; places, sites, armies and the camera frame are drawn live on top. Tap or drag on it to jump the view.
 const miniBox=document.createElement('div');miniBox.id='mini';

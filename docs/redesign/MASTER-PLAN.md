@@ -12,6 +12,18 @@ Written 2026-12-21 after a full review, at the owner's request. **This is the on
 - **Confirmed by the owner (2026-12-21): empires can be united both by war and peacefully** (marriage, alliance, vassalage, council vote). Both routes must be able to reach the final ending.
 - Proposed: players may stop at the Act 1 victory.
 
+## Next ten, reviewed 2026-12-23 after the storybook release (owner agreed to start)
+1. [x] Browser tests green on GitHub.
+2. [x] Burning arrows and real nights in battle (owner).
+3. [x] Feedback page. Then: owner plays on his iPhone, five others play for 20 minutes, fix their top three.
+4. [ ] First hour: fights, timers, income.
+5. [ ] A rival who writes about what you did and holds a grudge.
+6. [ ] Walls and buildings break and burn during a siege; enemy lords defend in their own style.
+7. [ ] Fire raids, cut supplies, double agents.
+8. [ ] Act 2 from the throne: orders to lords, laws, wars.
+9. [ ] Storybook gaps: old names of colours (you are red when you defend), screens nobody restyled, lighter download.
+10. [ ] App version, then the business decision.
+
 ## A. Fix the start and make the base safe
 Every later task depends on this.
 - [x] 1. **Each lord starts in their own place (owner bug report).** Every lord starts at the same castle. Cause: `HOME` in `game/game.js` is a fixed point (about 138,192 on the 384 map), and `lord-entry.js` loads game.js without passing on the chosen lord; `LordCues.bind` only swaps the commander and stores ids afterwards. Fix: pass the chosen lord in before the world is set up. A clan head starts at the clan seat (`clan.seat` in lore.js, placed by `world-plan.js`), using that place itself, not an extra "Your castle" beside it. Name, camera, army, starting neighbours and fog all follow it. Special cases: House Merrow and House Varn share Kingsward, because Varnholt is Varn's lost seat. Free-clan leaders need a start too if they are pickable. *Done when:* a test starts all 48 clan heads and gets 48 valid, reachable starts in the right empire, with no two clans on the same place. **Done 2026-12-21:** game/home.js, tests/home.cjs (all 192 lords) and tests/home-start.py (10 picks through the title screen).

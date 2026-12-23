@@ -21,6 +21,14 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-23, night battles with burning arrows, feedback page (eleventh release)
+- One clock for everything: `BattleField.hour(time)` follows the day of the map (`Look.hour`). `skyOf` in campaign.js gives every battle its sky, sieges too (`s.sky`). In a siege night is only light; in the open the old night rule (archers see less far) still counts. The seed only picks the weather of the day.
+- `view.js`, night: `dark()`, `glow` (additive sprites), `fireArrow`, `burn` (what burns on where an arrow lands), `fires` (torches on the wall, fires on towers), `moon` (uniform that turns ground and walls to moonlight). Yours burn gold, theirs red. `lite` draws a third of it.
+- `game/feedback.js`: "Tell us what you think" in the game menu; asks once after twenty minutes. Sent by the player through the share sheet or the clipboard; no server. It measures pictures a second in map, town and battle, so an answer tells how the phone copes.
+- Less to load: the painted town's sprites and the old soldier sheets come only when the painted view is on; the other music pieces start twenty seconds later.
+- The storybook look (PR 430, another session): shapes, shaders and colours in `game/look/`, map in `storymap.js`, duel figures in `siege/duelist.js`, faces in `siege/heads.js`. It left no notes here; read its commit messages.
+- GitHub runs the browser tests in three groups now. `lords-duel.py` and `siege-lords.py` failed there because they waited in real seconds for battle time on a slow machine.
+
 ## 2026-12-22, a duel of skill, building limits (tenth release)
 - The duel is a sword fight in real time now, on foot. Rules in `hero.js` (pure): `fight(s,dt)` runs the other lord (guard, draw back, strike, sometimes change side), `swipe(s,dir)` is your hand (left, right, high, low). `PERFECT` is the window for a parry that leaves him open. Three strokes from three sides are a great blow. The old strike, guard, feint game is gone.
 - `view.js`: `gauge` (marks round him and the closing ring), `seen` (what each event looks and sounds like), `wish` and `fighter` (poses and the man), `teach` (the first duel waits for you; `ascension-duel` in localStorage). Input: swipe, tap beside him, arrow keys.
