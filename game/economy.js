@@ -50,6 +50,9 @@ function keepTier(k){let m=0;for(const b of allBuildings(k))if(BUILDINGS[b.build
 const techLevel=(k,n)=>k.tech[n]||0;
 // a tier above 3 needs Engineering level 4 or 5 (design doc: research gates the top two tiers)
 function tierAllowed(k,tier){if(tier>keepTier(k)+(tier===1?1:0))return'The Town Keep must be tier '+tier+' first';if(tier>=4&&techLevel(k,'Engineering')<tier)return'Needs Engineering level '+tier;return null}
+// your people lend a hand with the first buildings, so a new game moves at once: six seconds each, then the usual time. The first step up is quick too. GUESS
+const EARLY=6,EARLY_BUILD=6,EARLY_UP=30;
+const buildTime=(k,name,tier)=>BUILDINGS[name]&&BUILDINGS[name].defense&&tier===1?QUICK:tier===1&&(k.raised||0)<EARLY?EARLY_BUILD:tier===2&&(k.lifted||0)<2?EARLY_UP:Math.max(1,TIER_TIME_H[tier-1]*HOUR);
 const costOf=(name,tier)=>{const o={},m=TIER_COST[tier-1];for(const r in BUILDINGS[name].cost)o[r]=Math.round(BUILDINGS[name].cost[r]*m);return o};
 function canPay(k,cost){for(const r in cost)if(k.res[r]<cost[r])return'Not enough '+r;return null}
 function pay(k,cost){for(const r in cost)k.res[r]-=cost[r]}
@@ -76,9 +79,11 @@ const popOf=k=>Math.min(housing(k)+10,k.pop??housing(k)+10);
 // clearing land: a crew fells the trees and breaks the rocks you marked, one after the other. It needs no builder. GUESS: times and yields
 const CLEAR={forest:{time:8,res:'wood',n:3},rock:{time:14,res:'stone',n:4}},CLEAR_MAX=600;
 const clearAt=(k,q)=>{const c=k.cities.find(c=>c.id===q[0]),t=c&&c.tiles[q[1]];return t&&!t.building&&CLEAR[t.terrain]?{c,t,job:CLEAR[t.terrain]}:null};
+const MOVE_IN=5;                                             // GUESS: seconds until the next newcomer finds a free home
 function clearTick(k,dt){if(!k.clearing||!k.clearing.length)return;const cap=storage(k);k.clearT=(k.clearT||0)+dt;while(k.clearing.length){const x=clearAt(k,k.clearing[0]);if(!x){k.clearing.shift();continue}if(k.clearT<x.job.time)return;k.clearT-=x.job.time;k.clearing.shift();x.t.terrain='grass';x.c.cuts=(x.c.cuts||0)+1;k.cleared=(k.cleared||0)+1;k.res[x.job.res]=Math.max(k.res[x.job.res],Math.min(cap,k.res[x.job.res]+x.job.n))}k.clearT=0}
 const clearLeft=k=>Math.max(0,(k.clearing||[]).reduce((a,q)=>{const x=clearAt(k,q);return a+(x?x.job.time:0)},0)-(k.clearT||0));
 function tick(k,dt){clearTick(k,dt); // dt in real seconds; the caller passes whole sim ticks
+  if(k.pop!=null){const top=housing(k)+10;k.pop=k.pop<top?Math.min(top,k.pop+dt/MOVE_IN*mod(k,'food')):top}          // families move in one after the other
   k.t+=dt;const rt=rates(k),cap=storage(k);
   for(const r of RES){const old=k.res[r],v=old+rt[r]*dt/HOUR;k.res[r]=Math.max(0,r==='gold'||v<=old?v:old>=cap?old:Math.min(cap,v))} // storage caps gains (never destroys what you hold); gold is uncapped
   for(const b of allBuildings(k))if(b.remaining>0){b.remaining=Math.max(0,b.remaining-dt*(1+.05*techLevel(k,'Engineering')+post(k,'steward'))*mod(k,'build'));if(!(b.remaining>0)){b.remaining=0;if(b.pending){b.level=b.pending;b.pending=0}k.built++}}
@@ -107,11 +112,11 @@ function install(cmds){
   cmds.register('build',{check(k,c){const t=tileOf(k,c);if(!t)return'No such tile';if(!BUILDINGS[c.name])return'Unknown building';if(t.building&&!(BUILDINGS[c.name].defense&&(BUILDINGS[t.building]||{}).defense&&t.building!==c.name))return'The tile is taken';if(t.terrain==='rock'&&!BUILDINGS[c.name].defense||t.terrain==='water')return'Cannot build there';
     if(c.name!=='Hall'&&!allBuildings(k).some(b=>b.building==='Hall'))return'Build the Town Keep first';
     if(!BUILDINGS[c.name].defense&&busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(c.name,1))},
-    apply(k,c){const t=tileOf(k,c);pay(k,costOf(c.name,1));const d=BUILDINGS[c.name].defense;t.building=c.name;t.level=1;t.remaining=d?QUICK:Math.max(1,TIER_TIME_H[0]*HOUR);delete t.gateWear;delete t.weapon;if(d)t.quick=true;else delete t.quick;if(!(d&&c.ox==null))stand(t,c);touch(k.cities.find(x=>x.id===c.city));return t}});
+    apply(k,c){const t=tileOf(k,c);pay(k,costOf(c.name,1));const d=BUILDINGS[c.name].defense;t.building=c.name;t.level=1;t.remaining=buildTime(k,c.name,1);if(!d)k.raised=(k.raised||0)+1;delete t.gateWear;delete t.weapon;if(d)t.quick=true;else delete t.quick;if(!(d&&c.ox==null))stand(t,c);touch(k.cities.find(x=>x.id===c.city));return t}});
   cmds.register('upgrade',{check(k,c){const t=tileOf(k,c);if(!t||!t.building||!BUILDINGS[t.building])return'Nothing to upgrade';if(t.remaining>0)return'Still being built';const next=bTier(t)+1;if(next>TIERS)return'Already at the top tier';
     if(!BUILDINGS[t.building].keep){const why=tierAllowed(k,next);if(why)return why}else if(next>=4&&techLevel(k,'Engineering')<next)return'Needs Engineering level '+next;
     if(busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(t.building,next))},
-    apply(k,c){const t=tileOf(k,c),next=bTier(t)+1;pay(k,costOf(t.building,next));delete t.quick;t.pending=next;t.remaining=TIER_TIME_H[next-1]*HOUR;return t}});
+    apply(k,c){const t=tileOf(k,c),next=bTier(t)+1;pay(k,costOf(t.building,next));delete t.quick;t.pending=next;t.remaining=buildTime(k,t.building,next);if(next===2)k.lifted=(k.lifted||0)+1;return t}});
   cmds.register('research',{check(k,c){if(!TECHS[c.tech])return'Unknown tech';const lv=techLevel(k,c.tech)+1;if(lv>5)return'Fully researched';if(k.researching.some(q=>q.tech===c.tech))return'Already researching';if(k.researching.length>=slots(k))return slots(k)?'All research slots are busy':'Build an Academy first';
     const cost={};for(const r in TECH_BASE)cost[r]=TECH_BASE[r]*TECH_COST[lv-1];return canPay(k,cost)},
     apply(k,c){const lv=techLevel(k,c.tech)+1,cost={};for(const r in TECH_BASE)cost[r]=TECH_BASE[r]*TECH_COST[lv-1];pay(k,cost);k.researching.push({tech:c.tech,level:lv,remaining:TECH_TIME_H[lv-1]*HOUR});return lv}});
@@ -127,6 +132,6 @@ function install(cmds){
   cmds.register('clearStop',{check(k){return k.clearing&&k.clearing.length?null:'Nobody is clearing land'},apply(k){const n=k.clearing.length;k.clearing=[];k.clearT=0;return n}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);

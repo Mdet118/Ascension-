@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id),T=THREE,cv=$('world');
 const host=window.frameElement?.encounter?window.frameElement:null;
 const campaign=host?.encounter;
-const Skills=Siege.Skills,Land=Siege.Land,Hero=Siege.Hero;
+const Vets=Siege.Vets,Skills=Siege.Skills,Land=Siege.Land,Hero=Siege.Hero;
 let aiming=null,cine=null,eye=null;
 if(host)window.addEventListener('error',()=>host.failed(),{once:true});
 let renderer;
@@ -605,9 +605,10 @@ function soldiers(s){
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lite=(()=>{try{return localStorage.getItem('ascension-effects')==='light';}catch{return false;}})(),closeAt=lite?0:83;
 const puffs=batch(new T.CircleGeometry(.5,9),320,new T.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false})),veil=batch(new T.CircleGeometry(1,28),12,new T.MeshBasicMaterial({transparent:true,opacity:.24,depthWrite:false}));
+const flames=batch(new T.ConeGeometry(.5,1,5),150,lit);flames.castShadow=flames.receiveShadow=false;troops.push(flames);
 puffs.castShadow=puffs.receiveShadow=veil.castShadow=veil.receiveShadow=false;troops.push(puffs,veil);
 const DUST={desert:0xe0c48a,snow:0xf2f6fa,tundra:0xd9dde0,swamp:0x7c7458,forest:0x9a8a62,volcanic:0x6a5a52},parts=[],stuck=[];
-let seenFx=-1,shake=0,punch=null,frozen=0,lastPunch=-9e9,puffAt=0;
+const rings=[];let seenFx=-1,shake=0,punch=null,frozen=0,lastPunch=-9e9,puffAt=0;
 const dustColor=()=>DUST[state.field?.biome]||0xc2ab7a;
 function puff(x,z,n,size,speed,color){if(lite)n=Math.ceil(n/3);for(let i=0;i<n&&parts.length<(lite?90:300);i++){const a=i*2.399+x,v=speed*(.45+.55*((i*37)%10)/10);parts.push({x:x+Math.cos(a)*size*.4,y:.5+H(x,z),z:z+Math.sin(a)*size*.4,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:1.1+(i%3)*.7,born:elapsed,span:.8+(i%5)*.22,size:size*(.6+(i%4)*.2),color});}}
 // a moment to feel: the picture holds its breath, then the camera leans in
@@ -626,6 +627,11 @@ function events(s){
   else if(f.kind==='charge')noise('charge',1);
   else if(f.kind==='wall'||f.kind==='brace')noise('shields',.8);
   else if(f.kind==='swing')noise('shout',.8);
+  else if(f.kind==='push'||f.kind==='thrust'){puff(f.x,f.z,14,3,6,dustColor());moment(f.x,f.z,true);noise('shields',1);noise('crash',.8);}
+  else if(f.kind==='roar'){shake=Math.max(shake,.8);rings.push({x:f.x,z:f.z,t:s.time,own:mine});noise('shout',1);noise('horn',.6);}
+  else if(f.kind==='fire'){noise('loose',1);noise('charge',.5);moment(f.x,f.z,true);puff(f.x,f.z,12,2.4,3,0x4a3a30);}
+  else if(f.kind==='pin'){noise('loose',1);puff(f.x,f.z,6,1.5,3,dustColor());}
+  else if(f.kind==='hunt'){noise('hooves',1);noise('shout',.8);}
   else if(f.kind==='lord'&&!cine){moment(f.x,f.z,true);noise('crash',1);horn();const h=s.heroes[f.team];tell((mine?'Your lord ':'')+h.name+' is '+f.how+(mine?'! Your men waver':'! Their army shakes'));}
  }
 }
@@ -639,13 +645,17 @@ function show(s){
  for(const r of s.rain||[]){const a=Math.min(1,(t-r.born)/(r.at-r.born)),n=lite?14:42,own=r.team===side;
   for(let i=0;i<n;i++){const g=i*2.4,q=Math.sqrt((i+.5)/n)*Skills.RAIN_R*.95,b=Math.max(0,Math.min(1,a*1.12-(i%6)*.02)),x0=r.from.x+Math.cos(g)*4,z0=r.from.z+Math.sin(g)*3,x1=r.x+Math.cos(g)*q,z1=r.z+Math.sin(g)*q,L=Math.hypot(x1-x0,z1-z0),up=11+L*.28;put(glints,x0+(x1-x0)*b,1.4+(r.y||0)*(1-b)+up*4*b*(1-b),z0+(z1-z0)*b,.13,.13,1.9,own?0xd8f1ff:0xffc08a,Math.atan2(up*4*(2*b-1),L),Math.atan2(x1-x0,z1-z0));}
   danger(r.x,r.z,Skills.RAIN_R,own,t,(r.at-t)/(r.at-r.born));}
+ for(let i=rings.length-1;i>=0;i--){const r=rings[i],a=(t-r.t)/1.1;if(a>=1||a<0){rings.splice(i,1);continue;}const q=2+a*13;for(const n of [0,.22])put(marker,r.x,H(r.x,r.z)+.14,r.z,q*(1-n),q*(1-n),1,r.own?0xffe07a:0xff5a3c,-pi/2);}
+ for(const f of s.fires||[]){const n=lite?8:22,age=t-f.born,end=Math.min(1,(f.until-t)/1.5);put(veil,f.x,H(f.x,f.z)+.1,f.z,f.r,f.r,1,0xff6a1f,-pi/2);for(let i=0;i<n;i++){const a=i*2.4,r=Math.sqrt((i+.5)/n)*f.r,x=f.x+Math.cos(a)*r,z=f.z+Math.sin(a)*r,h=(1.5+Math.sin(elapsed*9+i*3)*.7)*end*Math.min(1,age*3);put(flames,x,H(x,z)+h*.5,z,.75,h*1.6,.75,i%3?0xff7a1c:0xffc04a);}if(running&&!lite&&Math.floor(t*4)!==Math.floor((t-.03)*4))puff(f.x,f.z,1,2.2,1,0x3c322c);}
+ for(const q in s.pinned||{})if(s.pinned[q]>t&&s.lines?.[q]){const l=s.lines[q];put(marker,l.x,H(l.x,l.z)+.12,l.z,4,4,1,0x9fb4c8,-pi/2);}
  // what the enemy is about to do
+ for(const q in s.elite||{}){const k=s.elite[q],c=k.cast,l=s.lines?.[q];if(!c||!l||k.team===side)continue;if(k.kind==='fire')danger(c.x,c.z,Vets.FIRE_R,false,t,1);else put(marker,l.x,H(l.x,l.z)+.13,l.z,k.kind==='roar'?15:6.5,k.kind==='roar'?15:6.5,1,0xff5a3c,-pi/2);}
  for(const q in s.skill||{}){const k=s.skill[q],c=k.cast;if(!c||k.team===side)continue;const l=s.lines?.[q];if(!l)continue;
   if(k.kind==='volley')danger(c.x,c.z,Skills.RAIN_R,false,t,1);
   else if(k.kind==='charge'){const f=s.lines?.[s.focus[q]];if(f)lane(l.x,l.z,f.x,f.z,t);}
   else put(marker,l.x,H(l.x,l.z)+.13,l.z,5+Math.sin(t*9)*.5,5+Math.sin(t*9)*.5,1,0xff5a3c,-pi/2);}
  // a standard over every squad
- for(const [q,l] of Object.entries(s.lines||{})){if(s.rout?.[q]||l.y>3)continue;const k=dressOf(l.team),col=l.team?0xc72d20:0x135dc9,u=s.units.find(u=>u.squad===+q&&u.hp>0);if(!u||u.high)continue;const w=Math.sin(t*3.4+l.x)*.22,Y=H(l.x,l.z);put(men,l.x,Y+2.6,l.z,.12,5.2,.12,0x4d3520);put(men,l.x+.95,Y+4.45,l.z,1.8,1.25,.09,col,0,w);put(men,l.x+.95,Y+4.45,l.z,1.82,.3,.12,k.cloth,0,w);put(men,l.x,Y+5.3,l.z,.26,.3,.26,gold);if(s.land?.sky==='night'){put(effects,l.x-.5,Y+3.4+Math.sin(t*9+l.x)*.12,l.z,.55,1,.55,0xffb13d);put(veil,l.x,Y+.09,l.z,5.5,5.5,1,0xff9a3c,-pi/2);}}
+ for(const [q,l] of Object.entries(s.lines||{})){if(s.rout?.[q]||l.y>3)continue;const k=dressOf(l.team),col=l.team?0xc72d20:0x135dc9,u=s.units.find(u=>u.squad===+q&&u.hp>0);if(!u||u.high)continue;const w=Math.sin(t*3.4+l.x)*.22,Y=H(l.x,l.z);put(men,l.x,Y+2.6,l.z,.12,5.2,.12,0x4d3520);put(men,l.x+.95,Y+4.45,l.z,1.8,1.25,.09,col,0,w);put(men,l.x+.95,Y+4.45,l.z,1.82,.3,.12,k.cloth,0,w);put(men,l.x,Y+5.3,l.z,.26,.3,.26,gold);if(s.land?.sky==='night'){put(flames,l.x-.5,Y+3.4+Math.sin(t*9+l.x)*.12,l.z,.55,1,.55,0xffb13d);put(veil,l.x,Y+.09,l.z,5.5,5.5,1,0xff9a3c,-pi/2);}}
  // hooves throw up dust
  if(running&&t>puffAt){puffAt=t+(lite?.4:.16);for(const [q,l] of Object.entries(s.lines||{}))if(Siege.kind(+q)===2){const m=s.units.filter(u=>u.squad===+q&&u.hp>0&&u.moving);if(m.length){const fast=Skills?.on(s,+q)==='charge';for(let i=0;i<(fast?4:2);i++){const u=m[(i*7+Math.floor(t*6))%m.length];puff(u.x-Math.sin(u.angle),u.z-Math.cos(u.angle),fast?3:1,fast?2.7:1.7,1.2,dustColor());}}}}
 }
@@ -695,7 +705,7 @@ const LINES={won:{strike:'He was open. Your blade finds him',guard:'You turn his
 let asking=false;
 function stage(now,dt){
  const s=state;if(!s.heroes)return;
- if(s.dare&&!asking&&!cine){asking=true;const e=s.heroes[s.foe];cine={rate:.06};box2.className='ask';box2.hidden=false;part('hearts').innerHTML='';part('title').innerHTML='<span class="pic">'+face(e,92)+'</span><b>'+e.name+'</b><small>rides out and calls your name before both armies</small>';noise('horn',1);}
+ if(s.dare&&!asking&&!cine){asking=true;const e=s.heroes[s.foe];cine={rate:.06};box2.className='ask';box2.hidden=false;part('hearts').innerHTML='';part('title').innerHTML='<span class="pic">'+face(e,92)+'</span><b>'+e.name+'</b><small>'+(state.field?'rides out and calls your name before both armies':defending?'rides to your gate and calls your name':'opens the gate a crack and calls your name')+'</small>';noise('horn',1);}
  if(s.duel&&!cine?.phase)opening(now);
  if(!cine?.phase)return;
  cine.t+=dt*cine.speed;
@@ -707,12 +717,12 @@ function stage(now,dt){
   if(cine.t>1.75){if(cine.out.end)ending(now);else{cine.side=-cine.side;turnOf(now);}}
  }else if(cine.phase==='end'&&cine.t>4.6)endFilm();
 }
-function opening(now){const d=state.duel,me=state.heroes[1-state.foe],e=state.heroes[state.foe];cine={phase:'intro',t:0,speed:1,rate:.3,x:d.x,z:d.z,a:Math.atan2(e.x-me.x,e.z-me.z)||0,side:1,me,e,seed:1};asking=false;aiming=null;path=null;document.body.classList.add('duel');box2.hidden=false;box2.className='film';part('hearts').innerHTML='';part('title').innerHTML='';noise('horn',1);noise('shout',1);camera.fov=camera.aspect<1?50:34;camera.updateProjectionMatrix();}
+function opening(now){const d=state.duel,me=state.heroes[1-state.foe],e=state.heroes[state.foe];cine={phase:'intro',t:0,speed:1,rate:.3,x:d.x,z:d.z,a:state.field?Math.atan2(e.x-me.x,e.z-me.z)||0:me.team?0:pi,side:1,me,e,seed:1};asking=false;aiming=null;path=null;document.body.classList.add('duel');box2.hidden=false;box2.className='film';part('hearts').innerHTML='';part('title').innerHTML='';noise('horn',1);noise('shout',1);camera.fov=camera.aspect<1?50:34;camera.updateProjectionMatrix();}
 function hearts(){const d=state.duel,f=(h,n)=>'<span>'+(h.name||'')+'</span><i>'+'\u2666'.repeat(Math.max(0,n))+'<em>'+'\u2666'.repeat(Math.max(0,h.might-n))+'</em></i>',v=d?d.hearts:cine.last;cine.last=v;part('hearts').innerHTML='<div>'+f(cine.me,v[cine.me.team])+'</div><div class="foe">'+f(cine.e,v[cine.e.team])+'</div>';}
 function turnOf(now){cine.phase='ready';cine.t=0;cine.speed=1;cine.rate=.035;cine.since=now;cine.hit=false;box2.className='film turn';hearts();part('title').innerHTML='<q>'+state.duel.tell+'</q><small>What do you do?</small>';}
 function choose2(m){if(cine?.phase!=='ready')return;const before=state.duel.shown,o=Hero.play(state,m);if(!o)return;cine.phase='clash';cine.t=0;cine.speed=1;cine.out=o;cine.was=before;box2.className='film';const v=state.duel?state.duel.hearts:cine.last.slice();if(!state.duel){v[o.end==='won'?cine.e.team:cine.me.team]=0;}cine.last=v;part('title').innerHTML='';noise('hooves',1);noise('charge',.7);setTimeout(()=>{if(cine?.phase==='clash'||cine?.phase==='end'){hearts();if(cine.phase==='clash')part('title').innerHTML='<q class="'+o.out+'">'+LINES[o.out][o.out==='lost'?m:m]+(o.lied&&o.out==='lost'?'. He fooled you':'')+'</q>';}},650);}
 function ending(now){const won=cine.out.end==='won';cine.phase='end';cine.t=0;cine.speed=calm?1:.42;cine.rate=.05;cine.won=won;box2.className='film';hearts();part('title').innerHTML='<b>'+(won?cine.e.name+' falls':cine.me.name+' falls')+'</b><small>'+(won?'Your men roar. Theirs look at the ground':'Your men have seen it. Hold them together!')+'</small>';noise('crash',1);setTimeout(()=>{if(cine?.phase==='end'){cine.speed=1;noise('shout',1);noise('horn',.8);}},1500);}
-function endFilm(){cine=null;eye=null;box2.hidden=true;box2.className='';document.body.classList.remove('duel');resize();auto=true;dirty=true;refresh();}
+function endFilm(){aimY=state.field?0:1;cine=null;eye=null;box2.hidden=true;box2.className='';document.body.classList.remove('duel');resize();auto=true;dirty=true;refresh();}
 function sparks(kind){const y=H(cine.x,cine.z);cine.burst=[];const n=lite?16:46;for(let i=0;i<n;i++){const a=i*2.399,v=3+(i*37%10)*.9;cine.burst.push({a,v,u:2+(i*13%10)*.6,c:kind==='lost'?(i%3?0xc2281c:0xffd27a):i%3?0xffcf6a:0xffffff});}cine.burstAt=cine.t;puff(cine.x,cine.z,7,1.1,6,dustColor());}
 function flash(color){const f=part('flash');f.style.transition='none';f.style.background=color;f.style.opacity=calm?.15:.75;requestAnimationFrame(()=>{f.style.transition='opacity .5s';f.style.opacity=0;});}
 // where the two stand, how they sit, at this moment of the film
@@ -801,7 +811,7 @@ function overlays(){
  }
  circles.forEach((ring,i)=>{
   const q=[3,7,8,9][i],archers=state.units.filter(a=>a.squad===q&&a.hp>0);
-  ring.visible=!!(!planning&&(chosen(q)||category(selected)===3&&archers[0]?.team!==Number(defending))&&archers.length);
+  ring.visible=!!(!planning&&!cine?.phase&&(chosen(q)||category(selected)===3&&archers[0]?.team!==Number(defending))&&archers.length);
   if(!ring.visible)return;
   let x=0,z=0;
   for(const a of archers){x+=a.x;z+=a.z;}
@@ -1144,7 +1154,7 @@ cv.onpointerdown=e=>{
  cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);
  origin=fingers.size===1&&e.button===0?e:null;lastSpan=0;
  // press on one of your squads and pull: it marches to where you let go
- line.style.display='none';drag=null;path=null;trace.style.display='none';if(started&&origin&&!aiming){const q=lordAt(e)??tagAt(e)??menAt(e);if(q!=null){drag={q,x:e.clientX,y:e.clientY};if(state.field)path={q,pts:[]};}}
+ line.style.display='none';drag=null;path=null;trace.style.display='none';if(started&&origin&&!aiming){const q=lordAt(e)??tagAt(e)??menAt(e);if(q!=null){drag={q,x:e.clientX,y:e.clientY};if(state.field||q==='lord')path={q,pts:[]};}}
 };
 function zoom(f){dirty=true;dist=T.MathUtils.clamp(dist*f,15,Math.max(330,150/camera.aspect));}
 cv.onpointermove=e=>{
@@ -1214,7 +1224,12 @@ function chosen(q){return selected===q;}
 // the row of skills under the squads: it fills while they fight, shines when it is ready
 const skillBar=$('skills'),skillFor=k=>rosterIds(k).filter(q=>state.skill?.[q]&&!state.rout[q]);
 const skillButtons=[0,1,2,3].map(k=>{const b=document.createElement('button');b.innerHTML='<i></i><b></b><small></small>';b.onclick=()=>{const ids=skillFor(k).filter(q=>Skills.ready(state,q));if(!ids.length){const id=skillFor(k)[0];if(id!=null)tell(Skills.LIST[state.skill[id].kind].name+': fills while they fight');return;}const L=Skills.LIST[state.skill[ids[0]].kind];if(state.skill[ids[0]].kind==='volley'){if(aiming){let n=0;for(const q of aiming)if(Skills.use(state,q))n++;aiming=null;tell(n?'Arrows away!':'No enemy in reach');}else{aiming=ids;select(ids[0]);notice=L.say+' \u00b7 tap again: the thickest crowd';until=performance.now()+9000;refresh();}return;}aiming=null;let n=0;for(const q of ids)if(Skills.use(state,q))n++;if(n)tell(L.say);};skillBar.append(b);return b;});
+// the second skill of squads of rank III and higher (veterans.js)
+const vetBar=$('elite'),vetFor=k=>rosterIds(k).filter(q=>state.elite?.[q]&&!state.rout[q]);
+const vetButtons=[0,1,2,3].map(k=>{const b=document.createElement('button');b.innerHTML='<i></i><b></b>';b.onclick=()=>{const all=vetFor(k),ids=all.filter(q=>Vets.ready(state,q));if(!all.length)return;const L=Vets.LIST[state.elite[all[0]].kind];if(!ids.length){tell(L.name+': fills slowly, faster in a fight');return;}let n=0;for(const q of ids)if(Vets.use(state,q))n++;tell(n?L.say:L.name+': no enemy near enough');};vetBar.append(b);return b;});
+function paintVets(){const s=state;vetBar.hidden=!started||!s.elite||!!s.winner||![0,1,2,3].some(k=>vetFor(k).length);if(vetBar.hidden)return;vetButtons.forEach((b,k)=>{const has=rosterIds(k).length>0,ids=vetFor(k);b.hidden=!has;b.style.visibility=ids.length?'':'hidden';if(!ids.length)return;const all=ids.map(q=>s.elite[q]),L=Vets.LIST[all[0].kind],full=ids.some(q=>Vets.ready(s,q)),live=all.find(x=>x.until>s.time),fill=live?(live.until-s.time)/L.span:Math.max(...all.map(x=>x.fill));b.classList.toggle('ready',full);b.classList.toggle('live',!!live);b.firstChild.style.width=Math.round(fill*100)+'%';const n='\u2605 '+L.name;if(b.children[1].textContent!==n)b.children[1].textContent=n;b.setAttribute('aria-label',L.name+', second skill, '+(full?'ready':Math.round(fill*100)+'%'));});}
 function paintSkills(){
+ paintVets();
  const s=state;skillBar.hidden=!started||!s.skill||!!s.winner;if(skillBar.hidden)return;
  skillButtons.forEach((b,k)=>{const ids=skillFor(k);b.hidden=!rosterIds(k).length;if(b.hidden)return;b.disabled=!ids.length;const all=ids.map(q=>s.skill[q]),L=Skills.LIST[(all[0]||{kind:Skills.kindFor(k,(campaign?.looks||[])[Number(defending)])}).kind],live=all.find(x=>x.until>s.time),full=ids.some(q=>Skills.ready(s,q)),fill=live?(live.until-s.time)/L.span:Math.max(0,...all.map(x=>x.fill));b.classList.toggle('ready',full);b.classList.toggle('live',!!live);b.classList.toggle('aim',!!aiming&&k===3);b.firstChild.style.width=Math.round(fill*100)+'%';const t=L.icon+' '+L.name;if(b.children[1].textContent!==t)b.children[1].textContent=t;const w=live?'Now!':full?'Ready':ids.length?Math.round(fill*100)+'%':'Running';if(b.children[2].textContent!==w)b.children[2].textContent=w;b.setAttribute('aria-label',L.name+', '+w);});
 }
@@ -1347,7 +1362,7 @@ function drawBars(){
   if(tag.firstChild.textContent!==String(g.alive))tag.firstChild.textContent=g.alive;
   tag.lastChild.firstChild.style.width=g.percent+'%';
   tag.dataset.hp=g.percent;
-  {const k=state.skill?.[g.q],w=k&&(k.cast&&g.team!==Number(defending)?'\u26A0 '+Skills.LIST[k.kind].name:k.until>state.time?Skills.LIST[k.kind].name:'')||'';if((tag.dataset.doing||'')!==w)tag.dataset.doing=w;tag.classList.toggle('omen',!!(k&&k.cast&&g.team!==Number(defending)));}
+  {const k=state.skill?.[g.q],w=k&&(k.cast&&g.team!==Number(defending)?'\u26A0 '+Skills.LIST[k.kind].name:k.until>state.time?Skills.LIST[k.kind].name:'')||(()=>{const e=state.elite?.[g.q];return e?.cast&&g.team!==Number(defending)?'\u26A0 '+Vets.LIST[e.kind].name:e&&e.until>state.time?Vets.LIST[e.kind].name:state.pinned?.[g.q]>state.time?'Pinned':'';})();if((tag.dataset.doing||'')!==w)tag.dataset.doing=w;tag.classList.toggle('omen',!!(k&&k.cast&&g.team!==Number(defending)));}
  }
 }
 function reset(){clearInterval(timer);lens=-1;planning=true;document.body.className='planning';preview();orient(0);choose(approach);until=0;acc=0;state=Siege.create(approach);started=running=false;auto=true;deployment();selected=defending?8:1;$('end').hidden=true;refresh();}
@@ -1385,7 +1400,8 @@ function showTime(){
 }
 // the enemy shows what he is about to do; the hint line says what you can do about it
 const warned={};
-function warn(s){for(const q in s.skill||{}){const k=s.skill[q],c=k.cast;if(!c||k.team===Number(defending)||warned[q]===c.at)continue;warned[q]=c.at;if(performance.now()<until&&k.kind!=='charge'&&k.kind!=='volley')continue;notice='\u26A0 Enemy '+name(Siege.kind(+q),k.team).toLowerCase()+' '+Skills.LIST[k.kind].danger;until=performance.now()+3000;noise(k.kind==='charge'?'horn':'shout',.6);}}
+function warn(s){for(const q in s.elite||{}){const k=s.elite[q],c=k.cast;if(!c||k.team===Number(defending)||warned['e'+q]===c.at)continue;warned['e'+q]=c.at;notice='\u26A0 Enemy '+name(Siege.kind(+q),k.team).toLowerCase()+' '+Vets.LIST[k.kind].danger;until=performance.now()+3000;noise('shout',.7);}
+ for(const q in s.skill||{}){const k=s.skill[q],c=k.cast;if(!c||k.team===Number(defending)||warned[q]===c.at)continue;warned[q]=c.at;if(performance.now()<until&&k.kind!=='charge'&&k.kind!=='volley')continue;notice='\u26A0 Enemy '+name(Siege.kind(+q),k.team).toLowerCase()+' '+Skills.LIST[k.kind].danger;until=performance.now()+3000;noise(k.kind==='charge'?'horn':'shout',.6);}}
 function refresh(){
  if(!running)dirty=rebuild=true;
  const s=state;
@@ -1545,7 +1561,7 @@ function render(now){
    const D=hit?Math.max(40,g.d*.68):g.d,X=hit?g.x*.3+hit.x*.7:g.x,Z=(hit?g.z*.3+hit.z*.7:g.z)+(camera.aspect<1?D*.15:D*.05)*Math.cos(yaw);
    tx+=(X-tx)*f;tz+=(Z-tz)*f;dist+=(D-dist)*f;pitch+=((hit?.68:.86)-pitch)*f;
   }else if(auto&&defending){
-   const z=state.units.some(u=>!u.team&&u.hp>0&&u.zone===2)?-48:state.units.some(u=>!u.team&&u.hp>0&&u.zone===1)?-18:4;tz+=(z-tz)*dt;
+   const z=state.units.some(u=>!u.team&&u.hp>0&&u.zone===2)?-48:state.units.some(u=>!u.team&&u.hp>0&&u.zone===1)?-18:4;const D=camera.aspect<1?88:80;tz+=(z-(camera.aspect<1?9:3)-tz)*dt;dist+=(D-dist)*dt;pitch+=(.93-pitch)*dt;
   }else if(auto){
    const t=state.time;
    const f=1-Math.exp(-dt*1.45);
@@ -1553,7 +1569,7 @@ function render(now){
    const final=state.units.some(u=>!u.team&&u.hp>0&&u.zone===2);
    tx+=(0-tx)*f;
    tz+=((final?-53:inner?Math.max(-33,-7-(t-33)*1.12):Math.max(4,64-t*3.35))-tz)*f;
-   dist+=((t<18?(camera.aspect<1?Math.max(115,75/camera.aspect):107):inner?74:86)-dist)*f;
+   dist+=((t<18?(camera.aspect<1?Math.max(96,62/camera.aspect):96):inner?74:86)-dist)*f;
    pitch+=((t<16?.54:.97)-pitch)*f;
    yaw+=(t<18?-.012:.014)*dt;
   }
@@ -1579,7 +1595,7 @@ function render(now){
  if(!running&&!planning){if($('tactical').offsetWidth)mini();$('follow').setAttribute('aria-pressed',String(auto));}
  if(path)drawPath();
  if(running&&(now-ui>160||state.winner)){ui=now;refresh();}
- scene.fog.density=planning||defending&&!started?.0008:state.field?(cine?.phase?.011:state.land?.sky==='fog'?.0085:state.land?.sky==='sand'?.006:.0017):.0036;
+ scene.fog.density=planning||defending&&!started?.0008:state.field?(cine?.phase?.011:state.land?.sky==='fog'?.0085:state.land?.sky==='sand'?.006:.0017):cine?.phase?.009:.0022;
  renderer.render(scene,planning?overhead:camera);drawBars();requestAnimationFrame(render);
 }
 if(campaign){

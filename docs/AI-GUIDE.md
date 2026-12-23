@@ -40,7 +40,7 @@ Written 2026-12-22 for any AI or developer who joins the project. Part 1 is an h
 2. **Empires fight alike.** Their soldiers look different now, but the same three troop types with the same numbers stand behind every costume.
 3. **The map feels bare up close.** Trade wagons help, but little invites you off the path.
 4. **Too much small text.** The town panels explain well, but in long lines of small print.
-5. **The start is slow in the town.** Wood, stone and iron all show +0 an hour and all homes are full. Clearing trees and rocks now gives early wood and stone, but the first minutes are still a list of repairs.
+5. ~~The start is slow in the town.~~ A new town now earns wood and stone, builds quickly at first and points at the next step. Not yet tried by a new player.
 6. **Three art styles.** Painted title, low-poly town and map, plainer battle ground.
 7. **`game/game.js` is about 295 KB in one file** with very long lines. It slows every change.
 8. **Many finished modules are not used** (list in Part 2). They look like features but do nothing.
@@ -52,7 +52,7 @@ Written 2026-12-22 for any AI or developer who joins the project. Part 1 is an h
 4. ~~Trade routes you protect or raid.~~ Done 2026-12-22 (`game/trade.js`, `game/trade-ui.js`).
 5. ~~One hint at a time, and drawn icons instead of emoji.~~ Done 2026-12-22 (`tools/art/icon-font.py`, `game/quest-ui.js`).
 6. ~~Empires that fight differently, and smarter rivals.~~ Done 2026-12-22 (`game/warbook.js`, `docs/redesign/ART-OF-WAR.md`).
-7. Gentler first ten minutes in town: something producing wood and stone from the start.
+7. ~~Gentler first ten minutes in town.~~ Done 2026-12-22 (`headStart` in `game/game.js`, `game/quest-ui.js`).
 8. Zoom from map to town to battle without loading.
 9. Split `game.js` in small, tested steps.
 10. Then the app version (Android test first). Store fees need the owner's yes.
