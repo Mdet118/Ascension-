@@ -179,7 +179,7 @@
         label();
       };
       label();
-      panel.querySelector('div').after(button);
+      const spot=panel.querySelector('[data-part=sound]');if(spot) spot.append(button);else panel.querySelector('div').after(button);
     }).observe(panel,{childList:true});
   }
   function stopAudio(){silence();SFX.stop();track=false;lastScene=null;}
@@ -226,6 +226,27 @@
   }
   $('prevLord').onclick=()=>step(-1);
   $('nextLord').onclick=()=>step(1);
+  // one tap to a good first lord; the story letters then come while you play (story-ui.js)
+  let quick=false;
+  const FIRST={empire:'aldmere',clan:'house-merrow'};
+  function playNow(){
+    kingdom=byId(empires,FIRST.empire);clan=byId(clans,FIRST.clan);prepareArt(kingdom);
+    returning=false;quick=true;window.ASCENSION_QUICK=true;selected=roster()[0];enter();
+  }
+  // a copy made with "Save to a file", for a new phone or a fresh Home Screen app. Only offered where no game is stored
+  function loadFile(note){
+    const input=document.createElement('input');
+    input.type='file';input.accept='.json,application/json';
+    input.onchange=async()=>{
+      const text=await input.files[0]?.text().catch(()=>'');
+      if(!text) return;
+      let d;try{d=JSON.parse(text);}catch{}
+      if(!(d&&d.v&&d.N&&d.K?.res&&Array.isArray(d.S?.places)&&d.S.places[0]?.kind==='castle')){note.textContent='That file is not a saved game.';return;}
+      try{if(localStorage.getItem(key)) return location.reload();localStorage.setItem(key,text);}catch{note.textContent='There is no room to store it on this device.';return;}
+      location.reload();
+    };
+    input.click();
+  }
   function action(label,id,fn){
     const button=document.createElement('button');
     button.id=id;
@@ -260,7 +281,9 @@
         $('actions').append(who);
       }
       if(next==='title'){
-        action('Play as guest','guest',()=>show('campaign'));
+        if(!stored) action('Play now','playNow',playNow);
+        action('More choices','guest',()=>show('campaign'));
+        if(!stored&&!blocked&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)) action('Load a saved game','loadSave',()=>loadFile(note));
         if(!blocked&&!profile) action('Create profile','createProfile',createProfile);
       }else{
         if(stored){
@@ -274,7 +297,9 @@
             enter();
           });
         }
-        action('Start new game','newCampaign',()=>{returning=false;show('kingdom');});
+        if(!stored) action('Play now','playNow',playNow);
+        action(stored?'Start new game':'Choose your lord','newCampaign',()=>{returning=false;show('kingdom');});
+        if(!stored&&!blocked) action('Load a saved game','loadSave',()=>loadFile(note));
         if(saved) action('Change lord','changeLord',()=>{returning=true;show('kingdom');});
       }
       note.textContent=blocked?'Storage unavailable · Progress may not save':
@@ -300,6 +325,7 @@
       text.textContent=item.name;
       sub.textContent=first?item.fightingStyle+(window.Warbook&&Warbook.DOCTRINE[item.id]?'. '+Warbook.DOCTRINE[item.id].plus:''):item.style+' · '+byId(Lore.places,item.seat).name;
       text.append(sub);
+      if(item.id===(first?FIRST.empire:FIRST.clan)){const tag=document.createElement('em');tag.className='easy';tag.textContent='Good for your first game';text.append(tag);}
       b.append(text);
       b.onclick=()=>{
         if(first){kingdom=item;prepareArt(item);clan=null;show('clan');}
@@ -481,7 +507,7 @@
     loading=true;
     silence();
     if(!SFX.settings().muted) SFX.start().then(updateScore);
-    const launch=page==='campaign'?$('continueGame'):$('enterGame');
+    const launch=quick?$('playNow'):page==='campaign'?$('continueGame'):$('enterGame');
     launch.textContent='Opening the realm…';
     root.inert=true;
     const finishOpening=opening();
@@ -492,7 +518,7 @@
     script.src='game.js'+release;
     script.onload=()=>{
       if(!window.slice){fail();return;}
-      for(const file of ['siege/rules','siege/field','siege/hero','siege/veterans','siege/skills','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','grudge','story-ui','quest-lines','quest-ui','gl3','look/look','town3d','storymap','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','moot','realm-life','units','art-units','warband','army-sheet','fort','builder','trade','trade-ui','feedback','firebrand','town-screens']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
+      for(const file of ['siege/rules','siege/field','siege/hero','siege/veterans','siege/skills','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','grudge','story-ui','quest-lines','quest-ui','gl3','look/look','town3d','storymap','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','moot','realm-life','units','art-units','warband','army-sheet','fort','builder','trade','trade-ui','feedback','firebrand','town-screens','keep-safe']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
       if(slice.K.playerLordId!==selected.id){
         LordCues.bind(slice,selected,returning);
         if(!slice.saveGame('lord selection')) slice.toast('Progress could not be saved on this device.');
@@ -503,7 +529,7 @@
       const player=byId(playable,slice.K.playerLordId);
       if(player){
         const badge=document.querySelector('#top b');
-        badge.textContent=player.name;
+        badge.textContent=player.name.replace(/^(Lady|Lord|Sir|Dame|Master|Mistress|Mother|Elder|Admiral|King|Queen|Khan|Emir|Sheikh|Sultana|Vizier|High Priest) /,'');
         badge.title=family(player).name;
         badge.style.cssText='max-width:22vw;overflow-wrap:anywhere;font-size:13px';
       }
