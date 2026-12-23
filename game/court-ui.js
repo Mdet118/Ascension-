@@ -8,7 +8,7 @@ const addKin=n=>{const k=kinReal();if(k)k.relation=Math.max(-100,Math.min(100,(k
 const show=o=>window.StoryUI&&StoryUI.card?StoryUI.card(o):Promise.resolve(null),idle=()=>!G.battle&&!G.offer&&!G.contact&&!G.atlas&&!G.place&&panel.style.display!=='block'&&!(window.StoryUI&&StoryUI.open)&&!document.getElementById('letter')&&!document.getElementById('away')&&!document.hidden;
 const minutes=s=>s>=90?Math.ceil(s/60)+' min':Math.ceil(s)+' s';
 // ---- decisions
-const EVERY=330;function next(){const c=C.court(K);if(c.next==null)c.next=Math.max(S.time+60,420);if(quiet()||S.time<c.next||!idle()||K.story&&K.story.party||S.armies.some(a=>a.role==='kingdom'&&a.target&&S.places.some(p=>p.id===a.target&&p.owner==='you')))return;   // not while someone marches on you
+const EVERY=330;function next(){const c=C.court(K);if(c.next==null)c.next=Math.max(S.time+60,420);if(quiet()||S.time<c.next||!idle()||window.StoryUI&&StoryUI.mayWrite&&!StoryUI.mayWrite()||K.story&&K.story.party||S.armies.some(a=>a.role==='kingdom'&&a.target&&S.places.some(p=>p.id===a.target&&p.owner==='you')))return;   // not while someone marches on you
   const e=C.draw(K,S.time,Math.random());c.next=S.time+EVERY;if(e)decide(e)}
 async function decide(e){const tier=E.keepTier(K),f=C.scale(tier),kin=G.kinsfolk(),who=kin.length?kin[Math.floor(C.roll(e.id.length*7+Math.floor(S.time),3)*kin.length)]:null,price=o=>Object.keys(o.fx).filter(x=>IC[x]&&o.fx[x]).map(x=>(o.fx[x]>0?'+':'\u2212')+Math.abs(Math.round(o.fx[x]*f))+' '+IC[x]).join(' ')+(o.chance!=null?' (a risk)':'');
   const buttons=e.options.map((o,i)=>{const no=C.block(K,o,tier);return{id:i,label:o.label+(price(o).trim()?'  '+price(o).trim():'')+(no?' \u00b7 '+no.toLowerCase():''),disabled:!!no}});if(buttons.every(b=>b.disabled))return;

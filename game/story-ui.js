@@ -25,9 +25,11 @@ const short=l=>l.name,her=e=>e.name.replace(/^The /,'the ');
 const goal=document.createElement('div');goal.id='goal';const go=document.createElement('button');go.id='goalgo';goal.append(go,document.createElement('i'));
 const mark=document.createElement('div');mark.id='goalmark';document.body.append(mark,goal);
 let open=null,queue=[];
+// letters nobody waits for (court, favours, plots, mysteries, a rival's taunts) keep a distance from each other and from the story. A raid, your story and answers to what you did come at once.
+const POST={gap:180},mayWrite=()=>K.wroteAt==null||S.time<K.wroteAt||S.time-K.wroteAt>=POST.gap;   // GUESS: seconds of play
 // one card at a time; the game stands still while you read
 function card({who,title,text,list,buttons}){if(!list&&title!=='Your story'&&G.note){const kept=G.note({kind:'letter',icon:'\u{1F4DC}',title,text:(who?who.name+': ':'')+(text||[]).filter(Boolean).join(' ')});if(kept)kept.read=true}   // you are reading it now: it is kept in the reports, but not as unread
-  return new Promise(done=>{const run=()=>{const speed=S.speed;S.speed=0;open=document.createElement('div');open.id='letter';open.setAttribute('role','dialog');open.setAttribute('aria-label',title);
+  return new Promise(done=>{const run=()=>{if(!list)K.wroteAt=S.time;const speed=S.speed;S.speed=0;open=document.createElement('div');open.id='letter';open.setAttribute('role','dialog');open.setAttribute('aria-label',title);
   const box=document.createElement('section');box.innerHTML=(who?Portraits.portraitSVG(who.id,112):'')+'<h2>'+esc(title)+'</h2>'+(who?'<div class="who">'+(title.includes(who.name)?'':esc(who.name)+' \u00b7 ')+esc(clan(who).name)+'</div>':'')+(text||[]).map(t=>'<p>'+esc(t)+'</p>').join('')+(list?'<ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'');
   const row=document.createElement('div');row.className='row';for(const b of buttons){const e=document.createElement('button');e.innerHTML=esc(b.label)+(b.note?'<small>'+esc(b.note)+'</small>':'');if(b.quiet)e.className='quiet';e.onclick=()=>{open.remove();open=null;S.speed=speed||1;done(b.id);const n=queue.shift();if(n)n()};row.append(e)}
   box.append(row);open.append(box);document.body.append(open);row.firstChild.focus({preventScroll:true})};open?queue.push(run):run()})}
@@ -72,7 +74,7 @@ const RAID={intro:240,first:480,again:780,warn:75,max:4};
 function remember(lordId,kind,place){const st=K.story;if(!st||!st.rival||lordId!==st.rival||!window.Grudge)return false;Grudge.add(st,kind,S.time,place&&place.name||place||null);return true}
 function fought(b,won){const id=b.foe&&b.foe.lord||b.host&&b.host.lord,pl=b.defend||b.foe&&b.foe.place;if(!id)return;if(b.duel!=null)remember(id,b.duel?'duel-won':'duel-lost',pl);if(won)remember(id,b.defend?'beat-wall':'beat-field',pl);else if(b.defend)remember(id,'took-mine',pl);
   if(won&&b.foe.place&&!b.defend){const st=K.story,k=S.kingdoms.kingdoms.find(k=>k.id===b.foe.place.kingdom),his=k&&st&&st.rival&&k.empire===clan(lord(st.rival)).empire;if(his)remember(st.rival,(st.grudge?.book||[]).some(e=>e.kind==='took-mine'&&e.place===pl.name)?'retook':'took-his',pl)}}
-async function write(r,k){const st=K.story,m=Grudge.letter(st,r.personality,S.time);if(!m)return false;Grudge.sent(st,S.time);
+async function write(r,k){if(!mayWrite())return false;const st=K.story,m=Grudge.letter(st,r.personality,S.time);if(!m)return false;Grudge.sent(st,S.time);
   const text=m.text.map(t=>'\u201c'+t+'\u201d'),B=[{id:'civil',label:'Answer with respect',note:'He calms down a little'},{id:'mock',label:'Mock him',note:'He comes sooner, with more men and less sense'}];
   if(K.res.gold>=Grudge.PRICE&&st.party==null)B.push({id:'pay',label:'Send '+Grudge.PRICE+' gold',note:'He stays away for fifteen minutes'});B.push({id:'none',label:'Do not answer',quiet:true});
   if(m.peace){text.push('\u201cI am tired of this, and you have never lied to me. Shall we end it?\u201d');B.unshift({id:'peace',label:'Make peace',note:'He will never march on you again'})}
@@ -81,7 +83,7 @@ async function write(r,k){const st=K.story,m=Grudge.letter(st,r.personality,S.ti
 function rivalTick(){const st=K.story;if(!st.rival||open||G.battle||G.offer||G.contact||document.hidden)return;const r=lord(st.rival),t=S.time-st.started,k=S.kingdoms.kingdoms.find(k=>k.empire===clan(r).empire);if(!k||k.fallen)return;
   if((K.captives||[]).some(c=>c.id===r.id)){if(st.party)st.party=null;st.held=true;return}if(st.held){st.held=false;st.nextRaid=S.time+RAID.again}   // he sits in your tower: no raids and no letters
   if(st.met&&!st.party&&window.Grudge){const n=S.places.filter(p=>p.owner==='you'&&p.kind!=='camp').length;if(n>=6&&!st.grew){st.grew=true;remember(r.id,'grew')}if(st.crowned&&!st.toldCrown){st.toldCrown=true;remember(r.id,'crowned')}write(r,k);if(open)return}
-  if(!st.met&&t>RAID.intro&&st.step!=='first'||!st.met&&t>RAID.first-90){st.met=true;st.nextRaid=S.time+Math.max(120,RAID.first-t);k.met=true;
+  if(!st.met&&t>RAID.intro&&st.step!=='first'&&mayWrite()||!st.met&&t>RAID.first-90){st.met=true;st.nextRaid=S.time+Math.max(120,RAID.first-t);k.met=true;
     card({who:r,title:'A rival',text:['\u201c'+say(r)+'\u201d',(st.rivalWhy?short(r)+': '+st.rivalWhy+'. ':'')+r.name+' of '+her(empire(clan(r).empire))+' has heard your name and does not like it. Expect a visit.'],buttons:[{id:0,label:'Let them come'}]});return}
   const party=st.party&&S.armies.find(a=>a.id===st.party);
   if(st.party&&!party){st.beaten=(st.beaten||0)+1;st.party=null;st.nextRaid=S.time+RAID.again;                    // his army is gone
@@ -113,5 +115,5 @@ function tick(){const st=K.story;if(!st||open)return;if(G.battle||G.offer||G.con
   rivalTick()}
 if(!K.story){K.story=Story.begin(L,Goals.goalsFor(me.id),S,K,me.id,reach);if(!K.story)return;if(K.story.step!=='first'){K.story.step='choice';Story.advance(L,S,K,K.story)}if(S.time<60)opening()}
 paint(true);setInterval(tick,1000);
-window.StoryUI={remember,fought,council,opening,choose,rivalTick,RAID,tick,card,get open(){return !!open}};
+window.StoryUI={POST,mayWrite,remember,fought,council,opening,choose,rivalTick,RAID,tick,card,get open(){return !!open}};
 })();
