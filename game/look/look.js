@@ -32,6 +32,7 @@ const live=(n,s)=>new root.THREE.InstancedBufferAttribute(new Float32Array(n*s),
 const PROP_V='attribute vec4 at;attribute vec3 col;attribute vec2 how;attribute float own;varying vec2 vU,vW;varying vec3 vP,vC;varying float vO;void main(){vP=position*8.;vO=own;vC=col;vU=vec2(uv.x,1.-uv.y);float c=cos(how.y),s=sin(how.y);vec3 q=vec3(position.x*c+position.z*s,position.y,position.z*c-position.x*s);q.y*=how.x;q.xz*=2.-how.x;vec3 p=at.xyz+q*at.w;vW=at.xz+position.xz*at.w+vec2(.2,-.3)*position.y;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}';
 const PROP_F=`uniform sampler2D map;varying vec2 vU,vW;varying vec3 vP,vC;varying float vO;void main(){vec3 c=texture2D(map,vU).rgb;vec3 w=wash(vW);
  vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),sat=(hi-lo)/(hi+.01),side=abs(n.x)>abs(n.z)?vP.z:vP.x,l=dot(c,vec3(.3,.59,.11));
+ c=mix(c,vec3(.52,.44,.34)*(.6+.4*n.y),step(l,.05)*smoothstep(60.,90.,1./gl_FragCoord.w));l=dot(c,vec3(.3,.59,.11));
  float slate=max(vO,smoothstep(.34,.46,sat)*smoothstep(.12,.3,abs(n.y))*step(3.,vP.y)*(1.-smoothstep(.62,.72,c.g))*(1.-step(c.g*1.02,c.r)*step(c.r,c.g*1.9)*step(c.b*2.2,c.r)));
  if(vO>.5){float g=l*2.05;c=mix(vec3(l)*1.25,vC*g,.86)+vec3(.10,.08,.05)*g*g*.35;}
  c*=1.+slate*(texture2D(blade,vec2(side*.11,-vP.y*.16)).g-.62)*.75;c*=1.+(texture2D(hatch,vec2(side,vP.y)*.06).b-.5)*.34;
@@ -60,6 +61,9 @@ let quad=null,mFlora=null;const card=()=>quad||(quad={position:new root.THREE.Fl
 // list: Float32Array of [x, height, z, size, kind], the tall ones first
 function flora(list,n){if(!mFlora)mFlora=mat('uniform float tm;'+FLORA_V,FLORA_F,{map:{value:tex.flora},pen:{value:tex.florapen}});const T=root.THREE,A=new Float32Array(n*4),K=new Float32Array(n*2);for(let i=0;i<n;i++){const k=list[i*5+4]|0,F=FLORA[k];A.set([list[i*5],list[i*5+1],list[i*5+2],list[i*5+3]*F[0]],i*4);K[i*2]=k;K[i*2+1]=F[1]}
   const g=inst(card(),{at:new T.InstancedBufferAttribute(A,4),kind:new T.InstancedBufferAttribute(K,2)});g.instanceCount=n;const m=new T.Mesh(g,mFlora);m.frustumCulled=false;return m}
+// the same plants, but changing: set() each one, then done(). Used by the town, where trees are cut down
+class Garden{constructor(scene,cap){const m0=flora(new Float32Array(5),1);this.x={at:live(cap,4),kind:live(cap,2)};this.cap=cap;this.g=inst(card(),this.x);this.m=new root.THREE.Mesh(this.g,m0.material);this.m.frustumCulled=false;scene.add(this.m);this.n=0}
+  clear(){this.n=0}add(x,y,z,s,k){if(this.n<this.cap){const i=this.n++,F=FLORA[k];this.x.at.setXYZW(i,x,y,z,s*F[0]);this.x.kind.setXY(i,k,F[1])}}done(){this.g.instanceCount=this.n;this.m.visible=this.n>0;this.x.at.needsUpdate=this.x.kind.needsUpdate=true}}
 // creatures: at x y z size, how: kind, which way (1 or -1), squash
 const CRIT_V='attribute vec4 at;attribute vec3 how;varying vec2 vU,vW;void main(){vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vec3 p=at.xyz+(r*position.x*(2.-how.z)+u*(position.y-.24)*how.z)*at.w;vec4 e=viewMatrix*vec4(p,1.),c=projectionMatrix*e;e.z+=at.w*.4;vec4 c2=projectionMatrix*e;c.z=c2.z/c2.w*c.w;vW=at.xz;float k=how.x;vU=vec2((mod(k,4.)+clamp(position.x*how.y+.5,.01,.99))/4.,(floor(k/4.)+clamp(1.-position.y,.01,.99))/3.);gl_Position=c;}';
 const CRIT_F='uniform sampler2D map,pen;varying vec2 vU,vW;void main(){vec4 c=texture2D(map,vU);if(c.a<.4)discard;vec3 w=wash(vW);gl_FragColor=vec4(join(paper()*texture2D(pen,vU).r,lit(c.rgb),w),1.);}';
@@ -86,5 +90,5 @@ class Flags{constructor(scene,cap){const T=root.THREE,p=new T.PlaneGeometry(1,.6
   clear(){this.n=0}add(x,y,z,s,c){if(this.n<this.cap){const i=this.n++;this.x.at.setXYZW(i,x,y,z,s);this.x.col.setXYZ(i,c[0]/255,c[1]/255,c[2]/255)}}done(){this.g.instanceCount=this.pg.instanceCount=this.n;this.x.at.needsUpdate=this.x.col.needsUpdate=true}}
 // time of day: p 0..1 through the day
 function hour(time){const p=((time/720)+.18)%1,n=p>.72?Math.min(1,Math.min(p-.72,1-p)/.05):0,dusk=Math.max(0,1-Math.abs(p-.7)/.06,1-Math.abs(p-.01)/.05)*(1-n);U.night.value=n*.62;U.day.value.set(1.02+dusk*.08,1-dusk*.10,.96-dusk*.22);return{night:n,dusk}}
-root.Look={load,tex,data,GLSL,U,uniforms,mat,bytes,shape,inst,live,card,flora,FLORA,Props,Critters,Crowd,Flags,hour,state:()=>state,HERE};
+root.Look={load,tex,data,GLSL,U,uniforms,mat,bytes,shape,inst,live,card,flora,FLORA,Props,Critters,Garden,Crowd,Flags,hour,state:()=>state,HERE};
 })(window);

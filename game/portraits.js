@@ -26,58 +26,18 @@
       head:l.isHead,eyes:['#374838','#563722','#39485b'][pick(3)],width:23+pick(7),jaw:10+pick(9),
       chin:87+pick(8),tilt:pick(11)-5,nose:pick(6)+3,fringe:pick(16)+40,brow:pick(4)+49};
   }
+  // The painted heads live in look/lords, one small picture each (modelled for this game, tools/art/realtime/bake4.py). Behind them: a warm sky in the
+  // colour of the realm, with rays like the ones in old story books.
+  const here=typeof document!=='undefined'&&document.currentScript?document.currentScript.src.replace(/portraits\.js.*$/,''):'',rel=typeof window!=='undefined'&&window.__rel||'';
+  const sky={aldmere:['#ffe9b8','#8fb4e0'],vellmark:['#eef6fb','#8fa9c4'],highcairn:['#f3f0c4','#8dbb8a'],thornwood:['#eef2b0','#7fa562'],emberfell:['#ffdf9e','#d9774a'],kharaz:['#fff0bd','#e8a95a'],fenmoor:['#d9f2dc','#5fa392'],saltreach:['#e6f8f2','#5fb0bf']};
   function portraitSVG(id,size=128){
     if(!Number.isFinite(size)||size<=0) throw new RangeError('Invalid size');
-    const f=features(id),{cloth,hair,skin,jaw,chin,width,hat}=f;
-    const ink='#271e20',gold='#e8bd68';
-    const path=(d,c,opacity=1)=>'<path d="'+d+'" fill="'+c+'" opacity="'+opacity+'"/>';
-    const oval=(x,y,rx,ry,c)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+c+'"/>';
-    const line=(d,c,w)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';
-    const shade=(key,c,b)=>'<linearGradient id="'+id+key+'" x2="95%" y2="35%"><stop stop-color="'+c+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>';
-    const paint=k=>'url(#'+id+k+')';
-    const defs=shade('bg','#c59c5e','#40322c')+shade('robe',cloth,'#121b23')+
-      shade('skin',skin,'#663828')+shade('metal','#e5d9be','#44515b')+shade('locks',hair,ink);
-    const bust=path('M0 140V123Q4 109 38 99L60 93 82 99Q116 109 120 123V140Z',paint('robe'))+
-      path('M41 100L44 75H76L79 100 60 119Z',paint('skin'))+
-      path('M6 121L43 95 58 118 27 107Z',cloth)+path('M80 96L114 118 91 115 60 138Z',cloth)+
-      line('M25 104L60 127 95 104',gold,1.8)+oval(60,125,7,7,gold)+oval(60,125,4,4,cloth);
-    const hood=hat==='fur'||hat==='hood';
-    let back=oval(60,56,34,42,paint('locks'));
-    if(hood) back+=path('M13 109Q8 17 61 7Q111 18 106 109L79 98 41 98Z',paint('robe'))+
-      oval(60,57,36,44,hat==='fur'?'#ac8e6f':ink)+oval(60,58,31,40,ink);
-    else if(!f.beard) back+=path('M30 43Q14 85 31 106L50 97H76L95 107 88 41Z',paint('locks'));
-    const edge=60-width;
-    const face=oval(edge,62,5,10,skin)+oval(120-edge,62,5,10,skin)+
-      path('M'+edge+' 50Q60 -6 '+(120-edge)+' 50L'+(60+jaw+5)+' 77 '+(60+jaw)+' 85 65 '+chin+'H55L'+(60-jaw)+' 85 '+(55-jaw)+' 77Z',paint('skin'))+
-      path('M60 34L60 59 53 69 58 73 55 89 39 75 36 48Z',skin,0.5)+
-      path('M64 46L78 43 82 62 69 70Z','#572822',0.23);
-    function eye(x,sign){
-      const y=f.brow+(f.stern?5:2);
-      return path('M'+(x-7)+' 58q7 -6 14 0q-7 4 -14 0','#f3dbc1')+
-        oval(x,57,2.8,3,f.eyes)+oval(x,57,1.4,2,ink)+oval(x-1,56,0.8,0.8,'#fff')+
-        line('M'+(x-7)+' 57q7 -5 14 0',ink,1.35)+
-        line('M'+(x+sign*7)+' '+(y-1)+'l'+(-sign*13)+' '+(f.stern?4:-1),ink,2.7);
-    }
-    const expression='<g class="gaze">'+eye(48,-1)+eye(72,1)+'</g>'+
-      path('M59 56l-'+f.nose+' 15 7 2 5 -2Z','#793e2d',0.68)+line('M60 59L57 69','#ffdbaf',1.15)+
-      (f.beard?path('M35 62L47 77 60 73 73 77 85 62 82 83 61 '+(chin+10)+' 38 83Z',paint('locks')):'')+
-      '<g class="mouth">'+line('M51 79Q60 '+(f.smile?87:f.stern?75:80)+' 69 79',f.beard?'#ca9271':'#622e25',2)+'</g>'+
-      (f.scar?line('M77 45L80 55M81 61L83 69','#e3a287',1.7):'')+
-      (f.age>=48?line('M46 46q10 2 20 0M41 62l7 2M73 64l6 -2M51 72l-5 8','#764631',1):'');
-    const hats={
-      crown:path('M28 22L45 30 60 10 75 30 92 22 87 43Q60 35 33 43Z',gold)+oval(60,30,4,6,cloth),
-      cap:path('M26 39Q17 15 60 11Q104 14 90 38L35 45Z',paint('robe'))+line('M29 41Q60 31 90 38',gold,3)+oval(80,30,5,5,gold),
-      helm:path('M28 48Q26 11 60 9Q94 11 92 48L65 42 61 62 56 42Z',paint('metal'))+line('M60 11V40M29 44Q60 33 91 44',gold,3),
-      turban:oval(60,29,36,21,cloth)+path('M22 25Q60 40 94 16Q102 37 65 47L28 40Z','#e8d5ae')+line('M30 17Q48 34 82 36','#f1deb7',5)+oval(73,35,5,7,gold),
-      hood:line('M27 60Q30 16 60 15Q90 16 93 60',cloth,10),
-      fur:line('M27 59Q26 17 60 15Q94 17 93 59','#c8af8b',8)
-    };
-    const locks=path('M31 57Q22 22 62 22Q95 19 89 60L'+f.fringe+' 37Q48 50 31 57Z',paint('locks'));
-    return '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+sitters.get(id).name+
-      '" width="'+size+'" height="'+size*7/6+'" viewBox="0 0 120 140"><defs>'+defs+
-      '</defs><rect width="120" height="140" fill="'+paint('bg')+'"/>'+oval(60,64,51,55,'#ffffff10')+bust+
-      '<g class="sitter"><g transform="rotate('+f.tilt+' 60 65)">'+back+face+expression+locks+hats[hat]+'</g></g>'+
-      '<rect x="3" y="3" width="114" height="134" fill="none" stroke="'+(f.head?gold:'#ffffff50')+'"/></svg>';
+    const l=sitters.get(id);if(!l) throw new RangeError('Unknown lord');
+    const [a,b]=sky[regions.get(l.clan)||'aldmere'],pic=l.pic||id;let rays='';
+    for(let i=0;i<9;i++){const t=(-162+i*18)*Math.PI/180,u=t+.13;rays+='<path d="M60 62L'+(60+150*Math.cos(t)).toFixed(1)+' '+(62+150*Math.sin(t)).toFixed(1)+' '+(60+150*Math.cos(u)).toFixed(1)+' '+(62+150*Math.sin(u)).toFixed(1)+'Z" fill="#fffaf0" opacity=".26"/>'}
+    return '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+l.name+'" width="'+size+'" height="'+size*7/6+'" viewBox="0 0 120 140"><defs><radialGradient id="'+id+'bg" cy="42%" r="78%"><stop stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></radialGradient></defs>'+
+      '<rect width="120" height="140" fill="url(#'+id+'bg)"/>'+rays+'<g class="sitter"><image class="mouth" href="'+here+'look/lords/'+pic+'.webp'+rel+'" x="0" y="0" width="120" height="140"/></g>'+
+      '<rect x="2" y="2" width="116" height="136" rx="5" fill="none" stroke="'+(l.isHead?'#e2a93a':'#8a6a48')+'" stroke-width="'+(l.isHead?3:2)+'"/></svg>';
   }
   // people who are not in the lore (hired commanders) get a face of their own from their name
   const known=id=>sitters.has(id);
@@ -87,7 +47,7 @@
       let h=11;for(const c of key) h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
       const p=k=>1+(h>>>k)%5,clans=lore.clans.concat(lore.freeClans);
       sitters.set(key,{id:key,name:name||id,clan:clans[h%clans.length].id,role:h%3?'Commander':'Steward',isHead:false,age:24+(h>>>5)%34,voice:h%4?'':'warm',personality:{B:p(2),M:p(6),G:p(9),H:p(12),L:p(15),A:p(18)}});
-      if((h>>>8)%2) bearded.add(id.split('-')[0]);
+      const she=/(a|e|y|wyn|wen|ith|een|ild|run|is)$/i.test(String(name||id).trim().split(' ')[0]);sitters.get(key).pic='g'+String(((h>>>8)%20)*2+(she?1:0)).padStart(2,'0');
     }
     return key;
   }
