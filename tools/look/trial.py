@@ -1,9 +1,15 @@
 """Packs the game into one folder with few files, so a trial can be opened from a private page. Nothing here is used by the real site.
-python3 tools/look/trial.py OUT"""
+python3 tools/look/trial.py OUT        a private page
+python3 tools/look/trial.py OUT --app  a Home Screen app at its own address; its saves never touch those of the real game"""
 import re,os,sys,shutil,base64,json
-R=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..'));O=sys.argv[1];shutil.rmtree(O,ignore_errors=True);os.makedirs(O+'/siege')
+R=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..'));O=sys.argv[1];APP='--app' in sys.argv;shutil.rmtree(O,ignore_errors=True);os.makedirs(O+'/siege')
 rd=lambda p:open(os.path.join(R,p),encoding='utf8').read()
-def wr(p,s): os.makedirs(os.path.dirname(O+'/'+p),exist_ok=True);open(O+'/'+p,'w',encoding='utf8').write(s)
+KEEP="(()=>{const L=()=>window.localStorage,P='storybook:';window.AppStore={getItem:k=>L().getItem(P+k),setItem:(k,v)=>L().setItem(P+k,v),removeItem:k=>L().removeItem(P+k)}})();\n"
+def wr(p,s):
+    if APP and p.endswith('.js'):
+        s=re.sub(r"(?<![\w])localStorage\b",'AppStore',s).replace("'ascension-road'","'tales-road'").replace("'ascension-crown'","'tales-crown'")
+        if p in('boot.js','siege/a.js'): s=KEEP+s
+    os.makedirs(os.path.dirname(O+'/'+p),exist_ok=True);open(O+'/'+p,'w',encoding='utf8').write(s)
 def cp(a,b=None): b=b or a.replace('game/','',1);os.makedirs(os.path.dirname(O+'/'+b),exist_ok=True);shutil.copy(R+'/'+a,O+'/'+b)
 clean=lambda s:re.sub(r"\?r=\w+|\?v=\w+",'',s)
 uri=lambda p:'data:image/webp;base64,'+base64.b64encode(open(p,'rb').read()).decode()
@@ -31,7 +37,7 @@ shim="<script>(()=>{let last='',at=0;window.confirm=t=>{const n=Date.now();if(la
 head,body=h.split('</head>',1);body=re.sub(r'<script.*?</script>','',body,flags=re.S)
 desc='A private playable trial of Ascension, a single-player medieval fantasy strategy game for phones. Unexplored land is a pencil sketch that fills with colour as an army marches. It has crooked fairy-tale castles, storybook nobles, small creatures, towns to build and battles.'
 head=re.sub(r'<title>.*?</title>','<title>Ascension storybook trial</title><meta name="claude:search" content="'+desc+'"><link rel="stylesheet" href="lord-entry.css">',head)
-wr('index.html',clean(head)+'</head>'+body.replace('<body>','<body class="choosing">'+shim).replace('</body>','<script src="pictures.js"></script><script src="cards.js"></script><script src="boot.js"></script></body>'))
+wr('index.html',clean(head)+'</head>'+body.replace('<body>','<body class="choosing">'+('' if APP else shim)).replace('</body>','<script src="pictures.js"></script><script src="cards.js"></script><script src="boot.js"></script></body>'))
 w=rd('game/siege/index.html');names=[os.path.normpath('game/siege/'+clean(x)) for x in re.findall(r'<script src="([^"]+)"',w)];three='game/siege/three.min.js';k=names.index(three)
 w=re.sub(r'<script src="[^"]+"[^>]*></script>','',w);w=w.replace('</body>','<script src="a.js"></script><script src="three.min.js"></script><script src="b.js"></script></body>');assert 'b.js' in w
 wr('siege/index.html',w);wr('siege/a.js','window.LOOK_HERE="../look/";\n'+bundle(names[:k]));wr('siege/b.js',bundle(names[k+1:]));cp(three)
@@ -40,4 +46,10 @@ for d in('look','art','audio'):
     for f in os.listdir(R+'/game/'+d):
         if os.path.isfile(f'{R}/game/{d}/{f}') and not f.endswith('.md') and f not in('look.js',): cp(f'game/{d}/{f}')
 for f in os.listdir(R+'/slice/art'): cp('slice/art/'+f,'slice/art/'+f)
+if APP:
+    for f in os.listdir(R+'/game/app'): cp('game/app/'+f)
+    cp('game/app.webmanifest');wr('sw.js',rd('game/sw.js').replace('ascension-','storybook-'))
+    i=open(O+'/index.html',encoding='utf8').read();i=re.sub(r'<meta name="claude:search"[^>]*>','',i).replace('Ascension storybook trial','Ascension Storybook');i=i.replace('<title>','<meta name="robots" content="noindex"><title>',1);open(O+'/index.html','w',encoding='utf8').write(i)
+else:
+    i=open(O+'/index.html',encoding='utf8').read();i=re.sub(r'<link rel="(icon|apple-touch-icon|manifest)"[^>]*>','',i);open(O+'/index.html','w',encoding='utf8').write(i)
 L=[os.path.relpath(os.path.join(a,f),O) for a,_,b in os.walk(O) for f in b];print(len(L),'files',sum(os.path.getsize(O+'/'+f) for f in L)//1024,'KB');print('\n'.join(sorted(L)))
