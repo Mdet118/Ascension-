@@ -254,6 +254,9 @@ body.planning #hud,body:not(.planning) #plan,body:not(.placing) #change,body.pla
 .openland #atlas{display:block}.openland #compass button,.openland #build{display:none!important}
 #source{width:100%;font-weight:bold}
 .openland #plan footer{max-width:90vw}
+#elite{display:flex;gap:5px;width:min(100%,520px);margin-bottom:-2px}#elite[hidden],#elite button[hidden]{display:none}
+#elite button{flex:1;min-width:0;min-height:44px;padding:2px 3px;position:relative;overflow:hidden;border:1px solid #6d5a78;border-radius:8px;background:#1f1726;color:#cdbfe0}#elite i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#5d4676,#38294a)}#elite b{position:relative;display:block;font:700 clamp(10px,2.9vw,13px)/1.15 AscIcons,system-ui}
+#elite .ready{border-color:#e2b7ff;color:#24103a;animation:glow 1.1s ease-in-out infinite alternate}#elite .ready i{background:linear-gradient(#e9ccff,#b27be6)}#elite .ready b{color:#24103a}#elite .live{border-color:#fff;color:#fff}
 /* the duel, like a film */
 body.duel #hud,body.duel #tags{display:none!important}
 #duel{position:fixed;inset:0;z-index:30;pointer-events:none;color:#fff3d6;text-align:center;font-family:AscIcons,Georgia,serif}#duel[hidden]{display:none}#duel button{pointer-events:auto}
@@ -309,7 +312,7 @@ body.duel #hud,body.duel #tags{display:none!important}
 <div id="bottom">
 <div id="guide">Tap to rally, drag to pan · Pinch to zoom · Tap the map to focus</div>
 <div id="routes"><button id="overview" hidden>Walls</button><button id="autoPosts" hidden>Hybrid</button><button id="savePosts" hidden>Save plan</button><button id="ability" hidden></button><button id="challenge" hidden></button><button id="allHold">All hold</button><button id="allGo">All engage</button><button id="hold">Hold</button></div>
-<div id="cards" class="plate"></div><div id="skills" hidden></div></div></div>
+<div id="cards" class="plate"></div><div id="elite" hidden></div><div id="skills" hidden></div></div></div>
 <div id="duel" hidden><i data-p="flash"></i><div class="bar top"><div data-p="hearts"></div></div><div data-p="title"></div>
 <div class="bar low"><div class="moves"><button data-move="strike"><b>Strike</b><small>beats a feint</small></button><button data-move="guard"><b>Guard</b><small>beats a strike</small></button><button data-move="feint"><b>Feint</b><small>beats a guard</small></button></div><div class="time"><i data-p="clock"></i></div><button data-p="leave">Break off</button><div class="ask"><button data-p="yes" class="gold">Ride out</button><button data-p="no">Refuse</button></div></div></div>
 <div id="end" hidden><section class="plate"><small>Siege trial</small><h1 id="result"></h1><p id="summary"></p><p id="losses"></p><button id="again">New siege</button></section></div>
@@ -322,4 +325,4 @@ body.duel #hud,body.duel #tags{display:none!important}
 <dialog id="queue"  aria-labelledby="queueTitle"><header><div><small>Battle roster</small><h2 id="queueTitle">Reinforcements</h2></div><button id="done" class="gold">Done</button></header>
 <div id="rows"></div><div id="dispatch"></div><div id="options"><button id="home">Overview</button><button id="effects"></button><button id="back">New test</button><button id="yield">Surrender</button></div></dialog>
 <audio id="music"  src="../audio/battle.mp3" loop preload="none"></audio>
-<script src="../../slice/terrain.js"></script><script src="encounter.js?v=27"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=27"></script><script src="settlement.js?v=27"></script><script src="three.min.js"></script><script src="../warbook.js?v=27"></script><script src="rules.js?v=27"></script><script src="field.js?v=27"></script><script src="hero.js?v=27"></script><script src="skills.js?v=27"></script><script src="defense.js?v=27"></script><script src="siege.js?v=27"></script><script src="campaign.js?v=27"></script><script src="view.js?v=27"></script></body></html>
+<script src="../../slice/terrain.js"></script><script src="encounter.js?v=28"></script><script src="../../slice/city.js"></script><script src="../fort.js?v=28"></script><script src="settlement.js?v=28"></script><script src="three.min.js"></script><script src="../warbook.js?v=28"></script><script src="rules.js?v=28"></script><script src="field.js?v=28"></script><script src="hero.js?v=28"></script><script src="veterans.js?v=28"></script><script src="skills.js?v=28"></script><script src="defense.js?v=28"></script><script src="siege.js?v=28"></script><script src="campaign.js?v=28"></script><script src="view.js?v=28"></script></body></html>

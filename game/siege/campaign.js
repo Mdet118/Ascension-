@@ -66,7 +66,11 @@ function abilityFor(b,R){return b.cmd&&R?R.abilityOf(b.cmd.skills?.[0]):null;}
 // whose soldiers stand on each side (0 attacks, 1 defends): every empire dresses and arms its men in its own way (view.js, DRESS)
 function lookOf(game,b,defending){const you=game.K?.playerEmpireId||game.S?.kingdom?.playerEmpireId||'aldmere',f=b.foe||{},k=f.kid&&game.kingOf?.(f.kid)||f.place?.kingdom&&game.kingOf?.(f.place.kingdom),foe=k?.empire||(f.role==='bandit'||['camp','den'].includes(f.place?.kind)?'bandit':f.place?.empire||'bandit');return defending?[foe,you]:[you,foe]}
 // the lords themselves: your commander, and the lord who leads the other army. [attacker, defender]
-function lordsOf(game,b,defending){if(b.siege)return null;const f=b.foe,k=f.kid&&game.kingOf?.(f.kid),l=k?.lords?.find(l=>l.id===f.lord),you=b.cmd?{name:b.cmd.name,id:b.cmd.lord||b.cmd.id,might:3+(b.cmd.level>=6?1:0)}:null,foe=l||f.lordName?{name:f.lordName||l.name,id:l?.id||f.lord,p:l?.personality,might:(l?.personality?.B||3)>=4?4:3,bold:(l?.personality?.B||3)>=4}:null;const o=defending?[foe,you]:[you,foe];o.seed=Math.round(b.me.x*31+b.me.y*17);return o}
+// In a siege the lord of the place is one who leads no army; at your own castle you lead yourself.
+function lordsOf(game,b,defending){const f=b.foe,place=b.defend||f.place,k=(f.kid||place?.kingdom)&&game.kingOf?.(f.kid||place.kingdom),strong=b.siege&&!defending&&(place?.capitalOf||['castle','town','fort'].includes(place?.kind)),l=k?.lords?.find(l=>l.id===f.lord)||(strong?(place.capitalOf&&k?.lords?.find(l=>l.ruler)||k?.lords?.find(l=>!game.S?.armies?.some(a=>a.lord===l.id))):null)||null,self=b.siege&&defending&&!b.cmd&&place===game.S?.places?.[0]?game.you?.():null;if(l&&b.siege&&!defending)b.host={lord:l.id,kid:k.id};
+ const you=self?{name:self.name,id:self.id,might:3}:b.cmd?{name:b.cmd.name,id:b.cmd.lord||b.cmd.id,might:3+(b.cmd.level>=6?1:0)}:null,foe=l||f.lordName?{name:f.lordName||l.name,id:l?.id||f.lord,p:l?.personality,might:(l?.personality?.B||3)>=4?4:3,bold:(l?.personality?.B||3)>=4}:null;const o=defending?[foe,you]:[you,foe];o.seed=Math.round(b.me.x*31+b.me.y*17);return o}
+// rank of each kind of soldier, for the second skill (veterans.js): yours from the army screen, theirs from how strong the lord has grown
+function ranksOf(game,b,defending){const mine=b.ranks||{},f=b.foe,place=f.place,t=(game.S?.time||0)/3600,n=Math.round(f.count||0),r=f.kid||place?.kingdom?1+(n>=120?1:0)+(t>1.5?1:0)+(t>5?1:0)+(place?.capitalOf?1:0):1,foe={infantry:r,archers:r,cavalry:r};return defending?[foe,mine]:[mine,foe]}
 const groundOf=(game,b,x,y)=>b.siege||!Land?null:Land.make(b.biome||'plains',(Math.imul(x+1,4457)^Math.imul(y+1,76543)^Math.imul(1+Math.floor((game.S?.time||0)/420),9176))>>>0);
 function encounter(game,b){
  const place=b.defend||b.foe.place,defending=!!b.defend;
@@ -77,7 +81,7 @@ function encounter(game,b){
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy];
  const looks=lookOf(game,b,defending),own=(team,type)=>War?War.mods(looks[team],type,b.biome):{},spirit=team=>War?War.heart((team===0)===!defending?b.me:b.foe):1;   // how each empire fights, and who is tired from the road
- return {heroes:lordsOf(game,b,defending),ground:place&&b.siege?null:groundOf(game,b,x,y),support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
+ return {ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),ground:place&&b.siege?null:groundOf(game,b,x,y),support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>{const team=Number((q.side==='you')===defending),m=own(team,q.type);return {index,team,type:q.type,
    count:Math.round(q.count),damage:(q.mult||1)*(m.damage||1),armor:(q.armor||1)*(m.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(m.range||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:(q.moraleMul||1)*(m.morale||1)*spirit(team),floor:q.moraleFloor||0,charge:(q.chargeMul||1)*(m.charge||1),pace:m.pace||1,brace:m.brace||0,terror:m.terror||1}}),
   fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
@@ -109,7 +113,7 @@ function populate(s,c,S){
    s.capacity[u.squad]=(s.capacity[u.squad]||0)+hp;s.score[u.team]+=weight;
   }
  }
- s.initial=s.score.slice();if(S.Skills)S.Skills.setup(s,c.looks,S.kind);if(s.field){s.land=c.ground||null;if(c.heroes&&S.Hero)S.Hero.setup(s,c.heroes);}
+ s.initial=s.score.slice();if(S.Skills)S.Skills.setup(s,c.looks,S.kind);if(S.Vets)S.Vets.setup(s,c.ranks,u=>u.bow?'archers':S.kind(u.squad)===2?'cavalry':'infantry');if(s.field)s.land=c.ground||null;if(c.heroes&&S.Hero&&!(s.village&&!s.field&&!c.heroes[1]))S.Hero.setup(s,c.heroes);
  // the garrison stands together: behind the second wall when there is one, else behind the gate
  if(s.front)for(const u of s.units)if(u.team&&!u.high&&u.stage==='guard'){const to=s.front.second?2:1;if(u.zone!==to){u.z+=to===2?-34:30;u.zone=to;}}
  // a big army must not run through a drawn wall in a blink: its gates count in time, not in points (200 attackers is the measure)
@@ -193,7 +197,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;b.duel=r.duel;b.lordDown=r.lordDown;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=27';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=28';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

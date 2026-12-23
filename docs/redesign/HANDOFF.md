@@ -21,6 +21,13 @@ Read this first. Each scheduled run starts with no memory of earlier chats. Upda
   - Trees and stones of open land are copies drawn near the eye only (`plant`, `around` in town3d.js). Budget: about 120,000 triangles in the town you start with.
   - Tests: tests/open-land.cjs, tests/builder.py.
 
+## 2026-12-22, lords in sieges, second skills, a quicker start in town (ninth release)
+- `hero.js` works in sieges: `lead` keeps each lord on his side of a standing gate and takes him through an open one. A duel in a siege is fought before the gate; `duel.back` brings both home afterwards. `lordsOf` in campaign.js picks the host of a place (a lord who leads no army) and lets you lead yourself at your own castle (`slice.you`). A host you beat in a duel can be taken prisoner when the place falls (`b.host`).
+- `game/siege/veterans.js` (pure): the second skill from rank III, one per first skill. Your ranks come from the army screen (`battle.ranks` in `bandHand`), theirs from `ranksOf`. Buttons: `#elite`, `paintVets`.
+- Town: `headStart` gives a new campaign a working mill and quarry, full baskets and 30% empty homes. `Economy.buildTime`: the first six buildings take 6 seconds, the first two upgrades to tier 2 take 30. `k.pop` grows into free homes; old saves without `k.pop` stay full.
+- `quest-ui.js`: the gold hand (`target`, `point`) shows what a town lesson is about. The lessons start with the harvest, then a house, iron and a second mill.
+- Tests: `veterans.cjs`, `siege-lords.py`.
+
 ## 2026-12-22, lords on the field, duels like a film, ground and weather (eighth release)
 - Everybody walks a quarter slower in campaign battles: `Rules.STRIDE`. The plans in `lead` count in marching time (`clock`), so they still fit.
 - `game/siege/hero.js` (pure): `s.heroes[team]` (your commander, and the lord who leads the other army), heart for squads near him, `order`, `call`/`reply` (challenge), `play` (one exchange: strike beats feint, guard beats strike, feint beats guard), `yieldIt`. Dice are seeded. Only in open battles.

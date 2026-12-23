@@ -4,7 +4,7 @@
 const Defense=typeof module!=='undefined'?require('./defense'):window.Defense;
 const Rules=typeof module!=='undefined'?require('./rules'):window.BattleRules;
 const Skills=typeof module!=='undefined'?require('./skills'):window.SquadSkills;
-const Land=typeof module!=='undefined'?require('./field'):window.BattleField,Hero=typeof module!=='undefined'?require('./hero'):window.BattleHero;
+const Land=typeof module!=='undefined'?require('./field'):window.BattleField,Hero=typeof module!=='undefined'?require('./hero'):window.BattleHero,Vets=typeof module!=='undefined'?require('./veterans'):window.SquadVeterans;
 const names=['Swordsmen','Axemen','Cavalry','Archers','Ballista','Catapult'];
 function kind(q){
  if(q>=30)return kind(q%10);
@@ -201,7 +201,7 @@ function blow(s,a,b,ranged){
  const side=ranged||b.high||a.high?1:Rules.facing(a,b);n*=side;
  const charge=!ranged&&t==='cavalry'&&(a.run||0)>=Rules.RUN_UP,extra={};
  if(s.land)n*=Land.blow(s.land,a,b,ranged,charge);
- n*=Hero.zeal(s,a.squad);
+ n*=Hero.zeal(s,a.squad)*Vets.deal(s,a,b);
  if(s.field)n*=ranged?Rules.ARROW_PACE:Rules.PACE;
  if(s.skill)n*=Skills.deal(s,a,b,ranged,charge,side,extra);
  if(charge)n*=typeOf(b)==='infantry'&&side===1&&!b.moving?Rules.BRACED:Math.max(1,Rules.CHARGE*(a.charge||1)*(land?land.charge:1));
@@ -334,7 +334,7 @@ const siegePace=s=>s.campaign&&!s.field?Rules.SIEGE_PACE:1;
 function hurt(s,a,n,shake,exact){
  if(a.hp<=0)return;
  if(!exact)n*=siegePace(s);
- if(s.campaign){const m=Math.min(n,a.hp);shaken(s,a,m,shake);Skills.warm(s,a.squad,m/s.capacity[a.squad]);if(s.by!=null)Skills.warm(s,s.by,m/(s.capacity[s.by]||1e9));}
+ if(s.campaign){const m=Math.min(n,a.hp);shaken(s,a,m,shake);Skills.warm(s,a.squad,m/s.capacity[a.squad]);Vets.warm(s,a.squad,m/s.capacity[a.squad]);if(s.by!=null){Skills.warm(s,s.by,m/(s.capacity[s.by]||1e9));Vets.warm(s,s.by,m/(s.capacity[s.by]||1e9));}}
  heat(s,a.squad);a.hp-=n;
  if(a.baseHp){
   const left=Math.max(0,Math.ceil(a.hp/a.baseHp));
@@ -343,13 +343,13 @@ function hurt(s,a,n,shake,exact){
  }else if(a.hp<=0)s.score[a.team]--;
  if(a.hp<=0)a.fell=s.time;
 }
+function throwBack(s,u,x,z,power){u.stun=s.time+.45+power*.25;u.thrown={at:s.time,dx:x,dz:z,power};if(s.field){u.x+=x*power*.7;u.z+=z*power*.7;}}
 // a horse or an axe throws men back and down for a moment
 function knock(s,a,b,power){
  const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;
  for(const u of s.files[b.squad]||[]){
   if(u.high||u.zone!==b.zone||(u.id+b.id)%2&&u!==b||Math.hypot(u.x-b.x,u.z-b.z)>1.1+power*.9)continue;
-  u.stun=s.time+.45+power*.25;u.thrown={at:s.time,dx:dx/l,dz:dz/l,power};
-  if(s.field){u.x+=dx/l*power*.7;u.z+=dz/l*power*.7;}
+  throwBack(s,u,dx/l,dz/l,power);
  }
 }
 function strike(s,a,b,ranged){
@@ -656,8 +656,10 @@ function tick(s,dt){
  const live=s.units.filter(a=>a.hp>0);
  if(s.campaign){
   steady(s,live,dt);command(s);follow(s);
-  if(s.heroes)Hero.tick(s,dt,{live,stride:Rules.STRIDE,pace:h=>s.land?Land.pace(s.land,h,true):1,hurt:(u,n,shake)=>hurt(s,u,n,shake)});
-  Skills.tick(s,dt,kind,(u,n,terror)=>{const land=s.field&&Rules.GROUND[s.field.biome];hurt(s,u,n*Rules.ARROW*(s.field?Rules.ARROW_PACE:1)*(land?land.arrow:1)*(typeOf(u)==='cavalry'?Rules.ARROW_AT_HORSE*1.5:typeOf(u)==='infantry'?Rules.COUNTER:1)*(u.high?1-wallProtection:1),terror);});
+  if(s.heroes)Hero.tick(s,dt,{live,siege:!s.field,stride:Rules.STRIDE,pace:h=>s.land?Land.pace(s.land,h,true):1,hurt:(u,n,shake)=>hurt(s,u,n,shake)});
+  const arrow=(u,n,terror)=>{const land=s.field&&Rules.GROUND[s.field.biome];hurt(s,u,n*Rules.ARROW*(s.field?Rules.ARROW_PACE:1)*(land?land.arrow:1)*(typeOf(u)==='cavalry'?Rules.ARROW_AT_HORSE*1.5:typeOf(u)==='infantry'?Rules.COUNTER:1)*(u.high?1-wallProtection:1),terror);};
+  Skills.tick(s,dt,kind,arrow);
+  Vets.tick(s,dt,{hurt:arrow,throwBack:(u,x,z,p)=>throwBack(s,u,x,z,p),note:(k,x,z,m)=>Skills.note(s,k,x,z,m)});
   if(s.volleys&&s.time>=s.volleys.at){for(const u of live)if(u.bow&&u.team===s.volleys.team){s.release[u.squad]=true;u.cool=0;}s.volleys.at=s.time+1.2;if(--s.volleys.left<=0)s.volleys=null;}
  }
  const sides=[live.filter(a=>!a.team),live.filter(a=>a.team)];
@@ -675,7 +677,7 @@ function tick(s,dt){
   a.cool-=dt;a.swing=Math.max(0,a.swing-dt);a.moving=false;
   if(s.campaign){
    if(s.land){a.y=Land.height(s.land,a.x,a.z);a.land=a.bow?Land.reach(s.land,a):1;}
-   a.haste=Rules.STRIDE*(s.land?Land.pace(s.land,a,kind(a.squad)===2):1)*(a.pace||1)*Skills.pace(s,a)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
+   a.haste=Rules.STRIDE*(s.land?Land.pace(s.land,a,kind(a.squad)===2):1)*(a.pace||1)*Skills.pace(s,a)*Vets.pace(s,a)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
    if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25*Rules.STRIDE;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
   }
   if(a.stun>s.time)continue;
@@ -907,7 +909,7 @@ function togglePin(s,q){
  }else s.pins[q]=snapshot(s)[q];
  return true;
 }
-const api={Land,Hero,Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+const api={Vets,Land,Hero,Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();
