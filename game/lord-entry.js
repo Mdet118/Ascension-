@@ -168,7 +168,7 @@
       if(panel.querySelector('b')?.textContent!=='Game'||document.getElementById('realmSound')) return;
       const button=document.createElement('button');
       button.id='realmSound';
-      button.style.cssText='display:block;min-height:44px;margin:6px;padding:8px 14px;background:#382811;color:#ffe8ad;border:1px solid #c9a24a;border-radius:8px';
+      button.style.cssText='display:block;min-height:44px;margin:6px;padding:8px 14px;background:#fbf0d4;color:#8a3b16;border:1px solid #8a6a48;border-radius:8px';
       function label(){
         button.textContent=SFX.settings().muted?'Enable sound':'Mute sound';
       }
