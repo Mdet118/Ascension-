@@ -164,6 +164,8 @@ tile   {terrain: grass|forest|rock|water, building, level, remaining, ox, oz, ro
 2. Put rules in a pure file, the screen in another, and write a test for each.
 3. Look at it at 390 x 844 **and** 844 x 390. Buttons are at least 44 px.
 4. Run the rule tests and the browser tests for what you touched. `tests/battle-rules.cjs` needs over a minute.
+   Also add one entry on top of `game/whats-new.js` when a player can notice the change: it is the "What's new" page in Reports.
+
 5. **Raise the version stamps**, or returning players mix old and new files:
    - `?r=` in `game/lord-entry.js` and `game/index.html` (both the same), every release
    - `?v=` in `game/siege/index.html` and `campaign=` in `game/siege/campaign.js`, when battle files change
