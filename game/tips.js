@@ -3,7 +3,7 @@
   // GUESS: balance values and tuning weights are provisional.
   const hints={
    first:[
-    'Tap your blue army before choosing a destination.',
+    'Tap a place twice to choose which army goes there.',
     'Tap a place you own to enter it.',
     'Your first army already has a commander.',
     'A Farm supplies food. Check your stores before recruiting.',
