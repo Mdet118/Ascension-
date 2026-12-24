@@ -518,7 +518,7 @@
     script.src='game.js'+release;
     script.onload=()=>{
       if(!window.slice){fail();return;}
-      for(const file of ['siege/rules','siege/field','siege/hero','siege/veterans','siege/skills','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','grudge','story-ui','quest-lines','quest-ui','gl3','look/look','town3d','storymap','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','moot','realm-life','units','art-units','warband','army-sheet','fort','builder','trade','trade-ui','feedback','firebrand','town-screens','army-screen','keep-safe']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
+      for(const file of ['siege/rules','siege/field','siege/hero','siege/veterans','siege/skills','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','grudge','story-ui','quest-lines','quest-ui','gl3','look/look','town3d','storymap','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','moot','realm-life','units','art-units','warband','army-sheet','fort','builder','trade','trade-ui','feedback','firebrand','town-screens','army-screen','dialogue','alliance','alliance-talk','alliance-screen','keep-safe']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
       if(slice.K.playerLordId!==selected.id){
         LordCues.bind(slice,selected,returning);
         if(!slice.saveGame('lord selection')) slice.toast('Progress could not be saved on this device.');

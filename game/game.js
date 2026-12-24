@@ -261,6 +261,7 @@ function fogSources(){const out=[];
   for(const sc of Scouts.sight(S.scouts))out.push({x:sc.x,y:sc.y,r:Fog.radiusOf(sc.base,elevCell(sc.x,sc.y))});
   for(const p of S.places)if(p.owner==='you')out.push({x:p.x,y:p.y,r:Fog.radiusOf(Fog.SIGHT[p.kind]||8,elevCell(p.x,p.y),1+Economy.LEARN.Watchcraft*Economy.techLevel(K,'Watchcraft'))});
   for(const a of S.armies)if(a.owner==='you'){const cm=typeof commanderOf==='function'?commanderOf(a):null;out.push({x:a.x,y:a.y,r:Fog.radiusOf(Fog.SIGHT.army,elevCell(a.x,a.y),(cm?Commanders.mods(cm).sight:1)+Economy.LEARN.Watchcraft*Economy.techLevel(K,'Watchcraft'))})}
+  if(window.Alliance)for(const k of S.kingdoms.kingdoms)if(Alliance.sees(k))for(const p of S.places)if(p.owner===k.id)out.push({x:p.x,y:p.y,r:Fog.radiusOf(7,0)});   // a far-seeing ally shows you his lands
   return out}
 let fogOn=(()=>{const q=/[?&]fog=([01])/.exec(location.search);if(q)return q[1]==='1';try{return localStorage.getItem('ascension-sketch')!=='0'}catch(e){return true}})(),fogClock=0,fogBuilt=0,fogDirty=true,fogSnap=true;
 // every frame on the map: refresh sight a few times a second, ease the mist toward it, redraw it when it moved
