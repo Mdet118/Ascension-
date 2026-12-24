@@ -39,7 +39,7 @@ const reach=p=>G.T.reachable?G.T.reachable(G.w,S.places[0],p):true;
 // the two long letters about you and your empire. After "Play now" they come one by one, once the first town is taken
 const ABOUT={me:(c)=>({who:me,title:'You are '+me.name,text:[me.story,c.story]}),realm:(c,e)=>({title:her(e).replace(/^t/,'T')+' is broken',text:[e.howItBroke]})};
 async function opening(){const st=K.story,c=clan(me),e=empire(c.empire),f=st.friend&&lord(st.friend),t=place(st.target);
-  if(window.ASCENSION_QUICK&&t){st.untold=['me','realm'];await card({who:me,title:'Take '+t.name,text:['You are '+me.name+', and '+t.name+' should be yours. '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' soldiers wait for your word.','Tap the town, and they march.'],buttons:[{id:0,label:'Show me '+t.name}]});return look(t)}
+  if(window.ASCENSION_QUICK&&t){st.untold=['me','realm'];await card({who:me,title:'Take '+t.name,text:['You are '+me.name+', and '+t.name+' should be yours. '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' soldiers wait for your word.','Tap the town, then tap March.'],buttons:[{id:0,label:'Show me '+t.name}]});return look(t)}
   const skip=await card({who:me,title:'You are '+me.name,text:[me.story,c.story],buttons:[{id:0,label:'Go on'},{id:1,label:'Skip the story',quiet:true}]});if(skip)return look(t);
   if(await card({title:her(e).replace(/^t/,'T')+' is broken',text:[e.howItBroke],buttons:[{id:0,label:'Go on'},{id:1,label:'Skip',quiet:true}]}))return look(t);
   if(t){await card({who:f||me,title:f?'A letter from '+f.name:'Your first step',text:[f?'\u201c'+say(f)+'\u201d':'',Story.heldText(L,t)+' '+(st.why==='aim'?'You have sworn to see it in the right hands.':'Whoever takes it will be heard in the council.')+' Your army of '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' stands ready at '+S.places[0].name+'.'].filter(Boolean),
@@ -48,8 +48,8 @@ async function opening(){const st=K.story,c=clan(me),e=empire(c.empire),f=st.fri
 // put the place in the middle; at the first step your army is already chosen, so one tap on the place sends it
 function look(p,tap){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.inside)G.leavePlace();const mine=S.armies.find(a=>a.owner==='you');
   // Show goes to the goal; tapped again there, it goes back to your army
-  if(tap&&G.W3&&G.W3()&&G.glideTo){const q=G.toScreen(p.x+.5,p.y+.5),c=document.querySelector('canvas'),there=Math.hypot(q[0]/c.width-.5,q[1]/c.height-.5)<.12;if(there&&mine){G.glideTo(mine);G.info('Your army. Tap Show again for '+p.name+'.')}else{G.glideTo(p);if(mine&&!mine.path){S.selected=mine.id;G.info('Tap '+p.name+' to send your army there.')}}return}
-  G.centerOn(p);if(K.story.step==='first'){const a=S.armies.find(a=>a.owner==='you');if(a){S.selected=a.id;const off=G.frameBoth&&G.frameBoth(a,p);document.getElementById('info').textContent='Your army is ready. Tap '+(off?'Show above, then ':'')+p.name+' to march there.'}}}
+  if(tap&&G.W3&&G.W3()&&G.glideTo){const q=G.toScreen(p.x+.5,p.y+.5),c=document.querySelector('canvas'),there=Math.hypot(q[0]/c.width-.5,q[1]/c.height-.5)<.12;if(there&&mine){G.glideTo(mine);G.info('Your army. Tap Show again for '+p.name+'.')}else{G.glideTo(p);if(mine&&!mine.path){S.selected=mine.id;G.info('Tap '+p.name+', then tap March.')}}return}
+  G.centerOn(p);if(K.story.step==='first'){const a=S.armies.find(a=>a.owner==='you');if(a){S.selected=a.id;const off=G.frameBoth&&G.frameBoth(a,p);document.getElementById('info').textContent='Your army is ready. Tap '+(off?'Show above, then ':'')+p.name+', then tap March.'}}}
 
 async function choose(){const st=K.story,p=place(st.target),f=st.friend&&lord(st.friend),rec=L.places.find(x=>x.id===Story.loreId(p));if(!p||!f){Story.advance(L,S,K,st);return}
   const lost=/lost seat/.test(rec&&rec.tenure||'')&&rec.tenure.includes(clan(f).name);
