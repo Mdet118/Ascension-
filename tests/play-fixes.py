@@ -19,6 +19,13 @@ try:
     E("()=>{const S=slice.S,a=S.armies.find(a=>a.owner==='you'),t=S.places.find(p=>p.id===slice.K.story.target);window.__noSave=true;slice.inside&&slice.leavePlace();S.selected=a.id;slice.centerOn(t)}");w(900);pg.touchscreen.tap(195,430);w(500)
     check('an army sent to a place in the mist will move in',E("()=>slice.S.armies.find(a=>a.owner==='you').goal===slice.K.story.target"))
     check('the first garrison is one a beginner can beat',E("()=>slice.S.places.find(p=>p.id===slice.K.story.target).garrison<=50"))
+    # the battle card lies on top of everything on the map
+    E("()=>{const G=slice,S=G.S,a=S.armies.find(a=>a.owner==='you'),t=S.places.find(p=>p.id===G.K.story.target);G.offerBattle(a,{id:'x',owner:'foe',role:'garrison',count:t.garrison,place:t,x:t.x,y:t.y})}");w(1300)
+    check('the World button does not lie on the battle card',E("()=>{const c=document.querySelector('#contact'),r=c.getBoundingClientRect();for(let x=r.left+6;x<r.right-4;x+=12)for(let y=r.top+6;y<r.bottom-4;y+=12){const e=document.elementFromPoint(x,y);if(e&&!c.contains(e))return false}return getComputedStyle(c).display!=='none'}"))
+    check('the first town has no moat',E("()=>!slice.cityOf(slice.S.places.find(p=>p.id===slice.K.story.target)).moat"))
+    E("()=>{document.querySelector('#contact').style.display='none'}")
+    # a town you take does not finish the House lesson for you
+    check('houses in another town do not count for the lesson',E("()=>{const G=slice,K=G.K,q=QuestLines.line('learn').quests.find(q=>q.id==='house'),x={S:G.S,K,E:G.Economy},o=G.cityOf(G.S.places.find(p=>p.id===K.story.target)),n=q.have(x);if(!K.cities.includes(o))K.cities.push(o);const m=q.have(x);K.cities=K.cities.filter(c=>c!==o);return n===0&&m===0}"))
     # the build screen closes with the town
     E("()=>{slice.enterPlace(slice.S.places[0]);slice.skipIntro();for(const r in slice.K.res)slice.K.res[r]=9000;Builder.open('Workshop')}");w(1200)
     check('the Siege Workshop has its picture',not [u for u in lost if 'cards' in u])

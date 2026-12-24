@@ -406,3 +406,12 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Fixed: `Fort.outer` did not see open land at the east edge of small towns.
 - Measured, 300 men against 100: 170 left without, 185 with sawn gates, 192 with everything.
 - Tests: `sabotage.cjs`, `sabotage.py`.
+
+## 2026-12-23, played as a new player (twenty-first release, asked by the owner)
+- siege.js: squads sent to climb now queue by distance and id, so the first squad really raises its ladders (the queue used to flip every tick and nobody did). Men who are over the wall and have no enemy near open the gate from inside, `INSIDE` = 4 times gate damage (GUESS).
+- `City.tough(c)`: the word on the battle card ("much stronger" and so on) now counts the wall plan, moat and works.
+- The star plan is softer (it cost 200 men their lives against 50). The first story target never has a moat. `firstMarch` = 1.9 times speed on the very first march.
+- The House lesson counts only houses in your own castle. The arrow no longer covers the lesson text, and "Move a building" has an arrow. The battle card lies above the World button. Long lord names are cut between words.
+- Measured: a player who gives no orders takes the first town with 163 of 200 left in 1:50, and holds the first raid (200 against 195). Bigger raids are about as hard as before.
+- Since ladders work, a sawn gate mostly saves time (82 s to 67 s), hardly men; all three spy jobs together still save 14 to 25 men of 300. `sabotage.cjs` checks that now.
+- Tests: `ladders.cjs`, more checks in `play-fixes.py`.
