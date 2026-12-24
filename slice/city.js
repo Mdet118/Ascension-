@@ -6,7 +6,7 @@
 const WIDTH=12,ROWS=24;
 // '#' wall, 'G' gate, 'T' watchtower, 'h' house, 'w' well, 'g' garden, 'H' hall, 'W' warehouse, 'f' farm, 'B' barracks, 't' forest, 'r' rock, '.' grass
 const START=['............','..r..t.t....','..T###G###T.','..#h....h.#.','.r#.......#.','..#..w.g..#.','..#...H...#.','..#..W.g..#.','.r#f....B.#.','..#.......#.','..T###G###T.','...t.t.t.t..','..rrt.......','............','.t.t........','............','...r....t...','............','..t.....rtt.','............','..tt........','............','..tr....t...','............'];
-const NAMES={'#':'Wall',G:'Gate',T:'Watchtower',h:'House',w:'Well',g:'Garden',H:'Hall',W:'Warehouse',f:'Farm',B:'Barracks'};
+const NAMES={'#':'Wall',G:'Gate',T:'Watchtower',h:'House',w:'Well',g:'Garden',H:'Hall',W:'Warehouse',f:'Farm',B:'Barracks',P:'Platform'};
 const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>13))*1274126177|0;return((h^(h>>16))&1023)/1023};
 function fromRows(rows){const tiles=[];for(let r=0;r<ROWS;r++)for(let c=0;c<WIDTH;c++){const ch=rows[r][c],t={terrain:ch==='t'?'forest':ch==='r'?'rock':'grass'};if(NAMES[ch])t.building=NAMES[ch];tiles.push(t)}return tiles}
 // A place's city by kind: a village has a wooden wall and a few houses; towns, cities and the castle are stone and fuller.
@@ -16,6 +16,50 @@ function create(kind,seed=1){const rows=START.map(r=>r.split(''));const set=(r,c
   if(kind==='city'||kind==='castle'){set(4,3,'h');set(4,4,'h');set(4,8,'h');set(8,4,'h');set(8,5,'h');set(9,3,'h');set(9,8,'h');rows[7][6]='B'}
   for(let r=0;r<ROWS;r++)for(let c=0;c<WIDTH;c++)if(rows[r][c]==='.'&&(r>10||r<2||c<2||c>10)){const h=hash(r*7+seed,c*13);if(h>.93)rows[r][c]='t';else if(h<.03)rows[r][c]='r'}
   return{kind,w:WIDTH,rows:ROWS,wood:kind==='village',tiles:fromRows(rows.map(r=>r.join('')))}}
+// ---- town plans: no two neighbours look alike (asked by the owner, 2026-12-23). Eleven by eleven tiles around the keep (rows and columns 1 to 11).
+// The letters of START, plus 'P' platform and 'o': a plot the seed fills (house, garden, well, farm or nothing). Every plan has a gate or an opening to the south.
+// yard and keep say how the siege draws the streets and the keep (game/siege/view.js). say: one line of advice before the attack.
+const PLANS={
+ square:{name:'Square town',yard:'rows',keep:0,say:'A square wall with four gates.',rows:['...........','.T###G###T.','.#.o.o.o.#.','.#o.....o#.','.#..o.o..#.','.G.W.H...G.','.#..g.w..#.','.#o....B.#.','.#.o.o.o.#.','.T###G###T.','...........']},
+ round:{name:'Round town',circle:5.15,moat:.3,yard:'crescent',keep:1,say:'A round wall: no corner to hide behind.',rows:['...T#G#T...','.T#.....#T.','.#..o.o..#.','#..o...o..#','#.o..w..o.#','G..W.H.B..G','#.o.....o.#','#..o.g.o..#','.#..o.o..#.','.T#.....#T.','...T#G#T...']},
+ street:{name:'Long street',yard:'lane',keep:2,say:'One long street from gate to gate. Two towers guard each end, nobody watches the long sides.',rows:['..##TGT##..','..#o...o#..','..#o...o#..','..#.o.o.#..','..#o...o#..','..G..H..G..','..#W...B#..','..#.o.w.#..','..#o...o#..','..#o...o#..','..##TGT##..']},
+ double:{name:'Two walls',moat:.35,yard:'rows',keep:3,say:'Two walls, one inside the other. Bring catapults, or many men.',rows:['T####G####T','#.o..o..o.#','#o.o...o.o#','#..T#G#T..#','#.o#.g.#o.#','G..G.H.G..G','#.o#.W.#o.#','#..T#G#T..#','#o.o...B.o#','#.o..w..o.#','T####G####T']},
+ star:{name:'Star fort',yard:'camp',keep:3,moat:.5,say:'Four long points with throwers beside them. The gate lies deep between two of them.',rows:['T#.......#T','#.#P...P#.#','.#..TGT..#.','.P.......P.','..T.B.w.T..','..G..H..G..','..T.W.B.T..','.P.......P.','.#..TGT..#.','#.#P...P#.#','T#.......#T']},
+ crooked:{name:'Crooked wall',yard:'clusters',keep:1,say:'A crooked wall that follows the hill, with towers where it turns.',rows:['...T#G###T.','.T##.....#.','.#..o.o..#.','.#o....o.T.','.T.o.w.o..#','.G...H.W..G','.#.o....o.#','.#..B.o...T','.T#.o..o.#.','..#.o.o.#..','..T##G##T..']},
+ rings:{name:'Ring in a ring',yard:'crescent',keep:1,circle:5.15,moat:.4,say:'A round wall, and a second round wall inside it.',rows:['...##G##...','.T#.....#T.','.#..o.o..#.','#...#G#...#','#o.#...#.o#','G..G.H.G..G','#o.#...#.o#','#...#G#...#','.#..o.o..#.','.T#..B..#T.','...##G##...']},
+ triangle:{name:'Three corners',moat:.6,yard:'clusters',keep:3,say:'A wall with three corners, broad behind and narrow at the point. Two towers guard the point.',rows:['T####G####T','.#.o.o.o.#.','.#o.....o#.','.T..o.o..T.','..#.....#..','..G..H..G..','..#.w.B.#..','...#o.o#...','...#...#...','...#...#...','....TGT....']},
+ wards:{name:'Three wards',yard:'lane',keep:3,say:'Three yards in a row, a wall between each. From the ends you break two walls, from the long side only one.',rows:['..T##G##T..','..#.o.o.#..','..#o...o#..','..T##G##T..','..#.....#..','..G..H..G..','..#..w..#..','..T##G##T..','..#o.B.o#..','..#.o.o.#..','..T##G##T..']},
+ bent:{name:'Bent town',yard:'rows',keep:2,say:'The town grew round a corner, and its wall with it.',rows:['T####GT....','#.o.o.#....','#o.o..#....','#...o.T##GT','#.o.......#','G....H..o.G','#.W.....o.#','#..B.w.o..#','#.o.o.o.o.#','#..o...o..#','T####G####T']},
+ diamond:{name:'Diamond',moat:.25,yard:'clusters',keep:1,say:'The wall stands on its point: every side slopes away from you.',rows:['....TGT....','...#...#...','..#.o.o.#..','.#o.....o#.','T..o...o..T','G.W..H..B.G','T..o.w.o..T','.#o.....o#.','..#.o.o.#..','...#...#...','....TGT....']},
+ horseshoe:{name:'Horseshoe',moat:.6,yard:'crescent',keep:4,say:'Round on one side, straight on the other.',rows:['...T#G#T...','.T#..o..#T.','#..o...o..#','T.o.....o.T','#..o.w.o..#','G..W.H.B..G','#.o.....o.#','#..o.g.o..#','#.o.o.o.o.#','T####G####T','...........']},
+ market:{name:'Market town',yard:'market',keep:4,say:'A rich market with wide gates and few towers.',rows:['.T###G###T.','.#W.o.o.W#.','.#.......#.','.#o.g.g.o#.','.#o.....o#.','.G.w.H.w.G.','.#o.....o#.','.#o.g.g.o#.','.#..B....#.','.#W.o.o.W#.','.T###G###T.']},
+ broken:{name:'Broken wall',yard:'clusters',keep:2,say:'An old wall with holes in it. Look for them: your men can walk in there.',rows:['...........','.T##.G##.T.','.#.o.o.o.#.','.#o.....o..','....o.w..#.','.G...H...G.','.#..W.o..#.','..o....B.#.','.#.o.o.o.#.','.T#.#G##.T.','...........']},
+ hold:{name:'Tight hold',yard:'camp',keep:3,say:'A small hold with a tower on every corner. Little room inside, so a breach ends it.',rows:['...........','...........','..T##G##T..','..#.B.B.#..','..#..w..#..','..G..H..G..','..#.W...#..','..#.o.B.#..','..T##G##T..','...........','...........']},
+ // villages: wood, or nothing at all
+ ring:{name:'Palisade ring',circle:4.3,yard:'clusters',keep:0,wood:true,say:'A ring of logs. It will not stand long.',rows:['...........','...##G##...','..#..o..#..','.#.o...o.#.','.#...w...#.','.G.o.H.o.G.','.#.......#.','.#.o.g.o.#.','..#..o..#..','...##G##...','...........']},
+ wedge:{name:'Wedge of logs',yard:'fields',keep:0,wood:true,say:'Logs in three lines, pointed like a plough.',rows:['.T###G###T.','.#.f.o.f.#.','.#o.....o#.','..#.o.o.#..','..#.....#..','..G..H..G..','..#o.w.o#..','...#...#...','...#o.o#...','....#.#....','.....G.....']},
+ twin:{name:'Two rings of logs',circle:5.15,yard:'clusters',keep:1,wood:true,say:'Two rings of logs. Break one, and there is another.',rows:['..T##G##T..','.#..o.o..#.','#.o.....o.#','#..##G##..#','#o.#...#.o#','G..G.H.G..G','#o.#.w.#.o#','#..##G##..#','#.o.....o.#','.#..o.o..#.','..T##G##T..']},
+ open:{name:'Open village',yard:'fields',keep:0,wood:true,say:'No wall at all. Only its people stand in your way.',rows:['...........','...o...o...','..f..o..f..','...........','..o..w..o..','.....H.....','..o.....o..','...o.g.o...','..f..o..f..','...........','...........']},
+ hedge:{name:'Half a palisade',yard:'fields',keep:0,wood:true,say:'Logs guard only half of it. From the other side it lies open.',rows:['...........','...o...o...','.f...o.....','.#.o...o...','.#...w..o..','.G...H.....','.#..o...o..','.#.o..g....','.T.....o.T.','.T###G###T.','...........']},
+ lane:{name:'Street village',yard:'lane',keep:0,wood:true,say:'Houses along one street, a gate at each end.',rows:['...##G##...','...#o.o#...','...#...#...','...#o.o#...','...#.w.#...','...G.H.G...','...#...#...','...#o.o#...','...#.g.#...','...#o.o#...','...##G##...']},
+ farm:{name:'Farmstead',yard:'fields',keep:0,wood:true,say:'Fields inside a long fence, with one watchtower by the gate.',rows:['...........','.####G####.','.#f..o..f#.','.#.o...o.#.','.#...w...#.','.G.o.H.o.G.','.#.......#.','.#.o.g.o.#.','.#f..o..f#.','.###TG####.','...........']},
+};
+const FOR={village:['ring','open','wedge','farm','lane','hedge','twin'],hub:['market','horseshoe','square','diamond','bent'],fort:['triangle','star','hold','rings','crooked','broken','wards','diamond','double'],town:['round','bent','triangle','star','crooked','horseshoe','square','broken','wards','diamond','street','market'],city:['rings','round','double','star','bent','horseshoe'],seat:['double','star','rings','round','wards','triangle','diamond','horseshoe']};
+const cap=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%997,7);
+// kind: of the place; turn: how many places of this kind its realm has before it, so that they go through the list; o: {seat, empire, plan}
+function plan(kind,seed=1,turn=0,o={}){const list=FOR[o.seat?'seat':kind]||FOR.town,id=o.plan||list[(turn+cap(o.empire||''))%list.length],P=PLANS[id];let g=P.rows.map(r=>[...r]);const rnd=k=>hash(seed*13+k*29,seed+k*7);
+  if(rnd(1)<.5)g=g.map(r=>r.slice().reverse());
+  if(rnd(2)<.5&&g[0].concat(g[1]).includes('G'))g.reverse();     // north and south change places when the north has a gate too
+  const rows=Array.from({length:ROWS},()=>new Array(WIDTH).fill('.')),full=kind==='city'||kind==='castle'||o.seat?.95:kind==='village'?.8:.86;let k=3;
+  for(let r=0;r<11;r++)for(let c=0;c<11;c++){let ch=g[r][c];if(ch==='o'){const v=rnd(k++),x=rnd(k++);ch=v>full?'.':x<.74?'h':x<.84?'g':x<.9?'w':kind==='village'||x<.95?'f':'W'}rows[r+1][c+1]=ch}
+  for(let r=0;r<ROWS;r++)for(let c=0;c<WIDTH;c++)if(rows[r][c]==='.'&&(r>12||r<1||c<1)){const h=hash(r*7+seed,c*13);if(h>.9)rows[r][c]='t';else if(h<.04)rows[r][c]='r'}
+  const tiles=fromRows(rows.map(r=>r.join('')));
+  // a true circle: the pieces of the outer wall leave the middle of their tile and stand at the same distance from the keep
+  if(P.circle)tiles.forEach((t,i)=>{if(!['Wall','Gate','Watchtower'].includes(t.building))return;const y=Math.floor(i/WIDTH)-6,x=i%WIDTH-6,r=Math.hypot(x,y),R=r>3.4?P.circle:2.25;if(Math.abs(R-r)>.75)return;const a=x*R/r-x,b=y*R/r-y;if(Math.abs(a)>.01)t.ox=Math.round(a*1000)/1000;if(Math.abs(b)>.01)t.oz=Math.round(b*1000)/1000});
+  // the hardest places have a third wall close around the keep; some have water before the wall
+  const third=!!o.seat||(kind==='fort'||kind==='city')&&['double','rings','star','wards'].includes(id)&&rnd(91)<.5,moat=!!P.moat&&(o.seat&&P.moat>.3||rnd(92)<P.moat);
+  return{kind,w:WIDTH,rows:ROWS,wood:!!P.wood,plan:id,...(third?{third}:{}),...(moat?{moat}:{}),seed,yard:P.yard,keep:(P.keep+(rnd(90)<.35?1:0))%5,tiles}}
+const tell=c=>c&&PLANS[c.plan]?PLANS[c.plan].say+(c.third?' One more wall stands close around the keep.':'')+(c.moat?' There is a moat: wading takes long, the bridge leads to the gate.':''):'';
 // The battle field is 40 x 24. The city is turned so its south gate faces the attackers coming from the west.
 function toLayout(city,W=40,H=24,opts){const up=!!(opts&&opts.upright);if(W===40&&H===24){const f=fieldSize(city,opts);W=f.w;H=f.h}
   // landscape: the city is turned so its south gate faces attackers from the west; upright: drawn as in the main game, north at the top
@@ -86,6 +130,6 @@ function field(c,opts){const k=core(c,true),L=toLayout(k,40,24,opts);if(k.at)for
 const CODE={grass:'g',forest:'f',rock:'r',water:'w'},BACK={g:'grass',f:'forest',r:'rock',w:'water'};
 function pack(c){if(c.w===WIDTH)return c;let s='',last='',n=0;const b={},end=()=>{if(n)s+=last+(n>1?n:'')};c.tiles.forEach((t,i)=>{const k=CODE[t.terrain]||'g';if(k===last)n++;else{end();last=k;n=1}for(const x in t)if(x!=='terrain'){b[i]=t;break}});end();const o=Object.assign({},c,{land:s,built:b});delete o.tiles;return o}
 function unpack(c){if(!c||c.tiles||typeof c.land!=='string')return c;const tiles=[];for(const m of c.land.matchAll(/([gfrw])(\d*)/g))for(let k=+(m[2]||1);k>0&&tiles.length<c.w*c.rows;k--)tiles.push({terrain:BACK[m[1]]});for(const i in c.built)if(tiles[i])tiles[i]=c.built[i];c.tiles=tiles;delete c.land;delete c.built;return c}
-const City={LAND,mid,wide,core,field,pack,unpack,WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize,tileCenter,roads};
+const City={tell,PLANS,FOR,plan,LAND,mid,wide,core,field,pack,unpack,WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize,tileCenter,roads};
 if(typeof module!=='undefined'&&module.exports)module.exports=City;else root.City=City;
 })(typeof globalThis!=='undefined'?globalThis:this);

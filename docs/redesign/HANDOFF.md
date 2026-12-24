@@ -373,3 +373,13 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 ## 2026-12-23, fewer letters (sixteenth release, asked by the owner)
 - `StoryUI.POST.gap` (180 s of play, GUESS) and `StoryUI.mayWrite()`: court decisions, favours, plots, new mysteries, the rival's taunts and his first letter wait until the last card is that old (`K.wroteAt`). Your own story, raid warnings and answers to what you did come at once. A new sender of unasked letters should ask `mayWrite()` too.
 - Tests: `letter-pace.py`; tests that need a letter at once set `StoryUI.POST.gap=0`.
+
+## 2026-12-23, every town its own wall (seventeenth release, asked by the owner)
+- `City.PLANS` in slice/city.js: 15 stone and 7 wooden plans, 11 x 11 letters each (shapes from history: round town, triangle, wards in a row, ring in a ring, star, horseshoe). `City.plan(kind,seed,turn,{seat,empire,plan})`, `City.FOR` says which kinds get which, `City.tell(c)` is the line before the attack. `planned(pl)` in game.js hands them out: places of one realm go through the list in turn. Your castle keeps `City.create`. The first target always gets `triangle`. Old saves: towns that were never yours are laid out again.
+- `circle` in a plan: wall pieces get `ox`, `oz` so that they stand on a true circle. `third`: a third wall close around the keep (all capitals, half of the strongest forts). `moat`: water with bridges.
+- `Fort.shape(c,side)`: the whole wall on the battlefield. The middle of the attacked line stays straight (`flat`), the rest bends. `front()` uses the true width for planned towns (`TRUE`).
+- siege.js: `gates` has three places; `s.gates` has three numbers only with `s.third` (zone 3 behind the last gate, `last` towers, 420 s instead of 300). `MOAT` = wading speed. All GUESS.
+- view.js: `planWard`, `seg`, `gateOn`, `yard`, `keepOf`, `moat`, `lastRing`. Trial page `game/siege/index.html?seat=1` lists every plan ("Plan · ...").
+- A town you took keeps its shape until you change its walls (`own`); then the old rules for your own designs count.
+- Fixed on the way: towns in the badlands could crash the town view (town3d.js GROW).
+- Tests: `town-plans.cjs`, `town-walls.py`.
