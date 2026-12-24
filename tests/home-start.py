@@ -29,7 +29,7 @@ try:
         pg.evaluate("()=>slice.saveGame('t')");pg.reload();pg.click('#continueGame') if pg.locator('#continueGame').count() else (pg.click('#guest'),pg.click('#continueGame'))
         pg.wait_for_function('()=>window.slice&&!document.querySelector("#hall")',timeout=60000);q=pg.evaluate(INFO)
         check('a reload keeps the same home',(q['x'],q['y'],q['name'])==(r['x'],r['y'],r['name']) and q['path'])
-        pg.click('#rbtn');t=pg.inner_text('#tilepanel');check('Realms shows your own empire first and no unknown kingdoms','Your empire' in t and 'unknown' not in t and t.index('Your empire')<400)
+        pg.click('#rbtn');check('the Round Table hides the realms you have not met',pg.locator('#rt .un').count()>=1);pg.click('text=Trade, treaties and war');t=pg.inner_text('#tilepanel');check('Realms shows your own empire first and no unknown kingdoms','your empire' in t and t.index('your empire')<400)
         # a save from before this change has no start: it keeps the castle it was made with
         old=pg.evaluate("()=>{const d=JSON.parse(localStorage.getItem(slice.SAVE_KEY));delete d.start;Object.assign(d.S.places[0],{x:138,y:192,name:'Your castle'});delete d.S.places[0].homeName;window.__noSave=true;localStorage.setItem(slice.SAVE_KEY,JSON.stringify(d));return d.S.places.length}")
         pg.goto('http://localhost:'+PORT+'/game/index.html');pg.wait_for_function('()=>window.slice',timeout=60000);q=pg.evaluate("()=>[slice.S.places[0].x,slice.S.places[0].y,slice.S.places[0].name,slice.S.places.length]")

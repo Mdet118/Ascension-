@@ -12,8 +12,8 @@ async function update(){if(G.battle||G.offer||G.contact){G.toast('First finish t
 setInterval(()=>{if(Date.now()-last>GAP)ask()},GAP<9999?500:20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-last>20000)ask()});addEventListener('pageshow',e=>{if(e.persisted)ask()});setTimeout(ask,4000);
 // ---- once for each update: what is new, with a button that leads to it
 const quiet=()=>!G.battle&&!G.offer&&!G.contact&&!G.atlas&&!G.place&&!G.inside&&G.panel.style.display!=='block'&&!document.getElementById('letter')&&!document.getElementById('away')&&!document.getElementById('fb')&&!(window.TownScreens&&TownScreens.on)&&!(window.WildsUI&&WildsUI.on);
-async function news(){const W=window.WhatsNew;if(!W||!quiet()||!window.StoryUI||!StoryUI.card||(navigator.webdriver&&!location.search.includes('fresh=test')))return;const n=W.unseen(K);if(!n||(K.newsTold||0)>=W.latest)return;K.newsTold=W.latest;const e=W.NEWS[0],go=e.go==='wild'&&window.WildsUI;
-  const r=await StoryUI.card({title:'New: '+e.title,text:n>1?['There is more under Reports, What\u2019s new.']:[],list:e.lines,buttons:[{id:1,label:go?'Try it now':'Show me'},{id:0,label:'Later',quiet:true}]});if(r===1){if(go){WhatsNew.see(K);WildsUI.menu()}else G.reportsPanel()}}
+async function news(){const W=window.WhatsNew;if(!W||!quiet()||!window.StoryUI||!StoryUI.card||(navigator.webdriver&&!location.search.includes('fresh=test')))return;const n=W.unseen(K);if(!n||(K.newsTold||0)>=W.latest)return;K.newsTold=W.latest;const told=K.newsSeen,L=W.NEWS.filter(e=>e.n>told),e=L.find(e=>e.go)||L[0],rest=L.filter(x=>x!==e).map(x=>x.title),go=e.go==='wild'&&window.WildsUI;
+  const r=await StoryUI.card({title:'New: '+e.title,text:rest.length?['Also new: '+rest.join(', ')+'. Read it under Reports, What\u2019s new.']:[],list:e.lines,buttons:[{id:1,label:go?'Try it now':'Show me'},{id:0,label:'Later',quiet:true}]});if(r===1){if(go)WildsUI.menu();else G.reportsPanel()}}
 setTimeout(()=>setInterval(news,2500),2500);
 window.Fresh={ask,show,update,news,read,get bar(){return bar}};
 })();

@@ -433,7 +433,13 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 ## 2026-12-24, recorded noble voices (asked by the owner: "fix the noble voices, they sound robotic")
 - The phone's reading voice is gone. `game/audio/voice-<clan>.mp3` holds the spoken line of every noble, `game/lord-voices.js` (made, do not edit) says where. `SFX.speak(clan,at,seconds,begins,ends)` and `SFX.quiet()` in `game/sfx.js` play it and lower the music.
 - Made with `tools/voice` (`cast.py`, `record.py`, `pack.py`) and the open model Kokoro-82M (Apache-2.0), which downloads from GitHub releases. Which line is spoken: `LordCues.cue(lord).line`. **A changed line or a new noble needs a new recording**, or he stays silent.
-- Known art mistake, not fixed: Ylva Gorm, Angharad Morcant and Tangwen Morcant are painted with beards, because the beard list in `portraits.js` also matches family names.
+- Ylva Gorm, Angharad Morcant and Tangwen Morcant were painted with beards, because the beard list in `portraits.js` also matches family names. Repainted without.
+
+## 2026-12-24, the Round Table (alliances and letters, asked and approved by the owner)
+- `game/alliance.js` (pure rules, `k.al` on each realm, `K.oaths`, `K.alSeen`): odds with reasons, seal, ripple to friends and enemies, favours (3 at most), real soldiers taken from garrisons, wishes with a clock, words, broken oaths. Friendship without a seal stops at 59, so only a sealed realm is an ally. An ally in an older save is sealed by itself. All numbers are guesses.
+- `game/alliance-talk.js`: understands plain sentences (`hear`), answers in five tones from the lore (`reply`), never the same line twice in a row. `brief`/`read`/`allowed` are for a real AI: used only if `window.AllyMind` exists, which only the private trial sets. **The live game must not call a paid AI without the owner's yes.** The AI only proposes; `allowed` and `alliance.js` decide.
+- `game/alliance-screen.js`: screens `realms` (the table) and `letters` in `TownScreens`, the clock (`beat`), soldiers on the map, unread badge on Realms. The old list (`realmPanel`) stays for trade, treaties and war; gifts and calls of other realms moved to the table. Without the new files the old list works as before (`tests/realms.py` runs that way).
+- `Kingdoms.canWin/sendArmy`: an ally's army marches on a town you name. Tests: `alliance.cjs`, `alliance-screen.py`.
 
 ## 2026-12-24, updates that can be seen (twenty-fourth release: the owner wrote "I don't see the updates live")
 - `game/fresh.js`: every five minutes and whenever the page comes back to the front it reads the release stamp on the site; if it differs, a bar offers Update (saves, then loads again). Once per update an older save gets a card with the newest entry of whats-new.js; `go:'wild'` gives it a button.

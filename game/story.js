@@ -38,7 +38,7 @@ function trial(g,L,S,K){const name=id=>{const x=[...L.places,...L.lords].find(x=
     case'restore':return T('keep',2,'Raise your Town Keep to tier 2');
     case'title':return T('renown',60,'Earn 60 renown'+(g.target&&name(g.target)?' for '+name(g.target).replace(/^(Lady|Lord|Sir) /,'')+'\u2019s claim':''));
     case'find-truth':return T('ruins',3,'Search 3 ruins for the truth');
-    case'marry':return T('ally',1,'Make another realm your ally');
+    case'marry':return T('ally',1,'Seal an alliance with another realm');
     case'avenge':case'kill-lord':return T('wins',4,'Win 4 battles in the name of revenge');
     default:return T('places',mineNow(S).length+2,'Hold '+(mineNow(S).length+2)+' places')}}
 const counts=(S,K)=>({wins:((K.renownLedger&&K.renownLedger.ids)||[]).length,ruins:(S.sites||[]).filter(s=>s.found||s.searched||s.done).length});

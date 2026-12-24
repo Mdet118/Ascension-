@@ -22,7 +22,7 @@ try:
     # an older save, with the army inside the castle, comes back after two days
     E("()=>{const G=slice,K=G.K,a=G.myArmies()[0];K.story.step='x';K.newsSeen=WhatsNew.latest-2;delete K.newsTold;Wilds.state(K).next=1e9;a.in=G.S.places[0].id;G.S.coolUntil=1e9;G.saveGame('t');const d=JSON.parse(localStorage.getItem(G.SAVE_KEY));d.savedAt=Date.now()-2*864e5;const h=d.S.places[0],q=d.S.armies.find(x=>x.owner==='you');q.in=null;q.path=[{x:q.x,y:q.y},{x:q.x+1,y:q.y}];window.__noSave=true;localStorage.setItem(G.SAVE_KEY,JSON.stringify(d))}")
     pg.goto(U);pg.click('#continueGame');pg.wait_for_selector('#away');t=pg.inner_text('#away');print(t.replace('\n',' | '));check('the summary has words',' arrived' in t and 'undefined' not in t);pg.locator('#away button').tap()
-    pg.wait_for_selector('#letter');t=pg.inner_text('#letter');check('the update tells what is new',E('()=>WhatsNew.NEWS[0].title') in t);OUT and pg.screenshot(path=os.path.join(OUT,'fresh1.png'))
+    pg.wait_for_selector('#letter');t=pg.inner_text('#letter');check('the update tells what is new','Into the wild' in t or E('()=>WhatsNew.NEWS[0].title') in t);OUT and pg.screenshot(path=os.path.join(OUT,'fresh1.png'))
     pg.locator('#letter button').last.tap();w(4000);check('only once',pg.locator('#letter').count()==0)
     # one tap to fishing, also from inside a town
     E("()=>{const a=slice.myArmies()[0];a.path=null;a.in=slice.S.places[0].id}");w(800);c=pg.locator('#wildchips button',has_text='Fish and hunt');check('the button is on the map',c.count()==1);OUT and pg.screenshot(path=os.path.join(OUT,'fresh2.png'));c.tap();w(400);OUT and pg.screenshot(path=os.path.join(OUT,'fresh3.png'))
