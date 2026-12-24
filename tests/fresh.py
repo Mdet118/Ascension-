@@ -27,7 +27,7 @@ try:
     # one tap to fishing, also from inside a town
     E("()=>{const a=slice.myArmies()[0];a.path=null;a.in=slice.S.places[0].id}");w(800);c=pg.locator('#wildchips button',has_text='Fish and hunt');check('the button is on the map',c.count()==1);OUT and pg.screenshot(path=os.path.join(OUT,'fresh2.png'));c.tap();w(400);OUT and pg.screenshot(path=os.path.join(OUT,'fresh3.png'))
     pg.locator('#wild button',has_text='Go fishing').tap();w(600);check('the army leaves the town and marches',E("()=>{const a=slice.myArmies()[0];return !a.in&&!!a.path&&a.path.length>1}"))
-    e=E("()=>{const a=slice.myArmies()[0],e=a.path[a.path.length-1];a.x=e.x;a.y=e.y;a.path=null;return[e.x,e.y]}");w(900);check('it can fish where it was sent',pg.locator('#wildchips button',has_text='Fish here').count()==1)
+    e=E("()=>{const a=slice.myArmies()[0],e=a.path[a.path.length-1];a.x=e.x;a.y=e.y;a.path=null;return[e.x,e.y]}");w(900);check('it can fish where it was sent',pg.locator('#wildchips button',has_text='Throw the net').count()==1)
     # a new version
     new[0]=True;pg.wait_for_selector('#fresh');OUT and pg.screenshot(path=os.path.join(OUT,'fresh4.png'));check('a new version is offered','new version' in pg.inner_text('#fresh'));E('()=>{window.__old=1}');pg.locator('#fresh button',has_text='Update').tap();pg.wait_for_function('()=>!window.__old');check('Update loads the page again',True)
     check('no errors %s'%errs[:2],not errs)

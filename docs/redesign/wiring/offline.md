@@ -364,13 +364,16 @@ game/look/troops.json
 game/look/ui.css
 game/look/war.css
 game/look/wild/bear.webp
+game/look/wild/beast.webp
 game/look/wild/boar.webp
 game/look/wild/carp.webp
 game/look/wild/catfish.webp
 game/look/wild/char.webp
 game/look/wild/chest.webp
 game/look/wild/doe.webp
+game/look/wild/duck.webp
 game/look/wild/goat.webp
+game/look/wild/goldbird.webp
 game/look/wild/hut.webp
 game/look/wild/king.webp
 game/look/wild/merchant.webp
@@ -437,6 +440,10 @@ game/units.js
 game/warband.js
 game/warbook.js
 game/whats-new.js
+game/wild3d/index.html
+game/wild3d/models.js
+game/wild3d/play.js
+game/wild3d/rules.js
 game/wilds-ui.js
 game/wilds.js
 game/world-plan.js

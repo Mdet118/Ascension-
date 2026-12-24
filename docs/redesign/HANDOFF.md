@@ -2,12 +2,14 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
-## The wild, second try: a trial page (24 December 2026)
-The owner found the live fishing and hunting not fun. He picked three new games from pictures; they stand on their own page, `game/trial/` (nothing in the live game links to it), until he likes the feel.
-- `rules.js` pure rules and every tuning number (GUESS), `models.js` low-poly models baked to one mesh each, `play.js` one small 3D land, the map with three pins, the net, the falcon, the beast, the sounds.
-- It keeps its own small store `ascension-trial-wild` and never reads or writes a kingdom.
-- Tests: `tests/trial.cjs`, `tests/trial.py` (a robot thumb plays each round to its end; `window.Trial` is there for it).
-- Next, after his yes: call these from `wilds-ui.js` in place of `cast/fightIt` and `tracks/aim`, pay into the bag, food and gold of the kingdom, keep the Book, the prices and the rumors.
+## The wild, second try: net, falcon and the great beast (24 December 2026)
+The owner found the first fishing and hunting not fun, picked three new games from pictures, tried them on a trial page and had them put live. The old mini games (line tension, tracks, bow) are gone.
+- `game/wild3d/`: a page of its own, shown in a frame (`#wildgame`) over the map. `rules.js` pure rules and tuning numbers (GUESS), `models.js` low-poly models baked to one mesh each, `play.js` one small 3D land with all three games and their sounds. Opened by itself it is a practice ground with its own store (`ascension-trial-wild`).
+- `wilds-ui.js` `play(id,env,done)` sets `window.WildHost`: which shoals swim here (`Wilds.waters`), the upgrades (`K.wild.gear`), gold, and what a round brings home (`bringFish`, `bringBirds`, `slay` in `wilds.js`). Three paid rounds at a spot, then for fun only. The map is not drawn while the frame covers it (`WildsUI.covered`).
+- Beasts of the book come from the hounds: the more birds, the surer. The Old King (rumor) needs three nets. The White Stag needs nine birds.
+- The great beast: `K.wild.beast`, first after 10 minutes, then every 40 to 60; it eats 20 food every 5 minutes, stays 30 minutes. Slaying it gives gold, and the first time the bearskin cloak: enemy morale x0.93 in every battle (`siege/campaign.js` `scare`).
+- `body.wilding` hides everything but the map and `#wild`: anything new laid over the map must be named in that rule, or it is invisible although tests can still click it.
+- Tests: `tests/wild3d.cjs`, `tests/wild3d.py` (a robot thumb), `tests/wilds.cjs`, `tests/wilds.py`.
 
 ## 2026-12-22, new music (the owner heard the demos and approved the release)
 - Six pieces in `game/audio` (see its README for style, sources and how to render them again with `tools/music`). Victory and defeat are new and play after battles you watch; the map or town waits until they were heard.

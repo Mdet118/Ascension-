@@ -22,7 +22,11 @@ const BEASTS=[
  {id:'bear',name:'Bear',good:'Bear pelt',gold:44,food:44,hard:.8,w:1.1,at:'forest mountain',not:'winter'},
  {id:'snowwolf',name:'Snow wolf',good:'White pelt',gold:46,food:0,hard:.82,w:2.5,at:'snow tundra'},
  {id:'whitestag',name:'The White Stag',good:'Golden antlers',gold:210,food:0,hard:1,w:0,at:'forest',legend:1}];
-const ALL=FISH.concat(BEASTS),of=id=>ALL.find(a=>a.id===id),isFish=id=>FISH.some(f=>f.id===id);
+const BIRDS=[
+ {id:'duck',name:'Wild duck',good:'Ducks',gold:9,food:12,hard:.2,w:0},
+ {id:'goldbird',name:'The golden bird',good:'Golden feather',gold:55,food:0,hard:.8,w:0,legend:1},
+ {id:'beast',name:'The great beast',good:'Claws of the beast',gold:120,food:60,hard:1,w:0,legend:1}];
+const ALL=FISH.concat(BEASTS,BIRDS),of=id=>ALL.find(a=>a.id===id),isFish=id=>FISH.some(f=>f.id===id);
 const state=K=>{const s=K.wild=K.wild||{};s.bag=s.bag||{};s.book=s.book||{};s.rest=s.rest||{};s.huts=s.huts||[];s.towers=s.towers||[];s.prizes=s.prizes||0;return s};
 // ---- time of day, the same clock that lights the map (look.js hour)
 const phase=t=>((t/720)+.18)%1,part=t=>{const p=phase(t);return p>.95||p<.2?'morning':p<.55?'day':p<.72?'evening':'night'},dawn=t=>{const p=phase(t);return p>.95||p<.08};
@@ -39,20 +43,27 @@ const key=(kind,x,y)=>kind+Math.floor(x/9)+','+Math.floor(y/9);
 function left(K,k,t){const r=state(K).rest[k];if(!r)return CASTS;if(t>=r.until||t<r.until-REST-1)return CASTS;return Math.max(0,CASTS-r.n)}
 function use(K,k,t){const s=state(K),n=left(K,k,t);if(n<=0)return 0;s.rest[k]={n:CASTS-n+1,until:t+REST};for(const q in s.rest)if(s.rest[q].until<t)delete s.rest[q];return n-1}
 const wait=(K,k,t)=>{const r=state(K).rest[k];return r&&left(K,k,t)<=0?Math.ceil(r.until-t):0};
-// ---- the fish on the line. drag: null when the finger is up, else -1 (left) to 1 (right). Pull against the fish: it comes nearer. Pull with it, or too hard: the line snaps
-const fight=a=>({id:a.id,hard:a.hard,d:1,t:.42,dir:1,turn:1.2,loose:0,time:0,end:null});
-function reel(f,dt,drag,rnd){if(f.end)return f.end;f.time+=dt;f.turn-=dt;if(f.turn<=0){f.dir=rnd()<.75?-f.dir:f.dir;f.turn=1.1+rnd()*1.7*(1.25-f.hard*.7)}
-  if(drag==null){f.t-=.40*dt;f.d+=.05*(.4+f.hard)*dt}
-  else{const c=Math.max(-1,Math.min(1,-drag*f.dir));if(c>.12){f.t+=(.45+.18*f.hard-f.t)*2.4*dt;f.d-=(.17-.075*f.hard)*(.45+.55*c)*(f.t>.72?.5:1)*dt}else f.t+=(.25+.36*f.hard)*(1+Math.max(0,-c)*.25)*dt}
-  f.d=Math.min(1.15,f.d);if(f.t<=0){f.t=0;f.loose+=dt}else f.loose=0;
-  if(f.t>=1)f.end='snap';else if(f.loose>1.1)f.end='lost';else if(f.d<=0)f.end='caught';return f.end}
-// ---- the hunt: two times a choice of trail, then one arrow
-const FRESH=['Wet mud','Warm grass','Fresh bite marks','Still filling with water','Birds fly up'],OLD=['Dry and old','Cobwebs across them','Leaves on top','Washed out by rain','Dust in the prints'];
-const trail=rnd=>{const right=rnd()<.5,a=FRESH[Math.floor(rnd()*FRESH.length)],b=OLD[Math.floor(rnd()*OLD.length)];return{good:right?'right':'left',left:right?b:a,right:right?a:b}};
-// how far the hand sways after holding for t seconds (in body lengths): it calms down, then the arm gets tired
-const sway=(t,hard)=>{const calm=Math.min(1,t/1.5),tired=Math.max(0,t-3.6);return(.62+.18*hard)*(1-calm)+.07+.09*hard+tired*.14};
-const alertRate=hard=>1/(15-6*hard);
-const shot=(dx,dy)=>{const r=Math.hypot(dx,dy);return r<.24?'clean':r<.62?'hit':'miss'};
+// ---- what the three games of wild3d/ bring home. A round always gives something to your stores and a little for the market; a tired spot gives nothing more
+const COMMON=['perch','trout','salmon','char'],PER_FISH=1,PER_BIRD=3,SHARE={fish:10,fishMost:3,birds:4,birdsMost:3},COST=[60,140,260,420],CLOAK=.93;
+// c as in fishHere. Up to three shoals, and sometimes a rare pair
+function waters(c,rnd){const L=FISH.filter(f=>COMMON.includes(f.id)&&(!f.only||Object.keys(f.only).every(k=>c[k]))&&(!f.not||!Object.keys(f.not).some(k=>c[k]))).map(f=>[f.id,odds(f,c)]),kinds=[];while(kinds.length<3&&L.length){const k=pick(L,rnd);kinds.push(k);L.splice(L.findIndex(o=>o[0]===k),1)}
+  const cat=c.part==='night'?.75:c.part==='evening'?.5:.18,rare=rnd()<cat?'catfish':c.still?'carp':null;return{kinds,rare,pike:1}}
+// into the bag while there is room; what does not fit becomes food
+const stow=(K,L)=>{const out={};let food=0;for(const[id,q]of L){if(keep(K,id,q))out[id]=(out[id]||0)+1;else food+=Math.round(of(id).food/2)}return{out,food}};
+const feed=(K,n,cap)=>{const a=K.res.food;K.res.food=Math.max(a,Math.min(cap,a+n));return Math.round(K.res.food-a)};
+// kept: {kind: how many}. paid: false when the water is tired
+function bringFish(K,kept,cap,rnd,paid){const s=state(K),ids=Object.keys(kept).filter(k=>kept[k]>0&&of(k)),n=ids.reduce((a,k)=>a+kept[k],0),news=[];s.fished=(s.fished||0)+n;
+  for(const id of ids){let lb=0;for(let i=0;i<Math.min(6,kept[id]);i++)lb=Math.max(lb,weigh(of(id),rnd));const b=s.book[id],f=found(K,id,lb);s.book[id].n=(b?b.n:0)+kept[id];if(f.first)news.push(id)}if(kept.king)s.rumor=null;
+  if(!paid||!n)return{n,news,bag:{},food:0};
+  const all=[];for(const id of ids)for(let i=0;i<kept[id];i++)all.push(id);all.sort((a,b)=>of(b).gold-of(a).gold);const m=Math.min(SHARE.fishMost,Math.max(1,Math.floor(n/SHARE.fish)))+(kept.king?1:0),b=stow(K,all.slice(0,m).map(id=>[id,1]));return{n,news,bag:b.out,food:feed(K,(n-m)*PER_FISH+b.food,cap)}}
+// your hounds follow the falcon: the better the flight, the surer they bring down something bigger. c as in beastHere; legend: the White Stag was followed
+function bringBirds(K,n,rare,c,cap,rnd,paid,legend,chain){const s=state(K),news=[],see=(id,k)=>{const b=s.book[id];if(found(K,id,0).first)news.push(id);s.book[id].n=(b?b.n:0)+(k||1)};if(n)s.hunted=(s.hunted||0)+1;const ducks=n-(rare?1:0);if(ducks>0)see('duck',ducks);if(rare)see('goldbird');
+  let big=null;if(paid&&n)big=legend?(n>=9?of('whitestag'):null):rnd()<(n>=9?1:n>=5?.85:.45)?beastHere(Object.assign({},c,{dawn:false}),rnd):null;if(big){see(big.id);if(big.legend)s.rumor=null}
+  if(!paid||!n)return{n,news,big:null,bag:{},food:0};const m=ducks>0?Math.min(SHARE.birdsMost,Math.max(1,Math.floor(ducks/SHARE.birds))):0,L=[];if(big)L.push([big.id,n>=9?1.3:1]);if(rare)L.push(['goldbird',1]);for(let i=0;i<m;i++)L.push(['duck',1]);const b=stow(K,L);return{n,news,big:big&&big.id,bag:b.out,food:feed(K,(ducks-m)*PER_BIRD+Math.min(10,chain||0)*2+b.food,cap)}}
+// ---- the great beast: it comes now and then, eats from your stores while it lives, and leaves after a while
+const BEAST_FIRST=600,BEAST_EVERY=[2400,3600],BEAST_STAY=1800,BEAST_EATS=20,BEAST_MEAL=300;
+function slay(K,hearts){const s=state(K),first=!s.cloak,gold=60+hearts*20;s.cloak=1;s.slain=(s.slain||0)+1;s.beast=null;K.res.gold+=gold;const f=found(K,'beast',0).first,b=stow(K,[['beast',1]]);return{gold,first,news:f?['beast']:[],bag:b.out}}
+const levels=K=>{const s=state(K);s.gear=s.gear||{net:0,falcon:0,beast:0};return s.gear};
 // ---- the bag and the book. q: 1 is ordinary, 1.3 a clean shot or a big fish
 const count=K=>Object.values(state(K).bag).reduce((n,b)=>n+b.n,0),full=K=>count(K)>=BAG;
 function found(K,id,size){const b=state(K).book,o=b[id],first=!o,best=!first&&size>(o.best||0);b[id]={n:(o?o.n:0)+1,best:Math.max(o?o.best||0:0,size||0)};return{first,best}}
@@ -107,9 +118,13 @@ function tick(env,K){const s=state(K),t=env.time,out=[];
   if(s.next==null||s.next>t+3000)s.next=t+MEET_FIRST;if(s.talk==null||s.talk>t+5000)s.talk=t+RUMOR_FIRST;
   if(s.met&&t>s.met.until){s.met=null;s.next=t+MEET_EVERY[0]}if(s.rumor&&t>s.rumor.until)s.rumor=null;
   if(!s.met&&t>=s.next){const p=env.ahead();if(p){const L=MEET.filter(m=>m.id!==s.last);const m=L[Math.floor(env.rnd()*L.length)];s.met={id:m.id,x:p.x,y:p.y,until:t+MEET_STAY};s.last=m.id;s.next=t+MEET_STAY+MEET_EVERY[0]+env.rnd()*(MEET_EVERY[1]-MEET_EVERY[0]);out.push({type:'met',meet:m})}else s.next=t+20}
+  if(s.beastAt==null||s.beastAt>t+BEAST_EVERY[1]+BEAST_STAY)s.beastAt=t+BEAST_FIRST;
+  if(s.beast&&t>s.beast.until){out.push({type:'beastGone',beast:s.beast});s.beast=null}
+  if(s.beast&&t>=(s.beast.meal||0)){s.beast.meal=t+BEAST_MEAL;K.res.food=Math.max(0,K.res.food-BEAST_EATS)}
+  if(!s.beast&&t>=s.beastAt&&env.lair){const p=env.lair();if(p){s.beast={x:p.x,y:p.y,town:p.town,until:t+BEAST_STAY,meal:t+BEAST_MEAL};s.beastAt=t+BEAST_STAY+BEAST_EVERY[0]+env.rnd()*(BEAST_EVERY[1]-BEAST_EVERY[0]);out.push({type:'beast',beast:s.beast})}else s.beastAt=t+60}
   if(!s.rumor&&t>=s.talk){s.talk=t+RUMOR_EVERY;out.push({type:'rumor'})}
   return out}
 const dig=rnd=>({gold:Math.round((170+rnd()*130)/10)*10,iron:Math.round((40+rnd()*60)/5)*5});
-const API={CASTS,REST,BAG,HUT,HUT_FOOD,HUT_AFTER,MAP_GOLD,RUMOR_STAY,FISH,BEASTS,ALL,MEET,PRIZES,of,isFish,state,part,dawn,fishHere,beastHere,huntable,weigh,key,left,use,wait,fight,reel,trail,sway,alertRate,shot,count,full,found,keep,stars,known,prize,nextPrize,rate,price,meal,sell,eat,hut,hutMost,hutRates,meet,can,choose,tick,dig};
+const API={CASTS,REST,BAG,HUT,HUT_FOOD,HUT_AFTER,MAP_GOLD,RUMOR_STAY,FISH,BEASTS,BIRDS,ALL,MEET,PRIZES,of,isFish,state,part,dawn,fishHere,beastHere,huntable,weigh,key,left,use,wait,waters,bringFish,bringBirds,slay,levels,COST,CLOAK,BEAST_EATS,BEAST_STAY,count,full,found,keep,stars,known,prize,nextPrize,rate,price,meal,sell,eat,hut,hutMost,hutRates,meet,can,choose,tick,dig};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.Wilds=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
