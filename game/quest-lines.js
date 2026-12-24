@@ -50,6 +50,15 @@ const LINES=[
   Q('den','Clear a monster den','','map',x=>x.K.dens||0,1,{gold:200}),
   Q('node','Hold a resource site','Stop an army beside an iron deposit or harbor.','map',x=>(x.S.nodes||[]).filter(n=>n.owner==='you').length,1,{iron:200}),
   Q('r5','Search 5 ruins','','map',x=>(x.S.sites||[]).filter(s=>s.searched).length,5,{gold:400})]},
+ {id:'wild',name:'Into the wild',icon:'\u{1F9FA}',about:'Fish, hunt, and see who you meet.',quests:[
+  Q('fish','Catch a fish','March an army to a lake or a river. When it stands there, tap Fish here.','water',x=>(x.K.wild||{}).fished||0,1,{food:100}),
+  Q('hunt','Bring home a hunt','March an army into a forest. When it stands there, tap Hunt here.','woods',x=>(x.K.wild||{}).hunted||0,1,{gold:60}),
+  Q('sell','Sell your catch','Stand an army beside a market, or use Economy in your castle.','economy',x=>(x.K.wild||{}).sold||0,1,{gold:60}),
+  Q('meet','Stop for someone on the road','People wait beside the road while your army marches.','map',x=>(x.K.wild||{}).helped||0,1,{food:120}),
+  Q('hut','Build a fishing hut','After three fish: stand an army by the water.','water',x=>((x.K.wild||{}).huts||[]).length,1,{wood:150}),
+  Q('tower','Climb a lookout tower','They stand on high hills.','map',x=>((x.K.wild||{}).towers||[]).length,1,{gold:100}),
+  Q('dig','Dig up a treasure','Travelers and merchants have old maps.','map',x=>(x.K.wild||{}).dug||0,1,{gold:150}),
+  Q('book8','Find 8 kinds of fish and beasts','See the Book of the Wild under Economy.','economy',x=>Object.keys((x.K.wild||{}).book||{}).length,8,{gold:300})]},
  {id:'friends',name:'Silver tongue',icon:'\u{1F91D}',about:'Win without a fight.',quests:[
   Q('e3','Send 3 gifts','Tap Realms, then a lord.','realms',x=>x.K.envoys||0,3,{gold:150}),
   Q('pact','Sign a treaty','Tap Realms, then Trade, treaties and war.','realms',x=>x.S.kingdoms.kingdoms.some(k=>k.pact&&k.pact.status==='active')?1:0,1,{gold:200}),
