@@ -742,6 +742,8 @@ function tick(s,dt){
   if(!marks[q].length)delete s.focus[q];
  }
  const queues=new Map();
+ // who stands next at each ladder: the man nearest to it, not whoever comes first this tick (the order below turns round every tick)
+ const next=new Map();if(s.campaign&&!s.field){const by={};for(const u of live)if(u.stage==='field'&&!u.bow&&u.hp>0&&!s.targets[u.squad]){const l=laneOf(s,u.lane);if(l)(by[l+((u.id%3)-1)*2.6]=by[l+((u.id%3)-1)*2.6]||[]).push(u);}for(const k in by)by[k].sort((p,q)=>Math.hypot(p.x-k,p.z-4)-Math.hypot(q.x-k,q.z-4)||p.id-q.id).forEach((u,i)=>next.set(u,i));}
  const turns=s.campaign&&(s.flip=!s.flip)?live.slice().reverse():live;             // take turns at striking first
  for(const a of turns){
   if(a.hp<=0)continue;
@@ -833,7 +835,7 @@ function tick(s,dt){
     continue;
    }
    const slot=lane+((a.id%3)-1)*2.6;
-   const ahead=queues.get(slot)||0;queues.set(slot,ahead+1);
+   const ahead=next.has(a)?next.get(a):queues.get(slot)||0;queues.set(slot,ahead+1);
    // Spread the waiting ranks across the foot of the wall.
    if((move(a,slot+(ahead?((ahead%3)-1)*.9:0),4+ahead*.96,3.45,dt)||s.campaign&&!ahead&&Math.hypot(a.x-slot,a.z-4)<1.4)&&!ahead){
     const k=a.lane+1;
@@ -871,6 +873,7 @@ function tick(s,dt){
    continue;
   }
   if(target&&best<1.9**2)strike(s,a,target,false);
+  else if(s.campaign&&!a.team&&!dest&&!a.bow&&a.stage==='street'&&a.zone===1&&s.gates[0]>0&&!(target&&best<4.5**2))breakGate(s,a,0,-1,dt);   // men who came over the wall lift the bar of the gate for the others
   else if(dest&&dest.zone===a.zone){
    if(a.zone)move(a,dest.x+a.dx*1.15,dest.z+a.rank*1.1,3.65,dt);
   }
@@ -921,6 +924,7 @@ function tick(s,dt){
  if(s.control>=100||s.campaign&&!s.score[1]&&s.score[0]>0)s.winner='Keep captured';
  else if(s.campaign?!s.score[0]||fled(s,0)&&!s.pending.some(r=>!r.team)||s.time>=(s.third?420:300):s.pending?!s.pending.some(r=>!r.team)&&!sides[0].some(a=>a.hp>0&&!a.bow):!sides[0].some(a=>a.hp>0&&!a.bow)||s.time>=179.999)s.winner='Defenders hold';
 }
+const INSIDE=4;   // GUESS: from inside a gate opens much faster
 function breakGate(s,a,k,dir,dt){
  if(k===1&&s.inner&&s.inner!=='gate')return;
  const z=gates[k];
@@ -928,7 +932,7 @@ function breakGate(s,a,k,dir,dt){
  a.angle=dir===1?Math.PI:0;
  if((a.rank<2||s.campaign)&&a.cool<=0){
   heat(s,a.squad);a.swing=.44;a.cool=1.2+a.id%4*.08;
-  s.gates[k]=Math.max(0,s.gates[k]-siegePace(s)*(a.siegeMul||1)*(a.weight||1)*(kind(a.squad)===1?1.15:1)*(s.pending?(k?.46:.375):(k?.92:.75))/fronts[s.side].armor);
+  s.gates[k]=Math.max(0,s.gates[k]-siegePace(s)*(s.campaign&&!a.team&&dir<0?INSIDE:1)*(a.siegeMul||1)*(a.weight||1)*(kind(a.squad)===1?1.15:1)*(s.pending?(k?.46:.375):(k?.92:.75))/fronts[s.side].armor);
   s.flashes.push({x:a.x,z:z+dir*.76,y:1.4,t:.13});
  }
 }

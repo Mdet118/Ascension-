@@ -1729,6 +1729,8 @@ function refresh(){
 }
 $('lord').onclick=()=>{if(rider){rider=false;Hero.home(state,Number(defending));tell('Your lord goes back to his men');refresh();return;}pickLord();const h=whereIs('lord');if(h&&!state.field)look(h.x,h.z,Math.min(dist,70),pitch);};
 $('challenge').onclick=()=>{const e=state.heroes[state.foe],r=Hero.call(state,Number(defending));if(r==='refused'){noise('shout',1);tell(e.name+' will not come out! His men mutter and lose heart');}};
+// a name that is too long for its banner is cut between words, never inside one
+function shortName(n){if(n.length<=12)return n;const w=n.split(' ').filter((x,i,l)=>l.length<2||!/^(Lord|Lady|Sir|King|Queen|The)$/i.test(x));let o=w[0];for(const x of w.slice(1)){if((o+' '+x).length>12)break;o+=' '+x}return o.slice(0,12)}
 function lordTag(s){if(s.heroes&&$('challenge').hidden===false){const e=s.heroes[s.foe];if($('challenge').dataset.n!==e.name){$('challenge').dataset.n=e.name;$('challenge').textContent='\u2694 Duel '+e.name.split(' ').slice(-2)[0].slice(0,10);}}}
 $('ability').onclick=()=>{if(Siege.rallyIdle(state,+defending)&&!state.spent[+defending]){tell('Not yet. Rally your men when their line breaks');return;}if(Siege.power(state,+defending))tell(Siege.Rules.ABILITY[state.lords[+defending]].say);};
 // pause, normal and double speed: orders can be given while the fight stands still
@@ -1842,7 +1844,7 @@ function render(now){
 }
 if(campaign){
  $('back').hidden=true;$('change').disabled=true;
- for(const [i,id] of ['ourQueue','theirQueue'].entries())$(id).querySelector('small').textContent=campaign.names[i].slice(0,11);
+ for(const [i,id] of ['ourQueue','theirQueue'].entries())$(id).querySelector('small').textContent=shortName(campaign.names[i]);
  if(campaign.city){$('source').value='0';preview();}
  else{
   const {x,y,biome}=campaign;

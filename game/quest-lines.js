@@ -3,12 +3,14 @@
 (function(root){
 'use strict';
 const blds=(E,k,n)=>E.allBuildings(k).filter(b=>(!n||b.building===n)&&(n||!(b.remaining>0))),wins=k=>((k.renownLedger&&k.renownLedger.ids)||[]).length,held=S=>S.places.filter(p=>p.owner==='you'&&p.kind!=='camp').length;
+// only houses in your own castle count: a town you take brings its own
+const homes=x=>{const p=x.S.places&&x.S.places[0],c=p&&x.S.cities&&x.S.cities[p.id];return c?x.E.countIn(c,'House'):blds(x.E,x.K,'House').length};
 const Q=(id,title,how,go,have,need,pay)=>({id,title,how,go,have,need:need||1,pay});
 const LINES=[
  {id:'learn',name:'Learn to rule',icon:'\u{1F393}',about:'Every part of the game, one step at a time.',quests:[
   Q('enter','Visit your home','Tap your castle on the map.','home',x=>x.flags.entered?1:0,1,{wood:100}),
   Q('collect','Collect a harvest','Three signs are waiting. Tap the round sign above the farm, the mill and the quarry.','home',x=>x.K.collected||0,3,{food:150}),
-  Q('house','Build a House','Tap Build, then People. New families move in and pay tax.','build:House',x=>blds(x.E,x.K,'House').length-(x.K.homes0||0),1,{wood:100,gold:60}),
+  Q('house','Build a House','Tap Build, then People. New families move in and pay tax.','build:House',x=>homes(x)-(x.K.homes0||0),1,{wood:100,gold:60}),
   Q('mine','Dig for iron','Build a Mine. Soldiers need iron.','build:Mine',x=>blds(x.E,x.K,'Mine').length,1,{iron:80}),
   Q('mill','Have two Lumbermills','In town: Build, then Resources. The gold spots beside a forest give more wood.','build:Lumbermill',x=>blds(x.E,x.K,'Lumbermill').length,2,{wood:150}),
   Q('move','Move a building','Tap a building, the three dots, then Move. It is free, so try a better spot.','home',x=>x.K.moved||0,1,{gold:50}),
