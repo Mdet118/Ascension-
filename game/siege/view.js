@@ -252,7 +252,7 @@ function lastRing(){const h=7;for(const[x,z,w,l]of[[-9.7,-58,9.6,2.6],[9.7,-58,9
  for(const x of [-14.5,14.5])for(const z of [-58,-90])tower(x,z,12.8,5.4);
  cube(0,7.2,-58,10,2.2,3.2,stone);for(let i=-4;i<=4;i+=2)cube(i,8.7,-56.8,1,.9,.6,stone);cube(0,7.2,-56.3,1.9,1.9,.2,0x922029,0,0,.785);}
 // water before the wall, a hand's breadth above the grass, with a bridge at every gate. In dry lands it is a ditch
-const waters=()=>['desert','badlands'].includes(campaign?.biome)?[0x8a6a42,0x6f5434]:[0x3f8fae,0x7d8a4a];
+const waters=()=>campaign?.city?.dry?[0x6f5a3c,0x7d7446]:['desert','badlands'].includes(campaign?.biome)?[0x8a6a42,0x6f5434]:[0x3f8fae,0x7d8a4a];
 function bridge(x,z,r){const c=Math.sin(r),n=Math.cos(r);for(let i=0;i<12;i++)cube(x+c*(2.2+i),.3,z+n*(2.2+i),9.6,.3,.92,i%2?0x9a6a3a:0x84552d,0,r);for(const s of [-1,1])cube(x+c*8+n*s*4.9,1,z+n*8-c*s*4.9,.3,1.2,11.6,oak,0,r);}
 function moat(S){const[wet,bank]=waters();
  const strip=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0);if(L<.5)return;const a=Math.atan2(z0-z1,x1-x0);let nx=-(z1-z0)/L,nz=(x1-x0)/L;const X=(x0+x1)/2,Z=(z0+z1)/2;if(X*nx+(Z+74)*nz<0){nx=-nx;nz=-nz;}cube(X+nx*8,.03,Z+nz*8,L,.1,11.4,bank,0,a);cube(X+nx*8,.07,Z+nz*8,L,.12,8.4,wet,0,a);for(const[x,z]of[[x0,z0],[x1,z1]]){put(towers,x+nx*8,.03,z+nz*8,11.4,.1,11.4,bank);put(towers,x+nx*8,.07,z+nz*8,8.4,.12,8.4,wet);}};
