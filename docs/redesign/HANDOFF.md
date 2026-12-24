@@ -398,3 +398,11 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - News goes to Reports (World) for places you know, no toast.
 - Measured with 600 men and 4 engines against 150: 3 to 27% more losses at a finished town.
 - Tests: `stronger-towns.cjs`, `town-walls.py`.
+
+## 2026-12-23, spies in one town (twentieth release, asked by the owner)
+- deeds.js: `SABOTAGE` (saw, drain, ropes), `spoil(c,t,Fort)` what can be broken, `spoilRisk`, `sabotage`, `broken(c,t)` the line on what is broken now. Same price and rest as the other spy jobs. State: `city.spoiled[id]` = time it ends, `gateWear` .5 on the outer gates, `place.alert` after a caught spy. All GUESS.
+- realm-life.js `townSpy(p)`, opened by "Send a spy" on the place panel. Not for friends and allies.
+- `encounter` gives the siege `city.dry` and `city.jammed`. The town view and the siege draw a dry moat as mud.
+- Fixed: `Fort.outer` did not see open land at the east edge of small towns.
+- Measured, 300 men against 100: 170 left without, 185 with sawn gates, 192 with everything.
+- Tests: `sabotage.cjs`, `sabotage.py`.
