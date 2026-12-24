@@ -429,3 +429,8 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Pictures: `game/look/wild/*.webp`, made with three.js in the storybook low-poly style. Mockups: claude.ai design board "Ascension living map mockups".
 - Not built from the idea list: tournaments, tavern games, festivals, boats, bridges and roads on the map, wild horses.
 - Tests: `wilds.cjs`, `wilds.py`.
+
+## 2026-12-24, recorded noble voices (asked by the owner: "fix the noble voices, they sound robotic")
+- The phone's reading voice is gone. `game/audio/voice-<clan>.mp3` holds the spoken line of every noble, `game/lord-voices.js` (made, do not edit) says where. `SFX.speak(clan,at,seconds,begins,ends)` and `SFX.quiet()` in `game/sfx.js` play it and lower the music.
+- Made with `tools/voice` (`cast.py`, `record.py`, `pack.py`) and the open model Kokoro-82M (Apache-2.0), which downloads from GitHub releases. Which line is spoken: `LordCues.cue(lord).line`. **A changed line or a new noble needs a new recording**, or he stays silent.
+- Known art mistake, not fixed: Ylva Gorm, Angharad Morcant and Tangwen Morcant are painted with beards, because the beard list in `portraits.js` also matches family names.
