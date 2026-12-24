@@ -434,3 +434,10 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - The phone's reading voice is gone. `game/audio/voice-<clan>.mp3` holds the spoken line of every noble, `game/lord-voices.js` (made, do not edit) says where. `SFX.speak(clan,at,seconds,begins,ends)` and `SFX.quiet()` in `game/sfx.js` play it and lower the music.
 - Made with `tools/voice` (`cast.py`, `record.py`, `pack.py`) and the open model Kokoro-82M (Apache-2.0), which downloads from GitHub releases. Which line is spoken: `LordCues.cue(lord).line`. **A changed line or a new noble needs a new recording**, or he stays silent.
 - Known art mistake, not fixed: Ylva Gorm, Angharad Morcant and Tangwen Morcant are painted with beards, because the beard list in `portraits.js` also matches family names.
+
+## 2026-12-24, updates that can be seen (twenty-fourth release: the owner wrote "I don't see the updates live")
+- `game/fresh.js`: every five minutes and whenever the page comes back to the front it reads the release stamp on the site; if it differs, a bar offers Update (saves, then loads again). Once per update an older save gets a card with the newest entry of whats-new.js; `go:'wild'` gives it a button.
+- `game/sw.js` checks pages, scripts and styles with the site every time (`no-cache`), because most scripts in index.html carry no stamp and old and new ones could mix for ten minutes.
+- "Fish and hunt" (`WildsUI.menu`) is on the map whenever nothing else is offered; `lead` also takes an army out of a town. The flat map (no 3D) draws herds, towers and travelers too.
+- Fixed: "undefined undefined" in "While you were away" when an army had arrived.
+- Test: `fresh.py`.
