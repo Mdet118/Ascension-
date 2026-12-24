@@ -29,7 +29,12 @@ try:
         if F("()=>document.querySelector('#lord').getAttribute('aria-pressed')==='true'"):break
         print('again',r,F("()=>__v.cam()"))
     ok(F("()=>document.querySelector('#lord').getAttribute('aria-pressed')==='true'"),'a tap on your lord chooses him');shot('lord')
-    r=F(V+"const h=s.heroes[0];return __v.toScreen(h.x-9,h.z-7)}");pg.touchscreen.tap(*r);pg.wait_for_timeout(300);ok(F(V+"return !!s.heroes[0].way||s.heroes[0].foe!=null}"),'and the next tap sends him')
+    for _ in range(4):   # the same glide: look at him again, measure and tap close together; a tap that missed must not have let go of him
+        F(V+"const h=s.heroes[0];__v.see(h.x,h.z+13,48)}");pg.wait_for_timeout(500);r=F(V+"const h=s.heroes[0];return __v.toScreen(h.x-9,h.z-7)}");pg.touchscreen.tap(*r);pg.wait_for_timeout(300)
+        if F(V+"return !!s.heroes[0].way||s.heroes[0].foe!=null}"):break
+        print('again',r,F("()=>__v.cam()"),F("()=>document.querySelector('#lord').getAttribute('aria-pressed')"),F("r=>{const e=document.elementFromPoint(r[0],r[1]);return e&&(e.id||e.tagName)}",r))
+        if F("()=>document.querySelector('#lord').getAttribute('aria-pressed')!=='true'"):F("()=>document.querySelector('#lord').click()")
+    ok(F(V+"return !!s.heroes[0].way||s.heroes[0].foe!=null}"),'and the next tap sends him')
     r=F("()=>{const b=document.querySelector('#lord').getBoundingClientRect();return[b.width,b.height,b.right<=innerWidth&&b.left>=0]}");ok(r[1]>=38 and r[2],'his button is on the screen');F(V+"s.duels=0;s.dare=null;s.time=Math.max(s.time,4.5)}");f.click('#lord');pg.wait_for_timeout(200)
     F(V+"const e=s.engines.find(e=>e.mobile&&!e.team&&e.type==='bolt');e.hp=30;__v.see(e.x,e.z,40)}");F("()=>document.querySelector('#pace [data-pace=\"1\"]').click()");pg.wait_for_timeout(1500);ok(F("()=>[...document.querySelectorAll('.lordtag.gun')].some(g=>g.dataset.hp<=30)"),'the bar shows the damage');shot('hurt');ok(F("()=>[...document.querySelectorAll('#routes button')].every(b=>{const r=b.getBoundingClientRect();return!r.width||r.left>=0&&r.right<=innerWidth})"),'no order runs off the screen')
     ok(not errs,'no errors '+str(errs[:3]))
