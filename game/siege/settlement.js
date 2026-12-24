@@ -4,7 +4,7 @@
 'use strict';
 const City=typeof module!=='undefined'?require('../../slice/city'):root.City,Fort=typeof module!=='undefined'?require('../fort'):root.Fort;
 // GUESS, tuned with tests/own-walls.cjs: how much the attacked gate stands, in points (a town you did not design has 100 for each of its two gates)
-const GATE={stone:330,wood:200,second:240,watched:1.25,solid:1.7,third:1.2},PLATFORMS=6;
+const GATE={stone:330,wood:200,second:240,watched:1.25,solid:1.7,third:1.2,last:150},PLATFORMS=6;
 function sources(raw){
  const list=[];
  try{
@@ -22,7 +22,7 @@ function sources(raw){
 function layout(city,side){
  const at=(city=City.core(city)).at;                     // open land: the battle shows the old square around the keep
  // Fort battle overlay only. Preserve the original save and upgraded buildings.
- if(city.kind==='fort'){
+ if(city.kind==='fort'&&!city.plan){
   const tiles=city.tiles.map(t=>({...t}));
   for(const t of tiles)if(['House','Farm','Garden'].includes(t.building)&&!t.remaining&&!(t.level>1))delete t.building;
   for(const [r,c,building] of [[4,4,'Barracks'],[4,8,'Barracks'],[8,4,'Warehouse'],[6,4,'Watchtower'],[6,8,'Watchtower']]){
@@ -73,7 +73,8 @@ function initialize(s,city){
 // a town whose walls the player drew: the line on the attacked side is the wall the enemy meets, piece by piece
 function own(s,city){
  const f=s.front=Fort.front(city,s.side),used=new Set(f.used),all=layout(city,s.side);
- s.village=city.kind==='village';
+ const shape=city.plan&&!city.own?f.shape=Fort.shape(city,s.side,f):null;
+ s.village=city.kind==='village'||!!city.wood;
  s.city=all.filter(b=>b.t!=='platform'&&!(b.ti!=null&&used.has(b.ti))&&!b.wall&&b.t!=='gate'&&(b.t!=='tower'||!s.village));
  const third=f.layers>=3?GATE.third:1,worn=w=>1-Math.max(0,Math.min(.9,w||0)),top=Math.round((s.village?GATE.wood:GATE.stone)*(f.solid?GATE.solid:f.guarded?GATE.watched:1)*third);
  s.gateMax=[f.open?1:top,GATE.second];
@@ -83,9 +84,15 @@ function own(s,city){
  s.turrets=f.towers.map(t=>({x:t.x,z:0,y:12,level:t.level})).concat((f.second?f.second.cells:[]).filter(t=>t.type==='Watchtower').map(t=>({x:t.x,z:-36,y:13,level:t.level}))).map((t,i)=>({...t,men:TOWER_MEN+2*(t.level-1),cool:1+i%6*.6}));
  for(const e of s.engines)if(e.team)e.removed=true;
  s.platforms=[];
+ if(shape){
+  // towers of a planned town shoot from where they stand; a moat slows everybody who does not take the bridge
+  const front=new Set(f.cells.map(x=>x.i)),T=shape.tiles.filter(t=>t.type==='Watchtower'&&front.has(t.i));s.turrets=s.turrets.filter(t=>t.z!==0).concat(T.map((t,i)=>({x:t.x,z:t.z,y:12,level:t.level,men:TOWER_MEN+2*(t.level-1),cool:1+i%6*.6})));
+  s.moat=!!city.moat&&!f.open;
+  if(city.third){s.third=true;s.gates.push(GATE.last);s.gateMax.push(GATE.last);for(const x of [-14,14])s.turrets.push({x,z:-58,y:14,level:1,men:TOWER_MEN,cool:2+(x>0?.7:0),last:true});}
+ }
  // platforms on the front line stand on it; those behind keep their place
  const M=City.mid(city),step=Math.min(9.5,74/(f.depth+1)),at=new Map(f.cells.filter(x=>x.type==='Platform').map(x=>[x.i,x.x])),P=[];
- city.tiles.forEach((t,i)=>{if(t.building!=='Platform'||t.remaining>0)return;const r=Math.floor(i/city.w)-M,q=i%city.w-M,cs=[1,0,-1,0][s.side],sn=[0,1,0,-1][s.side];P.push(at.has(i)?{x:at.get(i),z:0,weapon:t.weapon,lvl:t.level}:{x:(q*cs-r*sn)*step,z:Math.min(-6,-74+(q*sn+r*cs)*step),weapon:t.weapon,lvl:t.level});});
+ city.tiles.forEach((t,i)=>{if(t.building!=='Platform'||t.remaining>0)return;const r=Math.floor(i/city.w)-M,q=i%city.w-M,cs=[1,0,-1,0][s.side],sn=[0,1,0,-1][s.side];const p=shape&&shape.tiles.find(x=>x.i===i);P.push(p?{x:p.x,z:p.z,weapon:t.weapon,lvl:t.level}:at.has(i)?{x:at.get(i),z:0,weapon:t.weapon,lvl:t.level}:{x:(q*cs-r*sn)*step,z:Math.min(-6,-74+(q*sn+r*cs)*step),weapon:t.weapon,lvl:t.level});});
  arm(s,P.filter(p=>Math.abs(p.x)<=62&&p.z>-75),PLATFORMS);
 }
 const TOWER_MEN=14;

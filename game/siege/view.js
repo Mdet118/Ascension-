@@ -215,8 +215,76 @@ function curtain(f,line,z,limit,live){
   if(c.type==='Watchtower'&&Math.abs(c.x)<=limit+1){if(rural)woodTower(c.x,z,7.5+.4*(c.level-1));else tower(c.x,z,11.4+.6*Math.min(1,c.level-1),6.4);}
  }
  // an off-centre gate moves the line sideways: plain wall fills the rest up to the corner
+ if(line.plain)return;
  if(cells.length&&cells[0].type&&cells[0].x-sc/2>-limit)span(-limit,cells[0].x-sc/2,z);
  const e=cells[cells.length-1];if(e&&e.type&&e.x+sc/2<limit)span(e.x+sc/2,limit,z);
+}
+// ---- how the streets of a planned town lie behind its wall (City.PLANS, yard): x from 19 outwards, z from the wall inwards. The middle stays open for the assault
+function tree(x,z,h){shade(x+1,z,h*.7,h*.5);cube(x,h*.2,z,.5,h*.4,.5,oak);for(let j=0;j<3;j++)put(spires,x,h*(.45+j*.2),z,h*(.62-j*.13),h*.5,h*(.62-j*.13),[0x4d7a34,0x5f8f3c,0x74a549][j]);}
+function field(x,z,w,l){const c=rand()<.5?0xd3ad49:0x7f9c3f;cube(x,.1,z,w+1,.2,l+1,0x8a6a42);for(let i=0;i<w;i+=1.3)cube(x-w/2+i+.4,.45,z,.7,.7,l,c);}
+function stand(x,z){const c=[0xb6281b,0x2f6fa8,0xd9a52a,0x4c8a3c][Math.floor(rand()*4)];shade(x+.5,z,5,4);for(const i of [-1.7,1.7])for(const k of [-1.2,1.2])cube(x+i,1.4,z+k,.22,2.8,.22,oak);for(let j=-2;j<=2;j++)cube(x+j*.86,2.95,z,.86,.24,3.4,j%2?0xf6ead0:c);cube(x,.8,z,3.2,.9,1.5,0x9a6a3a);for(let j=-1;j<=1;j++)cube(x+j,1.4,z,.6,.4,.8,[0xd96b2a,0x8fae3a,0xc93a3a][j+1]);}
+function canvasTent(x,z){shade(x+.6,z,6,5);put(spires,x,2,z,5.4,4,5.4,rand()<.5?0xe9dcc0:0xb5563a);cube(x,1,z+2.2,.9,1.9,.3,0x3a2a1c);cube(x,4.6,z,.12,1.4,.12,oak);cube(x+.5,5,z,.9,.5,.08,0xb6281b);}
+function yard(kind,tight,fits=()=>true){const only=f=>(x,z,...o)=>{if(fits(x,z))f(x,z,...o);},tree1=only(tree),field1=only(field),stall=only(stand),tent=only(canvasTent);
+ const deep=tight?1:3,H=(x,z,k=1)=>fits(x,z)&&house(x,z,(4.4+rand())*k,2.8+rand()*2.6,(4.8+rand())*k),wob=n=>(rand()-.5)*n;
+ for(const a of [-1,1]){
+  if(kind==='rows')for(let i=0;i<6;i++)for(let j=0;j<Math.min(3,deep+1);j++){if(rand()<.12){tree1(a*(21+i*6.8),-13-j*7,5+rand()*2);continue;}H(a*(21+i*6.8),-13-j*7);}
+  else if(kind==='crescent')for(let i=0;i<6;i++)for(let j=0;j<Math.min(3,deep);j++){const x=22+i*7+j*2,z=-10-j*7.4-i*i*.34;if(z>-36)H(a*x,z);}
+  else if(kind==='lane'){for(let j=0;j<(tight?2:4);j++)for(const x of [20.5,29])H(a*(x+wob(.6)),-10-j*6.6);for(let i=0;i<3;i++)rural?field1(a*(40+i*9),-15-wob(6),6,9):tree1(a*(38+i*8+wob(3)),-12-rand()*14,5+rand()*4);}
+  else if(kind==='clusters')for(const[x,z]of tight?[[26,-15],[48,-15]]:[[25,-14],[43,-22],[58,-12]]){const n=3+Math.floor(rand()*2);for(let i=0;i<n;i++){const t=i/n*pi*2+rand()*.5;H(a*(x+Math.cos(t)*5.4),z+Math.sin(t)*5);}if(rand()<.6)tree1(a*x,z,4.5);else if(fits(a*x,z)){put(towers,a*x,.7,z,2.6,1.4,2.6,stone);put(towers,a*x,1.42,z,2,.1,2,0x538496);}}
+  else if(kind==='market'){for(let i=0;i<5;i++)for(let j=0;j<2;j++)stall(a*(20+i*5.4),-10-j*5.6);for(let i=0;i<6;i++)H(a*(21+i*7),-24+wob(1),1.12);}
+  else if(kind==='camp'){for(let i=0;i<5;i++)for(let j=0;j<Math.min(2,deep);j++)tent(a*(21+i*7.4),-11-j*7.4);for(let i=0;i<3;i++){if(!fits(a*(24+i*13),-25))continue;cube(a*(24+i*13),.7,-25,4.6,1.4,1.6,oak);for(let j=-2;j<=2;j++)cube(a*(24+i*13)+j*.8,2.2,-25,.14,3.4,.14,0x6b6b6b);}}
+  else if(kind==='fields'){for(let i=0;i<4;i++)rand()<.62?field1(a*(24+i*11),-13+wob(4),7,9):H(a*(24+i*11),-13+wob(4));for(let i=0;i<3;i++)rand()<.5?tree1(a*(28+i*12),-26+wob(4),6+rand()*3):H(a*(28+i*12),-27+wob(3));}
+ }
+}
+// a stretch of wall between any two points
+function seg(x0,z0,x1,z1){const L=Math.hypot(x1-x0,z1-z0);if(L<.8)return;const a=Math.atan2(z0-z1,x1-x0),ux=(x1-x0)/L,uz=(z1-z0)/L,X=(x0+x1)/2,Z=(z0+z1)/2;
+ if(rural){for(let i=.46;i<L;i+=.92){const h=4.9+rand()*.52,x=x0+ux*i,z=z0+uz*i;cube(x,h/2,z,.89,h,1.2,rand()<.52?0x805233:0x67422b,0,a);put(spires,x,h+.42,z,1.1,1,1.25,0xad8251);}for(const y of [1,3.6])cube(X,y,Z,L,.33,1.5,0x4a301d,0,a);return;}
+ cube(X,2.5,Z,L+.6,5,2.5,stone,0,a);cube(X,4.7,Z,L+.6,.33,2.8,0x766c61,0,a);
+ for(let i=.6;i<L;i+=2)for(const s of [-1,1])cube(x0+ux*i-uz*s*.96,5.43,z0+uz*i+ux*s*.96,1.08,.9,.58,stone,0,a);
+ for(let i=1;i<L-1;i+=4)cube(x0+ux*i,2,z0+uz*i,.7,4.2,3.2,0x827969,0,a);}
+function gateOn(x,z,a){const c=Math.cos(a),n=-Math.sin(a),at=(l,y,w,h,d,col,o=0)=>cube(x+c*l-n*o,y,z+n*l+c*o,w,h,d,col,0,a);
+ if(rural){for(const s of [-1,1])at(s*4.6,3.6,1.1,7.2,1.7,oak);at(0,5.6,9.4,.8,1.7,oak);at(0,2.26,8,4.4,.8,0x6b4a2c);return;}
+ for(const s of [-1,1]){put(towers,x+c*s*6.2,5,z+n*s*6.2,4.2,10,4.2,stone);at(s*6.2,10.4,4.8,.6,4.8,0x756b63);}
+ at(0,6.2,9.4,2.6,3.4,stone);for(let i=-4;i<=4;i+=2)at(i,8,1,.9,.7,stone,1.3);at(0,2.26,9,4.55,1,oak);}
+const shaped=()=>{const c=sources[+$('source').value]?.city;return !!c&&c.fronted&&c.plan&&!c.own;};
+// the third wall: a small square of high wall close around the keep, its gate towards you
+function lastRing(){const h=7;for(const[x,z,w,l]of[[-9.7,-58,9.6,2.6],[9.7,-58,9.6,2.6],[0,-90,29,2.6],[-14.5,-74,2.6,32],[14.5,-74,2.6,32]]){cube(x,h/2,z,w,h,l,stone);cube(x,h-.3,z,w+.3,.4,l+.4,0x766c61);const long=w>l,n=Math.floor((long?w:l)/2);for(let i=0;i<n;i++)for(const s of [-1,1])cube(x+(long?i*2-n+1:s*1.1),h+.4,z+(long?s*1.1:i*2-n+1),long?1.08:.5,.9,long?.5:1.08,stone);}
+ for(const x of [-14.5,14.5])for(const z of [-58,-90])tower(x,z,12.8,5.4);
+ cube(0,7.2,-58,10,2.2,3.2,stone);for(let i=-4;i<=4;i+=2)cube(i,8.7,-56.8,1,.9,.6,stone);cube(0,7.2,-56.3,1.9,1.9,.2,0x922029,0,0,.785);}
+// water before the wall, a hand's breadth above the grass, with a bridge at every gate. In dry lands it is a ditch
+function moat(S){const dry=['desert','badlands'].includes(campaign?.biome),wet=dry?0x8a6a42:0x3f8fae,bank=dry?0x6f5434:0x7d8a4a;
+ const strip=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0);if(L<.5)return;const a=Math.atan2(z0-z1,x1-x0);let nx=-(z1-z0)/L,nz=(x1-x0)/L;const X=(x0+x1)/2,Z=(z0+z1)/2;if(X*nx+(Z+74)*nz<0){nx=-nx;nz=-nz;}cube(X+nx*8,.03,Z+nz*8,L,.1,11.4,bank,0,a);cube(X+nx*8,.07,Z+nz*8,L,.12,8.4,wet,0,a);for(const[x,z]of[[x0,z0],[x1,z1]]){put(towers,x+nx*8,.03,z+nz*8,11.4,.1,11.4,bank);put(towers,x+nx*8,.07,z+nz*8,8.4,.12,8.4,wet);}};
+ const T=S.tiles.filter(t=>t.flat!==2&&Math.max(Math.abs(t.k),Math.abs(t.d))>2.6);for(const t of T)for(const n of t.to)if(n.i>t.i&&T.includes(n))strip(t.x,t.z,n.x,n.z);
+ for(const t of T)if(t.type==='Gate'){const r=t.flat?0:Math.abs(t.x)>Math.abs(t.z+74)?pi/2*Math.sign(t.x):t.z>-74?0:pi,c=Math.sin(r),n=Math.cos(r);for(let i=0;i<12;i++)cube(t.x+c*(2.2+i),.3,t.z+n*(2.2+i),9.6,.3,.92,i%2?0x9a6a3a:0x84552d,0,r);for(const s of [-1,1])cube(t.x+c*8+n*s*4.9,1,t.z+n*8-c*s*4.9,.3,1.2,11.6,oak,0,r);}
+}
+// a planned town: the attacked line as the rules know it, the rest of the wall where the plan has it, and streets inside it
+function planWard(city,active){
+ const f=Fort.front(city,active),S=Fort.shape(city,active,f),skip=new Set(S.tiles.map(t=>t.i));f.used.forEach(i=>skip.add(i));
+ turn=active*pi/2;const near=(l,m)=>({sc:l.sc,cells:l.cells.filter(c=>Math.abs(c.x)<=m)});
+ if(city.moat&&!f.open)moat(S);if(city.third)lastRing();
+ if(S.tiles.some(t=>t.flat===1))curtain(f,Object.assign(near(f,S.flat),{plain:true}),0,74,true);if(f.second)curtain(f,Object.assign(near(f.second,48),{plain:true}),-36,74,true);
+ for(const t of S.tiles){
+  for(const n of t.to){if(n.i<t.i||t.flat&&n.flat===t.flat)continue;const L=Math.hypot(n.x-t.x,n.z-t.z),cut=q=>q.type==='Gate'&&!q.flat?4.6/L:0,a=cut(t),b=1-cut(n);seg(t.x+(n.x-t.x)*a,t.z+(n.z-t.z)*a,t.x+(n.x-t.x)*b,t.z+(n.z-t.z)*b);}
+  if(t.flat)continue;
+  if(t.type==='Watchtower'){if(rural)woodTower(t.x,t.z,7.5);else tower(t.x,t.z,11.4+rand()*1.2,6.4);}
+  else if(t.type==='Gate'){const[p,q]=t.to.length>1?t.to:[{x:t.x-1,z:t.z},{x:t.x+1,z:t.z}];gateOn(t.x,t.z,Math.atan2(p.z-q.z,q.x-p.x));}
+  else if(t.type==='Platform'&&!rural){cube(t.x,3.6,t.z,8,7.2,8,stone);cube(t.x,7.3,t.z,8.8,.5,8.8,0x756b63);}
+ }
+ const spots=Settlement.layout(city,active).map(b=>[b.x,b.z]),ringed=(x,z)=>city.third&&Math.abs(x)<22&&Math.abs(z+74)<22,taken=(x,z,m)=>spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<m);
+ for(let side=0;side<4;side++){turn=side*pi/2;const r=(side-active)*pi/2,c=Math.cos(r),n=Math.sin(r);yard(city.yard,!!f.second,(x,z)=>{const X=c*x+n*(z+74),Z=c*(z+74)-n*x-74;if(!S.inside(X,Z)||taken(X,Z,5.6)||ringed(X,Z))return false;spots.push([X,Z]);return true;});}
+ // more houses where there is still room, so that a town is full whatever its shape
+ const full={rows:.95,crescent:.95,lane:.85,clusters:.8,market:.9,camp:.3,fields:.22}[city.yard]||.7;turn=active*pi/2;
+ for(let z=-9;z>-142;z-=8.4)for(let x=-66;x<=66;x+=8.2){const X=x+rand()*2-1,Z=z+rand()*2-1;if(Math.abs(X)<17&&Z>-52||Math.hypot(X,Z+74)<23||ringed(X,Z)||rand()>full||taken(X,Z,8)||!S.inside(X,Z))continue;spots.push([X,Z]);rand()<.86?house(X,Z,4.5+rand(),2.8+rand()*2.6,4.8+rand()):tree(X,Z,5+rand()*3);}
+ turn=0;return skip;
+}
+// five keeps
+function keepOf(n,x,z){
+ if(rural){house(x,z,12,6,10);if(n%2){woodTower(x+9,z+1,9);}if(n>2)house(x-10,z+1,6,4,7);return;}
+ if(n===1){tower(x,z,22,15);for(const a of [0,1,2])tower(x+Math.sin(a*2.1+.5)*10,z+Math.cos(a*2.1+.5)*10,12.6,4.6);return;}
+ if(n===2){house(x,z,13,10,17);tower(x-8.5,z+4,25,6.4);tower(x+8,z-6,14,4.6);return;}
+ if(n===3){cube(x,10,z,17,20,17,stone);cube(x,19.8,z,18,.7,18,0x73645b);for(let i=-8;i<=8;i+=2.6)for(const k of [-1,1]){cube(x+i,20.8,z+k*8.5,1.3,1.4,.9,stone);cube(x+k*8.5,20.8,z+i,.9,1.4,1.3,stone);}for(const a of [-1,1])for(const k of [-1,1])tower(x+a*8.5,z+k*8.5,18,5);return;}
+ if(n===4){cube(x,6.5,z,13,13,12,look0.plaster[0]);put(roofs,x,13,z,18.4,10,14.5,look0.roof[0]);for(const a of [-1,1]){house(x+a*11.5,z+1,8,7,9);tower(x+a*6.6,z+5.5,15.5,4.4);}return;}
+ cube(x,8,z,14,16,14,stone);tower(x,z,24,10);for(const a of [-1,1])for(const k of [-1,1])tower(x+a*6,z+k*6,15,4);
 }
 function ownWard(city,active){
  const skip=new Set();
@@ -269,6 +337,8 @@ const worldMap=Terrain.generate(7,192),examples=Encounter.samples(worldMap);
 for(const biome of ['forest','desert','plains','snow','hills','swamp','badlands','coast','mountain','tundra','river']){
  if(examples[biome])sources.push({label:'Field · '+biome[0].toUpperCase()+biome.slice(1),location:examples[biome]});
 }
+const params0=new URLSearchParams(location.search);
+for(const id in City.PLANS||{})sources.push({label:'Plan · '+City.PLANS[id].name,city:Object.assign(City.plan(City.PLANS[id].wood?'village':'town',7,0,{plan:id,seat:params0.has('seat')}),{fronted:true})});
 for(const kind of ['village','town','hub','city','fort'])sources.push({label:kind==='fort'?'Fort · military garrison':'Siege · '+kind,city:City.create(kind,7)});
 const params=new URLSearchParams(location.search);
 let openTile=null;
@@ -278,17 +348,18 @@ const worldParts=[blocks,towers,lights,spires,shadows,roofs],counts=worldParts.m
 const templateSeed=seed;
 function drawCity(side){
  if(openTile)return;
- seed=templateSeed;
+ {const c=sources[+$('source').value].city;seed=c.plan?templateSeed^Math.imul(c.seed||1,2654435):templateSeed;}
  worldParts.forEach((m,i)=>m.count=counts[i]);beacons.length=0;homes.length=0;
- rural=sources[+$('source').value].city.kind==='village';
- const drawn=sources[+$('source').value].city.fronted?ownWard(sources[+$('source').value].city,side):null;
+ rural=sources[+$('source').value].city.kind==='village'||!!sources[+$('source').value].city.wood;
+ const drawn=sources[+$('source').value].city.fronted?(c=>c.plan&&!c.own)(sources[+$('source').value].city)?planWard(sources[+$('source').value].city,side):ownWard(sources[+$('source').value].city,side):null;
  if(drawn);else if(rural)timberWard();else stoneWard(sources[+$('source').value].city.kind==='fort');
  for(const b of Settlement.layout(sources[+$('source').value].city,0)){
   let {x,z}=b;
   if(b.t==='platform')continue;   // drawn with its weapon in showBattery
   if(drawn&&(b.wall||b.t==='gate'||b.ti!=null&&drawn.has(b.ti)))continue;
   if(rural&&(b.wall||b.t==='gate'||b.t==='tower'))continue;
-  if(rural&&b.t==='keep'){house(x,z,12,6,10);continue;}
+  if(sources[+$('source').value].city.third&&b.t!=='keep'&&Math.abs(b.x)<21&&Math.abs(b.z+74)<21)continue;
+  if(b.t==='keep'){keepOf(sources[+$('source').value].city.keep||0,x,z);continue;}
   const angle=side*pi/2;
   const localX=x*Math.cos(angle)-(z+74)*Math.sin(angle);
   const localZ=x*Math.sin(angle)+(z+74)*Math.cos(angle)-74;
@@ -303,10 +374,7 @@ function drawCity(side){
    cube(x,5.6,z,lateral?3:10,1.8,lateral?10:3,stone);
    if(Math.abs(localZ+36)>1||Math.abs(localX)>1)cube(x,2.3,z,lateral?1:9,4.6,lateral?9:1,oak);
   }else if(b.t==='tower')tower(x,z,11,6.5);
-  else if(b.t==='keep'){
-   cube(x,8,z,14,16,14,stone);tower(x,z,24,10);
-   for(const a of [-1,1])for(const k of [-1,1])tower(x+a*6,z+k*6,15,4);
-  }else{
+  else{
    // Keep the assault lane open when a campaign lot overlaps it.
    if(localZ>=-65&&Math.abs(localX)<17){
     const offset=(localX<0?-1:1)*(18+Math.abs(localX)*.75)-localX;
@@ -357,7 +425,7 @@ function fallIn(h){h.down=true;const m=new T.Matrix4(),c=new T.Color();[blocks,r
 function wreck(s){
  if(ruinOf!==s.walls){ruinOf=s.walls;wallHp=s.walls.map(w=>w.hp);gateHp=s.gates.slice();bits.length=0;burned=0;nextFire=0;fortress.updateMatrixWorld();}
  s.walls.forEach((w,i)=>{if(w.hp<wallHp[i]){if(!w.hp){shatter(w.x,5,1,46,rural?oak:stone,11,6);puff(w.x,1,26,6,5,0xb8a88c);moment(w.x,1,true);noise('crash',1);tell(red(0)?'A stretch of your wall comes down!':'Their wall comes down!');}else{shatter(w.x,4.4,1.4,9,rural?oak:stone,9,3.4);noise('thud',.7);}}wallHp[i]=w.hp;});
- s.gates.forEach((g,k)=>{const max=(s.gateMax&&s.gateMax[k])||100,was=gateHp[k],z=Siege.gates[k];if(g<was&&(k===0||s.inner==='gate')){for(const p of [.75,.5,.25])if(was/max>p&&g/max<=p&&g>0){shatter(0,3.6,z+.6,12,0x7d4826,7,3.6);noise('thud',.9);}if(!g){shatter(0,4.4,z,38,0x7d4826,8,7);puff(0,z,20,3.6,5,dustColor());moment(0,z,true);noise('crash',1);}}gateHp[k]=g;});
+ s.gates.forEach((g,k)=>{const max=(s.gateMax&&s.gateMax[k])||100,was=gateHp[k],z=Siege.gates[k];if(g<was&&(k!==1||s.inner==='gate')){for(const p of [.75,.5,.25])if(was/max>p&&g/max<=p&&g>0){shatter(0,3.6,z+.6,12,0x7d4826,7,3.6);noise('thud',.9);}if(!g){shatter(0,4.4,z,38,0x7d4826,8,7);puff(0,z,20,3.6,5,dustColor());moment(0,z,true);noise('crash',1);}}gateHp[k]=g;});
  const near=homes.filter(h=>h.lit==null),spread=()=>{let b=null,d=1e9;for(const h of near){const p=new T.Vector3(h.x,0,h.z+74).applyMatrix4(fortress.matrixWorld);if(p.z>4||Math.abs(p.x)>50)continue;const e=Math.hypot(p.x-(burned%2?15:-15),p.z+12);if(e<d){d=e;b=h;}}if(b)ignite(b);};
  for(const v of s.impacts)if(v.rock&&!v.seen){v.seen=true;for(const h of near){const p=new T.Vector3(h.x,0,h.z+74).applyMatrix4(fortress.matrixWorld);if(Math.hypot(p.x-v.x,p.z-v.z)<7){ignite(h);break;}}}
  if(running&&!s.gates[0]&&!s.front?.open&&s.time>nextFire&&burned<(lite?5:11)){nextFire=s.time+6;spread();}
@@ -370,11 +438,11 @@ function wreck(s){
 function scenery(s,t){
  if(openTile)return;if(!planning)wreck(s);
  if(s.front)frontPieces(s);
- else for(let i=planning?0:1;i<4;i++){
+ else for(let i=planning?0:1;i<(shaped()?planning?1:0:4);i++){
   turn=i*pi/2;
   for(const z of [0])put(portal,0,2.26,z,9,4.55,1,oak);
  }
- if(!s.front)for(let i=0;i<4;i++){
+ if(!s.front)for(let i=0;i<(shaped()?planning?1:0:4);i++){
   turn=i*pi/2;
   for(const x of [-26,26]){
    if(!planning&&!i&&s.walls?.find(w=>w.x===x&&!w.hp)){
@@ -395,7 +463,7 @@ function scenery(s,t){
  turn=0;
  if(planning)return;
  Siege.gates.forEach((z,k)=>{
-  if(k===1&&s.inner==="open")return;
+  if(k>=s.gates.length||k===1&&s.inner==="open")return;
   if(!k&&s.front){if(s.front.open)return;if(s.front.solid&&s.gates[0]){piece(0,9);return;}}
   if(k===1&&s.inner!=="gate"&&s.gates[k]){put(portal,0,2.5,z,9,5,2,stone);return;}
   if(s.gates[k]){
@@ -1344,7 +1412,7 @@ function mini(){
   m.fillStyle=w>90?'#806948':'#504039';m.fillRect(x,z,w,h);m.strokeStyle='#e2c998';m.strokeRect(x,z,w,h);
  }
  m.fillStyle='#ffce65';m.fillRect(-10,-80,20,12);
- Siege.gates.forEach((z,k)=>{m.fillStyle=state.gates[k]?'#ff9a50':'#334327';m.fillRect(-5,z-2,10,4);});
+ Siege.gates.slice(0,state.gates.length).forEach((z,k)=>{m.fillStyle=state.gates[k]?'#ff9a50':'#334327';m.fillRect(-5,z-2,10,4);});
  for(const a of state.units)if(a.hp>0){m.fillStyle=red(a.team)?'#ff6958':chosen(a.squad)?'#fff499':'#61b7ff';m.fillRect(a.x-1,a.z-1,2,2);}
  for(const [id,p] of Object.entries(defending?state.guards:state.targets)){
   const q=Number(id);
@@ -1463,7 +1531,7 @@ function drawBars(){
  for(const t of[0,1]){const h=state.heroes?.[t];let e=lordTags[t];if(!h){if(e)e.hidden=true;continue;}if(!e){e=lordTags[t]=document.createElement('div');e.className='lordtag'+(t===Number(defending)?'':' foe');e.innerHTML='<b></b><span><i></i></span>';$('tags').append(e);}projected.set(h.x,H(h.x,h.z)+(started?8.6:7),h.z).project(camera);const x=(projected.x+1)*innerWidth/2,y=(1-projected.y)*innerHeight/2;e.hidden=planning||h.hp<=0||Math.abs(projected.z)>1||x<20||x>innerWidth-20||y<62||y>innerHeight-190;if(e.hidden)continue;e.style.transform='translate(-50%,-100%) translate('+Math.round(x)+'px,'+Math.round(y)+'px)';const n='\u265B '+h.name;if(e.firstChild.textContent!==n)e.firstChild.textContent=n;e.lastChild.firstChild.style.width=Math.round(h.hp/h.max*100)+'%';}
  const layer=$('tags');layer.hidden=planning||!!state.winner||defending&&!started&&category(selected)===3;
  if(layer.hidden)return;
- [...Siege.gates.map((z,i)=>({x:0,z,hp:state.gates[i]*100/(state.gateMax?.[i]||100)})),...state.walls].forEach(({x,z,hp},i)=>{
+ [...Siege.gates.slice(0,state.gates.length).map((z,i)=>({x:0,z,hp:state.gates[i]*100/(state.gateMax?.[i]||100)})),...state.walls].forEach(({x,z,hp},i)=>{
   const el=damage[i]||(damage[i]=document.createElement('div'));
   if(!el.parentNode){el.className='damage';el.append(document.createElement('i'));layer.append(el);}
   projected.set(x,x?7:12,z).project(camera);
@@ -1563,7 +1631,7 @@ function refresh(){
  for(let i=0;i<2;i++)$('health'+i).style.width=s.score[i]/s.initial[i]*100+'%';
  showTime();
  $('autoPosts').textContent=state.modeDefense||'Hybrid';
- $('objective').textContent=(!started?Siege.fronts[s.side].name+' · Tap blue ground to deploy':s.phase+' · '+(s.control?'Keep '+Math.ceil(s.control)+'%':s.gates[0]?'Outer gate '+Math.ceil(s.gates[0])+'%':s.gates[1]?'Inner gate '+Math.ceil(s.gates[1])+'%':'Capture the keep'));
+ $('objective').textContent=(!started?Siege.fronts[s.side].name+' · Tap blue ground to deploy':s.phase+' · '+(s.control?'Keep '+Math.ceil(s.control)+'%':s.gates[0]?'Outer gate '+Math.ceil(s.gates[0])+'%':s.gates[1]?'Inner gate '+Math.ceil(s.gates[1])+'%':s.gates[2]?'Last gate '+Math.ceil(s.gates[2])+'%':'Capture the keep'));
 
  for(const id of ['overview','autoPosts','savePosts'])$(id).hidden=started||!defending||!!s.field;
  $('hold').hidden=!started&&defending;

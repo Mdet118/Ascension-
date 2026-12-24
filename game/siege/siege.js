@@ -71,12 +71,13 @@ function aim(s,id,x,z){
 const squads=Array.from({length:6},(_,q)=>names[kind(q)]);
 const sizes=[24,36,24,16,24,36];
 const routes=['Left ladders','Gate','Right ladders'];
-const gates=[0,-36];
+const gates=[0,-36,-58];   // the third only where the town has a third wall (s.gates has three numbers then)
+const MOAT=.22,deep=(s,a)=>s.moat&&!s.field&&!a.high&&a.z>3.5&&a.z<12&&Math.abs(a.x)>5.2;   // GUESS: how fast men wade
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
 // where the ladders go: 26 to each side, or the places a drawn wall offers (settlement.js)
 const laneOf=(s,l)=>l?s.lanes?s.lanes[l<0?0:1]:l*26:0;
 // the men in the towers of a wall you drew: they shoot at whoever is nearest, every four seconds
-function turrets(s,dt,foes){for(const t of s.turrets||[]){t.cool-=dt;if(t.cool>0)continue;let b=null,best=56*56;for(const u of foes){if(u.hp<=0||u.high||u.zone>1)continue;const d=(u.x-t.x)**2+(u.z-t.z)**2;if(d<best){best=d;b=u;}}if(!b)continue;t.cool=4;s.arrows.push({team:1,squad:null,x:t.x,z:t.z,y:t.y,b,life:0,total:.74+Math.sqrt(best)/36,damage:Rules.ARROW*t.men});}}
+function turrets(s,dt,foes){for(const t of s.turrets||[]){t.cool-=dt;if(t.cool>0)continue;let b=null,best=56*56;for(const u of foes){if(u.hp<=0||u.high||(t.last?u.zone<1||u.zone>2:u.zone>1))continue;const d=(u.x-t.x)**2+(u.z-t.z)**2;if(d<best){best=d;b=u;}}if(!b)continue;t.cool=4;s.arrows.push({team:1,squad:null,x:t.x,z:t.z,y:t.y,b,life:0,total:.74+Math.sqrt(best)/36,damage:Rules.ARROW*t.men});}}
 // Local +z always faces out from the chosen gate. Directions run clockwise on the ground.
 const fronts=[
  {name:'South',detail:'Balanced defenses',armor:1,guards:84},
@@ -476,7 +477,7 @@ function artillery(s,dt){
    let best=e.range,target=null;
    for(const a of s.units){
     if(a.hp<=0||a.team===e.team)continue;
-    if(!s.field&&!(e.mobile&&e.team)&&(e.team?(e.z<0?a.zone===0:a.zone!==0):(!a.high&&s.gates[0]||a.zone===2&&s.gates[1])))continue;
+    if(!s.field&&!(e.mobile&&e.team)&&(e.team?(e.z<0?a.zone===0:a.zone!==0):(!a.high&&s.gates[0]||a.zone===2&&s.gates[1]||a.zone===3&&s.gates[2])))continue;
     const d=distance(a);
     if(d<best){best=d;target=a;}
    }
@@ -722,7 +723,7 @@ function tick(s,dt){
   a.cool-=dt;a.swing=Math.max(0,a.swing-dt);a.moving=false;
   if(s.campaign){
    if(s.land){a.y=Land.height(s.land,a.x,a.z);a.land=a.bow?Land.reach(s.land,a):1;}
-   a.haste=Rules.STRIDE*(s.land?Land.pace(s.land,a,kind(a.squad)===2):1)*(a.pace||1)*Skills.pace(s,a)*Vets.pace(s,a)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1);
+   a.haste=Rules.STRIDE*(s.land?Land.pace(s.land,a,kind(a.squad)===2):1)*(a.pace||1)*Skills.pace(s,a)*Vets.pace(s,a)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1)*(deep(s,a)?MOAT:1);
    if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25*Rules.STRIDE;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
   }
   if(a.stun>s.time)continue;
@@ -795,7 +796,7 @@ function tick(s,dt){
   // the gate is down: ladder squads nobody has steered stop waiting at the wall and go in with the rest
   if(s.campaign&&!a.team&&a.stage==='field'&&a.lane&&!s.gates[0]&&!dest)a.lane=0;
   if(s.campaign&&a.bow&&!a.team&&(!sides[0].some(u=>!u.bow)||!s.gates[0]&&!sides[1].some(u=>u.high&&u.zone===a.zone+1))){
-   if(!s.gates[a.zone]&&a.zone<2&&!sides[1].some(u=>u.zone===a.zone||u.high&&u.zone===a.zone+1)){
+   if(!s.gates[a.zone]&&a.zone<s.gates.length&&!sides[1].some(u=>u.zone===a.zone||u.high&&u.zone===a.zone+1)){
     cross(a,a.zone,1,dt);continue;
    }
   }
@@ -820,7 +821,7 @@ function tick(s,dt){
   }
   const post=s.guards[a.squad];
   if(a.sally&&a.team&&a.zone===1&&a.stage==='guard'){cross(a,0,-1,dt);continue;}
-  if(a.team&&post&&a.zone!==post.zone&&(!s.gates[1]||s.fallback&&post.zone===2)){cross(a,1,post.zone===2?1:-1,dt);continue;}
+  if(a.team&&post&&a.zone<3&&a.zone!==post.zone&&(!s.gates[1]||s.fallback&&post.zone===2)){cross(a,1,post.zone===2?1:-1,dt);continue;}
   let target=null,best=Infinity;
   if(a.zone||a.bow||a.stage==='wall'){
    for(const b of sides[1-a.team]){
@@ -853,7 +854,7 @@ function tick(s,dt){
    if(post){if(move(a,post.x+a.dx,post.z-a.rank,3,dt))a.angle=0;continue;}
    if(target&&best<23**2)move(a,clamp(target.x,-14,14),Math.min(gates[a.zone-1]-2,target.z),2.35,dt);
   }else if(target&&best<14**2)move(a,target.x,target.z,3,dt);
-  else if(a.zone<2){
+  else if(a.zone<s.gates.length){
    const k=a.zone,z=gates[k];
    if(!s.gates[k])cross(a,k,1,dt);
    else breakGate(s,a,k,1,dt);
@@ -879,7 +880,7 @@ function tick(s,dt){
   if(s.field)continue;
   if(a.stage==='field'||a.stage==='relief'||a.stage==='sortie')a.z=Math.max(1.55,a.z);
   else if(!a.high&&(a.stage==='street'||a.stage==='guard')){
-   a.x=clamp(a.x,-15,15);a.z=clamp(a.z,a.zone===1?-34.35:-65,gates[a.zone-1]-1.7);
+   const w=a.zone===3?11:15;a.x=clamp(a.x,-w,w);a.z=clamp(a.z,a.zone===1?-34.35:s.third&&a.zone===2?-56.3:a.zone===3?-66:-65,gates[a.zone-1]-1.7);
   }
  }
  if(s.field){
@@ -891,12 +892,12 @@ function tick(s,dt){
  if(atKeep.some(a=>!a.team&&!a.bow)&&!atKeep.some(a=>a.team))s.control=Math.min(100,s.control+dt*20);
  else s.control=Math.max(0,s.control-10*dt);
  const front=Math.max(0,...sides[0].map(a=>a.zone));
- s.phase=s.control?'Taking the keep':front===2?'Final stand':front?'Inner ward':!s.gates[0]?'Breach':s.ladders.some(Boolean)?'Scaling walls':'Advance';
+ s.phase=s.control?'Taking the keep':front===3?'Last stand':front===2?(s.third?'Before the last wall':'Final stand'):front?'Inner ward':!s.gates[0]?'Breach':s.ladders.some(Boolean)?'Scaling walls':'Advance';
  if(s.control>=100||s.campaign&&!s.score[1]&&s.score[0]>0)s.winner='Keep captured';
- else if(s.campaign?!s.score[0]||fled(s,0)&&!s.pending.some(r=>!r.team)||s.time>=300:s.pending?!s.pending.some(r=>!r.team)&&!sides[0].some(a=>a.hp>0&&!a.bow):!sides[0].some(a=>a.hp>0&&!a.bow)||s.time>=179.999)s.winner='Defenders hold';
+ else if(s.campaign?!s.score[0]||fled(s,0)&&!s.pending.some(r=>!r.team)||s.time>=(s.third?420:300):s.pending?!s.pending.some(r=>!r.team)&&!sides[0].some(a=>a.hp>0&&!a.bow):!sides[0].some(a=>a.hp>0&&!a.bow)||s.time>=179.999)s.winner='Defenders hold';
 }
 function breakGate(s,a,k,dir,dt){
- if(k&&s.inner&&s.inner!=='gate')return;
+ if(k===1&&s.inner&&s.inner!=='gate')return;
  const z=gates[k];
  if(!move(a,a.dx*.87,z+dir*(1.95+a.rank*.93),3.3,dt))return;
  a.angle=dir===1?Math.PI:0;
