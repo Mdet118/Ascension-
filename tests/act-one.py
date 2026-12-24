@@ -22,8 +22,8 @@ try:
     check('time runs again',E('slice.S.speed')>0)
     g=pg.locator('#goal').bounding_box();mini=E("()=>{const r=slice.miniBox.getBoundingClientRect();return r.left}");check('the goal does not cover the small map',g['x']+g['width']<=mini+1)
     E("()=>{slice.K.court.next=1e9;CourtUI.beaten=()=>false}")   # chance has no place in this test
-    # one tap on the place marches the chosen army
-    x,y=E("()=>{const p=slice.S.places.find(p=>p.name==='Varnholt');return slice.toScreen(p.x+.5,p.y+.5).map(v=>v/devicePixelRatio)}");pg.mouse.click(x,y);pg.wait_for_timeout(500);check('one tap on the marked place sends the army',E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return !!a.path}"))
+    # a tap on the place, then March
+    x,y=E("()=>{const p=slice.S.places.find(p=>p.name==='Varnholt');return slice.toScreen(p.x+.5,p.y+.5).map(v=>v/devicePixelRatio)}");pg.mouse.click(x,y);pg.wait_for_selector('#sendcard [data-do=march]');check('a tap on the marked place names it on a card','Varnholt' in pg.inner_text('#sendcard') and E("()=>!slice.S.armies.find(a=>a.owner==='you').path"));pg.wait_for_timeout(600);pg.click('#sendcard [data-do=march]');pg.wait_for_timeout(300);check('and March sends the army',E("()=>{const a=slice.S.armies.find(a=>a.owner==='you');return !!a.path}"))
     E("slice.S.speed=4");pg.wait_for_function('()=>!!slice.offer',timeout=60000);check('the fight there is offered',E("slice.offer.foe.place.name")=='Varnholt');E("slice.S.speed=1");E("slice.endOffer(false)")
     left=E("()=>slice.S.armies.find(a=>a.owner==='you').count");check('a first fight without orders is won, with real losses ('+str(left)+' of 200 left)',E("slice.S.places.find(p=>p.name==='Varnholt').owner")=='you' and 25<left<180)
     wait('Varnholt is yours');shot('5');press('Give it');wait('Your ambition');k=E("()=>{const s=slice,k=s.S.kingdoms.kingdoms.find(k=>k.kin),v=s.S.places.find(p=>p.name==='Varnholt');return [v.owner===k.id,k.relation,s.K.story.given,s.K.cities.length]}");check('Varnholt goes to House Varn and the empire warms',k==[True,60,'ulric-varn',1]);shot('6');press()

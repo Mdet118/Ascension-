@@ -27,7 +27,7 @@ html,body{margin:0;height:100%;background:#fbf0d4;color:#4a3222;font-family:AscI
 </style></head><body>
 <div id="wrap"><canvas id="c"></canvas></div>
 <div id="top"><b>Ascension</b><span id="clock">day 1</span><span id="spd"></span></div>
-<div id="info">Tap your blue army, then tap the map to send it. Drag to draw a path. Pinch or wheel to zoom.</div>
+<div id="info">Tap any place to read about it and send an army. Tap it twice to choose which army. Pinch or wheel to zoom.</div>
 <div id="contact"><div id="cface" aria-hidden="true"></div><div id="cmsg"></div><div id="ctime"></div>
 <button data-c="attack">Attack</button><button data-c="withdraw">Withdraw</button><button data-c="hold">Hold</button></div>
 <script>window.ASCENSION_ART="../slice/art/"</script>
@@ -38,7 +38,7 @@ if(location.hash==='#choose'||location.pathname.endsWith('/')){
   document.body.classList.add('choosing');
   document.write('<link rel="stylesheet" href="lord-entry.css">');
   for(const file of ['lore','banners','portraits','sfx','lord-cues','lord-voices','lord-stage','lord-entry'])
-    document.write('<script src="'+file+'.js?r=20261224h"><\/script>');
+    document.write('<script src="'+file+'.js?r=20261224i"><\/script>');
 }else document.write('<script src="game.js"><\/script>');
 </script>
 </body></html>
