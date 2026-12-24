@@ -16,7 +16,7 @@ try:
     # realms
     E("()=>{for(const k of slice.S.kingdoms.kingdoms.slice(0,3))k.met=true;slice.K.res.gold=500;slice.realmPanel()}");w(200)
     check('a realm is one short card with a face',pg.locator('.realmtop').count()>=3 and pg.locator('.realmtop .rf svg,.realmtop .rf img').count()>=3 and E("()=>[...document.querySelectorAll('.realmmore')].every(m=>m.hidden)"))
-    g=E("()=>slice.K.res.gold");E("()=>document.querySelector('.rgo').click()");check('gifts are one tap',E("()=>slice.K.res.gold")<g)
+    E("()=>document.querySelector('.rgo[data-write]').click()");w(300);check('one tap opens a letter to that lord',pg.locator('.wr input').count()==1);E("()=>{TownScreens.close();slice.realmPanel()}");w(200)
     E("()=>document.querySelector('[data-more]').click()");w(100);check('the rest is behind More, for one realm at a time',E("()=>[...document.querySelectorAll('.realmmore')].filter(m=>!m.hidden).length")==1)
     E("()=>{slice.panel.style.display='none'}");w(1200);pg.wait_for_selector('#worldbtn');r=E("()=>{const r=document.querySelector('#worldbtn').getBoundingClientRect();return [r.width,r.height,r.right<=innerWidth]}");check('the world button is thumb sized',r[0]>=44 and r[1]>=44 and r[2])
     pg.tap('#worldbtn');w(500);check('and it opens the world map',bool(E("()=>!!slice.atlas")));E("()=>{const a=slice.S.places[0];slice.leaveAtlas(a.x,a.y)}");w(400)

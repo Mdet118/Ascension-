@@ -60,9 +60,9 @@ const LINES=[
   Q('dig','Dig up a treasure','Travelers and merchants have old maps.','map',x=>(x.K.wild||{}).dug||0,1,{gold:150}),
   Q('book8','Find 8 kinds of fish and beasts','See the Book of the Wild under Economy.','economy',x=>Object.keys((x.K.wild||{}).book||{}).length,8,{gold:300})]},
  {id:'friends',name:'Silver tongue',icon:'\u{1F91D}',about:'Win without a fight.',quests:[
-  Q('e3','Send 3 envoys','','realms',x=>x.K.envoys||0,3,{gold:150}),
-  Q('pact','Sign a treaty','','realms',x=>x.S.kingdoms.kingdoms.some(k=>k.pact&&k.pact.status==='active')?1:0,1,{gold:200}),
-  Q('ally','Make an ally','Relations of 60 or more.','realms',x=>x.S.kingdoms.kingdoms.filter(k=>!k.fallen&&(k.relation||0)>=60).length,1,{gold:400})]}];
+  Q('e3','Send 3 gifts','Tap Realms, then a lord.','realms',x=>x.K.envoys||0,3,{gold:150}),
+  Q('pact','Sign a treaty','Tap Realms, then Trade, treaties and war.','realms',x=>x.S.kingdoms.kingdoms.some(k=>k.pact&&k.pact.status==='active')?1:0,1,{gold:200}),
+  Q('ally','Make an ally','Seal an alliance with a lord at the Round Table.','realms',x=>x.S.kingdoms.kingdoms.filter(k=>!k.fallen&&(k.relation||0)>=60).length,1,{gold:400})]}];
 const state=K=>K.quests=K.quests||{at:{},done:0,off:{}};
 const line=id=>LINES.find(l=>l.id===id);
 function current(K,l){return l.quests[state(K).at[l.id]||0]||null}

@@ -15,6 +15,9 @@ game/adapt-lord-decide.js
 game/adapt-market.js
 game/adapt-renown.js
 game/adapt-treaties.js
+game/alliance-screen.js
+game/alliance-talk.js
+game/alliance.js
 game/army-manage.js
 game/army-screen.js
 game/army-sheet.js
@@ -40,6 +43,7 @@ game/court-ui.js
 game/court.js
 game/crown-dawn.webp
 game/deeds.js
+game/dialogue.js
 game/discoveries.js
 game/economy.js
 game/entry-landscape.svg

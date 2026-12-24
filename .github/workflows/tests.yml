@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - act-one act-two court realm-life moot lands garrison army-sheet feedback firebrand map-tap
+          - act-one act-two court realm-life moot lands garrison army-sheet feedback firebrand map-tap alliance-screen
           - builder own-walls town-3d trade city-revamp play-fixes letter-pace town-screens safe-start first-battles army-screen whats-new wilds
           - warbook battle-skills lords-duel siege-lords siege-damage battle-units town-walls own-moat sabotage lead-battles
     steps:
