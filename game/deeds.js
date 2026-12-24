@@ -35,6 +35,17 @@ function refuse(K,c,t){const s=tales(K);s.skip.push(c.id);s.now=null;s.next=t+TA
 function answer(K,Q,i,t){const s=tales(K),c=chainOf(Q,s.now.id),st=stepOf(Q,s.now),to=st.choices[i].next,end=c.endings.find(e=>e.id===to);if(end){s.done.push(c.id);s.now=null;s.next=t+TALE.next;return end}s.now.step=to;return null}
 // ---- the private log: a few times and counts, only on this device
 function log(K,x){const l=K.playlog=K.playlog||{visits:0,first:{}},f=(k,y)=>{if(y&&l.first[k]==null)l.first[k]=Math.round(x.S.time)};f('battle',rep(x,/^(Victory|Defeat)/));f('win',rep(x,/^Victory/));f('defeat',rep(x,/^Defeat/));f('capture',own(x)>1);f('second building',(x.K.reports||[]).some(r=>r.kind==='city'));f('crown',!!x.K.crown);f('end',!!(x.K.reunion&&x.K.reunion.ended));l.last=Math.round(x.S.time);return l}
-const API={HONOURS,HONOUR_GOLD,earned,SPY,JOBS,spyRisk,spyWait,spy,TALE,tales,chainOf,stepOf,nextTale,begin,refuse,answer,log};
+// ---- sabotage: a spy inside one town, before you attack it. It wears off, so come soon. GUESS: risks and times
+const SABOTAGE={saw:{name:'Saw through the gate beams',text:'the outer gates start half broken; they mend within half an hour',risk:.28,lasts:1800,did:'The outer gates of @ are sawn half through. They will notice and mend them within half an hour.',on:'The gates are sawn half through'},drain:{name:'Open the sluice',text:'the moat runs dry for fifteen minutes: nobody has to wade',risk:.3,lasts:900,did:'The moat of @ runs dry. It fills again in fifteen minutes.',on:'The moat is dry'},ropes:{name:'Cut the ropes of the throwers',text:'the throwers on the wall stay silent for fifteen minutes',risk:.24,lasts:900,did:'The throwers of @ have no ropes. New ones are ready in fifteen minutes.',on:'The throwers are broken'}},ALERT=900;
+// what there is to spoil in this town now
+const spoil=(c,t,F)=>!c?[]:Object.keys(SABOTAGE).filter(id=>!(c.spoiled&&c.spoiled[id]>t)&&(id==='saw'?gatesOf(c,F).length:id==='drain'?c.moat:c.tiles.some(x=>x.building==='Platform')));
+const gatesOf=(c,F)=>{const G=i=>c.tiles[i].building==='Gate';return F?F.outer(c).list.filter(G):c.tiles.map((x,i)=>i).filter(G)};
+const spoilRisk=(k,p,id,t,far)=>Math.max(.05,Math.min(.9,SABOTAGE[id].risk+(k&&k.style==='Defensive'?.1:0)+(far>110?.08:0)+(p.capitalOf?.1:0)+(p.alert>t?.3:0)));
+function sabotage(K,k,p,c,id,t,env){const j=SABOTAGE[id];if(!j||spyWait(K,t)||K.res.gold<SPY.gold||!spoil(c,t,env.Fort).includes(id))return null;K.res.gold-=SPY.gold;const s=K.spy=K.spy||{good:0,lost:0};s.free=t+SPY.wait;
+  if(env.r<spoilRisk(k,p,id,t,env.far||0)){s.lost++;p.alert=t+ALERT;if(k)k.relation=Math.max(-100,(k.relation||0)-20);return{caught:true,say:'Your spy was caught in '+p.name+'.'+(k?' Relations with '+k.name+' fall by 20.':'')+' The guards there watch closely for a while.'}}
+  s.good++;c.spoiled=c.spoiled||{};c.spoiled[id]=t+j.lasts;if(id==='saw')for(const i of gatesOf(c,env.Fort))c.tiles[i].gateWear=Math.max(c.tiles[i].gateWear||0,.5);return{caught:false,say:j.did.replace('@',p.name)}}
+// one line on what still is broken there
+const broken=(c,t)=>c&&c.spoiled?Object.keys(c.spoiled).filter(id=>SABOTAGE[id]&&c.spoiled[id]>t).map(id=>SABOTAGE[id].on+' ('+Math.max(1,Math.ceil((c.spoiled[id]-t)/60))+' min left).').join(' '):'';
+const API={SABOTAGE,spoil,spoilRisk,sabotage,broken,HONOURS,HONOUR_GOLD,earned,SPY,JOBS,spyRisk,spyWait,spy,TALE,tales,chainOf,stepOf,nextTale,begin,refuse,answer,log};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.Deeds=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
