@@ -59,7 +59,14 @@ function plan(kind,seed=1,turn=0,o={}){const list=FOR[o.seat?'seat':kind]||FOR.t
   // the hardest places have a third wall close around the keep; some have water before the wall
   const third=!!o.seat||(kind==='fort'||kind==='city')&&['double','rings','star','wards'].includes(id)&&rnd(91)<.5,moat=!!P.moat&&(o.seat&&P.moat>.3||rnd(92)<P.moat);
   return{kind,w:WIDTH,rows:ROWS,wood:!!P.wood,plan:id,...(third?{third}:{}),...(moat?{moat}:{}),seed,yard:P.yard,keep:(P.keep+(rnd(90)<.35?1:0))%5,tiles}}
-const tell=c=>c&&PLANS[c.plan]?PLANS[c.plan].say+(c.third?' One more wall stands close around the keep.':'')+(c.moat?' There is a moat: wading takes long, the bridge leads to the gate.':''):'';
+// ---- a realm with gold to spare makes its towns harder to take (kingdoms.js, tick): one work at a time, on the walls the town already has
+const BETTER={palisade:'a palisade all the way round',towers:'more towers at the gates',moat:'a moat',throwers:'throwers on the wall',high:'higher towers with more archers',third:'one more wall around the keep'};
+function improve(c){if(!c||!c.plan||c.own||c.w!==WIDTH)return null;const done=c.works=c.works||[],T=c.tiles,at=n=>T.map((t,i)=>t.building===n?i:-1).filter(i=>i>=0),far=(a,b)=>Math.max(Math.abs(Math.floor(a/WIDTH)-Math.floor(b/WIDTH)),Math.abs(a%WIDTH-b%WIDTH)),near=(lo,hi,n)=>{let k=0;for(const g of at('Gate').sort((a,b)=>far(b,78)-far(a,78)||a-b)){const i=at('Wall').filter(i=>far(i,g)>=lo&&far(i,g)<=hi).sort((a,b)=>far(a,g)-far(b,g)||a-b)[0];if(i!=null&&k<n){T[i].building=typeof near.as==='function'?near.as(k):'Watchtower';T[i].level=1;if(near.w)T[i].weapon=k%2?'stone':'bolt';k++}}near.as=near.w=null;return k};
+  const steps={palisade:()=>{if(!['open','hedge'].includes(c.plan))return 0;const n=plan(c.kind,c.seed,0,{plan:'ring'});c.tiles=n.tiles;c.plan='ring';return 1},towers:()=>near(1,2,4),moat:()=>c.moat||c.plan==='open'||c.plan==='broken'||c.plan==='hedge'?0:c.moat=true,throwers:()=>{if(c.wood)return 0;near.as=()=>'Platform';near.w=true;return near(2,4,4)},high:()=>{const L=at('Watchtower').filter(i=>(T[i].level||1)<3);for(const i of L)T[i].level=3;return L.length},third:()=>c.third||c.wood?0:c.third=true};
+  const order=c.wood?['palisade','towers','moat','high']:(c.seed||1)%2?['towers','moat','high','throwers','third']:['moat','towers','throwers','high','third'];
+  for(const w of order)if(!done.includes(w)&&steps[w]()){done.push(w);return w}return null}
+const made=c=>c&&c.works&&c.works.length?' They have made it stronger: '+c.works.map(w=>BETTER[w]).join(', ')+'.':'';
+const tell=c=>c&&PLANS[c.plan]?PLANS[c.plan].say+(c.third?' One more wall stands close around the keep.':'')+(c.moat?' There is a moat: wading takes long, the bridge leads to the gate.':'')+made(c):'';
 // The battle field is 40 x 24. The city is turned so its south gate faces the attackers coming from the west.
 function toLayout(city,W=40,H=24,opts){const up=!!(opts&&opts.upright);if(W===40&&H===24){const f=fieldSize(city,opts);W=f.w;H=f.h}
   // landscape: the city is turned so its south gate faces attackers from the west; upright: drawn as in the main game, north at the top
@@ -130,6 +137,6 @@ function field(c,opts){const k=core(c,true),L=toLayout(k,40,24,opts);if(k.at)for
 const CODE={grass:'g',forest:'f',rock:'r',water:'w'},BACK={g:'grass',f:'forest',r:'rock',w:'water'};
 function pack(c){if(c.w===WIDTH)return c;let s='',last='',n=0;const b={},end=()=>{if(n)s+=last+(n>1?n:'')};c.tiles.forEach((t,i)=>{const k=CODE[t.terrain]||'g';if(k===last)n++;else{end();last=k;n=1}for(const x in t)if(x!=='terrain'){b[i]=t;break}});end();const o=Object.assign({},c,{land:s,built:b});delete o.tiles;return o}
 function unpack(c){if(!c||c.tiles||typeof c.land!=='string')return c;const tiles=[];for(const m of c.land.matchAll(/([gfrw])(\d*)/g))for(let k=+(m[2]||1);k>0&&tiles.length<c.w*c.rows;k--)tiles.push({terrain:BACK[m[1]]});for(const i in c.built)if(tiles[i])tiles[i]=c.built[i];c.tiles=tiles;delete c.land;delete c.built;return c}
-const City={tell,PLANS,FOR,plan,LAND,mid,wide,core,field,pack,unpack,WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize,tileCenter,roads};
+const City={BETTER,improve,made,tell,PLANS,FOR,plan,LAND,mid,wide,core,field,pack,unpack,WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize,tileCenter,roads};
 if(typeof module!=='undefined'&&module.exports)module.exports=City;else root.City=City;
 })(typeof globalThis!=='undefined'?globalThis:this);

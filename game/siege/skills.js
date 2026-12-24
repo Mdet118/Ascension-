@@ -64,6 +64,6 @@ function tick(s,dt,kind,hurtAt){if(!s.skill)return;
  for(const q in s.skill){const k=s.skill[q];if(s.rout[q]){k.cast=null;k.until=Math.min(k.until,s.time);continue}if(k.cast){if(s.time>=k.cast.at)begin(s,+q)}else if(k.until<=s.time)k.fill=Math.min(1,k.fill+dt*TIME)}
  s.rain=s.rain.filter(r=>{if(s.time<r.at)return true;const hit=s.units.filter(u=>u.team!==r.team&&u.hp>0&&u.zone<2&&Math.hypot(u.x-r.x,u.z-r.z)<RAIN_R),w=hit.reduce((n,u)=>n+(u.weight||1),0);note(s,'rain',r.x,r.z,{team:r.team,hits:w});if(root_hero)root_hero.rain(s,r.team,r.x,r.z,RAIN_R);s.by=r.q;for(const u of hit)hurtAt(u,Math.min(1.5,r.power/Math.max(8,w))*RAIN*(u.id%3?.2:2.6)*(u.weight||1)*(on(s,u.squad)==='wall'?WALL_ARROW:1),r.terror);s.by=null;return false});
  if(s.time>=(s.judged||0)){s.judged=s.time+.4;if(s.style&&s.foe!=null)judge(s,s.foe,s.style,kind);if((s.deputy||s.sense)&&s.foe!=null)judge(s,1-s.foe,s.deputy||'own',kind)}}
-const API={slow,LIST,kindFor,titleFor,setup,on,use,ready,deal,pace,warm,tick,note,RAIN_R,FALL,START};
+const API={slow,WORD,LIST,kindFor,titleFor,setup,on,use,ready,deal,pace,warm,tick,note,RAIN_R,FALL,START};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.SquadSkills=API;
 })(typeof globalThis!=='undefined'?globalThis:this);

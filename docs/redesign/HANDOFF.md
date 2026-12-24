@@ -391,3 +391,18 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - siege view `ownWard` draws both for your own designs. Men behind the last gate (zone 3) only take orders behind it.
 - Measured: the same garrison holds 1.31 times its number with a plain ring, 1.42 with a moat, 1.47 with the keep wall, 1.59 with both.
 - Tests: `own-moat.cjs`, `own-moat.py`.
+
+## 2026-12-23, realms strengthen their towns (nineteenth release, asked by the owner)
+- `City.improve(c)` does the next work on a planned town (palisade, towers, moat, throwers, high, third) and remembers it in `c.works`. `City.BETTER` has the words, `City.tell` adds them to the line before an attack and to the place panel.
+- kingdoms.js `tick`: from `WORKS_FROM` (20 min) one work every `WORK_EVERY` (7 min) per realm, paid from its treasury (`workCost`), capital and towns near an enemy first (`p.built` counts). No free bonuses. Only where the game gives `env.strengthen`. The first story target is left alone. All GUESS.
+- News goes to Reports (World) for places you know, no toast.
+- Measured with 600 men and 4 engines against 150: 3 to 27% more losses at a finished town.
+- Tests: `stronger-towns.cjs`, `town-walls.py`.
+
+## 2026-12-23, spies in one town (twentieth release, asked by the owner)
+- deeds.js: `SABOTAGE` (saw, drain, ropes), `spoil(c,t,Fort)` what can be broken, `spoilRisk`, `sabotage`, `broken(c,t)` the line on what is broken now. Same price and rest as the other spy jobs. State: `city.spoiled[id]` = time it ends, `gateWear` .5 on the outer gates, `place.alert` after a caught spy. All GUESS.
+- realm-life.js `townSpy(p)`, opened by "Send a spy" on the place panel. Not for friends and allies.
+- `encounter` gives the siege `city.dry` and `city.jammed`. The town view and the siege draw a dry moat as mud.
+- Fixed: `Fort.outer` did not see open land at the east edge of small towns.
+- Measured, 300 men against 100: 170 left without, 185 with sawn gates, 192 with everything.
+- Tests: `sabotage.cjs`, `sabotage.py`.

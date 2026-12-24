@@ -25,6 +25,7 @@ const ROUTES_PER_TICK=1,REFILL_BELOW=.75;   // REFILL_BELOW (GUESS): an army wit
 const COLORS=[[218,72,62],[196,120,40],[150,70,190],[40,160,150],[200,60,130],[226,196,70],[110,140,60],[120,150,190]];   // territory/flag colour per kingdom
 const MIX={Aggressive:{infantry:.38,archers:.18,cavalry:.44},Defensive:{infantry:.5,archers:.5,cavalry:0},Expansionist:{infantry:.47,archers:.23,cavalry:.3},Economic:{infantry:.33,archers:.67,cavalry:0}}; // from ai-armies.js (rams, mages folded in)
 const KINGDOMS=3,MIN_FROM_CASTLE=42,MIN_APART=34,VILLAGES=2,THINK=6,GRACE=900;   // GUESS: 3 rivals, 15 minutes before an aggressive ruler raids you
+const WORKS_FROM=1200,WORK_EVERY=420,workCost=k=>200+Math.min(200,20*(k.worksDone||0));   // GUESS
 const INCOME_PER_PLACE=.5,ARMY_COST=1.6,ARMY_MIN=60,ARMY_MAX=150,REARM=90;           // GUESS: gold per second per place; gold per soldier; army size; seconds before a lost army is replaced
 const WALLED={fort:1.35,castle:1.3,city:1.3,town:1.25,hub:1.1,village:1.05};                   // defenders behind walls hit harder
 
@@ -203,6 +204,9 @@ function tick(env,L,dt,fight){
     if(k.fallen){for(let i=env.armies.length-1;i>=0;i--)if(env.armies[i].role==='kingdom'&&env.armies[i].kid===k.id)env.armies.splice(i,1);continue}
     k.gold+=mine.length*INCOME_PER_PLACE*dt*(k.style==='Economic'?1.5:1);k.power=Math.round(mine.reduce((n,p)=>n+Math.max(0,p.garrison),0));
     if(k.gold>500&&(k.fort||0)<5){k.fort=(k.fort||0)+1;k.gold-=250;for(const p of mine){if(p.baseMax==null)p.baseMax=p.max;p.max=Math.round(p.baseMax*(1+.12*k.fort))}}   // GUESS: spare gold fortifies every place, +12% garrison cap per step, five steps
+    // and later its masons: one work on one town at a time, paid from the same treasury. The capital and the towns nearest to an enemy come first. GUESS: times and prices
+    if(env.strengthen&&(env.time||0)>WORKS_FROM&&(env.time||0)>=(k.nextWork||0)&&k.gold>=workCost(k)+120){const foes=env.places.filter(p=>p.owner!=='neutral'&&p.owner!==k.id&&(p.owner==='you'?statusOf(k)!=='Ally':(env.kingdoms||[]).some(o=>o.id===p.owner&&relBetween(k,o)<0))),want=p=>(p.built||0)*10+(p.capitalOf===k.id?-12:0)+(foes.length?Math.min(60,Math.min(...foes.map(f=>dist(p,f))))/6:0);
+      k.nextWork=(env.time||0)+WORK_EVERY;for(const p of mine.filter(p=>!p.fullMax&&!(p.unrest>0)).sort((a,b)=>want(a)-want(b)||(a.id<b.id?-1:1)).slice(0,6)){const w=env.strengthen(p);if(!w){p.built=9;continue}k.gold-=workCost(k);k.worksDone=(k.worksDone||0)+1;p.built=(p.built||0)+1;if(env.onEvent)env.onEvent({type:'works',kingdom:k,place:p,work:w});break}}
     const armies=myArmies(env.armies,k);if(k.armyId&&!armies.some(a=>a.id===k.armyId)){k.armyId=null;k.rearmAt=env.time+REARM}
     const cap=k.lords&&k.lords.length?Math.min(k.lords.length,1+Math.floor(mine.length/3)):mine.length>=4?2:1;   // each army needs its own lord: one more per 3 places held (GUESS)
     if(armies.length<cap&&k.gold>=ARMY_MIN*ARMY_COST&&env.time>=k.rearmAt&&isCapital(k,env.places)){const home=mine.find(p=>p.capitalOf===k.id);if(home)spawnArmy(k,env,seatOf(k,env,mine)||home)}
