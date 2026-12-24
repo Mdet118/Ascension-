@@ -22,6 +22,6 @@ try:
     if OUT:pg.screenshot(path=os.path.join(OUT,'own_walls.png'))
     f.wait_for_function('window.combat&&combat.time>0',timeout=60000);q=f.evaluate("()=>({cells:combat.front.cells.map(c=>c.type),built:combat.engines.filter(e=>e.built).length,free:combat.engines.filter(e=>e.team&&!e.built&&!e.removed).length,hole:combat.walls.map(w=>w.hp),tur:combat.turrets.length})");print(q)
     check('the wall in battle is the wall you drew',len(q['cells'])==11 and 'Platform' in q['cells'] and 'Gate' in q['cells']);check('your throwers fight and there are no free ones',q['built']>=2 and q['free']==0);check('the hole you left is the way in',0 in q['hole']);check('your towers are manned',q['tur']==4)
-    f.evaluate('window.jump=6000');f.wait_for_selector('#end:not([hidden])',timeout=90000);check('the battle ends with a result',f.inner_text('#result') in('Victory','Defeat'));f.click('#again');pg.wait_for_function('()=>!slice.battle');check('no errors %s'%errs[:2],not errs)
+    f.evaluate('window.jump=13000');f.wait_for_selector('#end:not([hidden])',timeout=90000);check('the battle ends with a result',f.inner_text('#result') in('Victory','Defeat'));f.click('#again');pg.wait_for_function('()=>!slice.battle');check('no errors %s'%errs[:2],not errs)
 finally:srv.kill()
 print('ALL PASS' if not fails else 'FAILED '+str(fails));sys.exit(1 if fails else 0)
