@@ -2,6 +2,13 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## The wild, second try: a trial page (24 December 2026)
+The owner found the live fishing and hunting not fun. He picked three new games from pictures; they stand on their own page, `game/trial/` (nothing in the live game links to it), until he likes the feel.
+- `rules.js` pure rules and every tuning number (GUESS), `models.js` low-poly models baked to one mesh each, `play.js` one small 3D land, the map with three pins, the net, the falcon, the beast, the sounds.
+- It keeps its own small store `ascension-trial-wild` and never reads or writes a kingdom.
+- Tests: `tests/trial.cjs`, `tests/trial.py` (a robot thumb plays each round to its end; `window.Trial` is there for it).
+- Next, after his yes: call these from `wilds-ui.js` in place of `cast/fightIt` and `tracks/aim`, pay into the bag, food and gold of the kingdom, keep the Book, the prices and the rumors.
+
 ## 2026-12-22, new music (the owner heard the demos and approved the release)
 - Six pieces in `game/audio` (see its README for style, sources and how to render them again with `tools/music`). Victory and defeat are new and play after battles you watch; the map or town waits until they were heard.
 - `soundtrack` in `game/sfx.js` changes scenes on the beat and goes on where a piece was left. `lord-entry.js` calls `SFX.tick()` and notices the end of a battle.
