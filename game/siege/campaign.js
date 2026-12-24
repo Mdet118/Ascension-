@@ -96,7 +96,7 @@ function encounter(game,b){
  const enemy=b.foe.lordName||(defending?b.foe.kid&&game.kingOf?.(b.foe.kid)?.name:place?.name)||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy],ground=place&&b.siege?null:groundOf(game,b,x,y),sky=skyOf(game,ground);if(ground)ground.sky=sky;   // night on the map is night in the battle; in a siege it is only light and fire
  const looks=lookOf(game,b,defending),own=(team,type)=>War?War.mods(looks[team],type,b.biome):{},spirit=team=>War?War.heart((team===0)===!defending?b.me:b.foe):1;   // how each empire fights, and who is tired from the road
- return {newcomer:root.navigator?.webdriver&&!root.__lessons?9:game.K?.led||9,ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),engines:enginesOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own||city.plan)?Object.assign({},city,{fronted:true,dry:city.spoiled?.drain>(game.S?.time||0),jammed:city.spoiled?.ropes>(game.S?.time||0)}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
+ return {sense:true,newcomer:root.navigator?.webdriver&&!root.__lessons?9:game.K?.led||9,ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),engines:enginesOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own||city.plan)?Object.assign({},city,{fronted:true,dry:city.spoiled?.drain>(game.S?.time||0),jammed:city.spoiled?.ropes>(game.S?.time||0)}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>{const team=Number((q.side==='you')===defending),m=own(team,q.type);return {index,team,type:q.type,
    count:Math.round(q.count),damage:(q.mult||1)*(m.damage||1),armor:(q.armor||1)*(m.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(m.range||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:(q.moraleMul||1)*(m.morale||1)*spirit(team),floor:q.moraleFloor||0,charge:(q.chargeMul||1)*(m.charge||1),pace:m.pace||1,brace:m.brace||0,terror:m.terror||1}}),
   fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
@@ -113,7 +113,7 @@ function populate(s,c,S){
  const original=s.units;s.units=[];s.pending=[];s.capacity={};s.score=[0,0];s.campaign=true;
  s.morale={};s.nerve={};s.rout={};s.struck={};s.breaks=[];s.deeds={};s.by=null;s.spent=[false,false];s.focus=s.focus||{};s.style=c.style||null;
  if(c.fort&&!s.field&&!s.front){s.gates[0]=Math.round(s.gates[0]*c.fort.gate);s.gateMax=[Math.round((s.gateMax?.[0]||100)*c.fort.gate),s.gateMax?.[1]||100];}
- s.foe=+!c.defending;s.lords=[null,null];s.lords[+!!c.defending]=c.ability||null;if(c.style&&c.foeLord)s.lords[s.foe]=c.foeAbility||{bold:'charge',cunning:'volley',careful:'shield'}[c.style]||null;
+ s.foe=+!c.defending;s.sense=!!c.sense;s.lords=[null,null];s.lords[+!!c.defending]=c.ability||null;if(c.style&&c.foeLord)s.lords[s.foe]=c.foeAbility||{bold:'charge',cunning:'volley',careful:'shield'}[c.style]||null;
  for(const g of c.groups){
   if(!g.count)continue;
   const slots=original.filter(u=>u.team===g.team&&(u.bow?'archers':S.kind(u.squad)===2?'cavalry':'infantry')===g.type);
@@ -171,10 +171,10 @@ function resolve(game,b,E){
  const S=E.S,c=encounter(game,b),mine=+c.defending;let s;
  if(c.city){s=S.trial(S.create(c.side));E.L.initialize(s,c.city);populate(s,c,S);S.loadDefense(s,{});}
  else{s=S.field({biome:c.biome||'plains'});populate(s,c,S);}                  // a commander gives the orders you are not there to give; without one the men just go at them
- if(c.style)s.deputy=b.cmd?'careful':'bold';
+ if(c.style&&!s.field)s.deputy=b.cmd?'careful':'bold';                          // in the open your men use their own good sense (siege.js, sense), just as when you lead them and say nothing
  for(let i=0;i<6000&&!s.winner;i++){
   S.tick(s,1/15);
-  if(i%15===0&&s.lords[mine]&&!s.spent[mine]&&s.time>12){                      // the lord uses his one order when the line starts to give
+  if(!s.field&&i%15===0&&s.lords[mine]&&!s.spent[mine]&&s.time>12){                      // the lord uses his one order when the line starts to give
    const m=Object.entries(s.lines||{}).filter(([,g])=>g.team===mine).map(([q])=>s.morale[q]);
    if(m.length&&m.reduce((x,y)=>x+y,0)/m.length<60)S.power(s,mine);
   }
@@ -217,7 +217,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;b.duel=r.duel;b.lordDown=r.lordDown;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=43';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=44';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

@@ -5,7 +5,7 @@ const go=(s,t,f)=>{const end=s.time+t;while(s.time<end&&!s.winner){f&&f(s);S.tic
 // the weapon decides
 A.equal(K.kindFor(0,'aldmere'),'brace');A.equal(K.kindFor(0,'vellmark'),'wall');A.equal(K.kindFor(1,'aldmere'),'swing');A.equal(K.kindFor(2,'kharaz'),'charge');A.equal(K.kindFor(3,'aldmere'),'volley');A.equal(K.kindFor(3,'saltreach'),'pierce');
 // it fills with time, faster in a fight, and works once
-{const s=mk(mix,mix);A(!K.use(s,0),'not before the fight');go(s,1);A(!K.ready(s,0));s.skill[0].fill=1;A(K.use(s,0));A.equal(K.on(s,0),'wall');A(!K.use(s,0),'not twice');go(s,K.LIST.wall.span+.1);A.equal(K.on(s,0),null);A(s.skill[0].fill<1);const a=s.skill[1].fill;K.warm(s,1,.2);A(s.skill[1].fill>a||a===1)}
+{const s=mk(mix,mix);A(!K.use(s,0),'not before the fight');go(s,1);A(!K.ready(s,0));s.skill[0].fill=1;A(K.use(s,0));A.equal(K.on(s,0),'wall');A(!K.use(s,0),'not twice');go(s,K.LIST.wall.span*K.WORD+.1);A.equal(K.on(s,0),null);A(s.skill[0].fill<1);const a=s.skill[1].fill;K.warm(s,1,.2);A(s.skill[1].fill>a||a===1)}
 // what each one does, against the same fight without it
 const place=(s,q,x,z)=>{for(const u of s.units)if(u.squad===q){u.x=x+u.dx;u.z=z+(u.team?-1:1)*u.rank;u.angle=u.team?0:Math.PI}},only=(s,...qs)=>{for(const u of s.units)if(!qs.includes(u.squad))u.hp=0};
 function duel(q,p,skill,foe,gap,t){const s=mk(mix,mix);S.tick(s,.01);only(s,q,p);place(s,q,0,gap/2);place(s,p,0,-gap/2);if(skill){s.skill[q].fill=1;K.use(s,q)}if(foe){if(foe!==true)s.skill[p].kind=foe;s.skill[p].fill=1;K.use(s,p)}go(s,t);return s}
