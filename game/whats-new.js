@@ -3,6 +3,7 @@
 (function(root){
 'use strict';
 const NEWS=[
+{n:11,day:'2026-12-24',icon:'\u{1F91D}',title:'The Round Table',lines:['Tap Realms: seven lords around you, and who loves or hates whom.','Write to a lord in your own words. He writes back.','Seal an alliance. His enemies will like you less.','Allies ask you for help. Help earns favours: soldiers, an attack or a guard.','Called soldiers are real. Bring them home alive.']},
 {n:10,day:'2026-12-24',icon:'\u{1F451}',title:'Nobles with real voices',lines:['All 192 nobles speak with a voice of their own, made to fit their age, realm and temper.','The music steps back while a noble speaks.','Hear them under Change lord. Tap the words to hear them again.']},
 {n:9,day:'2026-12-24',icon:'\u2728',title:'See what changed',lines:['This page: every update of the game, newest first. A small number on Reports tells you when there is something new.']},
 {n:8,day:'2026-12-24',icon:'\u2694',title:'Battles that listen to you',lines:['Time slows down while you give an order.','A hit from behind brings panic, so go around the enemy.','Squads with ladders climb the wall and open the gate from inside.','Star forts are hard, but no longer hopeless.','Your first march is quicker, and the first town has no moat.']},
