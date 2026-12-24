@@ -58,6 +58,8 @@ game/goals.js
 game/ground.js
 game/grudge.js
 game/home.js
+game/hub.css
+game/hub.js
 game/index.html
 game/keep-safe.js
 game/kingdoms.js
@@ -91,6 +93,9 @@ game/look/flora.webp
 game/look/florapen.webp
 game/look/grass.webp
 game/look/hatch.webp
+game/look/hub/multi.webp
+game/look/hub/store.webp
+game/look/hub/waves.webp
 game/look/look.js
 game/look/lords/admiral-bryce-drake.webp
 game/look/lords/admiral-edmund-calloway.webp
