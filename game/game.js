@@ -533,7 +533,7 @@ function draw(){
   for(const r of S.sites||[]){if(!known(r.x,r.y))continue;const[x,y]=toScreen(r.x+.5,r.y+.5);if(x<-80||y<-80||x>cv.width+80||y>cv.height+80)continue;drawRuin(r,x,y,u)}
   for(const r of S.nodes||[]){if(!known(r.x,r.y))continue;const[x,y]=toScreen(r.x+.5,r.y+.5);if(x<-90||y<-90||x>cv.width+90||y>cv.height+90)continue;drawNode(r,x,y,u)}
   // planned path as a big translucent arrow
-  if(window.TradeUI)TradeUI.draw(ctx,(x,y)=>toScreen(x,y),false);for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
+  if(window.TradeUI)TradeUI.draw(ctx,(x,y)=>toScreen(x,y),false);if(window.WildsUI)WildsUI.draw(ctx,(x,y)=>toScreen(x,y),false);for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
   if(S.sel&&S.sel.pts)arrowPts(S.sel.pts);
   for(const a of S.armies){if(a.in||a.owner==='foe'&&!seeFoe(a))continue;const[x,y]=toScreen(a.x+.5,a.y+.5);if(off(x,y,u*5+60))continue;squad(a,x,y,u)}
   for(const sc of S.scouts.list){const[x,y]=toScreen(sc.x+.5,sc.y+.5),r=Math.max(7,u*.55);           // scouts: a small rider disc with a spyglass flag and the way they are heading
@@ -1707,7 +1707,7 @@ function importSave(text){let d;try{d=JSON.parse(text)}catch(e){return'That file
 function catchUpAway(seconds){seconds=Math.min(seconds,14*24*3600);if(seconds<30)return null;const r0=Object.assign({},K.res),ev=[];let left=seconds;
   while(left>0){const d=Math.min(60,left),b=econSnap();Economy.tick(K,d);Places.tick(S.places,d);{const r=nodeRates(),cap=Economy.storage(K);for(const x in r){const v=r[x]*d/3600;K.res[x]=x==='gold'?K.res[x]+v:Math.max(K.res[x],Math.min(cap,K.res[x]+v))}}ev.push(...econEvents(b));left-=d}
   // your own armies keep marching while you are away; rivals wait for you, so no castle falls unseen
-  for(const a of S.armies)if(a.owner==='you'&&a.path&&a.path.length&&!a.attack){const e=a.path[a.path.length-1],need=T.travelTime(w,a.path,BASE,ROAD).seconds;if(need<=seconds&&!S.armies.some(f=>f.owner==='foe'&&Math.hypot(f.x-e.x,f.y-e.y)<4)){a.x=e.x;a.y=e.y;a.path=null;a.prog=null;ev.push((armyName(a)||'Your army')+' arrived')}}
+  for(const a of S.armies)if(a.owner==='you'&&a.path&&a.path.length&&!a.attack){const e=a.path[a.path.length-1],need=T.travelTime(w,a.path,BASE,ROAD).seconds;if(need<=seconds&&!S.armies.some(f=>f.owner==='foe'&&Math.hypot(f.x-e.x,f.y-e.y)<4)){a.x=e.x;a.y=e.y;a.path=null;a.prog=null;ev.push({icon:'\u2694',text:(armyName(a)||'Your army')+' arrived'})}}
   const gain=Economy.RES.map(r=>[r,Math.floor(K.res[r]-r0[r])]).filter(x=>x[1]!==0);return{seconds,ev,gain}}
 function awayPanel(sum){const d=document.createElement('div');d.id='away';d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;width:min(90vw,380px);max-height:70vh;overflow:auto;background:#fbf0d4;border:2px solid #8a6a48;border-radius:14px;padding:14px;color:#4a3222;font:14px AscIcons,system-ui;box-shadow:0 10px 30px rgba(0,0,0,.5)';
   const ic={food:'🌾',wood:'🪵',stone:'🪨',iron:'⛏',gold:'🪙'},ev=sum.ev.slice(0,10);
