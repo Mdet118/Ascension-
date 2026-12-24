@@ -419,3 +419,8 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 ## 2026-12-24, What's new in the Reports list (twenty-second release, asked by the owner)
 - `game/whats-new.js` holds the updates of the game, newest first. **Every release a player can notice adds one entry on top** (next number, plain words, up to six short lines). `K.newsSeen` in the save is the last number shown; a new game starts with nothing unread, an older save gets the last two.
 - Reports: tab "What's new", a line on top of All while something is unread, counted in the badge. Tests: `whats-new.cjs`, `whats-new.py`.
+
+## 2026-12-24, recorded noble voices (asked by the owner: "fix the noble voices, they sound robotic")
+- The phone's reading voice is gone. `game/audio/voice-<clan>.mp3` holds the spoken line of every noble, `game/lord-voices.js` (made, do not edit) says where. `SFX.speak(clan,at,seconds,begins,ends)` and `SFX.quiet()` in `game/sfx.js` play it and lower the music.
+- Made with `tools/voice` (`cast.py`, `record.py`, `pack.py`) and the open model Kokoro-82M (Apache-2.0), which downloads from GitHub releases. Which line is spoken: `LordCues.cue(lord).line`. **A changed line or a new noble needs a new recording**, or he stays silent.
+- Known art mistake, not fixed: Ylva Gorm, Angharad Morcant and Tangwen Morcant are painted with beards, because the beard list in `portraits.js` also matches family names.

@@ -363,6 +363,7 @@ game/lord-decide.js
 game/lord-entry.css
 game/lord-entry.js
 game/lord-stage.js
+game/lord-voices.js
 game/lore.js
 game/market.js
 game/moot.js
