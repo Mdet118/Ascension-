@@ -53,9 +53,10 @@ function guardOrder(s,q,x,z){
   delete s.engaged[q];s.guards[q]={zone:0,x,z};s.fixed[q]=false;return true;
  }
  if(!u||u.high||Math.abs(x)>16||z> -2||z< -65)return false;
+ if(u.zone===3){if(z> -59)return false;delete s.engaged[q];s.guards[q]={x:clamp(x,-9,9),z:clamp(z,-64,-61),zone:3};s.fixed[q]=false;return true;}   // the men behind the last wall stay behind it
  const zone=z< -36?2:1;
  if(zone!==u.zone&&s.gates[1])return false;
- delete s.engaged[q];s.guards[q]={x:clamp(x,-10,10),z:clamp(z,zone===1?-29:-60,zone===1?-5:-41),zone};
+ delete s.engaged[q];s.guards[q]={x:clamp(x,-10,10),z:clamp(z,zone===1?-29:s.third?-53:-60,zone===1?-5:-41),zone};
  s.fixed[q]=false;return true;
 }
 function aim(s,id,x,z){
@@ -72,7 +73,7 @@ const squads=Array.from({length:6},(_,q)=>names[kind(q)]);
 const sizes=[24,36,24,16,24,36];
 const routes=['Left ladders','Gate','Right ladders'];
 const gates=[0,-36,-58];   // the third only where the town has a third wall (s.gates has three numbers then)
-const MOAT=.22,deep=(s,a)=>s.moat&&!s.field&&!a.high&&a.z>3.5&&a.z<12&&Math.abs(a.x)>5.2;   // GUESS: how fast men wade
+const MOAT=.22,deep=(s,a)=>s.moat&&!s.field&&!a.high&&a.z>3.5&&a.z<12&&(s.front?.solid||Math.abs(a.x)>5.2);   // GUESS: how fast men wade
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
 // where the ladders go: 26 to each side, or the places a drawn wall offers (settlement.js)
 const laneOf=(s,l)=>l?s.lanes?s.lanes[l<0?0:1]:l*26:0;

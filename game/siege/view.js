@@ -252,10 +252,12 @@ function lastRing(){const h=7;for(const[x,z,w,l]of[[-9.7,-58,9.6,2.6],[9.7,-58,9
  for(const x of [-14.5,14.5])for(const z of [-58,-90])tower(x,z,12.8,5.4);
  cube(0,7.2,-58,10,2.2,3.2,stone);for(let i=-4;i<=4;i+=2)cube(i,8.7,-56.8,1,.9,.6,stone);cube(0,7.2,-56.3,1.9,1.9,.2,0x922029,0,0,.785);}
 // water before the wall, a hand's breadth above the grass, with a bridge at every gate. In dry lands it is a ditch
-function moat(S){const dry=['desert','badlands'].includes(campaign?.biome),wet=dry?0x8a6a42:0x3f8fae,bank=dry?0x6f5434:0x7d8a4a;
+const waters=()=>['desert','badlands'].includes(campaign?.biome)?[0x8a6a42,0x6f5434]:[0x3f8fae,0x7d8a4a];
+function bridge(x,z,r){const c=Math.sin(r),n=Math.cos(r);for(let i=0;i<12;i++)cube(x+c*(2.2+i),.3,z+n*(2.2+i),9.6,.3,.92,i%2?0x9a6a3a:0x84552d,0,r);for(const s of [-1,1])cube(x+c*8+n*s*4.9,1,z+n*8-c*s*4.9,.3,1.2,11.6,oak,0,r);}
+function moat(S){const[wet,bank]=waters();
  const strip=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0);if(L<.5)return;const a=Math.atan2(z0-z1,x1-x0);let nx=-(z1-z0)/L,nz=(x1-x0)/L;const X=(x0+x1)/2,Z=(z0+z1)/2;if(X*nx+(Z+74)*nz<0){nx=-nx;nz=-nz;}cube(X+nx*8,.03,Z+nz*8,L,.1,11.4,bank,0,a);cube(X+nx*8,.07,Z+nz*8,L,.12,8.4,wet,0,a);for(const[x,z]of[[x0,z0],[x1,z1]]){put(towers,x+nx*8,.03,z+nz*8,11.4,.1,11.4,bank);put(towers,x+nx*8,.07,z+nz*8,8.4,.12,8.4,wet);}};
  const T=S.tiles.filter(t=>t.flat!==2&&Math.max(Math.abs(t.k),Math.abs(t.d))>2.6);for(const t of T)for(const n of t.to)if(n.i>t.i&&T.includes(n))strip(t.x,t.z,n.x,n.z);
- for(const t of T)if(t.type==='Gate'){const r=t.flat?0:Math.abs(t.x)>Math.abs(t.z+74)?pi/2*Math.sign(t.x):t.z>-74?0:pi,c=Math.sin(r),n=Math.cos(r);for(let i=0;i<12;i++)cube(t.x+c*(2.2+i),.3,t.z+n*(2.2+i),9.6,.3,.92,i%2?0x9a6a3a:0x84552d,0,r);for(const s of [-1,1])cube(t.x+c*8+n*s*4.9,1,t.z+n*8-c*s*4.9,.3,1.2,11.6,oak,0,r);}
+ for(const t of T)if(t.type==='Gate'){const r=t.flat?0:Math.abs(t.x)>Math.abs(t.z+74)?pi/2*Math.sign(t.x):t.z>-74?0:pi;bridge(t.x,t.z,r);}
 }
 // a planned town: the attacked line as the rules know it, the rest of the wall where the plan has it, and streets inside it
 function planWard(city,active){
@@ -295,6 +297,8 @@ function ownWard(city,active){
   // life in the yard between the wall and the town
   for(const a of [-1,1])for(let i=0;i<4;i++)house(a*(23+i*12.5+rand()*3),-13-rand()*(f.second?7:12),4.4+rand(),2.8+rand()*1.6,4.9+rand());
  }
+ if(city.third){turn=active*pi/2;lastRing();}
+ if(city.moat&&!Fort.front(city,active).open)for(let side=0;side<4;side++){turn=side*pi/2;const[wet,bank]=waters();put(blocks,0,.03,8,166,.1,11.4,bank);put(blocks,0,.07,8,164,.12,8.4,wet);for(const x of [-82,82]){put(towers,x,.03,8,11.4,.1,11.4,bank);put(towers,x,.07,8,8.4,.12,8.4,wet);}if(Fort.front(city,side).gate!==false&&!Fort.front(city,side).solid)bridge(0,0,0);}
  turn=0;return skip;
 }
 function timberWard(){

@@ -93,7 +93,7 @@ function encounter(game,b){
  const sign=defending?-1:1,dx=(b.me.x-b.foe.x)*sign,dz=(b.me.y-b.foe.y)*sign;
  let side=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?0:2);
  if(city?.plan&&!defending&&root.Fort)side=approach(root.Fort,city,side);
- const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
+ const enemy=b.foe.lordName||(defending?b.foe.kid&&game.kingOf?.(b.foe.kid)?.name:place?.name)||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy],ground=place&&b.siege?null:groundOf(game,b,x,y),sky=skyOf(game,ground);if(ground)ground.sky=sky;   // night on the map is night in the battle; in a siege it is only light and fire
  const looks=lookOf(game,b,defending),own=(team,type)=>War?War.mods(looks[team],type,b.biome):{},spirit=team=>War?War.heart((team===0)===!defending?b.me:b.foe):1;   // how each empire fights, and who is tired from the road
  return {newcomer:root.navigator?.webdriver&&!root.__lessons?9:game.K?.led||9,ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),engines:enginesOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own||city.plan)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
@@ -217,7 +217,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;b.duel=r.duel;b.lordDown=r.lordDown;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=38';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=40';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }
