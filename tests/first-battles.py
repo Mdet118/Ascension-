@@ -11,7 +11,7 @@ try:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True);c.add_init_script('window.__lessons=1');pg=c.new_page();pg.set_default_timeout(90000);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));E=pg.evaluate;w=pg.wait_for_timeout
     src=open('game/siege/view.js').read();k=src.rindex('})');c.route('**/siege/view.js*',lambda r:r.fulfill(body=src[:k]+';window.__v={tick:n=>{for(let i=0;i<n&&!state.winner;i++)Siege.tick(state,1/15);refresh()}};'+src[k:],content_type='text/javascript'))
-    pg.goto('http://localhost:'+PORT+'/game/');pg.tap('#playNow');pg.wait_for_selector('#letter button');pg.locator('#letter button').tap();pg.wait_for_function('()=>window.slice&&window.KeepSafe&&!document.querySelector("#hall")')
+    pg.goto('http://localhost:'+PORT+'/game/');pg.tap('#guest');pg.tap('#playNow');pg.wait_for_selector('#letter button');pg.locator('#letter button').tap();pg.wait_for_function('()=>window.slice&&window.KeepSafe&&!document.querySelector("#hall")')
     E("()=>{window.__noSave=true;slice.K.court.next=1e9;slice.S.coolUntil=1e9;slice.K.story.rival=null}")
     # realms
     E("()=>{for(const k of slice.S.kingdoms.kingdoms.slice(0,3))k.met=true;slice.K.res.gold=500;slice.realmPanel()}");w(200)

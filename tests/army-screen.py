@@ -16,7 +16,7 @@ try:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     for vw,vh in [(390,844),(844,390)]:
       L=f'{vw}x{vh}: ';pg=b.new_context(viewport={'width':vw,'height':vh},has_touch=True,is_mobile=True).new_page();pg.set_default_timeout(60000);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));E=pg.evaluate;w=pg.wait_for_timeout
-      pg.goto('http://localhost:'+PORT+'/game/');pg.tap('#playNow');pg.wait_for_selector('#letter button');pg.locator('#letter button').tap();pg.wait_for_function('()=>window.slice&&window.KeepSafe&&window.ArmyScreen&&!document.querySelector("#hall")')
+      pg.goto('http://localhost:'+PORT+'/game/');pg.tap('#guest');pg.tap('#playNow');pg.wait_for_selector('#letter button');pg.locator('#letter button').tap();pg.wait_for_function('()=>window.slice&&window.KeepSafe&&window.ArmyScreen&&!document.querySelector("#hall")')
       E("()=>{window.__noSave=true;slice.K.court.next=1e9;slice.S.coolUntil=1e9;slice.K.story.rival=null;slice.K.story.untold=null}");w(300);main=lambda i=0:pg.locator('[data-main]').nth(i);n=lambda i=0:E("i=>Math.round(slice.myArmies()[i].count)",i)
       pg.tap('#cbtn');w(300);check(L+'the Army button opens it, three tabs under the thumb',E("()=>TownScreens.on")=='armies' and pg.locator('#tstabs button').count()==3 and E("()=>[...document.querySelectorAll('#tstabs button')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.bottom<=innerHeight+1})"))
       # one place to raise it says so; a barracks, a tavern, two villages and three commanders later there is more to do
