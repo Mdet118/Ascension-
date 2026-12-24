@@ -16,16 +16,17 @@ while(Trial.mode!=='end'&&n<6000){n++;Trial.step(.03);const S=Trial.G&&Trial.G.S
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);cx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True);pg=cx.new_page();pg.set_default_timeout(60000);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));E=pg.evaluate;w=pg.wait_for_timeout
+    still=lambda:E("()=>Promise.race([Promise.all(document.getElementById('sheet').getAnimations().map(a=>a.finished)),new Promise(r=>setTimeout(r,15000))]).then(()=>0)")   # the sheet slides up; a slow machine needs longer than a fixed wait
     shot=lambda n:OUT and pg.screenshot(path=os.path.join(OUT,'trial_'+n+'.png'))
     fits="()=>[...document.querySelectorAll('#ui button')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&r.height>=43})"
     pg.goto('http://localhost:'+PORT+'/game/trial/');pg.wait_for_function('()=>window.Trial');w(2500);check('three things to do stand on the map',pg.locator('.pin').count()==3 and E(fits));shot('map')
     pg.locator('.pin[data-g=net]').tap();w(1200);check('one tap starts the net',E("()=>Trial.mode")=='net');pg.locator('#x').tap();w(300);check('the cross goes back to the map',E("()=>Trial.mode")=='hub')
     for g in['net','falcon','beast']:
-      r=E(BOT,[g,1,0]);print(r);check(g+' plays to its end',r[3]!='?' and 8<r[2]<100);w(700);check(g+': the end sheet fits',E(fits));shot(g+'_end')
+      r=E(BOT,[g,1,0]);print(r);check(g+' plays to its end',r[3]!='?' and 8<r[2]<100);still();check(g+': the end sheet fits',E(fits));shot(g+'_end')
     check('gold is kept',E("()=>JSON.parse(localStorage.getItem('ascension-trial-wild')).gold")>0);check('no saved kingdom is touched',E("()=>Object.keys(localStorage).length")==1)
     E("()=>{Trial.save.gold=60;Trial.save.net=0;Trial.start('net')}");E(BOT,['net',1,0]);pg.locator('.up').evaluate('b=>b.click()');check('an upgrade can be bought',E('()=>Trial.save.net')==1);pg.locator('.go').evaluate('b=>b.click()');check('again starts at once',E('()=>Trial.mode')=='net')
     pg.set_viewport_size({'width':844,'height':390});E("()=>Trial.hub()");w(2500);check('sideways: the map fits',E(fits));shot('side_map')
     for g in['net','falcon','beast']:E(BOT,[g,1,40]);E("()=>{window.dispatchEvent(new PointerEvent('pointercancel',{pointerId:1}));for(let i=0;i<40;i++)Trial.step(.03)}");w(150);shot('side_'+g)
-    E(BOT,['falcon',1,0]);w(700);check('sideways: the end sheet fits',E(fits));shot('side_end');check('no page errors',not errs);print(errs) if errs else 0
+    E(BOT,['falcon',1,0]);still();check('sideways: the end sheet fits',E(fits));shot('side_end');check('no page errors',not errs);print(errs) if errs else 0
 finally:srv.kill()
 sys.exit(1 if fails else 0)
