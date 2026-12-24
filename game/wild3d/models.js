@@ -1,4 +1,4 @@
-// Low-poly models for the trial, each baked into one mesh with its own colors, so a phone draws a whole animal in one go. All face +x.
+// Low-poly models for the wild games, each baked into one mesh with its own colors, so a phone draws a whole animal in one go. All face +x.
 (function(){const T=THREE;let g;
 const geo={};const G=(k,f)=>geo[k]=geo[k]||f();
 const add=(o,c,p,s,r)=>{const m=new T.Mesh(o);m.userData.c=c;m.position.set(...p);if(s)m.scale.set(...s);if(r)m.rotation.set(...r);g.add(m);return m};
@@ -14,7 +14,7 @@ function bake(fn){g=new T.Group();fn();g.updateMatrixWorld(true);const P=[],Q=[]
 const store={};const one=(k,fn)=>store[k]=store[k]||bake(fn),mesh=(k,fn,sh=true)=>{const m=new T.Mesh(one(k,fn),mat);m.castShadow=sh;return m};
 const part=(p,k,fn,x,y,z)=>{const m=mesh(k,fn);m.position.set(x,y,z);p.add(m);return m};
 const wing=(c,l,q)=>()=>{const m=tri(c,[[.45,0],[-.35,0],[-1.0,1.75],[-.3,1.6]],0,.07);m.rotation.x=q*Math.PI/2;const n=tri(l,[[.2,.12],[-.2,.12],[-.6,1.1],[-.3,1.0]],q*-.02,.09);n.rotation.x=q*Math.PI/2};
-const FISHES={perch:['#c3cf4e','#f3eec2','#e0692e',{L:1.3,H:.6,stripe:'#3f5a28'}],trout:['#8fb6cc','#eaf4f6','#5f8fa8',{sp:'#d9544d'}],salmon:['#f0836a','#ffe0cc','#c2523c',{L:1.6,H:.56}],carp:['#ffc23a','#fff0c4','#ff9a1c',{L:1.4,H:.82}],pike:['#4f6d2a','#c9d08a','#3a5220',{L:2.1,H:.5,stripe:'#2f431a',snout:1}]};
+const FISHES={perch:['#c3cf4e','#f3eec2','#e0692e',{L:1.3,H:.6,stripe:'#3f5a28'}],trout:['#8fb6cc','#eaf4f6','#5f8fa8',{sp:'#d9544d'}],salmon:['#f0836a','#ffe0cc','#c2523c',{L:1.6,H:.56}],carp:['#ffc23a','#fff0c4','#ff9a1c',{L:1.4,H:.82}],char:['#a9dcf0','#ffffff','#e88a6a',{L:1.5,H:.56,sp:'#ffffff'}],catfish:['#6a6478','#cfc8d4','#4a4558',{L:1.8,H:.62,wh:1,df:1.35}],king:['#8a68dc','#e6d9ff','#ffb93a',{L:1.8,H:.84,crown:1,sp:'#ffd86b'}],pike:['#4f6d2a','#c9d08a','#3a5220',{L:2.1,H:.5,stripe:'#2f431a',snout:1}]};
 const M={mat,bake,mesh,
  fish(k){const m=mesh('f_'+k,()=>{const d=FISHES[k];fish(d[0],d[1],d[2],d[3]);g.position.y=-1.5},false);return m},
  bird(kind){const p=new T.Group(),fal=kind==='falcon',rare=kind==='rare',c=fal?'#6b4a34':rare?'#ffd34a':'#a98d6b',l=fal?'#f4e6cc':rare?'#fff6cc':'#fff0dc',h=fal?c:rare?'#fff6cc':'#2f8a56',wc=fal?'#7d583e':rare?'#ffc21a':'#7d6446';
@@ -34,4 +34,4 @@ const M={mat,bake,mesh,
  castle(){return mesh('castle',()=>{const s='#d8cdb8',r='#3e6fbf';for(const x of[-4,4])for(const z of[-4,4]){C(s,[x,3,z],[2.4,6,2.4],0,10);K(r,[x,7.4,z],[3.1,3,3.1],0,10)}for(const q of[-4,4]){B('#c9bda6',[0,2,q],[7,4,.9]);B('#c9bda6',[q,2,0],[.9,4,7])}C(s,[0,5,0],[4,10,4],0,10);K(r,[0,12,0],[5.2,4.4,5.2],0,10);B('#6b4a2c',[0,1.2,4.5],[1.8,2.4,.2]);rod('#5b3b24',[0,14,0],[0,16,0],.08);tri('#ffd34a',[[0,16],[1.6,15.5],[0,15]],0,.06)})},
  house(k){return mesh('house'+k,()=>{B('#f0e2c4',[0,1,0],[2.6,2,2]);for(const q of[-1,1])B(k?'#c0532f':'#8a6fb0',[0,2.5,q*.62],[3,.18,1.7],[q*.8,0,0]);B('#f0e2c4',[0,2.3,0],[2.5,1,.9]);B('#6b4a2c',[.4,.7,1.02],[.6,1.3,.06]);B('#ffd977',[-.6,1.1,1.02],[.5,.5,.06])})},
  weights(){return bake(()=>{for(let i=0;i<14;i++){const a=i*Math.PI/7;E('#c98a4a',[Math.cos(a),0,Math.sin(a)],[.075,.075,.075])}})}};
-window.TrialModels=M})();
+window.Wild3Models=M})();
