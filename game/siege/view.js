@@ -1427,6 +1427,9 @@ function mini(){
 }
 function chosen(q){return selected===q;}
 // the row of skills under the squads: it fills while they fight, shines when it is ready
+// your first battles come with fewer buttons: squads and one charge, then the skills, then your lord and the engines
+const lesson=()=>campaign?.newcomer||9,NEW=[null,'Tap a squad, then tap where it should go. Or tap Charge!','New: skills under your squads. They fill while your men fight.','New: your lord, his order, and your siege engines.'];let shownNew=false;
+function firstSteps(){const n=lesson();document.body.classList.toggle('newcomer',n<2);if(!started||shownNew)return;shownNew=true;if(n<2)$('allGo').textContent='\u2694 Charge!';if(NEW[n]){notice=NEW[n];until=performance.now()+9000}}
 const skillBar=$('skills'),skillFor=k=>rosterIds(k).filter(q=>state.skill?.[q]&&!state.rout[q]);
 const skillButtons=[0,1,2,3].map(k=>{const b=document.createElement('button');b.innerHTML='<i></i><b></b><small></small>';b.onclick=()=>{const ids=skillFor(k).filter(q=>Skills.ready(state,q));if(!ids.length){const id=skillFor(k)[0];if(id!=null)tell(Skills.LIST[state.skill[id].kind].name+': fills while they fight');return;}const L=Skills.LIST[state.skill[ids[0]].kind];if(state.skill[ids[0]].kind==='volley'){if(aiming){let n=0;for(const q of aiming)if(Skills.use(state,q))n++;aiming=null;tell(n?'Arrows away!':'No enemy in reach');}else{aiming=ids;select(ids[0]);notice=L.say+' \u00b7 tap again: the thickest crowd';until=performance.now()+9000;refresh();}return;}aiming=null;let n=0;for(const q of ids)if(Skills.use(state,q))n++;if(n)tell(L.say);};skillBar.append(b);return b;});
 // the second skill of squads of rank III and higher (veterans.js)
@@ -1435,7 +1438,7 @@ const vetButtons=[0,1,2,3].map(k=>{const b=document.createElement('button');b.in
 function paintVets(){const s=state;vetBar.hidden=!started||!s.elite||!!s.winner||![0,1,2,3].some(k=>vetFor(k).length);if(vetBar.hidden)return;vetButtons.forEach((b,k)=>{const has=rosterIds(k).length>0,ids=vetFor(k);b.hidden=!has;b.style.visibility=ids.length?'':'hidden';if(!ids.length)return;const all=ids.map(q=>s.elite[q]),L=Vets.LIST[all[0].kind],full=ids.some(q=>Vets.ready(s,q)),live=all.find(x=>x.until>s.time),fill=live?(live.until-s.time)/L.span:Math.max(...all.map(x=>x.fill));b.classList.toggle('ready',full);b.classList.toggle('live',!!live);b.firstChild.style.width=Math.round(fill*100)+'%';const n='\u2605 '+L.name;if(b.children[1].textContent!==n)b.children[1].textContent=n;b.setAttribute('aria-label',L.name+', second skill, '+(full?'ready':Math.round(fill*100)+'%'));});}
 function paintSkills(){
  paintVets();
- const s=state;skillBar.hidden=!started||!s.skill||!!s.winner;if(skillBar.hidden)return;
+ const s=state;skillBar.hidden=!started||!s.skill||!!s.winner||lesson()<2;if(skillBar.hidden)return;{const n=buttons.filter(b=>!b.hidden).length;if(n)skillBar.style.setProperty('--n',n)}
  skillButtons.forEach((b,k)=>{const ids=skillFor(k);b.hidden=!rosterIds(k).length;if(b.hidden)return;b.disabled=!ids.length;const all=ids.map(q=>s.skill[q]),L=Skills.LIST[(all[0]||{kind:Skills.kindFor(k,(campaign?.looks||[])[Number(defending)])}).kind],live=all.find(x=>x.until>s.time),full=ids.some(q=>Skills.ready(s,q)),fill=live?(live.until-s.time)/L.span:Math.max(0,...all.map(x=>x.fill));b.classList.toggle('ready',full);b.classList.toggle('live',!!live);b.classList.toggle('aim',!!aiming&&k===3);b.firstChild.style.width=Math.round(fill*100)+'%';const t=L.icon+' '+L.name;if(b.children[1].textContent!==t)b.children[1].textContent=t;const w=live?'Now!':full?'Ready':ids.length?Math.round(fill*100)+'%':'Running';if(b.children[2].textContent!==w)b.children[2].textContent=w;b.setAttribute('aria-label',L.name+', '+w);});
 }
 const icons=[
@@ -1633,7 +1636,7 @@ function refresh(){
  for(const id of ['overview','autoPosts','savePosts'])$(id).hidden=started||!defending||!!s.field;
  $('hold').hidden=!started&&defending;
  const k=category(selected),e=pickedEngine();
- $('cards').classList.toggle('six',!!s.campaign&&!!(rosterIds(4).length||rosterIds(5).length));$('cards').classList.toggle('four',!!s.campaign&&!rosterIds(4).length&&!rosterIds(5).length);paintSkills();warn(s);const side0=Number(defending);
+ firstSteps();const guns=lesson()>2&&!!(rosterIds(4).length||rosterIds(5).length);$('cards').classList.toggle('six',!!s.campaign&&guns);$('cards').classList.toggle('four',!!s.campaign&&!guns);paintSkills();warn(s);const side0=Number(defending);
  buttons.forEach((b,i)=>{
   const ids=rosterIds(i),active=k===i;
   const id=active&&ids.includes(selected)?selected:ids[0];
@@ -1648,7 +1651,7 @@ function refresh(){
   const foe=s.campaign&&i<4&&Siege.Rules.BEATS[Siege.Rules.TYPE[i]];if(foe&&!b.dataset.vs){b.dataset.vs=1;const v=document.createElement('i');v.className='vs';v.textContent='beats '+foe;b.querySelector('em').append(v);}
   b.querySelector('.track i').style.width=hp+'%';
   b.querySelector('.track i').classList.toggle('low',hp<=30);
-  b.disabled=!ids.length;b.hidden=i>3&&!!s.campaign&&!ids.length;b.setAttribute('aria-pressed',String(active));
+  b.disabled=!ids.length;b.hidden=i>3&&!!s.campaign&&(!ids.length||lesson()<3);b.setAttribute('aria-pressed',String(active));
   if(i<4&&!b.dataset.named){b.dataset.named=1;b.querySelector('em').firstChild.nodeValue=name(i,side0);}
   b.setAttribute('aria-label',Siege.names[i]+', '+ids.length+' groups, '+hp+'% health');
  });
@@ -1658,11 +1661,11 @@ function refresh(){
  const held=e?e.held:defending?s.fixed[selected]:s.held[selected];
  const assigned=defending?s.guards[selected]:s.targets[selected];
  const status=!hp?'Defeated':s.hot?.[selected]>s.time?'Engaging':held?'Holding':e?e.way?'Rolling':e.aim?'Target marked':'Range '+e.range:s.engaged[selected]?'Engaging':assigned?'Moving':k===3?defending?'Wall · 40':'Range 32':defending?'Guarding':Siege.routes[s.orders[selected]];
- const side=+defending,gift=s.campaign&&s.lords[side];$('ability').hidden=!gift||!started;
+ const side=+defending,gift=s.campaign&&s.lords[side];$('ability').hidden=!gift||!started||lesson()<3;
  if(gift){const a=Siege.Rules.ABILITY[gift];$('ability').textContent=s.spent[side]?a.label+' used':'♛ '+a.label;$('ability').disabled=s.spent[side];}
  for(;(s.breaks?.length||0)>seenBreaks;seenBreaks++){const k=s.breaks[seenBreaks],own=k.team===side,at=s.lines?.[k.q];until=performance.now()+2600;slow=performance.now()+700;if(at)moment(at.x,at.z,true);horn();notice=((own?'Your ':'Enemy ')+name(Siege.kind(k.q),k.team).toLowerCase()+(own?' break and run!':' break and run!'));}
  for(;(s.traps?.length||0)>seenTraps;seenTraps++){const k=s.traps[seenTraps];if(seenTraps>5)continue;until=performance.now()+3200;notice=k.team===side?'Your '+name(Siege.kind(k.q),k.team).toLowerCase()+' are surrounded: they fight to the last man':'Surrounded, the enemy '+name(Siege.kind(k.q),k.team).toLowerCase()+' will not run. Leave them a way out';}
- {const h=whereIs('lord'),b=$('lord');b.hidden=!started||!h||h.hp<=0||!!s.winner;if(!b.hidden){const n='\u265E '+h.name.replace(/^(Lord|Lady|Sir|King|Queen|Duke|Duchess) /,'').split(' ')[0];if(b.firstChild.textContent!==n)b.firstChild.textContent=n;b.lastChild.firstChild.style.width=Math.round(100*h.hp/h.max)+'%';b.setAttribute('aria-pressed',String(rider));}}
+ {const h=whereIs('lord'),b=$('lord');b.hidden=!started||!h||h.hp<=0||!!s.winner||lesson()<3;if(!b.hidden){const n='\u265E '+h.name.replace(/^(Lord|Lady|Sir|King|Queen|Duke|Duchess) /,'').split(' ')[0];if(b.firstChild.textContent!==n)b.firstChild.textContent=n;b.lastChild.firstChild.style.width=Math.round(100*h.hp/h.max)+'%';b.setAttribute('aria-pressed',String(rider));}}
  $('challenge').hidden=!s.heroes||!Hero.mayCall(s);lordTag(s);
  $('hold').disabled=!hp;$('hold').textContent=held?'Engage':'Hold';
  $('hold').setAttribute('aria-pressed',String(!!held));
@@ -1691,6 +1694,7 @@ function refresh(){
    const d=CampaignBattle.deeds(s,campaign),many={infantry:'Infantry',archers:'Archers',cavalry:'Cavalry'};
    $('summary').textContent=Object.keys(d.kinds).map(k=>many[k]+' '+d.kinds[k].left+' of '+d.kinds[k].from).join(' · ');
    $('losses').textContent=[d.best?'Best squad: '+Siege.names[Siege.kind(d.best.squad)].toLowerCase()+', '+d.best.felled+' enemies down':'',d.broke?d.broke+(d.broke>1?' enemy squads broke':' enemy squad broke')+' and ran':'',d.ran?d.ran+' of yours ran':''].filter(Boolean).join(' · ');
+   {let w=$('why');if(!w){w=document.createElement('p');w.id='why';$('summary').before(w);}w.textContent=CampaignBattle.why(s,campaign);}
    $('again').textContent='Return to campaign';
    $('again').onclick=()=>host.complete(outcome);
    $('end').querySelector('small').textContent={fort:'Castle',den:'Monster den',camp:'Bandit camp'}[campaign.kind]||(campaign.kind?campaign.kind[0].toUpperCase()+campaign.kind.slice(1):'Field battle');

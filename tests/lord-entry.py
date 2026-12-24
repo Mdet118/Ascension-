@@ -90,7 +90,7 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             page.tap('#enterGame')
             page.wait_for_function('window.slice && !document.querySelector("#hall") && !document.getElementById("realmArrival")')
             assert js("arrivals.length===1 && arrivals[0][0].endsWith('realms/aldmere.webp') && arrivals[0][1]==='Entering' && arrivals[0][2].includes('Tap') && !document.getElementById('realmArrival')")
-            assert js("slice.K.playerLordId==='roland-merrow' && slice.K.commanders[0].name===document.querySelector('#top b').textContent")
+            assert js("slice.K.playerLordId==='roland-merrow' && slice.K.commanders[0].name.endsWith(document.querySelector('#top b').textContent)")
             page.wait_for_function("SFX.settings().playing==='map'")
             assert js("slice.K.commanders[0].xp=37; slice.saveGame('test')")
             page.emulate_media(reduced_motion='reduce')

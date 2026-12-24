@@ -53,6 +53,7 @@ game/ground.js
 game/grudge.js
 game/home.js
 game/index.html
+game/keep-safe.js
 game/kingdoms.js
 game/landmarks.js
 game/lands.js
@@ -398,6 +399,7 @@ game/story-ui.js
 game/story.js
 game/storymap-land.js
 game/storymap.js
+game/town-screens.js
 game/town3d.js
 game/trade-ui.js
 game/trade.js
