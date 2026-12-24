@@ -419,3 +419,13 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 ## 2026-12-24, What's new in the Reports list (twenty-second release, asked by the owner)
 - `game/whats-new.js` holds the updates of the game, newest first. **Every release a player can notice adds one entry on top** (next number, plain words, up to six short lines). `K.newsSeen` in the save is the last number shown; a new game starts with nothing unread, an older save gets the last two.
 - Reports: tab "What's new", a line on top of All while something is unread, counted in the badge. Tests: `whats-new.cjs`, `whats-new.py`.
+
+## 2026-12-24, Into the wild (twenty-third release, asked by the owner after the mockups)
+- `game/wilds.js` (rules, in index.html so time away counts the huts) and `game/wilds-ui.js` (screens, map pictures, last in the lord-entry list). State: `K.wild` = bag, book, rest (a spot rests 10 minutes after 3 tries), huts, towers, met, rumor, map, and counters for the quest line `wild`. All numbers GUESS.
+- Round buttons at the lower left (`#wildchips`) show what the army can do where it stands. `#wild` is the layer for everything; the clock (`S.speed`) stands still and the other buttons hide while it is open (`body.wilding`).
+- Fishing: shadow, bite, then `reel` (pull against the fish, let go when hot). Hunting: two choices of trail, then one arrow with sway and wind (`sway`, `shot`). Time is stepped by 0.05 s, so slow phones do not play in slow motion.
+- Money: three casts are worth about 39 gold. Prices by place: far from water pays more for fish, far from the forest more for hides.
+- The Old King (fish) only comes where a rumor points. The White Stag comes in autumn at dawn, or by rumor; letting it go lifts relations and mood.
+- Pictures: `game/look/wild/*.webp`, made with three.js in the storybook low-poly style. Mockups: claude.ai design board "Ascension living map mockups".
+- Not built from the idea list: tournaments, tavern games, festivals, boats, bridges and roads on the map, wild horses.
+- Tests: `wilds.cjs`, `wilds.py`.
