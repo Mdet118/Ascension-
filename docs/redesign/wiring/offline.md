@@ -51,6 +51,7 @@ game/feedback.js
 game/firebrand.js
 game/fog.js
 game/fort.js
+game/fresh.js
 game/game.js
 game/gl3.js
 game/goals.js

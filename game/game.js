@@ -533,7 +533,7 @@ function draw(){
   for(const r of S.sites||[]){if(!known(r.x,r.y))continue;const[x,y]=toScreen(r.x+.5,r.y+.5);if(x<-80||y<-80||x>cv.width+80||y>cv.height+80)continue;drawRuin(r,x,y,u)}
   for(const r of S.nodes||[]){if(!known(r.x,r.y))continue;const[x,y]=toScreen(r.x+.5,r.y+.5);if(x<-90||y<-90||x>cv.width+90||y>cv.height+90)continue;drawNode(r,x,y,u)}
   // planned path as a big translucent arrow
-  if(window.TradeUI)TradeUI.draw(ctx,(x,y)=>toScreen(x,y),false);for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
+  if(window.TradeUI)TradeUI.draw(ctx,(x,y)=>toScreen(x,y),false);if(window.WildsUI)WildsUI.draw(ctx,(x,y)=>toScreen(x,y),false);for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);
   if(S.sel&&S.sel.pts)arrowPts(S.sel.pts);
   for(const a of S.armies){if(a.in||a.owner==='foe'&&!seeFoe(a))continue;const[x,y]=toScreen(a.x+.5,a.y+.5);if(off(x,y,u*5+60))continue;squad(a,x,y,u)}
   for(const sc of S.scouts.list){const[x,y]=toScreen(sc.x+.5,sc.y+.5),r=Math.max(7,u*.55);           // scouts: a small rider disc with a spyglass flag and the way they are heading
