@@ -86,16 +86,12 @@
   const profileKey='ascension-profile-name';
   try{profile=localStorage.getItem(profileKey)||'';}catch{}
   const roster=()=>playable.filter(l=>l.clan===clan.id);
-  let selected=saved||playable[0],current,loading=false,track=false,utterance;
+  let selected=saved||playable[0],current,loading=false,track=false;
   const dialog=$('library');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const synth=window.speechSynthesis;
-  // Use local English voices only. Captions stay visible even without speech services.
-  function voices(){
-    return synth?.getVoices().filter(v=>v.localService&&/^en(-|_|$)/i.test(v.lang))||[];
-  }
+  // Every noble has a recorded voice of his own (lord-voices.js, tools/voice). The words stay visible, so nothing is lost without sound.
   function silence(){
-    if(utterance){synth.cancel();utterance=null;}
+    SFX.quiet?.();
     $('portrait').classList.remove('talk');
   }
   async function playMusic(){
@@ -113,18 +109,9 @@
     silence();
     if(SFX.settings().muted) return;
     playMusic();
-    const list=voices();
-    if(!list.length||!window.SpeechSynthesisUtterance) return;
-    const u=new SpeechSynthesisUtterance(current.line);
-    u.voice=list[current.seed%list.length];
-    u.lang=u.voice.lang;
-    u.pitch=current.pitch;
-    u.rate=current.rate;
-    u.volume=Math.min(1,SFX.settings().volume*1.7);
-    utterance=u;
-    u.onstart=()=>{if(utterance===u)$('portrait').classList.add('talk');};
-    u.onend=u.onerror=()=>{if(utterance===u){$('portrait').classList.remove('talk');utterance=null;}};
-    synth.speak(u);
+    const who=selected,[at,seconds]=window.LordVoices?.[who.id]||[];
+    if(!seconds) return;
+    SFX.speak(who.clan,at,seconds,()=>{if(selected===who)$('portrait').classList.add('talk');},()=>$('portrait').classList.remove('talk'));
   }
   function perform(){
     LordStage.stage($('portrait'),selected,current);
@@ -562,7 +549,6 @@
     mote.style.cssText='left:'+((i*37)%100)+'%;animation-delay:-'+(i*.83)+'s;animation-duration:'+(6+i%6)+'s';
     root.querySelector('.motes').append(mote);
   }
-  voices();
   soundUI();
   show(stored||profile?'campaign':'title');
 })();
