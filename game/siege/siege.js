@@ -386,9 +386,9 @@ function knock(s,a,b,power){
   throwBack(s,u,dx/l,dz/l,power);
  }
 }
-// a whole squad arrives on the back of another: said once, so everybody sees what wins the fight. Men who turn round in the crowd later do not count
+// a whole squad arrives on the back of another: the men there panic, and it is said once, so everybody sees what wins the fight. Men who turn round in the crowd later do not count
 function behind(s,a,b){if(!s.fx||a.ally||b.ally||s.rout?.[b.squad])return;const l=s.backs=s.backs||{},k=a.squad+'>'+b.squad,o=l[k]||(l[k]={t:-99,met:0,n:0});if(s.time-o.t>6)o.met=s.time,o.n=0;o.t=s.time;if(!a.back||o.n<0||s.time-o.met>2.6)return;
- if(++o.n<3)return;const me=s.lines?.[a.squad],f=faces(s,b.squad);if(!me||!f||Rules.facing(me,f)!==Rules.REAR){o.n=0;return;}o.n=-1;s.fx.push({n:s.fxn++,kind:'behind',x:f.x,z:f.z,team:a.team,q:a.squad,on:b.squad,t:s.time});}
+ if(++o.n<3)return;const me=s.lines?.[a.squad],f=faces(s,b.squad);if(!me||!f||Rules.facing(me,f)!==Rules.REAR){o.n=0;return;}o.n=-1;if(s.morale[b.squad]!=null)s.morale[b.squad]-=Rules.PANIC/(s.nerve[b.squad]||1);s.fx.push({n:s.fxn++,kind:'behind',x:f.x,z:f.z,team:a.team,q:a.squad,on:b.squad,t:s.time});}
 // where a squad looks, all its men together; and where its back is from there: 1.5 behind, 1.25 beside, 1 in front
 function faces(s,q){let x=0,z=0,n=0,sx=0,sz=0;for(const u of s.units)if(u.squad===q&&u.hp>0){x+=u.x;z+=u.z;sx+=Math.sin(u.angle);sz+=Math.cos(u.angle);n++;}return n?{x:x/n,z:z/n,angle:Math.atan2(sx,sz)}:null;}
 const cameFrom=(s,q,p)=>{const f=faces(s,q);return f?Rules.facing(p,f):1;};

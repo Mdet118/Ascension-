@@ -26,10 +26,10 @@ const ready=(s,q)=>{const k=s.skill&&s.skill[q];return !!k&&k.fill>=1&&!k.cast&&
 function use(s,q,at,warn){if(!ready(s,q))return false;const k=s.skill[q],l=men(s,q);if(!l.length)return false;const me=mid(l);
  if(k.kind==='volley'&&!at){at=densest(s,k.team,me,reach(l[0]));if(!at)return false}
  if(k.kind==='volley'){const d=Math.hypot(at.x-me.x,at.z-me.z),far=reach(l[0])+6;if(d>far){at={x:me.x+(at.x-me.x)*far/d,z:me.z+(at.z-me.z)*far/d}}}
- k.fill=0;k.full=null;k.uses++;k.cast={at:s.time+(warn||0),x:at&&at.x,z:at&&at.z};if(!warn)begin(s,q);return true}
+ k.fill=0;k.full=null;k.word=!warn;k.uses++;k.cast={at:s.time+(warn||0),x:at&&at.x,z:at&&at.z};if(!warn)begin(s,q);return true}
 const reach=u=>(u.high?40:32)*(u.rangeMul||1)*(u.land||1);
-function begin(s,q){const k=s.skill[q],c=k.cast,l=men(s,q);k.cast=null;if(!l.length||s.rout[q])return;const d=LIST[k.kind],me=mid(l);k.until=s.time+d.span;note(s,k.kind,me.x,me.z,{team:k.team,q});
- if(k.kind==='volley'){let power=0;for(const u of l){power+=(u.damage||1)*(u.weight||1);u.swing=.43;u.cool=Math.max(u.cool,1.4)}s.rain.push({team:k.team,q,x:c.x,z:c.z,from:me,y:l[0].y,at:s.time+FALL,born:s.time,power,terror:l[0].terror||1})}
+function begin(s,q){const k=s.skill[q],c=k.cast,l=men(s,q);k.cast=null;if(!l.length||s.rout[q])return;const d=LIST[k.kind],me=mid(l);k.until=s.time+d.span*(k.word?WORD:1);note(s,k.kind,me.x,me.z,{team:k.team,q});
+ if(k.kind==='volley'){let power=0;for(const u of l){power+=(u.damage||1)*(u.weight||1);u.swing=.43;u.cool=Math.max(u.cool,1.4)}s.rain.push({team:k.team,q,x:c.x,z:c.z,from:me,y:l[0].y,at:s.time+FALL,born:s.time,power:power*(k.word?WORD:1),terror:l[0].terror||1})}
  if(k.kind==='pierce'||k.kind==='swing')for(const u of l)u.cool=Math.min(u.cool,.1+u.id%5*.05);
  if(k.kind==='charge'){delete (k.team?s.fixed:s.held)[q];if(!(k.team?s.guards:s.targets)[q]&&s.focus[q]==null){const f=near(s,k.team,me,46);if(f!=null)s.focus[q]=f}}}
 function squads(s,team){const o={};for(const u of s.units)if(u.team===team&&u.hp>0){const g=o[u.squad]||(o[u.squad]={q:u.squad,x:0,z:0,n:0,w:0,bow:u.bow,high:u.high,zone:u.zone});g.x+=u.x;g.z+=u.z;g.n++;g.w+=u.weight||1}return Object.values(o).map(g=>{g.x/=g.n;g.z/=g.n;return g})}
@@ -47,7 +47,8 @@ const pace=(s,a)=>{const k=on(s,a.squad),p=k&&LIST[k].pace;return p==null?1:p};
 // blood warms it: what a squad gives and takes fills its skill
 function warm(s,q,share){const k=s.skill&&s.skill[q];if(k&&k.until<=s.time&&!k.cast)k.fill=Math.min(1,k.fill+share*FIGHT)}
 // your own men, when you say nothing: they use a skill themselves, but only after it has been ready for a while. What you order comes first.
-const SLOW=5,slow=(s,k,wait)=>k.fill>=1&&s.time-(k.full==null?k.full=s.time:k.full)>=wait;
+// A skill you order yourself is stronger than one they use on their own: they fight harder on your word.
+const WORD=1.6,SLOW=1.5,slow=(s,k,wait)=>k.fill>=1&&s.time-(k.full==null?k.full=s.time:k.full)>=wait;
 // the lord's own judgement. careful ones wait for the right moment, bold ones just go
 function judge(s,team,style,kind){const mine=squads(s,team).filter(g=>ready(s,g.q)&&(style!=='own'||slow(s,s.skill[g.q],SLOW))),foes=squads(s,1-team).filter(g=>!s.rout[g.q]);if(!mine.length||!foes.length)return;const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  for(const g of mine){const k=s.skill[g.q].kind,by=foes.filter(f=>f.zone===g.zone&&!f.high).sort((a,b)=>d(a,g)-d(b,g)),f=by[0],close=f?d(f,g):99,go=(at)=>use(s,g.q,at,LIST[k].warn);
