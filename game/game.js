@@ -791,7 +791,7 @@ function frame(now){ctSync();if(atlas&&(battle||inside||offer||contact))leaveAtl
   if(battle&&battle.view){Squads.step(battle,Math.min(.1,(now-(frame.l||now))/1000)*(battle.slow?.3:1));if(battle.over)finishBattle()}
   frame.l=now;
   if(!battle&&!inside&&typeof fogTick==='function')fogTick(Math.min(.1,Math.max(0,(now-(frame.f||now))/1000)));frame.f=now;
-  if(battle&&battle.view){if(window.Town3D&&Town3D.ready())Town3D.release();else if(window.GL3&&GL3.gl)GL3.close();drawBattle(battle)}else if(inside)drawInside();else{if(!atlas&&!W3())paintGround(now);draw()}requestAnimationFrame(frame)}
+  if(battle&&battle.view){if(window.Town3D&&Town3D.ready())Town3D.release();else if(window.GL3&&GL3.gl)GL3.close();drawBattle(battle)}else if(inside)drawInside();else if(!(window.WildsUI&&WildsUI.covered)){if(!atlas&&!W3())paintGround(now);draw()}requestAnimationFrame(frame)}   // nothing to draw while a game of the wild covers the map
 // paint missing ground: a burst before the first picture, then a slice of each frame. A slow device already draws few frames a second, so there the slice grows
 // with the frame time (up to 80 ms); otherwise a view would take far longer to fill in on exactly the devices that need it soonest.
 function paintGround(now){const last=paintGround.t;paintGround.t=now;if(!last){GR.flush(cam,cv.width,cv.height,600);return}GR.step(cam,cv.width,cv.height,4,Math.max(14,Math.min(80,(now-last)*.6)))}
