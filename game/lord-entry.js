@@ -46,6 +46,7 @@
         <div id="local"></div>
       </footer>
     </div>
+    <section id="hub" hidden></section>
     <dialog id="library"><div class="dialog-head"><h2 id="sheetTitle"></h2><button id="dismiss" aria-label="Close">×</button></div>
       <input id="query" aria-label="Search this clan" type="search" placeholder="Name, role or trait">
       <div id="sheet"></div>
@@ -83,8 +84,17 @@
   const saved=byId(playable,stored?.K?.playerLordId);
   let returning=!!stored;
   let kingdom,clan,page,profile='';
-  const profileKey='ascension-profile-name';
-  try{profile=localStorage.getItem(profileKey)||'';}catch{}
+  const profileKey='ascension-profile-name',playerKey='ascension-player';
+  // who plays here: '' until someone chose on the first screen, then 'guest' or 'name'. inside: this visit is already past the first screen
+  let player='',inside=false;
+  try{profile=localStorage.getItem(profileKey)||'';player=localStorage.getItem(playerKey)||(profile?'name':'');}catch{}
+  try{inside=sessionStorage.getItem('ascension-in')==='1';}catch{}
+  function step1(who){
+    player=who;inside=true;
+    try{localStorage.setItem(playerKey,who);}catch{}
+    try{sessionStorage.setItem('ascension-in','1');}catch{}
+    show('campaign');
+  }
   const roster=()=>playable.filter(l=>l.clan===clan.id);
   let selected=saved||playable[0],current,loading=false,track=false;
   const dialog=$('library');
@@ -248,10 +258,12 @@
     root.dataset.page=next;
     root.scrollTop=0;
     const home=next==='title'||next==='campaign';
-    $('landing').hidden=!home;
+    $('hub').hidden=next!=='campaign';
+    $('nav').hidden=next==='campaign';
+    $('landing').hidden=next!=='title';
     $('picker').hidden=home||next==='lord';
     $('lords').hidden=next!=='lord';
-    $('back').hidden=next==='title'||(next==='campaign'&&(!!stored||!!profile));
+    $('back').hidden=next==='title';
     $('steps').replaceChildren();
     if(!home) for(const name of ['kingdom','clan','lord']){
       const part=document.createElement('span');
@@ -259,38 +271,19 @@
       if(next===name) part.setAttribute('aria-current','step');
       $('steps').append(part);
     }
+    if(next==='campaign'){hub();return;}
     if(home){
       $('actions').replaceChildren();
-      const note=document.createElement('small');
-      if(next==='campaign'&&!stored){
-        const who=document.createElement('p');
-        who.textContent=profile||'Guest';
-        $('actions').append(who);
-      }
-      if(next==='title'){
-        if(!stored) action('Play now','playNow',playNow);
-        action('More choices','guest',()=>show('campaign'));
-        if(!stored&&!blocked&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)) action('Load a saved game','loadSave',()=>loadFile(note));
-        if(!blocked&&!profile) action('Create profile','createProfile',createProfile);
+      const known=player==='name'&&profile?profile:player?'guest':'';
+      if(known){
+        action(known==='guest'?'Play as guest':'Play as '+profile,'guest',()=>step1(player));
+        action(known==='guest'?'Log in':'Switch player','login',()=>{if(known==='guest') login();else{player='';show('title');}});
       }else{
-        if(stored){
-          const summary=document.createElement('p');
-          summary.textContent=saved?saved.name+' · '+family(saved).name:'Saved campaign';
-          $('actions').append(summary);
-          action('Continue','continueGame',()=>{
-            returning=true;
-            if(!saved){show('kingdom');return;}
-            selected=saved;
-            enter();
-          });
-        }
-        if(!stored) action('Play now','playNow',playNow);
-        action(stored?'Start new game':'Choose your lord','newCampaign',()=>{returning=false;show('kingdom');});
-        if(!stored&&!blocked) action('Load a saved game','loadSave',()=>loadFile(note));
-        if(saved) action('Change lord','changeLord',()=>{returning=true;show('kingdom');});
+        action('Play as guest','guest',()=>step1('guest'));
+        action('Log in','login',login);
       }
-      note.textContent=blocked?'Storage unavailable · Progress may not save':
-        (profile&&stored?profile+' · ':'')+'Single player · Saved on this device';
+      const note=document.createElement('small');
+      note.textContent=blocked?'Storage unavailable \u00b7 Progress may not save':'Your game is saved on this device';
       $('actions').append(note);
       return;
     }
@@ -321,21 +314,34 @@
       $('banners').append(b);
     }
   }
-  function createProfile(){
-    sheet('Create profile',false);
+  // No server yet: a name on this device. Real accounts come with multiplayer.
+  function login(){
+    sheet('Log in',false);
     const form=document.createElement('form');
-    form.innerHTML='<p>Choose a name for this device. One local save, no online account or cloud sync.</p><input required maxlength="24" placeholder="Player name" aria-label="Player name"><button>Save profile</button>';
+    form.innerHTML='<p>Choose the name you want to play as. Your name and your kingdom are kept on this device. Online accounts come with multiplayer.</p><input required maxlength="24" placeholder="Your name" aria-label="Your name" autocomplete="nickname"><button>Log in</button>';
     const input=form.querySelector('input');
+    input.value=profile;
     form.onsubmit=e=>{
       e.preventDefault();
       const name=input.value.trim();
       if(!name){input.value='';input.reportValidity();return;}
       try{localStorage.setItem(profileKey,name);}
-      catch{form.querySelector('p').textContent='Profile unavailable. Close to play as a guest.';return;}
-      profile=name;dialog.close();show('campaign');
+      catch{form.querySelector('p').textContent='Your name cannot be saved here. Close this and play as a guest.';return;}
+      profile=name;dialog.close();step1('name');
     };
     $('sheet').append(form);
     input.focus();
+  }
+  function hub(){
+    const house=saved&&family(saved);
+    Hub.open($('hub'),{
+      stored,record:null,name:player==='name'?profile:'',lord:saved?.name||'',house:house?.name||'',
+      crest:Banners.bannerSVG(house?.id||FIRST.clan,40),realm:house?realm(saved).id:'',canLoad:!stored&&!blocked,
+      go:()=>{returning=true;if(!saved){show('kingdom');return;}selected=saved;enter();},
+      fresh:()=>{returning=false;show('kingdom');},quick:playNow,change:()=>{returning=true;show('kingdom');},load:loadFile,login,
+      out:()=>{try{sessionStorage.removeItem('ascension-in');localStorage.removeItem(playerKey);}catch{}player='';inside=false;show('title');},
+      muted:()=>SFX.settings().muted,sound:()=>$('sound').onclick()
+    });
   }
   $('back').onclick=()=>show({campaign:'title',kingdom:'campaign',clan:'kingdom',lord:'clan'}[page]);
   root.addEventListener('keydown',e=>{
@@ -484,6 +490,7 @@
       if(!confirm('Replace the campaign saved on this device? This will start a new game.')) return;
       try{
         if(localStorage.getItem(key)!==raw){location.reload();return;}
+        window.Hub?.retire(stored,saved?.name);
         localStorage.setItem(pending,raw);
         localStorage.removeItem(key);
       }catch{
@@ -500,7 +507,7 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261224i';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261224j';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
@@ -538,6 +545,7 @@
       launch.textContent='Reload';
       launch.onclick=()=>location.reload();
       $('local').textContent='The realm could not load. Check your connection.';
+      const dim=root.querySelector('#hub .dim');if(dim) dim.textContent='The game could not load. Check your connection.';
     }
     script.onerror=fail;
     // Paint once before synchronous world generation, even on a warm cache.
@@ -550,7 +558,7 @@
     root.querySelector('.motes').append(mote);
   }
   soundUI();
-  show(stored||profile?'campaign':'title');
+  show(inside&&player?'campaign':'title');
 })();
 // play without a connection (game/sw.js); only on the real site, so local tests always read fresh files
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

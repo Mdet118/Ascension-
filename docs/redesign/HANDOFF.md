@@ -2,6 +2,15 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## The hub (24 December 2026)
+The owner's order: first screen (guest or log in), then a hub with areas; the game as it was is the single player campaign inside it.
+- `lord-entry.js`: `title` (guest / log in; a name on this device, there is no server), then page `campaign` = the hub. `sessionStorage ascension-in` skips the first screen after a reload in the same visit; `ascension-player` is `guest` or `name`.
+- `hub.js` + `hub.css`: Play (campaign, Endless Waves, Multiplayer, Store), Accomplishments (Book of the Wild and `Deeds.HONOURS`), Statistics, Tips. It only reads the save. `ascension-record` keeps finds, honours and past campaigns when a new one replaces the save (`Hub.retire`, called before a save is replaced or erased).
+- Endless Waves, Multiplayer and Store are doors without a room yet. The store must not take money or show prices before the owner decides (see research/monetisation.md).
+- Next (owner): Endless Waves. Design your own base or take a recommended one, endless waves, choose an upgrade after each round.
+- Pictures: `look/hub/*.webp`, made with `tools/art/hub/` (Blender as the Python package `bpy`: `python hub.py waves|multi|store WIDTH SAMPLES`, then `post.py`). `nodes.py` holds the shader helpers the realm kit needs.
+- Game, Main menu, leads back. Tests: `tests/hub.cjs`, `tests/hub.py`. Tests that start a game tap `#guest` first, then `#playNow` or `#newCampaign`.
+
 ## The wild, second try: net, falcon and the great beast (24 December 2026)
 The owner found the first fishing and hunting not fun, picked three new games from pictures, tried them on a trial page and had them put live. The old mini games (line tension, tracks, bow) are gone.
 - `game/wild3d/`: a page of its own, shown in a frame (`#wildgame`) over the map. `rules.js` pure rules and tuning numbers (GUESS), `models.js` low-poly models baked to one mesh each, `play.js` one small 3D land with all three games and their sounds. Opened by itself it is a practice ground with its own store (`ascension-trial-wild`).
