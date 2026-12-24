@@ -87,9 +87,9 @@ function own(s,city){
  if(shape){
   // towers of a planned town shoot from where they stand; a moat slows everybody who does not take the bridge
   const front=new Set(f.cells.map(x=>x.i)),T=shape.tiles.filter(t=>t.type==='Watchtower'&&front.has(t.i));s.turrets=s.turrets.filter(t=>t.z!==0).concat(T.map((t,i)=>({x:t.x,z:t.z,y:12,level:t.level,men:TOWER_MEN+2*(t.level-1),cool:1+i%6*.6})));
-  s.moat=!!city.moat&&!f.open;
-  if(city.third){s.third=true;s.gates.push(GATE.last);s.gateMax.push(GATE.last);for(const x of [-14,14])s.turrets.push({x,z:-58,y:14,level:1,men:TOWER_MEN,cool:2+(x>0?.7:0),last:true});}
  }
+ s.moat=!!city.moat&&!f.open;
+ if(city.third){s.third=true;s.gates.push(GATE.last);s.gateMax.push(GATE.last);for(const x of [-14,14])s.turrets.push({x,z:-58,y:14,level:1,men:TOWER_MEN,cool:2+(x>0?.7:0),last:true});}
  // platforms on the front line stand on it; those behind keep their place
  const M=City.mid(city),step=Math.min(9.5,74/(f.depth+1)),at=new Map(f.cells.filter(x=>x.type==='Platform').map(x=>[x.i,x.x])),P=[];
  city.tiles.forEach((t,i)=>{if(t.building!=='Platform'||t.remaining>0)return;const r=Math.floor(i/city.w)-M,q=i%city.w-M,cs=[1,0,-1,0][s.side],sn=[0,1,0,-1][s.side];const p=shape&&shape.tiles.find(x=>x.i===i);P.push(p?{x:p.x,z:p.z,weapon:t.weapon,lvl:t.level}:at.has(i)?{x:at.get(i),z:0,weapon:t.weapon,lvl:t.level}:{x:(q*cs-r*sn)*step,z:Math.min(-6,-74+(q*sn+r*cs)*step),weapon:t.weapon,lvl:t.level});});
