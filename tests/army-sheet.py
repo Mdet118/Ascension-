@@ -22,7 +22,7 @@ try:
     A="slice.S.armies.find(a=>a.owner==='you')";sq="()=>%s.squads"%A;tot=lambda:E("()=>{const a=%s;return a.count===a.squads.reduce((n,s)=>n+s.n,0)&&a.count===Object.values(a.troops).reduce((x,y)=>x+y,0)}"%A)
     sheet=pg.locator('#armysheet');pop=pg.locator('#aspick')
     # tapping a selected army opens it, and so does the flag at the top
-    pg.click('#armiesbtn');check('the army screen opens',sheet.is_visible() and 'army' in pg.inner_text('#ashead h1'));pg.wait_for_timeout(300);shot('open');check('six squads are shown',pg.locator('.asslot').count()==6 and tot());w=E("()=>document.getElementById('asbody').scrollWidth-innerWidth");check('it fits the phone',w<=0)
+    pg.click('#armiesbtn');pg.wait_for_selector('[data-squads]');check('one Army screen, and the squads one tap on',pg.locator('#tstabs button').count()==3);pg.click('[data-squads]');check('the army screen opens',sheet.is_visible() and 'army' in pg.inner_text('#ashead h1'));pg.wait_for_timeout(300);shot('open');check('six squads are shown',pg.locator('.asslot').count()==6 and tot());w=E("()=>document.getElementById('asbody').scrollWidth-innerWidth");check('it fits the phone',w<=0)
     small=E("()=>[...document.querySelectorAll('#armysheet button')].filter(b=>{const r=b.getBoundingClientRect();return r.width&&(r.width<43||r.height<43)}).map(b=>b.textContent.slice(0,20))");check('every button is big enough %s'%small,not small)
     # quick fill
     p0=E("()=>ArmySheet.power(%s)"%A);pg.locator('#asfoot .f').click();pg.wait_for_timeout(300);n=E("()=>%s.count"%A);check('Quick Fill adds soldiers from the keep (%d)'%n,n>120 and tot() and E("()=>Object.values(slice.K.reserve).reduce((a,b)=>a+b,0)")==240-(n-120));shot('filled')

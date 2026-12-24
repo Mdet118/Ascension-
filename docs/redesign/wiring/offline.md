@@ -16,6 +16,7 @@ game/adapt-market.js
 game/adapt-renown.js
 game/adapt-treaties.js
 game/army-manage.js
+game/army-screen.js
 game/army-sheet.js
 game/art-monsters.js
 game/art-units.js
