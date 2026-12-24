@@ -383,3 +383,11 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - A town you took keeps its shape until you change its walls (`own`); then the old rules for your own designs count.
 - Fixed on the way: towns in the badlands could crash the town view (town3d.js GROW).
 - Tests: `town-plans.cjs`, `town-walls.py`.
+
+## 2026-12-23, moat and keep wall for your own towns (eighteenth release, asked by the owner)
+- `Economy.WORKS` and the command `works` {city, work: moat|third, off}: bought once, half back when taken down. They are flags on the city (`c.moat`, `c.third`), the same ones the planned towns use, and are kept in saves. Moat needs keep tier 2 and a closed wall, the keep wall tier 3. Prices GUESS.
+- Builder: third row in "Your walls", `work(k)` is the panel. Undo covers both.
+- `Fort.outer(c)` and `Fort.wet(c)`: the outer wall pieces and the ground the water takes. town3d.js `water` paints the moat and its bridges on the ground (dry lands a ditch, cold lands ice colour), `keepWall` builds the ring. Towns of others with a moat show it too. The flat painted town does not draw either.
+- siege view `ownWard` draws both for your own designs. Men behind the last gate (zone 3) only take orders behind it.
+- Measured: the same garrison holds 1.31 times its number with a plain ring, 1.42 with a moat, 1.47 with the keep wall, 1.59 with both.
+- Tests: `own-moat.cjs`, `own-moat.py`.

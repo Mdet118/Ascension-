@@ -987,7 +987,7 @@ const PEACE_JIT={house:[.34,.3,.25],work:[.26,.24,.15],barracks:[.2,.2,.1],wareh
 // the gridless town for a place, drawn either way up (upright on a tall phone; turned, gate to the west, for a siege): the same seeds
 // give the same town in peace and in war. Decorations (fields, gardens, props, extra trees) never block movement.
 const organicCache=new Map();
-const townSig=c=>Economy.built(c).map(i=>{const t=c.tiles[i];return i+t.building[0]+t.building[1]+(t.level||1)+(t.weapon||'')+(t.remaining>0&&!t.quick?'*':'')+(t.ox||t.oz||t.rot?'~'+(t.ox||0)+','+(t.oz||0)+','+(t.rot||0):'')}).join(';');
+const townSig=c=>(c.moat?'m':'')+(c.third?'k':'')+Economy.built(c).map(i=>{const t=c.tiles[i];return i+t.building[0]+t.building[1]+(t.level||1)+(t.weapon||'')+(t.remaining>0&&!t.quick?'*':'')+(t.ox||t.oz||t.rot?'~'+(t.ox||0)+','+(t.oz||0)+','+(t.rot||0):'')}).join(';');
 function organic(pl,up,part){const city=part||cityOf(pl),key=up+'|'+(city.cuts||0)+townSig(city),ck=pl.id+'|'+up+(part?'|part':''),hit=organicCache.get(ck);
   if(hit&&hit.key===key)return hit;const L=City.toLayout(city,40,24,{upright:up});
   const VS=City.fieldSize(city,{upright:up}),tw=up?VS.w/city.w:VS.w/city.rows,th=up?VS.h/city.rows:VS.h/city.w,R=City.roads(city),blocks=[],vis=new Map();
