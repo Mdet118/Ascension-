@@ -391,3 +391,10 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - siege view `ownWard` draws both for your own designs. Men behind the last gate (zone 3) only take orders behind it.
 - Measured: the same garrison holds 1.31 times its number with a plain ring, 1.42 with a moat, 1.47 with the keep wall, 1.59 with both.
 - Tests: `own-moat.cjs`, `own-moat.py`.
+
+## 2026-12-23, realms strengthen their towns (nineteenth release, asked by the owner)
+- `City.improve(c)` does the next work on a planned town (palisade, towers, moat, throwers, high, third) and remembers it in `c.works`. `City.BETTER` has the words, `City.tell` adds them to the line before an attack and to the place panel.
+- kingdoms.js `tick`: from `WORKS_FROM` (20 min) one work every `WORK_EVERY` (7 min) per realm, paid from its treasury (`workCost`), capital and towns near an enemy first (`p.built` counts). No free bonuses. Only where the game gives `env.strengthen`. The first story target is left alone. All GUESS.
+- News goes to Reports (World) for places you know, no toast.
+- Measured with 600 men and 4 engines against 150: 3 to 27% more losses at a finished town.
+- Tests: `stronger-towns.cjs`, `town-walls.py`.
