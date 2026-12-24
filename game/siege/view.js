@@ -1795,7 +1795,8 @@ function render(now){
   if(now>=frozen)acc+=dt*(cine?(performance.now()<(cine.stop||0)?0:cine.rate):performance.now()<slow?Math.min(pace,.3):pace*calmly);
   while(acc>=1/30&&!state.winner){Siege.tick(state,1/30);acc-=1/30;}
   events(state);coach(state);hum(state);watch(now,dt);
-  if(auto&&state.field&&!path&&!drag){   // never while a finger gives an order
+  if(path||drag);   // the camera never moves while a finger gives an order
+  else if(auto&&state.field){
    const g=frame(state),hit=punch&&now<punch.until?punch:null,f=1-Math.exp(-dt*(hit?6:1.7));if(!hit)punch=null;
    const D=hit?Math.max(40,g.d*.68):g.d,X=hit?g.x*.3+hit.x*.7:g.x,Z=(hit?g.z*.3+hit.z*.7:g.z)+(camera.aspect<1?D*.15:D*.05)*Math.cos(yaw);
    tx+=(X-tx)*f;tz+=(Z-tz)*f;dist+=(D-dist)*f;pitch+=((hit?.68:.86)-pitch)*f;
