@@ -415,3 +415,7 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Measured: a player who gives no orders takes the first town with 163 of 200 left in 1:50, and holds the first raid (200 against 195). Bigger raids are about as hard as before.
 - Since ladders work, a sawn gate mostly saves time (82 s to 67 s), hardly men; all three spy jobs together still save 14 to 25 men of 300. `sabotage.cjs` checks that now.
 - Tests: `ladders.cjs`, more checks in `play-fixes.py`.
+
+## 2026-12-24, What's new in the Reports list (twenty-second release, asked by the owner)
+- `game/whats-new.js` holds the updates of the game, newest first. **Every release a player can notice adds one entry on top** (next number, plain words, up to six short lines). `K.newsSeen` in the save is the last number shown; a new game starts with nothing unread, an older save gets the last two.
+- Reports: tab "What's new", a line on top of All while something is unread, counted in the badge. Tests: `whats-new.cjs`, `whats-new.py`.
