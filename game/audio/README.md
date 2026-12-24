@@ -19,3 +19,6 @@ Stereo MP3, 44.1 kHz, 128 kbps. Changes of scene are made by `soundtrack` in `ga
 - Orchestra and drums: VSCO 2 Community Edition by Versilian Studios, CC0.
 - Guitars: Fluid R3 GM by Frank Wen, MIT licence.
 - Whistle: made in code.
+
+# The nobles' voices
+`voice-<clan>.mp3`: every noble's own line, 192 in all, recorded 2026-12-24 with the open voice model Kokoro-82M (Apache-2.0). Each noble has a blend of voices chosen by sex, age, realm and the `voice` note in the lore; no real person is imitated. `tools/voice/cast.py` casts, `record.py` records three takes and keeps the best, `pack.py` makes these files and `game/lord-voices.js`. A new or changed line in the lore needs a new recording. Mono MP3, 24 kHz, 48 kbps, about 4 MB together; only the clan you look at is loaded.

@@ -258,6 +258,42 @@
     decoded=[{name,buffer},...decoded.filter(d=>d.name!==name)].slice(0,2);
     return buffer;
   }
+  // The nobles' own voices, recorded by tools/voice. One small file for each clan (lord-voices.js knows who speaks where in it). The music steps back while one speaks.
+  const halls=new Map();let talk=null;
+  function voiceFile(clan){
+    if(!halls.has(clan)){
+      const job=fileBytes('voice-'+clan).then(b=>ctx.decodeAudioData(b));
+      halls.set(clan,job);
+      job.catch(()=>halls.delete(clan));
+      if(halls.size>3) halls.delete(halls.keys().next().value);
+    }
+    return halls.get(clan);
+  }
+  function duck(on){if(musicBus) musicBus.gain.setTargetAtTime(parts.music*(on?.35:1),ctx.currentTime,on?.08:.5);}
+  function hush(){
+    if(!talk) return;
+    const t=talk;talk=null;duck(false);
+    try{t.gain.gain.setTargetAtTime(0,ctx.currentTime,.02);t.source.stop(ctx.currentTime+.12);}catch{}
+  }
+  // begins: called when the voice is really heard; ends: when it is over, not when it was cut off
+  async function speak(clan,at,seconds,begins,ends){
+    hush();
+    const turn=speak.turn=(speak.turn||0)+1;
+    if(muted||!await start()) return false;
+    let buffer;
+    try{buffer=await voiceFile(clan);}catch{return false;}
+    if(turn!==speak.turn||muted||root.document?.hidden) return false;
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    source.buffer=buffer;gain.gain.value=1.25;
+    source.connect(gain);gain.connect(fxBus);
+    const mine=talk={source,gain};
+    source.onended=()=>{if(talk===mine){talk=null;duck(false);ends?.();}};
+    duck(true);
+    source.start(0,at,seconds);
+    begins?.();
+    return true;
+  }
+  const quiet=()=>{speak.turn=(speak.turn||0)+1;hush();};
   // Once the game itself plays, fetch the other pieces one by one, so a battle does not wait for a download.
   async function fetchAll(){
     if(fetched||!root.caches) return;
@@ -272,7 +308,7 @@
     if(name!=='menu') setTimeout(fetchAll,20000);                 // the map and the town come first
     return true;
   }
-  const api={scene,soundtrack,cue,tick:()=>player?.tick(),ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,setPart,mute,settings:()=>({volume,muted,...parts,mode,playing:player?.playing()||null})};
+  const api={speak,quiet,scene,soundtrack,cue,tick:()=>player?.tick(),ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,setPart,mute,settings:()=>({volume,muted,...parts,mode,playing:player?.playing()||null})};
   if(typeof window!=='undefined') window.SFX=api;
   if(typeof module!=='undefined') module.exports=api;
 })(globalThis);

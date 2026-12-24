@@ -20,11 +20,9 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
                       el.querySelector('.arrival-label').textContent,el.querySelector('p').textContent]);
                 }).observe(document,{childList:true,subtree:true});
                 """
-            page.add_init_script(observe_loading+"""window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
-                Object.defineProperty(window,'speechSynthesis',{value:{
-                  getVoices:()=>[{localService:false,lang:'en'},{localService:true,lang:'en-US'}],
-                  speak:u=>{spoken.push([u.text,u.voice.localService]);u.onstart()},cancel:()=>{}
-                }});""")
+            page.add_init_script(observe_loading+"""// what the game really asks the sound system to play
+                const begin=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(when,at,seconds){if(seconds)spoken.push([at,seconds,this.buffer.duration]);return begin.apply(this,arguments)};
+                Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{localService:true,lang:'en-US'}],speak:()=>{throw Error('no robot voices')},cancel:()=>{}}});""")
             page.goto('http://127.0.0.1:8826/')
             page.wait_for_selector('#guest')
             js = page.evaluate
@@ -69,8 +67,11 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             assert js('!window.slice && !localStorage.getItem("ascension-redesign-save")')
             page.locator('#kin button').nth(1).tap()
             page.wait_for_function("SFX.settings().playing==='menu'")
-            assert js("spoken.length===1 && spoken[0][1] && line.textContent.includes(spoken[0][0])")
+            page.wait_for_function("spoken.length===1&&portrait.classList.contains('talk')")
+            assert js("(()=>{const[at,s]=LordVoices[Lore.lords.find(l=>l.name===lordName.textContent).id];return spoken[0][0]===at&&spoken[0][1]===s&&at+s<spoken[0][2]+.2})()"), js('spoken')
+            assert js("Lore.lords.every(l=>LordVoices[l.id]&&LordVoices[l.id][1]>.8)")
             assert js("portrait.querySelector('.arm').getAnimations().length>0")
+            page.wait_for_function("!portrait.classList.contains('talk')",timeout=15000)
             page.tap('#sound')
             page.tap('#replay')
             assert js("spoken.length===1 && !SFX.settings().playing")
@@ -159,6 +160,6 @@ with subprocess.Popen([sys.executable, '-m', 'http.server', '8826', '--bind', '1
             assert other.evaluate("!document.querySelector('#realmArrival') && !hall.inert")
             assert not errors, errors
             browser.close()
-            print('PASS entry, menu-map-city-battle music and in-game mute, mocked local speech, reduced motion, start, resume and legacy adoption')
+            print('PASS entry, menu-map-city-battle music and in-game mute, recorded voices, reduced motion, start, resume and legacy adoption')
     finally:
         server.terminate()
