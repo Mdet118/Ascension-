@@ -35,7 +35,7 @@ function card(a){const c=G.commanderOf(a),mx=cap(a),d=h('div',{className:'tsc ar
     if(G.isMarching(a))x.append(small('Halt',()=>{G.cmds.dispatch({type:'halt',army:a.id},{tick:Math.floor(S.time)});again()}));
     if(at&&at.owner==='you'&&!a.in)x.append(small('Go inside '+at.name,()=>{G.garrisonIn(a,at);again()},busy&&'It is fighting'));else if(home2(a))x.append(small('Go home',()=>{G.garrisonIn(a,G.homeBase(a));again()}));
     if(at&&at.owner==='you'){x.append(small('Split in two',()=>{const r=G.splitArmy(a);G.toast(r.ok?r.army.count+' soldiers now follow '+r.cm.name:r.reason,'\u2694');again()},busy&&'It is fighting'));
-      for(const o of all)if(o!==a&&G.keepOfArmy(o)===at)x.append(small('Give half to '+G.armyName(o),()=>{const r=G.handOverTo(a,o,Math.ceil(a.count/2));G.toast(r.ok?r.moved+' soldiers go to '+G.armyName(o):r.reason,'\u2694');again()},busy&&'It is fighting'))}
+      for(const o of all)if(o!==a&&G.keepOfArmy(o)===at)for(const[t,n]of[['Give half to ',Math.ceil(a.count/2)],['Join ',a.count]])x.append(small(t+G.armyName(o),()=>{const was=G.armyName(a),r=G.handOverTo(a,o,n);G.toast(r.ok?r.moved+' soldiers go to '+G.armyName(o)+(r.disbanded?'. '+was+' is no more':''):r.reason,'\u2694');again()},busy&&'It is fighting'))}
     d.append(x)}
   return d}
 // raise a new army: who leads, how many, one button. What is missing is said once, with the way to it
