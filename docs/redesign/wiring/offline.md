@@ -53,6 +53,7 @@ game/ground.js
 game/grudge.js
 game/home.js
 game/index.html
+game/keep-safe.js
 game/kingdoms.js
 game/landmarks.js
 game/lands.js

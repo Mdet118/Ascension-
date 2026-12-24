@@ -276,3 +276,5 @@ body.choosing,html:has(body.choosing){background:#f6eed8}
 @media(prefers-reduced-motion:reduce){#realmArrival .wash.in{opacity:1!important;animation:none!important;-webkit-mask:none;mask:none}}
 @media(orientation:landscape) and (max-height:550px){#realmArrival{align-items:center}#realmArrival .arrival-art{height:100%;width:50%;right:auto;-webkit-mask:linear-gradient(90deg,#000 76%,transparent);mask:linear-gradient(90deg,#000 76%,transparent)}#realmArrival .arrival-art img{object-position:50% 34%}#realmArrival::after{display:none}#realmArrival .arrival-copy{width:44%;margin:0 3% 0 auto;padding:0}}
 #realmArrival.back .wash.in{opacity:1;animation:none;-webkit-mask:none;mask:none}#realmArrival.gone{opacity:0;pointer-events:none;transition:opacity .4s}
+
+.easy{display:inline-block;margin-top:4px;padding:1px 9px;border-radius:8px;background:#548a3a;color:#fffaf0;font:700 13px AscIcons,system-ui;font-style:normal}

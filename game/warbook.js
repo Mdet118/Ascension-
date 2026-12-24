@@ -39,7 +39,10 @@ const WORTH={castle:46,town:36,fort:32,hub:30,city:36,village:17};
 function value(p,need,army,env){const ratio=strengthOf(army)/Math.max(1,need),d=dist(army,p);let v=(WORTH[p.kind]||12)*(p.capitalOf?1.5:1)/(18+d)*Math.min(2.2,ratio);if(p.owner==='you'||p.kingdom){let far=60;for(const a of env.armies||[]){const theirs=p.owner==='you'?a.owner==='you'&&!a.in:a.role==='kingdom'&&a.kid===p.owner;if(theirs)far=Math.min(far,dist(a,p))}v*=.75+far/120}return v}
 // ---- advice before a fight, in one or two short lines
 const GROUND_SAY={forest:'Woods: arrows and charges lose their force.',swamp:'Bog: slow going, weak charges.',hills:'Hills: archers see far.',mountain:'Rocks: bad for horses, good for archers.',snow:'Snow slows everybody.',tundra:'Frozen ground slows a march.',desert:'Open sand: good for horses.',plains:'Open ground: horses go where they like.'};
-function counsel(o){const r=(o.mine*(1-.16*(o.myTired||0)))/Math.max(1,o.foe*(o.walls||1)*(1-.16*(o.foeTired||0))),L=[];
+// how the two sides compare: 1 is even, 2 means you are twice as strong. Walls and tired legs count
+const ratio=o=>(o.mine*(1-.16*(o.myTired||0)))/Math.max(1,o.foe*(o.walls||1)*(1-.16*(o.foeTired||0)));
+function verdict(o){const r=ratio(o);return r>=1.8?['good','You are much stronger']:r>=1.15?['good','You are stronger']:r>=.87?['even','An even fight']:r>=.6?['bad','This is risky']:['bad','They are far too strong']}
+function counsel(o){const r=ratio(o),L=[];
  L.push(o.defending?(r>=1.2?'You are stronger behind your walls. Let them wear themselves out.':r>=.6?'Hold the wall and the gate. They need more men than you.':'They are many. Strike at one squad at a time, and call for help.')
   :o.walls>1&&r<1.3?'Walls eat men. Come back with more, or look for a weaker place.':o.walls>1?(r>=3?'You have far more men. Break the gate and walk in.':'You are stronger. Send one group at the gate and keep the archers behind them.'):r>=5?'Five to one: go straight at them.':r>=2?'Two to one: hold them in front and send the horse round.':r>=1.15?'You are a little stronger. Fight, but keep the archers safe.':r>=.87?'An even fight. Whoever flanks first wins it.':r>=.6?'They are stronger. Avoid this fight if you can.':'Far too many. Withdraw and live.');
  if((o.myTired||0)>.35&&(o.myTired||0)>(o.foeTired||0)+.15)L.push('Your men are tired and will break sooner. Rest them first.');else if((o.foeTired||0)>.35&&(o.foeTired||0)>(o.myTired||0)+.15)L.push('They are tired from the road. Strike now.');
@@ -48,6 +51,6 @@ function counsel(o){const r=(o.mine*(1-.16*(o.myTired||0)))/Math.max(1,o.foe*(o.
 const PROVOKE={gold:30,relation:18,lasts:420,wait:900};
 function provokable(k,time){if(!k||k.fallen||k.kin)return'Not them.';const l=(k.lords||[]).find(l=>l.ruler)||(k.lords||[])[0];if(!(k.lords||[]).some(l=>hot(l.personality)))return'Their lords are too cool-headed for that.';if(k.provoked&&time<k.provoked.next)return'They will not fall for it again so soon.';return null}
 function provoke(k,time,place){k.provoked={until:time+PROVOKE.lasts,next:time+PROVOKE.wait,place:place.id};k.relation=Math.max(-100,Math.min(-31,(k.relation||0)-PROVOKE.relation));return k.provoked}
-const API={DOCTRINE,mods,lean,FAULTS,faultOf,hot,march,heart,strengthOf,tiredWord,marginOf,relief,value,counsel,PROVOKE,provokable,provoke,HELP};
+const API={DOCTRINE,mods,lean,FAULTS,faultOf,hot,march,heart,strengthOf,tiredWord,marginOf,relief,value,ratio,verdict,counsel,PROVOKE,provokable,provoke,HELP};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.Warbook=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
