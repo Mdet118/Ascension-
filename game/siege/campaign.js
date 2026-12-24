@@ -84,16 +84,19 @@ function arm(s,list){if(!list)return;for(const e of s.engines)if(s.field||!e.tea
  list.forEach((o,team)=>{for(const type of ['bolt','stone'])for(let i=0;i<(o?.[type]||0);i++){const sg=type==='bolt'?-1:1,rock=type==='stone',x=s.field?sg*(11+i*11)*(team?-1:1):team?sg*(6+i*4):sg*(13+i*10),z=s.field?(team?-1:1)*70:team?-20-i*4:48;s.engines.push({id:s.engines.length,type,team,x,z,y:rock?2:1.6,hp:100,cool:2+s.engines.length*.3,period:rock?8:5,range:rock?64:50,angle:team?0:Math.PI,shots:0,mobile:true});}});}
 const groundOf=(game,b,x,y)=>b.siege||!Land?null:Land.make(b.biome||'plains',(Math.imul(x+1,4457)^Math.imul(y+1,76543)^Math.imul(1+Math.floor((game.S?.time||0)/420),9176))>>>0);
 const skyOf=(game,g)=>Land?Land.sky(g,game.S?.time):'clear';
+// your men do not storm a side without a gate when there is one round the corner
+function approach(F,city,side){const ok=s=>{const f=F.front(city,s);return !f.solid};return [side,(side+1)%4,(side+3)%4,(side+2)%4].find(ok)??side}
 function encounter(game,b){
  const place=b.defend||b.foe.place,defending=!!b.defend;
  const x=Math.round(place?.x??(b.me.x+b.foe.x)/2),y=Math.round(place?.y??(b.me.y+b.foe.y)/2);
  const city=place&&b.siege?game.cityOf(place):null,fort=defending&&city&&root.Fort?root.Fort.bonus(city):null;   // walls you designed yourself (fort.js)
  const sign=defending?-1:1,dx=(b.me.x-b.foe.x)*sign,dz=(b.me.y-b.foe.y)*sign;
- const side=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?0:2);
+ let side=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?0:2);
+ if(city?.plan&&!defending&&root.Fort)side=approach(root.Fort,city,side);
  const enemy=b.foe.lordName||place?.name||b.foe.name||'Rival';
  const names=defending?[enemy,'You']:['You',enemy],ground=place&&b.siege?null:groundOf(game,b,x,y),sky=skyOf(game,ground);if(ground)ground.sky=sky;   // night on the map is night in the battle; in a siege it is only light and fire
  const looks=lookOf(game,b,defending),own=(team,type)=>War?War.mods(looks[team],type,b.biome):{},spirit=team=>War?War.heart((team===0)===!defending?b.me:b.foe):1;   // how each empire fights, and who is tired from the road
- return {newcomer:root.navigator?.webdriver&&!root.__lessons?9:game.K?.led||9,ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),engines:enginesOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
+ return {newcomer:root.navigator?.webdriver&&!root.__lessons?9:game.K?.led||9,ranks:ranksOf(game,b,defending),heroes:lordsOf(game,b,defending),engines:enginesOf(game,b,defending),ground,sky,support:routes(game,b,{x,y}),defending,city:city&&root.Fort&&(defending||city.own||city.plan)?Object.assign({},city,{fronted:true}):city,side,names,x,y,biome:b.biome,empire:place?.empire,looks,id:place?.id,kind:place?.kind,
   groups:b.squads.map((q,index)=>{const team=Number((q.side==='you')===defending),m=own(team,q.type);return {index,team,type:q.type,
    count:Math.round(q.count),damage:(q.mult||1)*(m.damage||1),armor:(q.armor||1)*(m.armor||1)*(defending&&q.side==='you'&&fort?fort.armor:1),range:(q.rangeMul||1)*(m.range||1)*(defending&&q.side==='you'&&fort?fort.range:1),siege:q.siegeMul||1,morale:(q.moraleMul||1)*(m.morale||1)*spirit(team),floor:q.moraleFloor||0,charge:(q.chargeMul||1)*(m.charge||1),pace:m.pace||1,brace:m.brace||0,terror:m.terror||1}}),
   fort,foeLord:!!(b.foe.lord||place?.kingdom&&!defending),ability:abilityFor(b,Rules),style:styleOf(game,b)};
@@ -129,6 +132,8 @@ function populate(s,c,S){
  arm(s,c.engines);
  // the garrison stands together: behind the second wall when there is one, else behind the gate
  if(s.front)for(const u of s.units)if(u.team&&!u.high&&u.stage==='guard'){const to=s.front.second?2:1;if(u.zone!==to){u.z+=to===2?-34:30;u.zone=to;}}
+ // a third wall: one block waits behind it, in front of the keep
+ if(s.third)for(const u of s.units)if(u.team&&!u.high&&u.stage==='guard'&&u.squad===14){u.zone=3;u.z=-60.4-u.rank*1.3;}
  // a big army must not run through a drawn wall in a blink: its gates count in time, not in points (200 attackers is the measure)
  if(s.front&&!s.gateScale){const k=s.gateScale=Math.max(.5,s.score[0]/200);s.gates=s.gates.map(g=>g*k);s.gateMax=s.gateMax.map(g=>g*k);}
  s.available=[...(c.support||[])];s.marches=[];
@@ -212,7 +217,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;b.duel=r.duel;b.lordDown=r.lordDown;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=37';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=38';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

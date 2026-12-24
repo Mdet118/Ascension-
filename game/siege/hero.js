@@ -12,7 +12,7 @@ function order(s,team,points,foe){const h=s.heroes&&s.heroes[team];if(!up(h)||s.
 function home(s,team){const h=s.heroes&&s.heroes[team];if(!h)return false;h.way=null;h.foe=null;h.told=false;return true}
 // in a siege the lords keep to their side of a standing gate, and go through an open one in the middle
 const ward=z=>z>1?0:z>-36?1:2;
-function lead(s,h,x,z){if(s.field)return[x,z];const open=[!(s.gates[0]>0),!(s.gates[1]>0)];if(h.team)z=Math.max(-61,Math.min(-4,z));else z=Math.max(!open[0]?5:!open[1]?-32:-61,z);const from=ward(h.z),to=ward(z);x=Math.max(z<1?-11:-44,Math.min(z<1?11:44,x));if(from===to)return[x,z];const k=to>from?from:from-1,gate=k?-36:0,sg=to>from?1:-1;if(h.team&&!open[k])return[x,Math.min(h.z,gate-4)];return Math.abs(h.x)>1.5&&(h.z-gate)*sg>0?[0,gate+sg*4]:[0,gate-sg*4.5]}
+function lead(s,h,x,z){if(s.field)return[x,z];const open=[!(s.gates[0]>0),!(s.gates[1]>0)];if(h.team)z=Math.max(-61,Math.min(-4,z));else z=Math.max(!open[0]?5:!open[1]?-32:s.gates[2]>0?-54:-61,z);const from=ward(h.z),to=ward(z);x=Math.max(z<1?-11:-44,Math.min(z<1?11:44,x));if(from===to)return[x,z];const k=to>from?from:from-1,gate=k?-36:0,sg=to>from?1:-1;if(h.team&&!open[k])return[x,Math.min(h.z,gate-4)];return Math.abs(h.x)>1.5&&(h.z-gate)*sg>0?[0,gate+sg*4]:[0,gate-sg*4.5]}
 function ride(h,x,z,v,dt){const dx=x-h.x,dz=z-h.z,d=Math.hypot(dx,dz);if(d<.4)return true;const n=Math.min(d,v*dt);h.x+=dx/d*n;h.z+=dz/d*n;h.angle=Math.atan2(dx,dz);h.walk+=n*2.6;h.moving=true;return false}
 // api: {live, hurt(unit,damage,shake), stride, pace(hero)}
 function tick(s,dt,api){if(!s.heroes)return;s.inspired={};
@@ -30,7 +30,7 @@ function tick(s,dt,api){if(!s.heroes)return;s.inspired={};
   else if(!h.told||h.foe!=null){h.foe=null;const l=mine.filter(m=>!m.run).sort((a,b)=>b.n-a.n)[0];if(l){const near=foes.filter(f=>!f.run).sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0];if(!hurt&&near&&Math.hypot(near.x-l.x,near.z-l.z)<(h.bold?12:8))ride(h,near.x,near.z+sg*1.5,v,dt);else ride(h,l.x+3,l.z+sg*6.5,Math.min(v,Math.hypot(l.x+3-h.x,l.z+sg*6.5-h.z)*2),dt)}}
   // he waits where you sent him, but not for ever: when the fight has moved on he goes after his men
   if(h.told&&!h.way&&h.foe==null&&s.time-(h.since??s.time)>14&&!foes.some(f=>!f.run&&Math.hypot(f.x-h.x,f.z-h.z)<16))h.told=false;
-  const near=[];for(const u of api.live)if(u.team!==h.team&&u.hp>0&&!u.high&&(s.field||(u.zone||0)===ward(h.z))){const d=Math.hypot(u.x-h.x,u.z-h.z);if(d<REACH&&!s.rout[u.squad])near.push([d,u])}
+  const near=[];for(const u of api.live)if(u.team!==h.team&&u.hp>0&&!u.high&&(s.field||Math.min(2,u.zone||0)===ward(h.z)&&!(u.zone===3&&s.gates[2]>0))){const d=Math.hypot(u.x-h.x,u.z-h.z);if(d<REACH&&!s.rout[u.squad])near.push([d,u])}
   if(near.length){near.sort((a,b)=>a[0]-b[0]);h.hp-=Math.min(7,near.length)*BITE*dt;const u=near[0][1];if(!go)h.angle=Math.atan2(u.x-h.x,u.z-h.z);if(h.cool<=0){h.cool=EVERY;h.swing=.43;for(const [,b]of near.slice(0,3))api.hurt(b,HIT*(b.weight||1),1.5)}if(h.hp<=0){h.hp=1;down(s,h,'cut down')}}
   else if(h.hp<h.max)h.hp=Math.min(h.max,h.hp+dt*2.5)}
  // a bold lord calls you out when the fight has begun
