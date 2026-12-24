@@ -15,7 +15,7 @@ try:
     pg.goto(U);pg.tap('#playNow');pg.wait_for_selector('#letter button');t=pg.inner_text('#letter');check('one tap and one short letter','should be yours' in t and len(t.split())<60)
     pg.locator('#letter button').tap();pg.wait_for_function('()=>window.slice&&window.KeepSafe&&!document.querySelector("#hall")');w(600);check('the army is chosen and the first town is marked',E("()=>slice.S.selected===slice.myArmies()[0].id&&!document.getElementById('letter')"))
     check('a good first lord',E("()=>slice.K.playerLordId")=='aveline-merrow');check('the long letters wait',E("()=>slice.K.story.untold.length")==2)
-    check('the top buttons say what they are',E("()=>[...document.querySelectorAll('#top button[data-n]')].map(b=>b.dataset.n).join()")=='Quests,Reports,Game,Leaders,Realms' and E("()=>[...document.querySelectorAll('#top button[data-n]')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth})"))
+    check('the top buttons say what they are',E("()=>[...document.querySelectorAll('#top button[data-n]')].map(b=>b.dataset.n).join()")=='Quests,Reports,Game,Army,Realms' and E("()=>[...document.querySelectorAll('#top button[data-n]')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth})"))
     # settings
     E("()=>{slice.K.court.next=1e9;slice.S.coolUntil=1e9;slice.gameMenu()}");w(300);T=pg.inner_text('#tilepanel');check('settings in short lists',all(x in T for x in ['Your saved game','Sound','Picture and text','Difficulty','Start again']) and 'Spies' not in T and 'Honours' not in T)
     check('erasing stands last',E("()=>[...slice.panel.querySelectorAll('button')].pop().textContent").startswith('New game'))
