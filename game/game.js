@@ -467,7 +467,7 @@ let labelBoxes=[];const labelAt=(cx,cy)=>{if(!W3())return null;const k=devicePix
 // friend or foe by shape too, not only by colour: foes carry a pointed badge and a diamond
 const hostile=id=>{const o=kingOf(id);return !!o&&!o.fallen&&Kingdoms.statusOf(o)==='War'};
 function labels3(){labelBoxes=[];{const t=performance.now()/1000;for(const p of S.places)if(burning(p)&&seePlace(p))mapFire(p,t)}const k=devicePixelRatio,d=World3D.view.d,took=[],free=(x,y,w2,h2)=>!took.some(r=>Math.abs(r[0]-x)<(r[2]+w2)/2&&Math.abs(r[1]-y)<(r[3]+h2)/2),off=(x,y)=>x<-60*k||y<-40*k||x>cv.width+60*k||y>cv.height+40*k,css=c=>'rgb('+c.join(',')+')',rr=(x,y,w2,h2,r)=>{ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w2,h2,r):ctx.rect(x,y,w2,h2)};
-  for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);if(S.sel&&S.sel.pts)arrowPts(S.sel.pts);if(window.TradeUI)TradeUI.draw(ctx,(x,y)=>toScreen(x,y),d>170);
+  for(const a of S.armies)if(a.owner==='you'&&a.path&&a.prog&&!a.prog.done)arrow(a);if(S.sel&&S.sel.pts)arrowPts(S.sel.pts);if(window.TradeUI)TradeUI.draw(ctx,(x,y)=>toScreen(x,y),d>170);if(window.WildsUI)WildsUI.draw(ctx,(x,y)=>toScreen(x,y),d>95);
   // armies first: their numbers matter most
   for(const a of S.armies){if(a.in||a.owner==='foe'&&!seeFoe(a)||a.role==='caravan'&&d>90)continue;const q=World3D.toScreen(a.x+.5,a.y+.5,cv.width,cv.height,World3D.size()*2.2),x=q[0],y=q[1]-6*k;if(off(x,y))continue;const you=a.owner==='you',col=you||a.trade&&a.role==='caravan'?'#2f62c4':a.role==='caravan'?'#a8761e':a.role==='kingdom'&&OWNER_RGB[a.kid]?css(OWNER_RGB[a.kid]):'#a3302a',t=(a.role==='patrol'?'\u2694 ':a.trade?'\u{1F6D2} ':'')+a.count;ctx.font='bold '+13*k+'px AscIcons,system-ui';const wd=Math.max(30*k,ctx.measureText(t).width+14*k);ctx.fillStyle=col;ctx.strokeStyle=S.selected===a.id?'#ffe08a':'#fff';ctx.lineWidth=(S.selected===a.id?3:1.6)*k;if(!you&&a.role!=='caravan'&&!(a.kid&&hostile(a.kid)===false)){const l=x-wd/2,z=x+wd/2,o=y-20*k,e=5*k;ctx.lineJoin='miter';ctx.beginPath();ctx.moveTo(l-e,o+10*k);ctx.lineTo(l+3*k,o);ctx.lineTo(z-3*k,o);ctx.lineTo(z+e,o+10*k);ctx.lineTo(z-3*k,o+20*k);ctx.lineTo(l+3*k,o+20*k);ctx.closePath()}else rr(x-wd/2,y-20*k,wd,20*k,10*k);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(t,x,y-5.5*k);took.push([x,y-10*k,wd,22*k]);
     const lab=a.slow>0?'slowed':a.role==='kingdom'&&a.lordName?RivalLords.firstName(a.lordName):you&&S.armies.filter(z=>z.owner==='you').length>1?ArmyManage.cleanName(a.name)||(commanderOf(a)?ArmyManage.given(commanderOf(a).name):'no commander'):'';if(lab&&d<120){ctx.font='bold '+11*k+'px AscIcons,system-ui';ctx.lineWidth=3.4*k;ctx.lineJoin='round';ctx.strokeStyle='rgba(253,246,227,.95)';ctx.strokeText(lab,x,y-25*k);ctx.fillStyle=you?'#24509c':'#a3241c';ctx.fillText(lab,x,y-25*k);took.push([x,y-29*k,ctx.measureText(lab).width,14*k])}}
@@ -768,7 +768,7 @@ function frame(now){ctSync();if(atlas&&(battle||inside||offer||contact))leaveAtl
    if(!me0.in&&!contact&&!offer&&!battle&&S.time>(S.coolUntil||0)&&S.time>2&&(!me0.path||(me0.prog&&me0.prog.done))){
      const pl=S.places.find(q=>q.owner!=='you'&&!(q.kingdom&&peaceful(kingOf(q.kingdom)))&&Math.hypot(q.x-me0.x,q.y-me0.y)<2.8);   // standing at an ally's or a fellow clan's gate is a visit, not an attack: declare war first
      if(pl&&pl.garrison>=1){me0.attack=null;offerBattle(me0,{id:'garrison-'+pl.id,owner:'foe',x:pl.x,y:pl.y,count:Math.max(10,Math.round(pl.garrison)),place:pl,path:null})}}}
-  if(S.time>2)Life.tick(lifeEnv(),S.life,dt,!!(contact||offer||battle));if(window.TradeUI)TradeUI.tick(!!(contact||offer||battle));
+  if(S.time>2)Life.tick(lifeEnv(),S.life,dt,!!(contact||offer||battle));if(window.TradeUI)TradeUI.tick(!!(contact||offer||battle));if(window.WildsUI)WildsUI.tick(!!(contact||offer||battle||inside));
   if(S.time>2){Kingdoms.tick(kingEnv(),S.kingdoms,dt,!!(contact||offer||battle));if(rebakeSoon&&!battle&&!inside){rebakeSoon=false;rebake()}}
   for(const a of S.armies){if(a.owner==='foe'&&!a.role&&(!a.path||a.prog.done)&&!contact){const to=Math.random()<.5?{x:S.places[0].x+3,y:S.places[0].y+2}:HOMEP&&a.home?{x:a.home.x,y:a.home.y}:{x:S.places[1].x,y:S.places[1].y};
       const p=T.findPath(w,{x:a.x,y:a.y},to);if(p){a.path=p;a.path[0]={x:a.x,y:a.y};a.prog={seg:0,f:0}}}
@@ -1549,7 +1549,7 @@ function cityTab(id){if(id==='army'){armyScreen();ctRefresh();return}const st=pa
     for(const r of CityTabs.economyRows(Economy,K)){const col=r.rate>=0?'#3f7a24':'#b02e1c',eta=r.etaSec!=null?(r.rate<0?' \u00b7 empty in '+fmtTime(r.etaSec):' \u00b7 full in '+fmtTime(r.etaSec)):(r.status==='full'?' \u00b7 store full':'');
       h(CT_IC[r.res]+' <b>'+r.res+'</b> '+fmtN(r.stock)+(r.cap?' / '+fmtN(r.cap):'')+' <span style="color:'+col+'">'+(r.rate>=0?'+':'')+fmtN(r.rate)+'/h</span><small>'+eta+'</small>'+(r.cap?bar(r.fill,r.status==='full'?'#e0b040':'#c9a24a'):''))}
     h('<small>Storage caps what the farms and mines add; a Warehouse raises it. Gold has no cap.</small>');
-    if(window.TradeUI)TradeUI.section(root);
+    if(window.TradeUI)TradeUI.section(root);if(window.WildsUI)WildsUI.section(root);
     {const acc=CityTabs.hubAccess(S.places,S.armies);h('<b>\u{1F4B0} Hub markets</b>');
       if(!acc.length)h('<small>Trade hubs buy and sell food, wood, stone and iron for gold. Take a trade hub, or park an army beside one, to open its market.</small>');
       for(const a of acc){const t=CityTabs.tradeRows(AdaptMarket,Market,Economy,K,a.hub);h('<b>'+a.hub.name+'</b> <small>(hub treasury '+fmtN(t.gold)+' gold \u00b7 5% handling fee)</small>');
@@ -1654,7 +1654,7 @@ let trainAgg=null;
 // resource sites: claimed by parking an army beside them, they pay every hour (game/landmarks.js). Rivals raid them too (not allies).
 const NODE_IC={iron:'⛏',harbor:'⚓'};
 function nodeArmies(){return S.armies.filter(a=>a.owner==='you'||(a.role==='kingdom'&&kingOf(a.kid)&&Kingdoms.statusOf(kingOf(a.kid))!=='Ally'))}
-function nodeRates(){return Landmarks.rates(S.nodes||[],'you')}
+function nodeRates(){const r=Object.assign({},Landmarks.rates(S.nodes||[],'you')),h=Wilds.hutRates(K);for(const x in h)r[x]=(r[x]||0)+h[x];return r}   // iron, harbors and your fishing huts
 function nodeTick(dt){const nd=S.nodes||[];if(!nd.length)return;
   for(const ch of Landmarks.tick(nd,nodeArmies().filter(a=>!inFight(a)),dt,a=>a.owner==='you'?'you':a.kid)){
     if(ch.to==='you'){const pay=Landmarks.pays(ch.node),t=Object.entries(pay).map(([r,v])=>LOOT_IC[r]+' '+v+'/h').join(' ');info('Your army claims the '+ch.node.name+'. It pays '+t+' while you hold it.');toast('Claimed the '+ch.node.name,NODE_IC[ch.node.kind])}
