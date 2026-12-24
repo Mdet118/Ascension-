@@ -440,3 +440,10 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - `game/alliance-talk.js`: understands plain sentences (`hear`), answers in five tones from the lore (`reply`), never the same line twice in a row. `brief`/`read`/`allowed` are for a real AI: used only if `window.AllyMind` exists, which only the private trial sets. **The live game must not call a paid AI without the owner's yes.** The AI only proposes; `allowed` and `alliance.js` decide.
 - `game/alliance-screen.js`: screens `realms` (the table) and `letters` in `TownScreens`, the clock (`beat`), soldiers on the map, unread badge on Realms. The old list (`realmPanel`) stays for trade, treaties and war; gifts and calls of other realms moved to the table. Without the new files the old list works as before (`tests/realms.py` runs that way).
 - `Kingdoms.canWin/sendArmy`: an ally's army marches on a town you name. Tests: `alliance.cjs`, `alliance-screen.py`.
+
+## 2026-12-24, updates that can be seen (twenty-fourth release: the owner wrote "I don't see the updates live")
+- `game/fresh.js`: every five minutes and whenever the page comes back to the front it reads the release stamp on the site; if it differs, a bar offers Update (saves, then loads again). Once per update an older save gets a card with the newest entry of whats-new.js; `go:'wild'` gives it a button.
+- `game/sw.js` checks pages, scripts and styles with the site every time (`no-cache`), because most scripts in index.html carry no stamp and old and new ones could mix for ten minutes.
+- "Fish and hunt" (`WildsUI.menu`) is on the map whenever nothing else is offered; `lead` also takes an army out of a town. The flat map (no 3D) draws herds, towers and travelers too.
+- Fixed: "undefined undefined" in "While you were away" when an army had arrived.
+- Test: `fresh.py`.
