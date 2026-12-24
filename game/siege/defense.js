@@ -7,8 +7,9 @@ function posts(s){
   x=Math.round(x*100)/100;z=Math.round(z*100)/100;
   out.push({x,z,y,zone,vertical,span,key:[x,z,y].join('/')});
  }
- for(const c of s.front?s.front.cells:[])if(Math.abs(c.x)<=60){if(c.type==='Wall')add(c.x,0,5,1,false,Math.min(16,s.front.sc-1));if(c.type==='Watchtower')add(c.x,0,s.village?7:11,1);}
- for(let side=s.front?1:0;side<4;side++){
+ for(const c of s.front?s.front.cells:[])if(Math.abs(c.x)<=(s.front.shape?s.front.shape.flat:60)){if(c.type==='Wall')add(c.x,0,5,1,false,Math.min(16,s.front.sc-1));if(c.type==='Watchtower')add(c.x,0,s.village?7:11,1);}
+ const own=s.front?.shape;if(own)for(const t of own.tiles){if(t.flat)continue;const v=t.to.length===2&&t.to.every(n=>Math.abs(n.x-t.x)<1),h=t.to.length===2&&t.to.every(n=>Math.abs(n.z-t.z)<1);if(t.type==='Watchtower')add(t.x,t.z,s.village?7:11,1);else if(t.type==='Wall'&&(v||h))add(t.x,t.z,5,1,v,12);}
+ else for(let side=s.front?1:0;side<4;side++){
   const c=[1,0,-1,0][side],d=[0,1,0,-1][side];
   const edge=(x,h,span)=>add(c*x+d*74,c*74-d*x-74,h,1,!!(side%2),span);
   if(!s.village)edge(74,12);
