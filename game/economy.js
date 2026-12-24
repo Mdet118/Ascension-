@@ -120,7 +120,11 @@ const trainSpeed=k=>{const t=barracksTier(k);return t?(1+.25*(t-1))*(1+.08*techL
 const queueCap=k=>barracksTier(k)*20;                                             // soldiers waiting in the queue (GUESS)
 const queued=k=>(k.training||[]).reduce((a,q)=>a+q.count,0);
 const trainCost=(type,n)=>{const o={};for(const r in TROOPS[type].cost)o[r]=TROOPS[type].cost[r]*n;return o};
+// two works for a town that has its walls: water before them, and one more wall close around the keep. They cost once and stay. GUESS
+const WORKS={moat:{name:'Moat',tier:2,cost:{wood:250,stone:150,gold:100}},third:{name:'Keep wall',tier:3,cost:{stone:700,wood:200,iron:80,gold:250}}};
 function install(cmds){
+  cmds.register('works',{check(k,c){const w=WORKS[c.work],city=k.cities.find(x=>x.id===c.city);if(!w||!city)return'No such work';if(c.off)return city[c.work]?null:'It is not there';if(city[c.work])return'It is there already';if(keepTier(k)<w.tier)return'The Town Keep must be tier '+w.tier+' first';return canPay(k,w.cost)},
+    apply(k,c){const w=WORKS[c.work],city=k.cities.find(x=>x.id===c.city);if(c.off){delete city[c.work];for(const r in w.cost)k.res[r]+=Math.floor(w.cost[r]/2);return false}pay(k,w.cost);city[c.work]=true;k.defended=(k.defended||0)+1;return true}});
   cmds.register('train',{check(k,c){if(!TROOPS[c.troop])return'Unknown troop type';const n=Math.floor(c.count);if(!(n>=1))return'Train at least one soldier';if(!barracksTier(k))return'Build a Barracks first';
     if(queued(k)+n>queueCap(k))return'The Barracks queue holds '+queueCap(k)+' soldiers at this tier';return canPay(k,trainCost(c.troop,n))},
     apply(k,c){const n=Math.floor(c.count);pay(k,trainCost(c.troop,n));const last=k.training[k.training.length-1];if(last&&last.type===c.troop)last.count+=n;else k.training.push({type:c.troop,count:n,per:TROOPS[c.troop].time,prog:0});return n}});
@@ -152,6 +156,6 @@ function install(cmds){
   cmds.register('clearStop',{check(k){return k.clearing&&k.clearing.length?null:'Nobody is clearing land'},apply(k){const n=k.clearing.length;k.clearing=[];k.clearT=0;return n}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={LEARN,TECH_DOES,techCost,techLevel,learned,ENGINES,forgeTier,forgeSpeed,forgeCap,limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={WORKS,LEARN,TECH_DOES,techCost,techLevel,learned,ENGINES,forgeTier,forgeSpeed,forgeCap,limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);
