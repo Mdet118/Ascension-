@@ -415,3 +415,12 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Measured: a player who gives no orders takes the first town with 163 of 200 left in 1:50, and holds the first raid (200 against 195). Bigger raids are about as hard as before.
 - Since ladders work, a sawn gate mostly saves time (82 s to 67 s), hardly men; all three spy jobs together still save 14 to 25 men of 300. `sabotage.cjs` checks that now.
 - Tests: `ladders.cjs`, more checks in `play-fixes.py`.
+
+## 2026-12-24, What's new in the Reports list (twenty-second release, asked by the owner)
+- `game/whats-new.js` holds the updates of the game, newest first. **Every release a player can notice adds one entry on top** (next number, plain words, up to six short lines). `K.newsSeen` in the save is the last number shown; a new game starts with nothing unread, an older save gets the last two.
+- Reports: tab "What's new", a line on top of All while something is unread, counted in the badge. Tests: `whats-new.cjs`, `whats-new.py`.
+
+## 2026-12-24, recorded noble voices (asked by the owner: "fix the noble voices, they sound robotic")
+- The phone's reading voice is gone. `game/audio/voice-<clan>.mp3` holds the spoken line of every noble, `game/lord-voices.js` (made, do not edit) says where. `SFX.speak(clan,at,seconds,begins,ends)` and `SFX.quiet()` in `game/sfx.js` play it and lower the music.
+- Made with `tools/voice` (`cast.py`, `record.py`, `pack.py`) and the open model Kokoro-82M (Apache-2.0), which downloads from GitHub releases. Which line is spoken: `LordCues.cue(lord).line`. **A changed line or a new noble needs a new recording**, or he stays silent.
+- Ylva Gorm, Angharad Morcant and Tangwen Morcant were painted with beards, because the beard list in `portraits.js` also matches family names. Repainted without.

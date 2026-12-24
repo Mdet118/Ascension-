@@ -413,6 +413,7 @@ game/treaties.js
 game/units.js
 game/warband.js
 game/warbook.js
+game/whats-new.js
 game/world-plan.js
 game/world3d-land.js
 index.html

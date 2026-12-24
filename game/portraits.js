@@ -21,7 +21,7 @@
     if(/healer|keeper/i.test(l.role)&&!l.isHead) hat='hood';
     const skin=['#e1a47a','#c48155','#edbd94','#a56749','#d99164','#935740'][pick(6)];
     const hair=l.age>=60?'#d5c8ae':l.age>=50?'#928172':['#302321','#643d29','#a6572b','#523425','#bc884a'][pick(5)];
-    return {cloth,hat,skin,hair,age:l.age,beard:l.age>=26&&id.split('-').some(t=>bearded.has(t)),
+    return {cloth,hat,skin,hair,age:l.age,beard:l.age>=26&&!['ylva-gorm','angharad-morcant','tangwen-morcant'].includes(id)&&id.split('-').some(t=>bearded.has(t)),
       stern:l.personality.M<=2,scar:l.personality.B>=4,smile:/warm|kind|friendly|cheer|jok|gentle/i.test(l.voice),
       head:l.isHead,eyes:['#374838','#563722','#39485b'][pick(3)],width:23+pick(7),jaw:10+pick(9),
       chin:87+pick(8),tilt:pick(11)-5,nose:pick(6)+3,fringe:pick(16)+40,brow:pick(4)+49};
