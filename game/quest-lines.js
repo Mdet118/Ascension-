@@ -28,7 +28,7 @@ const LINES=[
   Q('study','Start research','Build an Academy and pick a subject.','academy',x=>Object.keys(x.K.tech||{}).length+(x.K.researching||[]).length,1,{gold:100,iron:40}),
   Q('envoy','Send an envoy','The white flag at the top. Friends trade with you and leave you alone.','realms',x=>x.K.envoys||0,1,{gold:60}),
   Q('second','Hold two places','Each place you hold lets you raise one more army.','map',x=>held(x.S),2,{gold:200,wood:300,stone:300}),
-  Q('garrison','Guard a town with an army','Tap your army, then your town. It marches there and goes inside.','map',x=>(x.S.armies||[]).some(a=>a.owner==='you'&&a.in)?1:0,1,{gold:150})]},
+  Q('garrison','Guard a town with an army','Tap your town twice and choose an army. It marches there and goes inside.','map',x=>(x.S.armies||[]).some(a=>a.owner==='you'&&a.in)?1:0,1,{gold:150})]},
  {id:'builder',name:'Master builder',icon:'\u{1F3D7}',about:'Grow a village into a city.',quests:[
   Q('b10','Own 30 finished buildings','Walls and towers do not count.','home',x=>blds(x.E,x.K).filter(b=>!['Wall','Gate','Watchtower','Platform'].includes(b.building)).length,30,{wood:300,stone:300}),
   Q('happy','Lift the mood to 90%','Wells, gardens and a lower tax.','citizens',x=>Math.round(x.E.morale(x.K)*100),90,{gold:200}),

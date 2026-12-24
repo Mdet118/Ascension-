@@ -4,6 +4,7 @@
 (function(root){
 'use strict';
 const NEWS=[
+{n:13,day:'2026-12-24',icon:'\u2694',title:'Send armies with one tap',lines:['Tap any place or army on the map to read about it.','The card shows who goes, how long it takes and your chances. Nothing moves until you tap March.','Tap a place twice to see all your armies, and send the one you want.','Changed your mind? Tap Call back.','It works on the world map too.']},
 {n:12,day:'2026-12-24',icon:'\u{1F91D}',title:'The Round Table',lines:['Tap Realms: seven lords around you, and who loves or hates whom.','Write to a lord in your own words. He writes back.','Seal an alliance. His enemies will like you less.','Allies ask you for help. Help earns favours: soldiers, an attack or a guard.','Called soldiers are real. Bring them home alive.']},
 {n:11,day:'2026-12-24',icon:'\u{1F9FA}',title:'Into the wild',go:'wild',lines:['Tap Fish and hunt on the map. Your army marches to the nearest water or forest.','Sell your catch where they pay best, or feed your people with it.','Fill the Book of the Wild: 16 kinds, two of them legends.','Meet travelers, merchants and beggars on the road.','Find old maps and dig up treasure.','Climb lookout towers and build fishing huts.']},
 {n:10,day:'2026-12-24',icon:'\u{1F451}',title:'Nobles with real voices',lines:['All 192 nobles speak with a voice of their own, made to fit their age, realm and temper.','The music steps back while a noble speaks.','Hear them under Change lord. Tap the words to hear them again.']},

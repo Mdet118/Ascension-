@@ -447,3 +447,11 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - "Fish and hunt" (`WildsUI.menu`) is on the map whenever nothing else is offered; `lead` also takes an army out of a town. The flat map (no 3D) draws herds, towers and travelers too.
 - Fixed: "undefined undefined" in "While you were away" when an army had arrived.
 - Test: `fresh.py`.
+
+## 2026-12-24, sending armies (asked by the owner: "like Rise of Kingdoms, but a double tap lets me pick and send any army I choose", and "when I tap another army or location it will tell me about it")
+- `game/send-army.js`: one tap on anything opens a card (what it is, who would go, how long, the odds, one button). Two taps within `SendArmy.gap` ms list all armies; tapping one sends it. `whatAt(wp)` in game.js says what lies under the finger, `routeFor` the road and the time, `oddsOf` the numbers behind the word (the same as on the battle card).
+- Nothing marches from a tap on the map alone any more. Your own town still opens on one tap, after a third of a second (a second tap would mean "send"); if you have just tapped an army, the town shows a card instead.
+- After sending, a bar offers Call back for 10 seconds. The view does not follow the army (`chaseOff`); "Show it" goes there.
+- Works on the world map (`SendArmy.atlas`). Without the file the old taps still work.
+- March times now count the season, before and after the order. Nothing new is written into saves.
+- Tests: `send-army.py`; `map-tap.py`, `garrison.py`, `play-fixes.py` follow the new taps.

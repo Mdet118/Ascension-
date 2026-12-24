@@ -16,7 +16,7 @@ try:
     for _ in range(3):pg.wait_for_selector('#letter button');pg.locator('#letter button').first.tap();w(500)
     check('letters you have read are not counted as unread',E("()=>Reports.unread(slice.K,'letter')")==0)
     # the first target lies in the mist, and still your army knows it should move in
-    E("()=>{const S=slice.S,a=S.armies.find(a=>a.owner==='you'),t=S.places.find(p=>p.id===slice.K.story.target);window.__noSave=true;slice.inside&&slice.leavePlace();S.selected=a.id;slice.centerOn(t)}");w(900);pg.touchscreen.tap(195,430);w(500)
+    E("()=>{const S=slice.S,a=S.armies.find(a=>a.owner==='you'),t=S.places.find(p=>p.id===slice.K.story.target);window.__noSave=true;slice.inside&&slice.leavePlace();S.selected=a.id;slice.centerOn(t)}");w(900);pg.touchscreen.tap(195,430);pg.click('#sendcard [data-do=march]');w(500)
     check('an army sent to a place in the mist will move in',E("()=>slice.S.armies.find(a=>a.owner==='you').goal===slice.K.story.target"))
     check('the first garrison is one a beginner can beat',E("()=>slice.S.places.find(p=>p.id===slice.K.story.target).garrison<=50"))
     # the battle card lies on top of everything on the map

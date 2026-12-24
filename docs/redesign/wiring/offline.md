@@ -407,6 +407,7 @@ game/rival-lords.js
 game/rival-lore.js
 game/scouts.js
 game/scribble.js
+game/send-army.js
 game/sfx.js
 game/siege/campaign.js
 game/siege/defense.js
