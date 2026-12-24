@@ -24,7 +24,7 @@ const PLANS={
  round:{name:'Round town',circle:5.15,moat:.3,yard:'crescent',keep:1,say:'A round wall: no corner to hide behind.',rows:['...T#G#T...','.T#.....#T.','.#..o.o..#.','#..o...o..#','#.o..w..o.#','G..W.H.B..G','#.o.....o.#','#..o.g.o..#','.#..o.o..#.','.T#.....#T.','...T#G#T...']},
  street:{name:'Long street',yard:'lane',keep:2,say:'One long street from gate to gate. Two towers guard each end, nobody watches the long sides.',rows:['..##TGT##..','..#o...o#..','..#o...o#..','..#.o.o.#..','..#o...o#..','..G..H..G..','..#W...B#..','..#.o.w.#..','..#o...o#..','..#o...o#..','..##TGT##..']},
  double:{name:'Two walls',moat:.35,yard:'rows',keep:3,say:'Two walls, one inside the other. Bring catapults, or many men.',rows:['T####G####T','#.o..o..o.#','#o.o...o.o#','#..T#G#T..#','#.o#.g.#o.#','G..G.H.G..G','#.o#.W.#o.#','#..T#G#T..#','#o.o...B.o#','#.o..w..o.#','T####G####T']},
- star:{name:'Star fort',yard:'camp',keep:3,moat:.5,say:'Four long points with throwers beside them. The gate lies deep between two of them.',rows:['T#.......#T','#.#P...P#.#','.#..TGT..#.','.P.......P.','..T.B.w.T..','..G..H..G..','..T.W.B.T..','.P.......P.','.#..TGT..#.','#.#P...P#.#','T#.......#T']},
+ star:{name:'Star fort',yard:'camp',keep:3,moat:.5,say:'Four long points with throwers beside them. The gate lies deep between two of them.',rows:['T#.......#T','#.#P...P#.#','.#..#G#..#.','.#.......#.','..#.B.w.#..','..G..H..G..','..#.W.B.#..','.#.......#.','.#..#G#..#.','#.#P...P#.#','T#.......#T']},
  crooked:{name:'Crooked wall',yard:'clusters',keep:1,say:'A crooked wall that follows the hill, with towers where it turns.',rows:['...T#G###T.','.T##.....#.','.#..o.o..#.','.#o....o.T.','.T.o.w.o..#','.G...H.W..G','.#.o....o.#','.#..B.o...T','.T#.o..o.#.','..#.o.o.#..','..T##G##T..']},
  rings:{name:'Ring in a ring',yard:'crescent',keep:1,circle:5.15,moat:.4,say:'A round wall, and a second round wall inside it.',rows:['...##G##...','.T#.....#T.','.#..o.o..#.','#...#G#...#','#o.#...#.o#','G..G.H.G..G','#o.#...#.o#','#...#G#...#','.#..o.o..#.','.T#..B..#T.','...##G##...']},
  triangle:{name:'Three corners',moat:.6,yard:'clusters',keep:3,say:'A wall with three corners, broad behind and narrow at the point. Two towers guard the point.',rows:['T####G####T','.#.o.o.o.#.','.#o.....o#.','.T..o.o..T.','..#.....#..','..G..H..G..','..#.w.B.#..','...#o.o#...','...#...#...','...#...#...','....TGT....']},
@@ -57,7 +57,7 @@ function plan(kind,seed=1,turn=0,o={}){const list=FOR[o.seat?'seat':kind]||FOR.t
   // a true circle: the pieces of the outer wall leave the middle of their tile and stand at the same distance from the keep
   if(P.circle)tiles.forEach((t,i)=>{if(!['Wall','Gate','Watchtower'].includes(t.building))return;const y=Math.floor(i/WIDTH)-6,x=i%WIDTH-6,r=Math.hypot(x,y),R=r>3.4?P.circle:2.25;if(Math.abs(R-r)>.75)return;const a=x*R/r-x,b=y*R/r-y;if(Math.abs(a)>.01)t.ox=Math.round(a*1000)/1000;if(Math.abs(b)>.01)t.oz=Math.round(b*1000)/1000});
   // the hardest places have a third wall close around the keep; some have water before the wall
-  const third=!!o.seat||(kind==='fort'||kind==='city')&&['double','rings','star','wards'].includes(id)&&rnd(91)<.5,moat=!!P.moat&&(o.seat&&P.moat>.3||rnd(92)<P.moat);
+  const third=!!o.seat||(kind==='fort'||kind==='city')&&['double','rings','star','wards'].includes(id)&&rnd(91)<.5,moat=!!P.moat&&!o.first&&(o.seat&&P.moat>.3||rnd(92)<P.moat);
   return{kind,w:WIDTH,rows:ROWS,wood:!!P.wood,plan:id,...(third?{third}:{}),...(moat?{moat}:{}),seed,yard:P.yard,keep:(P.keep+(rnd(90)<.35?1:0))%5,tiles}}
 // ---- a realm with gold to spare makes its towns harder to take (kingdoms.js, tick): one work at a time, on the walls the town already has
 const BETTER={palisade:'a palisade all the way round',towers:'more towers at the gates',moat:'a moat',throwers:'throwers on the wall',high:'higher towers with more archers',third:'one more wall around the keep'};
@@ -137,6 +137,8 @@ function field(c,opts){const k=core(c,true),L=toLayout(k,40,24,opts);if(k.at)for
 const CODE={grass:'g',forest:'f',rock:'r',water:'w'},BACK={g:'grass',f:'forest',r:'rock',w:'water'};
 function pack(c){if(c.w===WIDTH)return c;let s='',last='',n=0;const b={},end=()=>{if(n)s+=last+(n>1?n:'')};c.tiles.forEach((t,i)=>{const k=CODE[t.terrain]||'g';if(k===last)n++;else{end();last=k;n=1}for(const x in t)if(x!=='terrain'){b[i]=t;break}});end();const o=Object.assign({},c,{land:s,built:b});delete o.tiles;return o}
 function unpack(c){if(!c||c.tiles||typeof c.land!=='string')return c;const tiles=[];for(const m of c.land.matchAll(/([gfrw])(\d*)/g))for(let k=+(m[2]||1);k>0&&tiles.length<c.w*c.rows;k--)tiles.push({terrain:BACK[m[1]]});for(const i in c.built)if(tiles[i])tiles[i]=c.built[i];c.tiles=tiles;delete c.land;delete c.built;return c}
-const City={BETTER,improve,made,tell,PLANS,FOR,plan,LAND,mid,wide,core,field,pack,unpack,WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize,tileCenter,roads};
+// how much harder than a plain wall this town is to take, for the word before the attack. GUESS from the test fights
+const tough=c=>!c||!c.plan?1:['open','hedge'].includes(c.plan)?.7:1+(['double','rings','wards','star'].includes(c.plan)?.2:0)+(c.third?.35:0)+(c.moat?.05:0)+.05*(c.works?c.works.length:0);
+const City={tough,BETTER,improve,made,tell,PLANS,FOR,plan,LAND,mid,wide,core,field,pack,unpack,WIDTH,ROWS,START,create,toLayout,tileAt,fieldSize,tileCenter,roads};
 if(typeof module!=='undefined'&&module.exports)module.exports=City;else root.City=City;
 })(typeof globalThis!=='undefined'?globalThis:this);

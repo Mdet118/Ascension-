@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;background:#fbf0d4;color:#4a3222;font-family:AscI
 #top{position:fixed;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:linear-gradient(#f6e2b3,#fbf0d4);border-bottom:2px solid #8a6a48;display:flex;gap:14px;align-items:center;font-size:14px}
 #top b{color:#8a3b16}
 #info{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:10px 14px;border-radius:12px;background:rgba(251,240,212,0.93);border:2px solid #8a6a48;font-size:14px;line-height:1.4}
-#contact{position:fixed;width:min(290px,86vw);box-sizing:border-box;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px;border-radius:14px;background:rgba(251,240,212,0.96);border:2px solid #8a6a48;text-align:center;display:none}
+#contact{position:fixed;z-index:9;width:min(290px,86vw);box-sizing:border-box;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px;border-radius:14px;background:rgba(251,240,212,0.96);border:2px solid #8a6a48;text-align:center;display:none}
 #cface svg{width:96px;height:96px;border-radius:12px}
 #contact button{margin:4px;padding:12px 16px;min-width:96px;font-size:16px;border-radius:10px;border:2px solid #8a6a48;background:#f6e2b3;color:#4a3222}
 /* every tap target is at least 44 px */
@@ -38,7 +38,7 @@ if(location.hash==='#choose'||location.pathname.endsWith('/')){
   document.body.classList.add('choosing');
   document.write('<link rel="stylesheet" href="lord-entry.css">');
   for(const file of ['lore','banners','portraits','sfx','lord-cues','lord-stage','lord-entry'])
-    document.write('<script src="'+file+'.js?r=20261223q"><\/script>');
+    document.write('<script src="'+file+'.js?r=20261223r"><\/script>');
 }else document.write('<script src="game.js"><\/script>');
 </script>
 </body></html>
