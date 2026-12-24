@@ -212,7 +212,7 @@ function blow(s,a,b,ranged){
  n*=s.trapped?.[a.squad]?Rules.DESPERATE:1;
  if(s.morale[a.squad]<Rules.WAVER)n*=Rules.WAVER_DMG;
  n*=boost(s,a.team)?.dmg||1;n*=boost(s,b.team)?.take||1;
- return {n,shake:side*(charge?1.5:1)*(extra.shake||1),push:extra.push,back:extra.back};
+ return {n,side,shake:side*(charge?1.5:1)*(extra.shake||1),push:extra.push,back:extra.back};
 }
 // One figure can stand for several men, so what a blow has left after its first target goes on to the next men of the same block.
 function spill(s,b,n,shake,reach){
@@ -256,8 +256,10 @@ function steady(s,live,dt){
 }
 function moraleState(s,q){return !s.campaign||s.morale[q]==null?'':s.rout[q]?'Routing':s.morale[q]<Rules.WAVER?'Wavering':'';}
 // One order per battle from the lord who leads the side.
+// a rally before the line breaks would be thrown away: it waits until two squads run, or most men lose heart
+const rallyIdle=(s,team)=>{if(s.lords?.[team]!=='rally')return false;const l=Object.keys(s.lines||{}).filter(q=>s.lines[q].team===team);return l.filter(q=>s.rout[q]).length<2&&l.reduce((n,q)=>n+(s.morale[q]??80),0)/Math.max(1,l.length)>Rules.RALLY_AT};
 function power(s,team){
- const kindOf=s.lords?.[team];if(!kindOf||s.spent[team]||!s.time||s.winner)return false;
+ const kindOf=s.lords?.[team];if(!kindOf||s.spent[team]||!s.time||s.winner||rallyIdle(s,team))return false;
  s.spent[team]=true;const a=Rules.ABILITY[kindOf];s.power={team,kind:kindOf,until:s.time+a.span};
  const mine=new Set(s.units.filter(u=>u.team===team&&u.hp>0).map(u=>u.squad));
  if(kindOf==='rally')for(const q of mine){s.morale[q]=Math.min(100*(s.nerve[q]||1),s.morale[q]+38);delete s.rout[q];}
@@ -291,9 +293,25 @@ function command(s){
  }
  if(!s.field&&s.campaign&&s.style&&s.foe===1&&!s.winner)keepWalls(s);
  if(!s.field||!s.style||s.time<(s.planned||0))return;s.planned=s.time+.5;
- lead(s,1,s.style);if(s.deputy)lead(s,0,s.deputy);
+ lead(s,1,s.style);if(s.deputy)lead(s,0,s.deputy);if(s.sense)sense(s,0);
 }
 // One side's orders in the open. The other lord uses it, and so does your own captain in a fight you do not enter (deputy).
+// Your own men, when you lead: a squad without an order does the sensible thing near it. It never rides round, never uses a skill and never waits
+// for the right moment: that is yours. An order of yours always comes first, and lasts until it is done. s.sensed marks what a squad chose itself.
+function sense(s,team){
+ const wait=team?s.fixed:s.held,go=team?s.guards:s.targets,own=s.sensed=s.sensed||{},g=formations(s).filter(x=>x&&x.alive),mine=g.filter(x=>x.team===team&&!s.rout[x.q]),all=g.filter(x=>x.team!==team),foes=all.filter(x=>!s.rout[x.q]).length?all.filter(x=>!s.rout[x.q]):all;if(!foes.length)return;
+ const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),T=q=>Rules.TYPE[kind(q)],free=q=>!wait[q.q]&&!go[q.q]&&!(s.ways&&s.ways[q.q])&&(s.focus[q.q]==null||s.focus[q.q]===own[q.q]);
+ const set=(q,f)=>{if(f){s.focus[q.q]=f.q;own[q.q]=f.q;}else if(s.focus[q.q]!=null){delete s.focus[q.q];delete own[q.q];}};
+ const appeal=(q,f)=>(Rules.BEATS[T(q.q)]===T(f.q)?1.35:Rules.BEATS[T(f.q)]===T(q.q)?.7:1)*(s.morale[f.q]<Rules.WAVER+8?1.3:1)*(s.trapped?.[f.q]?.6:1)*(kind(q.q)===2&&s.skill&&Skills.on(s,f.q)==='brace'?.2:1)/(12+gap(q,f)),pick=(q,far)=>foes.filter(f=>gap(q,f)<far).sort((a,b)=>appeal(q,b)-appeal(q,a))[0];
+ const bows=mine.filter(q=>kind(q.q)===3),foot=mine.filter(q=>kind(q.q)<2&&free(q)),threat=bows.length?foes.filter(f=>kind(f.q)===2&&bows.some(b=>gap(b,f)<SENSE.guard)).sort((a,b)=>Math.min(...bows.map(x=>gap(x,a)))-Math.min(...bows.map(x=>gap(x,b))))[0]:null,keeper=threat&&foot.slice().sort((a,b)=>gap(a,threat)-gap(b,threat))[0];
+ for(const q of mine){if(!free(q))continue;const k=kind(q.q);
+  if(k===3){const r=(s.units.find(u=>u.squad===q.q&&u.hp>0)?.rangeMul||1)*range-3;set(q,foes.filter(f=>gap(q,f)<r).sort((a,b)=>(kind(b.q)<2?1.4:1)*(s.morale[b.q]<55?1.2:1)/(20+gap(q,b))-(kind(a.q)<2?1.4:1)*(s.morale[a.q]<55?1.2:1)/(20+gap(q,a)))[0]);continue;}
+  if(q===keeper&&gap(q,threat)<34){set(q,threat);continue;}
+  set(q,pick(q,k===2?SENSE.horse:SENSE.foot));}
+ // the lord gives his one order late, if you did not
+ const hearts=mine.map(q=>s.morale[q.q]??80);if(s.time>12&&hearts.reduce((a,b)=>a+b,0)/Math.max(1,hearts.length)<SENSE.late)power(s,team);
+}
+const SENSE={guard:30,foot:16,horse:34,late:48};
 function lead(s,team,style){
  const clock=s.time*Rules.STRIDE;                                                // plans are made in marching time
  const wait=team?s.fixed:s.held,go=team?s.guards:s.targets,sg=team?1:-1,free=q=>{if(team)delete go[q];else go[q]=null;};
@@ -368,6 +386,12 @@ function knock(s,a,b,power){
   throwBack(s,u,dx/l,dz/l,power);
  }
 }
+// a whole squad arrives on the back of another: the men there panic, and it is said once, so everybody sees what wins the fight. Men who turn round in the crowd later do not count
+function behind(s,a,b,back){if(!s.fx||a.ally||b.ally||s.rout?.[b.squad])return;const l=s.backs=s.backs||{},k=a.squad+'>'+b.squad,o=l[k]||(l[k]={t:-99,met:0,n:0});if(s.time-o.t>6)o.met=s.time,o.n=0;o.t=s.time;if(!back||o.n<0||s.time-o.met>2.6)return;
+ if(++o.n<3)return;const me=s.lines?.[a.squad],f=faces(s,b.squad);if(!me||!f||Rules.facing(me,f)!==Rules.REAR){o.n=0;return;}o.n=-1;if(s.morale[b.squad]!=null)s.morale[b.squad]-=Rules.PANIC/(s.nerve[b.squad]||1);s.fx.push({n:s.fxn++,kind:'behind',x:f.x,z:f.z,team:a.team,q:a.squad,on:b.squad,t:s.time});}
+// where a squad looks, all its men together; and where its back is from there: 1.5 behind, 1.25 beside, 1 in front
+function faces(s,q){let x=0,z=0,n=0,sx=0,sz=0;for(const u of s.units)if(u.squad===q&&u.hp>0){x+=u.x;z+=u.z;sx+=Math.sin(u.angle);sz+=Math.cos(u.angle);n++;}return n?{x:x/n,z:z/n,angle:Math.atan2(sx,sz)}:null;}
+const cameFrom=(s,q,p)=>{const f=faces(s,q);return f?Rules.facing(p,f):1;};
 function strike(s,a,b,ranged){
  a.angle=Math.atan2(b.x-a.x,b.z-a.z);
  if(!s.pending&&a.high&&s.fixed[a.squad])return;
@@ -376,7 +400,7 @@ function strike(s,a,b,ranged){
  a.cool=ranged?1.15:1.32+a.id%7*.083;
  const hit=s.campaign&&blow(s,a,b,ranged);
  if(ranged)s.arrows.push({team:a.team,squad:a.squad,x:a.x,z:a.z,y:a.y+1.4,b,life:0,total:.74+Math.hypot(b.x-a.x,b.z-a.z)/36,terror:a.terror||1,damage:hit?hit.n:arrowDamage((a.team?18:25)*(a.damage||1)*(a.weight||1),b)});
- else if(hit){s.by=a.squad;spill(s,b,hit.n,hit.shake,3.2);s.by=null;if(hit.push)knock(s,a,b,hit.push);if(hit.back)hurt(s,a,hit.back*(s.field?Rules.PACE*1.5:1),1.5);s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
+ else if(hit){behind(s,a,b,hit.side===Rules.REAR);s.by=a.squad;spill(s,b,hit.n,hit.shake,3.2);s.by=null;if(hit.push)knock(s,a,b,hit.push);if(hit.back)hurt(s,a,hit.back*(s.field?Rules.PACE*1.5:1),1.5);s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
  else{hurt(s,b,(a.high?12:(a.team?20:27)+(kind(a.squad)===1?3:0))*(a.damage||1)*(a.weight||1));s.flashes.push({x:b.x,y:b.y+1,z:b.z,t:.14});}
 }
 // GUESS. Engines advance with an active assault. Tower weapons defend their own ward.
@@ -961,7 +985,7 @@ function togglePin(s,q){
  }else s.pins[q]=snapshot(s)[q];
  return true;
 }
-const api={haul,gunOf,Vets,Land,Hero,Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
+const api={faces,cameFrom,rallyIdle,haul,gunOf,Vets,Land,Hero,Skills,route,Rules,moraleState,power,field,direct,switchDefense,loadDefense,saveDefense,togglePin,defend,trial,stance,attack,bombard,surrender,kind,names,placeGuard,guardOrder,aim,formations,reserves,create,nextWave,deploy,fronts,range,wallRange,wallProtection,arrowDamage,bowRange,tick,order,rally,squads,sizes,routes,gates};
 if(typeof window!=='undefined')window.Siege=api;
 if(typeof module!=='undefined')module.exports=api;
 })();

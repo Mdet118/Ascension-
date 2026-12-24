@@ -1,7 +1,7 @@
 // Call start() directly from a tap handler. No audio nodes are built at import.
 // Pitch and timing are musical choices. All mix levels are GUESS values.
 (function(root){
-  const effects=['sword','arrows','charge','horn','march','impact','building','coin','tap','victory','defeat','clash','hooves','thud','crash','patter','loose','shields','shout'];
+  const effects=['sword','arrows','charge','horn','march','impact','building','coin','tap','victory','defeat','clash','hooves','thud','crash','patter','loose','shields','shout','flank'];
   const key='ascension-sound';
   let ctx,master,musicBus,fxBus,music,timer,next,mode,step,random;
   const usual=0.85;                                             // GUESS: loud enough on a phone speaker
@@ -95,6 +95,7 @@
         hit(0,139,1.2,0.28,'triangle',147,0.15);
         hit(0.55,218,1.4,0.26,'triangle',220,0.12);
         break;
+      case 'flank':hit(0,96,0.24,0.34,'triangle',58);hit(0.05,294,0.18,0.17,'triangle');hit(0.18,392,0.42,0.20,'triangle');break;
       case 'march':for(const at of [0,0.35,0.525,0.7,1.05]) drum(at);break;
       case 'impact':
         drum(0);

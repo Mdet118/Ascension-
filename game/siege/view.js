@@ -746,6 +746,15 @@ function fires(s){for(let i=burns.length-1;i>=0;i--){const b=burns[i],a=(elapsed
  for(const [x,h,z] of near){const w=1+Math.sin(elapsed*8+x+z)*.14;put(flames,x,h+1.5*w,z,1.15,2.3*w,1.15,0xffa52e);put(flames,x,h+1.2,z,.6,1.5*w,.6,0xffe9a0);shine(x,h+1.6,z,9*w,0xc85a14);shine(x,h+.7,z,15,0x4a1d06,true);}}
 puffs.castShadow=puffs.receiveShadow=veil.castShadow=veil.receiveShadow=false;troops.push(puffs,veil);
 const DUST={desert:0xe0c48a,snow:0xf2f6fa,tundra:0xd9dde0,swamp:0x7c7458,forest:0x9a8a62,volcanic:0x6a5a52},parts=[],stuck=[];
+// a word on the field, where it happens
+let popped=0;function pop(t,x,z,cls){const now=performance.now();if(now-popped<1500||cine)return;popped=now;const [a,b]=toScreen(x,z);if(a<-20||b<60||a>innerWidth+20||b>innerHeight)return;const d=document.createElement('div');d.className='fieldpop '+(cls||'');d.textContent=t;d.style.left=Math.max(90,Math.min(innerWidth-90,a))+'px';d.style.top=Math.max(130,b-46)+'px';document.body.append(d);setTimeout(()=>d.remove(),1500);}
+// the move that decides most battles is shown until you have done it once: where the back of a squad is, in gold
+const backDone=()=>{try{localStorage.setItem('ascension-behind','1');}catch{}},backKnown=()=>{try{return !!localStorage.getItem('ascension-behind');}catch{return true;}};
+let coachAt=0;
+function backs(s,t){if(!s.field||s.winner||cine)return;const side=Number(defending),now=performance.now(),q=path?path.q:null,k=q!=null&&q!=='lord'&&q<20?Siege.kind(q):null,show=path?k!=null&&k!==3:now<thinking&&!rider&&selected<20&&category(selected)!==3||now<coachAt;if(!show)return;
+ for(const id in s.lines||{}){const l=s.lines[id];if(l.team===side||s.rout[id]||now<coachAt&&!path&&now>=thinking&&Siege.kind(+id)!==3)continue;const f=Siege.faces(s,+id);if(!f)continue;const dx=-Math.sin(f.angle),dz=-Math.cos(f.angle),a=Math.atan2(-dx,-dz);
+  const w=T.MathUtils.clamp(dist/62,.8,1.7);for(let i=0;i<2;i++){const p=5+4.6*w*(((1-i+2-(t*1.5)%2)%2)+.4),x=f.x+dx*p,z=f.z+dz*p;for(const[y,k,c]of[[.13,1.75,0x4a2a0c],[.2,1,0xffc83a]])for(const v of [-1,1])put(glints,x+Math.cos(a)*v*1.9*w,H(x,z)+y,z-Math.sin(a)*v*1.9*w,.95*w*k,.05,4.6*w+(k>1?.8*w:0),c,0,a-v*.82);}}}
+function coach(s){const n=lesson();if(!campaign||!s.field||!started||s.winner||cine||coachAt||n<2||n>8||s.time<11||s.time>40||backKnown())return;const side=Number(defending),L=Object.keys(s.lines||{}).map(Number),horse=L.find(q=>s.lines[q].team===side&&Siege.kind(q)===2&&!s.rout[q]),bows=L.some(q=>s.lines[q].team!==side&&Siege.kind(q)===3&&!s.rout[q]);if(horse==null||!bows)return;coachAt=performance.now()+9000;notice='Draw a line from your horses, round behind their archers';until=coachAt;}
 const rings=[];let seenFx=-1,shake=0,punch=null,frozen=0,lastPunch=-9e9,puffAt=0;
 const dustColor=()=>DUST[state.field?.biome]||0xc2ab7a;
 function puff(x,z,n,size,speed,color){if(dark())color=new T.Color(color).multiply(new T.Color(.26,.3,.46)).getHex();if(lite)n=Math.ceil(n/3);for(let i=0;i<n&&parts.length<(lite?90:300);i++){const a=i*2.399+x,v=speed*(.45+.55*((i*37)%10)/10);parts.push({x:x+Math.cos(a)*size*.4,y:.5+H(x,z),z:z+Math.sin(a)*size*.4,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:1.1+(i%3)*.7,born:elapsed,span:.8+(i%5)*.22,size:size*(.6+(i%4)*.2),color});}}
@@ -757,7 +766,8 @@ function moment(x,z,big){
 function events(s){
  for(const f of s.fx||[]){
   if(f.n<=seenFx)continue;seenFx=f.n;const mine=f.team===Number(defending);
-  if(f.kind==='crash'){puff(f.x,f.z,f.big?20:7,f.big?3.4:2,f.big?7:3.5,dustColor());moment(f.x,f.z,f.big);noise(f.big?'crash':'thud',f.big?1:.45);}
+  if(f.kind==='behind'){const who=name(Siege.kind(f.on),1-f.team).toLowerCase();pop(mine?'From behind!':'Behind you!',f.x,f.z,mine?'':'bad');puff(f.x,f.z,14,2.4,5,dustColor());moment(f.x,f.z,false);noise(mine?'flank':'crash',mine?1:.7);if(mine){backDone();tell('Your '+name(Siege.kind(f.q),f.team).toLowerCase()+' hit the '+who+' from behind!');}else tell('They hit your '+who+' from behind!');}
+  else if(f.kind==='crash'){puff(f.x,f.z,f.big?20:7,f.big?3.4:2,f.big?7:3.5,dustColor());moment(f.x,f.z,f.big);noise(f.big?'crash':'thud',f.big?1:.45);}
   else if(f.kind==='spikes'){puff(f.x,f.z,9,1.9,4,dustColor());moment(f.x,f.z,true);noise('crash',.8);if(mine)tell('Their horses run onto your spears!');}
   else if(f.kind==='shatter'){puff(f.x,f.z,6,1.2,5,0xd9b98a);noise('thud',.8);tell(mine?'Axes break your shield wall!':'You broke their shield wall!');}
   else if(f.kind==='rain'){shake=Math.max(shake,.35);puff(f.x,f.z,10,1.5,3,dustColor());noise('patter',.9);for(let i=0;i<(lite?8:22);i++){const a=i*2.4,r=Math.sqrt((i+.5)/22)*Skills.RAIN_R;stuck.push({x:f.x+Math.cos(a)*r,z:f.z+Math.sin(a)*r,r:i*.4,until:s.time+9});if(dark()&&i%2===0)burn(f.x+Math.cos(a)*r,H(f.x+Math.cos(a)*r,f.z+Math.sin(a)*r),f.z+Math.sin(a)*r,mine,3+i%5*.5);}}
@@ -778,7 +788,7 @@ function events(s){
  }
 }
 function show(s){
- const t=s.time,side=Number(defending),g=s.land,night=dark();fires(s);
+ backs(s,elapsed);const t=s.time,side=Number(defending),g=s.land,night=dark();fires(s);
  if(g?.river)for(let i=0;i<16;i++){const x=((i*17+elapsed*4.5)%132)-66,z=Land.bed(g,x)+Math.sin(i*2.3)*2.6;put(glints,x,.09,z,1.7,.02,.09,g.sky==='night'?0x5d86b5:0xbfe3f0);}
  for(const h of s.heroes||[])if(h&&!(cine&&cine.phase))lordOnField(h,t);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i],a=(elapsed-p.born)/p.span;if(a>=1||a<0){parts.splice(i,1);continue;}const e=1-(1-a)*(1-a),w=p.size*(.55+e*1.5)*(a>.6?(1-a)/.4:1);put(puffs,p.x+p.vx*e*.5,p.y+p.vy*e,p.z+p.vz*e*.5,w*(eye?.55:1),w*(eye?.55:1),1,p.color,eye?eye.p:-pitch,eye?eye.y:yaw);}
@@ -1237,9 +1247,13 @@ function tell(t){notice=t;until=performance.now()+2200;dirty=rebuild=true;refres
 let rider=false;   // your lord is chosen: the next tap sends him
 function select(i){rider=false;dirty=true;selected=i;until=0;refresh();}
 let group=null,drag=null,ordering=false;
+// time runs slowly while you decide: a finger on a squad, a line being drawn, or a squad just chosen. The camera stays where it is
+let thinking=0;const think=(ms=2600)=>{if(started&&running&&!state.winner)thinking=performance.now()+ms;},decide=now=>!!(started&&!cine&&(path||drag||aiming||now<thinking));
+function slowly(now){const on=decide(now);if(document.body.classList.contains('think')!==on){document.body.classList.toggle('think',on);dirty=true;if(on)try{if(!localStorage.getItem('ascension-think')&&campaign){localStorage.setItem('ascension-think','1');tell('Time slows down while you decide');}}catch{}}return on;}
 function marks(){buttons.forEach((b,i)=>b.classList.toggle('all',!!group&&category(group[0])===i));}
 // one order for the whole group: the squads stand side by side at the spot, or all go for the same enemy
 function orders(e){
+ thinking=0;
  if(started&&!aiming){if(lordAt(e)){pickLord();return;}if(rider){if(menAt(e)==null&&gunAt(e)==null&&tagAt(e)==null){sendLord(e);return;}rider=false;}}
  if(aiming){const p=project(e);if(p){let n=0;for(const q of aiming)if(Skills.use(state,q,{x:p.x,z:p.z}))n++;aiming=null;tell(n?'Arrows away!':'They are not ready');}return;}
  if(!group||!started){command(e);return;}
@@ -1265,14 +1279,20 @@ const toScreen=(x,z)=>{projected.set(x,H(x,z)+.2,z).project(camera);return[(proj
 const gunAt=(e,foe)=>{let best=26,q=null;for(const g of state.engines){if(!g.mobile||g.removed||!g.hp||(g.team===Number(defending))===!!foe)continue;const [x,y]=toScreen(g.x,g.z),d=Math.hypot(x-e.clientX,y-12-e.clientY);if(d<best){best=d;q=g.id;}}return q;};
 function lordAt(e){const h=state.heroes?.[Number(defending)];if(!h||h.hp<=0)return null;const [x,y]=toScreen(h.x,h.z);return Math.hypot(x-e.clientX,y-16-e.clientY)<30||lordTags[h.team]&&!lordTags[h.team].hidden&&(r=>e.clientX>r.left-6&&e.clientX<r.right+6&&e.clientY>r.top-6&&e.clientY<r.bottom+8)(lordTags[h.team].getBoundingClientRect())?'lord':null;}
 const whereIs=q=>q==='lord'?state.heroes?.[Number(defending)]:q>=20&&q<100?state.engines[q-20]:state.lines?.[q];
-function pickLord(){const h=whereIs('lord');if(!h||h.hp<=0)return;group=null;marks();select(selected);rider=true;tell(h.name.split(' ').slice(0,2).join(' ')+' is ready. Tap where he rides, or an enemy');noise('hooves',.5);}
+function pickLord(){const h=whereIs('lord');if(!h||h.hp<=0)return;think();group=null;marks();select(selected);rider=true;tell(h.name.split(' ').slice(0,2).join(' ')+' is ready. Tap where he rides, or an enemy');noise('hooves',.5);}
 function sendLord(e){const p=project(e);if(!p)return;const g=gunAt(e,true),at=g!=null?state.engines[g]:p,foe=g!=null?null:foeAt(p.x,p.z),ok=Hero.order(state,Number(defending),[{x:at.x,z:at.z}],foe);const w=whereIs('lord');if(ok&&foe!=null)w.way=null;tell(ok?foe!=null?'He rides at the enemy!':'He rides there':'He cannot do that now');if(ok)noise('hooves',.8);}
 function menAt(e){let best=20,q=null;for(const u of state.units){if(u.hp<=0||u.ally||u.team!==Number(defending))continue;const [x,y]=toScreen(u.x,u.z),d=Math.hypot(x-e.clientX,y-10-e.clientY);if(d<best){best=d;q=u.squad;}}return q;}
 function foeAt(x,z){let b=null,best=6.5;for(const u of state.units){if(u.hp<=0||u.team===Number(defending)||state.rout?.[u.squad])continue;const d=Math.hypot(u.x-x,u.z-z);if(d<best){best=d;b=u.squad;}}return b;}
 function grow(e){const p=project(e);if(!p)return;const l=path.pts[path.pts.length-1];path.at={x:p.x,z:p.z};if(!l||Math.hypot(p.x-l.x,p.z-l.z)>5)path.pts.push({x:p.x,z:p.z});dirty=true;}
-function drawPath(){const l=whereIs(path.q);if(!l||!path.at){trace.style.display='none';return;}trace.style.display='block';const pts=[l,...path.pts,path.at].map(p=>toScreen(p.x,p.z).map(n=>n.toFixed(1)).join(' ')),d='M'+pts.join('L');trace.children[0].setAttribute('d',d);trace.children[1].setAttribute('d',d);const foe=foeAt(path.at.x,path.at.z),[x,y]=toScreen(path.at.x,path.at.z);trace.children[2].setAttribute('cx',x);trace.children[2].setAttribute('cy',y);trace.children[2].setAttribute('stroke',foe!=null?'#ff5a3c':'#ffe78c');}
-function send(w){try{localStorage.setItem('ascension-drawn','1');}catch{}const at=w.at,foe=foeAt(at.x,at.z),pts=w.pts.filter((p,i)=>i||Math.hypot(p.x-at.x,p.z-at.z)>5);if(foe==null||!pts.length)pts.push(at);if(w.q>=20&&w.q<100){group=null;marks();select(w.q);tell(foe!=null&&Siege.attack(state,w.q,foe)?'They aim at the enemy':Siege.haul(state,w.q-20,pts)?'The crew rolls it there':'They cannot do that now');return;}
- if(w.q==='lord'){tell(Hero.order(state,Number(defending),pts,foe)?foe!=null?'Your lord rides at the enemy!':'Your lord rides there':'He cannot do that now');noise('hooves',.8);return;}group=null;marks();select(w.q);tell(Siege.route(state,w.q,pts,foe)?foe!=null?name(Siege.kind(w.q),Number(defending))+' go round for the '+name(Siege.kind(foe),1-Number(defending)).toLowerCase():'They follow your line':'They cannot do that now');noise('horn',.5);}
+function drawPath(){const l=whereIs(path.q);if(!l||!path.at){trace.style.display='none';return;}trace.style.display='block';const pts=[l,...path.pts,path.at].map(p=>toScreen(p.x,p.z).map(n=>n.toFixed(1)).join(' ')),d='M'+pts.join('L');trace.children[0].setAttribute('d',d);trace.children[1].setAttribute('d',d);const foe=foeAt(path.at.x,path.at.z),[x,y]=toScreen(path.at.x,path.at.z);trace.children[2].setAttribute('cx',x);trace.children[2].setAttribute('cy',y);const o=outcome(path.q,foe,path.pts),R=Siege.Rules,gold=o&&o.side===R.REAR;trace.children[2].setAttribute('stroke',gold?'#ffb000':foe!=null?'#ff5a3c':'#ffe78c');trace.children[2].setAttribute('r',gold?22:17);trace.children[1].setAttribute('stroke',gold?'#ffb000':'#ffe78c');trace.children[1].setAttribute('stroke-width',gold?9:6);sayOrder(o,x,y);}
+// what the order will do, said beside the finger: from behind, from the side, and whom your men are good against
+const orderSay=document.createElement('div');orderSay.id='ordersay';orderSay.hidden=true;document.body.append(orderSay);
+const reach=p=>p.length?p[p.length-1]:null;
+function outcome(q,foe,pts){if(foe==null||q==='lord'||q>=20)return null;const k=Siege.kind(q),R=Siege.Rules,f=Siege.faces(state,foe),l=whereIs(q);if(!f||!l)return null;const mine=R.TYPE[k],his=R.TYPE[Siege.kind(foe)],match=R.BEATS[mine]===his?1:R.BEATS[his]===mine?-1:0;
+ let side=1;if(k!==3&&state.field){const from=pts.filter(p=>Math.hypot(p.x-f.x,p.z-f.z)>5);side=R.facing(reach(from)||l,f);}return{side,match};}
+function sayOrder(o,x,y){if(!o){orderSay.hidden=true;return;}const R=Siege.Rules,cls=o.side===R.REAR?'back':o.side===R.FLANK?'side':o.match<0?'weak':o.match>0?'good':'';const t=(o.side===R.REAR?'<b>From behind!</b>':o.side===R.FLANK?'<b>From the side</b>':'')+(o.match>0?'<span>Strong against them</span>':o.match<0?'<span>Weak against them</span>':'');if(!t){orderSay.hidden=true;return;}orderSay.hidden=false;if(orderSay.dataset.t!==t){orderSay.dataset.t=t;orderSay.innerHTML=t;}orderSay.className=cls;const high=y-84>=150;orderSay.style.left=Math.max(100,Math.min(innerWidth-100,high?x:x+(x>innerWidth/2?-120:120)))+'px';orderSay.style.top=(high?y-84:y+150)+'px';}   // near the top edge it stands below, beside the hand
+function send(w){thinking=0;orderSay.hidden=true;try{localStorage.setItem('ascension-drawn','1');}catch{}const at=w.at,foe=foeAt(at.x,at.z),pts=w.pts.filter((p,i)=>i||Math.hypot(p.x-at.x,p.z-at.z)>5);if(foe==null||!pts.length)pts.push(at);if(w.q>=20&&w.q<100){group=null;marks();select(w.q);tell(foe!=null&&Siege.attack(state,w.q,foe)?'They aim at the enemy':Siege.haul(state,w.q-20,pts)?'The crew rolls it there':'They cannot do that now');return;}
+ if(w.q==='lord'){tell(Hero.order(state,Number(defending),pts,foe)?foe!=null?'Your lord rides at the enemy!':'Your lord rides there':'He cannot do that now');noise('hooves',.8);return;}group=null;marks();select(w.q);const out=outcome(w.q,foe,w.pts);tell(Siege.route(state,w.q,pts,foe)?foe!=null?name(Siege.kind(w.q),Number(defending))+(out&&out.side===Siege.Rules.REAR?' fall on the back of the ':' go round for the ')+name(Siege.kind(foe),1-Number(defending)).toLowerCase():'They follow your line':'They cannot do that now');noise('horn',.5);}
 const name=(k,team)=>campaign&&Skills.titleFor(k,(campaign.looks||[])[team])||Siege.names[k];
 const line=document.createElement('div');line.style.cssText='position:fixed;height:4px;border-radius:2px;background:linear-gradient(90deg,#ffe78c55,#ffe78c);transform-origin:0 50%;pointer-events:none;z-index:4;display:none';document.body.append(line);
 function stretch(e){const dx=e.clientX-drag.x,dy=e.clientY-drag.y,l=Math.hypot(dx,dy);line.style.display=l>12?'block':'none';line.style.left=drag.x+'px';line.style.top=drag.y+'px';line.style.width=l+'px';line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';}
@@ -1290,8 +1310,8 @@ function command(e){
  }
  function pick(q){
   if(state.units.some(u=>u.squad===q&&u.team!==Number(defending)&&u.hp>0)){
-   if(Siege.attack(state,selected,q))tell('Enemy targeted');
-  }else select(q);
+   const out=outcome(selected,q,[]);if(Siege.attack(state,selected,q))tell(out&&out.side===Siege.Rules.REAR?'From behind! Go!':out&&out.match>0?'Go! You are strong against them':out&&out.match<0?'Careful: you are weak against them':'Enemy targeted');
+  }else{select(q);think();}
  }
  // an enemy engine: foot and horse go and break it, your own engines shoot at it
  if(started){const g=gunAt(e,true);if(g!=null){const t=state.engines[g];if(engine?Siege.aim(state,engine.id,t.x,t.z):Siege.attack(state,selected,'e'+g))tell(engine?'Aiming at their engine':'Break that engine!');else tell(engine?'Out of reach. Roll it closer':'Only foot and horse can break it, in the open');return;}}
@@ -1397,7 +1417,7 @@ cv.onpointermove=e=>{
 };
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
  if(!fingers.delete(e.pointerId))return;
- const pull=drag,drawn=path;drag=path=null;line.style.display='none';trace.style.display='none';
+ const pull=drag,drawn=path;drag=path=null;line.style.display='none';trace.style.display='none';orderSay.hidden=true;
  if(drawn&&drawn.pts.length&&e.type==='pointerup'&&Math.hypot(e.clientX-pull.x,e.clientY-pull.y)>12||drawn&&drawn.pts.length>3&&e.type==='pointerup'){send(drawn,e);origin=null;lastSpan=0;return;}
  if(pull&&e.type==='pointerup'&&Math.hypot(e.clientX-pull.x,e.clientY-pull.y)>12){group=null;marks();select(pull.q);ordering=true;command(e);ordering=false;origin=null;lastSpan=0;return;}
  if(origin&&e.type==='pointerup'&&Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)<(pull?13:3))orders(e);
@@ -1462,7 +1482,7 @@ const buttons=Siege.names.map((n,i)=>{
   // two quick taps on a card take every squad of that kind; the next order goes to all of them
   const twice=i<4&&performance.now()-(b.tapped||0)<350;b.tapped=performance.now();
   if(twice&&started&&ids.length>1){group=ids.slice();tell(ids.length+' squads of '+Siege.names[i].toLowerCase()+' · give one order');marks();return;}
-  group=null;marks();
+  group=null;marks();think();
   select(ids[(ids.indexOf(selected)+1)%ids.length]);
   if(i>=4){
    const e=pickedEngine();if(started&&!defending&&!state.field&&!e.mobile)look(0,18,85,1.05);else look(e.x,e.z,defending?61:68,.86);aimY=e.y; yaw=defending?pi:0;
@@ -1666,7 +1686,7 @@ function refresh(){
  const assigned=defending?s.guards[selected]:s.targets[selected];
  const status=!hp?'Defeated':s.hot?.[selected]>s.time?'Engaging':held?'Holding':e?e.way?'Rolling':e.aim?'Target marked':'Range '+e.range:s.engaged[selected]?'Engaging':assigned?'Moving':k===3?defending?'Wall · 40':'Range 32':defending?'Guarding':Siege.routes[s.orders[selected]];
  const side=+defending,gift=s.campaign&&s.lords[side];$('ability').hidden=!gift||!started||lesson()<3;
- if(gift){const a=Siege.Rules.ABILITY[gift];$('ability').textContent=s.spent[side]?a.label+' used':'♛ '+a.label;$('ability').disabled=s.spent[side];}
+ if(gift){const a=Siege.Rules.ABILITY[gift];$('ability').textContent=s.spent[side]?a.label+' used':'♛ '+a.label;$('ability').disabled=s.spent[side];const wait=!s.spent[side]&&Siege.rallyIdle(s,side);$('ability').classList.toggle('wait',wait);$('ability').classList.toggle('now',gift==='rally'&&!s.spent[side]&&!wait);if(gift==='rally'&&!s.spent[side]&&!wait)$('ability').textContent='\u265B Rally now!';}
  for(;(s.breaks?.length||0)>seenBreaks;seenBreaks++){const k=s.breaks[seenBreaks],own=k.team===side,at=s.lines?.[k.q];until=performance.now()+2600;slow=performance.now()+700;if(at)moment(at.x,at.z,true);horn();notice=((own?'Your ':'Enemy ')+name(Siege.kind(k.q),k.team).toLowerCase()+(own?' break and run!':' break and run!'));}
  for(;(s.traps?.length||0)>seenTraps;seenTraps++){const k=s.traps[seenTraps];if(seenTraps>5)continue;until=performance.now()+3200;notice=k.team===side?'Your '+name(Siege.kind(k.q),k.team).toLowerCase()+' are surrounded: they fight to the last man':'Surrounded, the enemy '+name(Siege.kind(k.q),k.team).toLowerCase()+' will not run. Leave them a way out';}
  {const h=whereIs('lord'),b=$('lord');b.hidden=!started||!h||h.hp<=0||!!s.winner||lesson()<3;if(!b.hidden){const n='\u265E '+h.name.replace(/^(Lord|Lady|Sir|King|Queen|Duke|Duchess) /,'').split(' ')[0];if(b.firstChild.textContent!==n)b.firstChild.textContent=n;b.lastChild.firstChild.style.width=Math.round(100*h.hp/h.max)+'%';b.setAttribute('aria-pressed',String(rider));}}
@@ -1712,7 +1732,7 @@ $('challenge').onclick=()=>{const e=state.heroes[state.foe],r=Hero.call(state,Nu
 // a name that is too long for its banner is cut between words, never inside one
 function shortName(n){if(n.length<=12)return n;const w=n.split(' ').filter((x,i,l)=>l.length<2||!/^(Lord|Lady|Sir|King|Queen|The)$/i.test(x));let o=w[0];for(const x of w.slice(1)){if((o+' '+x).length>12)break;o+=' '+x}return o.slice(0,12)}
 function lordTag(s){if(s.heroes&&$('challenge').hidden===false){const e=s.heroes[s.foe];if($('challenge').dataset.n!==e.name){$('challenge').dataset.n=e.name;$('challenge').textContent='\u2694 Duel '+e.name.split(' ').slice(-2)[0].slice(0,10);}}}
-$('ability').onclick=()=>{if(Siege.power(state,+defending))tell(Siege.Rules.ABILITY[state.lords[+defending]].say);};
+$('ability').onclick=()=>{if(Siege.rallyIdle(state,+defending)&&!state.spent[+defending]){tell('Not yet. Rally your men when their line breaks');return;}if(Siege.power(state,+defending))tell(Siege.Rules.ABILITY[state.lords[+defending]].say);};
 // pause, normal and double speed: orders can be given while the fight stands still
 let pace=1,slow=0;
 $('chase').onclick=()=>{auto=true;aimY=state.field?0:1;fond=1;dirty=true;};
@@ -1773,11 +1793,12 @@ function render(now){
   overhead.updateProjectionMatrix();
  }
  if(running){
-  const calmly=path||aiming?.18:1;stage(now,dt);
+  const calmly=slowly(performance.now())?.18:1;stage(now,dt);
   if(now>=frozen)acc+=dt*(cine?(performance.now()<(cine.stop||0)?0:cine.rate):performance.now()<slow?Math.min(pace,.3):pace*calmly);
   while(acc>=1/30&&!state.winner){Siege.tick(state,1/30);acc-=1/30;}
-  events(state);hum(state);watch(now,dt);
-  if(auto&&state.field){
+  events(state);coach(state);hum(state);watch(now,dt);
+  if(path||drag);   // the camera never moves while a finger gives an order
+  else if(auto&&state.field){
    const g=frame(state),hit=punch&&now<punch.until?punch:null,f=1-Math.exp(-dt*(hit?6:1.7));if(!hit)punch=null;
    const D=hit?Math.max(40,g.d*.68):g.d,X=hit?g.x*.3+hit.x*.7:g.x,Z=(hit?g.z*.3+hit.z*.7:g.z)+(camera.aspect<1?D*.15:D*.05)*Math.cos(yaw);
    tx+=(X-tx)*f;tz+=(Z-tz)*f;dist+=(D-dist)*f;pitch+=((hit?.68:.86)-pitch)*f;
