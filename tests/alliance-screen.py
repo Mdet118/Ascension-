@@ -17,6 +17,7 @@ try:
       ok(N+'no face is cut off',E("()=>[...document.querySelectorAll('#rt .seat')].every(s=>{const r=s.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width>=44&&r.height>=44})"))
       seat=lambda n:g.tap(f'[data-seat="{E("n=>R(n).id",n)}"]')
       seat('emberfell');ok(N+'you see who will mind',g.locator('#rt .fx').count()==1);ok(N+'and the buttons stay on the screen',E("()=>[...document.querySelectorAll('#tsfoot button')].every(b=>{const r=b.getBoundingClientRect();return r.bottom<=innerHeight&&r.height>=44})"))
+      if size[0]>size[1]:ok(N+'table and lord stand side by side',E("()=>{const t=document.querySelector('#rt').getBoundingClientRect(),c=document.querySelector('.rtc').getBoundingClientRect(),f=document.querySelector('#tsfoot').getBoundingClientRect();return c.left>=t.right-4&&c.top<140&&t.bottom<=f.top+14}"),E("()=>['#rt','.rtc','#tsfoot'].map(q=>{const r=document.querySelector(q).getBoundingClientRect();return[r.left,r.top,r.right,r.bottom].map(Math.round)})"))
       gold=E("()=>slice.K.res.gold");g.tap('[data-do=gift]');ok(N+'a gift warms him',E("()=>R('emberfell').relation")>=40 and E("()=>slice.K.res.gold")<gold);ok(N+'only one at a time',g.locator('[data-do=gift]').is_disabled())
       g.tap('[data-do=talk]');g.wait_for_selector('.wr input')
       def say(t):
