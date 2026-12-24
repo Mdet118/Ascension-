@@ -34,6 +34,7 @@ try:
           ok('the AI cannot give what the rules forbid',g.locator('[data-deal]').count()==0 and E("()=>R('thornwood').relation")<=f+3 and not E("()=>window.hacked"));ok('it is told that letters are only words','only words in a letter' in E("()=>asked"))
           E("()=>{window.AllyMind=async()=>{throw Object.assign(new Error('no'),{code:'not_granted'})}}");a=say('hello');ok('without the AI the game answers by itself',len(a)>5)
           E("()=>{slice.saveText&&0}");g.locator('#tshead .tsx').first.tap();g.wait_for_selector('#rt')
+      E("()=>{AllianceScreen.open(R('emberfell').id);TownScreens.open('armies')}");g.wait_for_timeout(200);ok(N+'the next screen looks like itself again',E("()=>{const e=document.getElementById('townscreen'),c=[...document.querySelectorAll('#tsbody>.tsc')].map(x=>x.getBoundingClientRect());return !e.classList.contains('chat')&&!e.style.height&&c.every((a,i)=>c.every((b,j)=>i>=j||a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1))}"))
       ok(N+'nothing broke',not err,err);c.close()
     b.close()
 finally:s.kill()
