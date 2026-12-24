@@ -36,6 +36,14 @@ function fillPlan(a,cap,pool){const q=sync(a,cap),max=slotMax(cap),take={infantr
   while(room>0&&go){go=false;q.map((s,i)=>i).filter(i=>q[i].type&&q[i].n+gain[i]<max&&left[q[i].type]>0).sort((x,y)=>q[x].n+gain[x]-q[y].n-gain[y]).slice(0,1).forEach(i=>{gain[i]++;left[q[i].type]--;take[q[i].type]++;room--;go=true})}
   for(const s of q)if(!s.type&&room>0){const t=TYPES.slice().sort((x,y)=>left[y]-left[x])[0],m=Math.min(room,max,left[t]);if(m>0){left[t]-=m;take[t]+=m;room-=m}}
   return take}
-const API={SLOTS,TYPES,MAX_TIER,MAX_GEAR,ROMAN,GEAR,GIVES,BANNERS,BANNER2_AT,captainGift,blank,slotMax,sync,mods,banners,speed,power,promoteCost,gearCost,cannotPromote,cannotGear,promote,gear,fillPlan};
+// what an army still lacks, kind by kind: the mix it had when it was whole (a.whole), or a good mix for a new one
+const MIX={infantry:.5,archers:.3,cavalry:.2};
+function lacks(a,cap){const tr=a.troops||{},w=a.whole&&TYPES.some(t=>a.whole[t]>0)?a.whole:null,sum=w?TYPES.reduce((n,t)=>n+w[t],0):1,out={};let room=Math.max(0,Math.floor(cap)-TYPES.reduce((n,t)=>n+Math.floor(tr[t]||0),0));for(const t of TYPES){const want=Math.round(cap*(w?w[t]/sum:MIX[t]));out[t]=Math.min(room,Math.max(0,want-Math.floor(tr[t]||0)));room-=out[t]}return out}
+// Refill: first the men it lacks, so the same mix comes back, then whoever else fits
+function refill(a,cap,pool){const take={infantry:0,archers:0,cavalry:0},left={},tr=a.troops||{};let room=Math.max(0,Math.floor(cap)-TYPES.reduce((n,t)=>n+Math.floor(tr[t]||0),0));for(const t of TYPES)left[t]=Math.floor(pool[t]||0);
+  if(a.whole){const l=lacks(a,cap);for(const t of TYPES){const m=Math.min(l[t],left[t],room);take[t]=m;left[t]-=m;room-=m}}
+  if(room>0){const p=fillPlan(a,cap,left);for(const t of TYPES){const m=Math.min(p[t],room,left[t]);take[t]+=m;left[t]-=m;room-=m}for(const t of TYPES){const m=Math.min(room,left[t]);take[t]+=m;room-=m}}
+  return take}
+const API={refill,lacks,SLOTS,TYPES,MAX_TIER,MAX_GEAR,ROMAN,GEAR,GIVES,BANNERS,BANNER2_AT,captainGift,blank,slotMax,sync,mods,banners,speed,power,promoteCost,gearCost,cannotPromote,cannotGear,promote,gear,fillPlan};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.Warband=API;
 })(typeof globalThis!=='undefined'?globalThis:this);

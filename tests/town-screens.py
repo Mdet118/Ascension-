@@ -20,7 +20,7 @@ try:
       E("()=>{window.__noSave=true;slice.K.court.next=1e9;slice.S.coolUntil=1e9;slice.enterPlace(slice.S.places[0]);slice.skipIntro();slice.ctSync()}");w(1200)
       job=lambda n:pg.locator(f'[data-do={n}]')
       # one tap from the bottom bar, then the soldiers
-      pg.locator('#citytabs [data-tab=army]').tap();w(300);shot('army');E("()=>document.querySelector('#tabpanel .mainjob').click()");w(400);shot('train')
+      pg.locator('#citytabs [data-tab=army]').tap();w(300);shot('army');pg.locator('#tstabs [data-go=train]').tap();w(400);shot('train')
       check(L+'the Army tab leads to the training screen',E("()=>TownScreens.on")=='train' and pg.locator('.tsu button').count()==3)
       pg.locator('.tsu [data-t=archers]').tap();w(200);t=pg.inner_text('#townscreen');check(L+'a card tells what an archer is good for','Good against guards' in t and 'Weak to cavalry' in t)
       r0=E("()=>({...slice.K.res})");n=E("()=>+document.querySelector('#tsn input').value");job('train').tap();w(300)
@@ -34,15 +34,16 @@ try:
       pg.locator('.tsu [data-t=archers]').tap();E("()=>{const r=document.querySelector('#tsn input');r.value=5;r.oninput()}");job('train').tap();n0=E("()=>slice.myArmies()[0].count");E("()=>{slice.K.training[0].per=.1}");pg.wait_for_function("n=>slice.myArmies()[0].count===n+5",arg=n0);check(L+'five trained men joined the army',E("()=>slice.K.reserve.archers")==0)
       pg.locator('.tsj').tap();w(100);E("()=>{const r=document.querySelector('#tsn input');r.value=3;r.oninput()}");job('train').tap();E("()=>{slice.K.training[0].per=.1}");pg.wait_for_function("()=>slice.K.reserve.archers===3");w(1500);check(L+'without the tick they wait in the keep',E("()=>slice.myArmies()[0].count")==n0+5)
       check(L+'every button is big enough',E("()=>[...document.querySelectorAll('#townscreen button')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44})"))
-      pg.locator('.tsx').tap();w(300);check(L+'closing goes back to the Army tab',not E("()=>TownScreens.on") and pg.locator('#tabpanel[data-tab=army]').is_visible())
+      pg.locator('.tsx').tap();w(300);check(L+'closing goes back to the town',not E("()=>TownScreens.on") and pg.locator('#citytabs').is_visible())
       # no tavern: the way is shown
-      E("()=>[...document.querySelectorAll('#tabpanel button')].find(b=>/Hire a commander/.test(b.textContent)).click()");w(300);shot('notavern');check(L+'without a Tavern it offers to build one','Build a Tavern' in pg.inner_text('#townscreen'));pg.locator('.tsx').tap()
+      pg.locator('#citytabs [data-tab=army]').tap();w(300);pg.locator('#tstabs [data-go=leaders]').tap();w(200);pg.locator('.arw [data-go=hire]').tap();w(300);shot('notavern');check(L+'without a Tavern it offers to build one','Build a Tavern' in pg.inner_text('#townscreen'));pg.locator('.tsx').tap()
       E("()=>{const c=slice.cityOf(slice.S.places[0]);for(const n of['Tavern','Academy']){const q=CityPlan.best(c,n);Object.assign(c.tiles[q.i],{building:n,level:2,remaining:0})}slice.Economy.touch(c);slice.K.res.gold=300;TownScreens.open('hire')}");w(500);shot('hire')
       a=pg.inner_text('#tsface h2');pg.locator('.tsa.r').tap();w(200);check(L+'one face at a time, and the next with a tap',pg.inner_text('#tsface h2')!=a and pg.locator('#tsface svg, #tsface img').count()>0)
       check(L+'too poor: the button says how much is missing',job('hire').is_disabled() and 'more gold' in job('hire').inner_text())
       E("()=>{slice.K.res.gold=9000}");w(1300);nm=pg.inner_text('#tsface h2');job('hire').tap();w(300);shot('welcome');check(L+'the new commander is yours and says hello',E("n=>slice.K.commanders.some(c=>c.name===n)",nm) and '\u201c' in pg.inner_text('#townscreen'))
       pg.locator('#tsfoot .tsgo').first.tap();w(300);check(L+'he leads your army with one tap',E("()=>slice.commanderOf(slice.myArmies()[0]).name")==nm)
       # research
+      check(L+'and you see him on the army',E("()=>TownScreens.on")=='armies' and nm in pg.inner_text('#townscreen'));pg.locator('.tsx').tap();w(200)
       pg.locator('#citytabs [data-tab=kingdom]').tap();w(300);shot('kingdom');E("()=>document.querySelector('#tabpanel .mainjob').click()");w(300);shot('research')
       n=0
       for g in ['Economy','Military','Defense','Governance']:pg.locator(f'.tst [data-g={g}]').tap();w(120);n+=pg.locator('.tsr').count()
