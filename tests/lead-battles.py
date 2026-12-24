@@ -19,7 +19,11 @@ try:
     f.wait_for_function("()=>!__v.decide()");F("()=>document.querySelectorAll('#cards button')[2].click()");check('a squad card: time slows',F("()=>__v.decide()"));f.wait_for_function("()=>document.body.classList.contains('think')");check('and you see it',True);f.wait_for_function("()=>!__v.decide()");check('it does not last for ever',True)
     # a drawn ride round their archers. The camera must not move for it
     pos=lambda q,dx=0,dz=0:F("([q,x,z])=>{const l=__v.state().lines[q];return __v.toScreen(l.x+x,l.z+z)}",[q,dx,dz])
-    F("()=>__v.setPace(0)");h=pos(horse);e=pos(bows);pg.mouse.move(h[0],h[1]-6);pg.mouse.down();cam=F("()=>__v.look()");check('a finger on a squad: time slows',F("()=>__v.decide()"))
+    F("()=>__v.setPace(0)")
+    for _ in range(60):   # the camera first finds both armies
+      c0=F("()=>__v.look()");w(500)
+      if all(abs(x-y)<.15 for x,y in zip(c0,F("()=>__v.look()"))):break
+    h=pos(horse);e=pos(bows);pg.mouse.move(h[0],h[1]-6);pg.mouse.down();cam=F("()=>__v.look()");check('a finger on a squad: time slows',F("()=>__v.decide()"))
     for x,y in [(h[0]+12,h[1]-60),(372,h[1]-190),(372,max(78,e[1]-60)),(e[0]+30,max(78,e[1]-62)),(e[0],e[1]-4)]:pg.mouse.move(x,y,steps=6);w(40)
     f.wait_for_function("()=>!document.querySelector('#ordersay').hidden");t=f.inner_text('#ordersay');check('the arrow says what it will do','From behind' in t and 'Strong against' in t);r=F("()=>{const r=document.querySelector('#ordersay').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth}");check('inside the screen',r)
     c1=F("()=>__v.look()");check('the camera stays still',all(abs(a-b)<.01 for a,b in zip(cam,c1)));pg.mouse.up();w(100);check('the order is given and the words are gone',F("q=>!!(__v.state().ways&&__v.state().ways[q])",horse) and F("()=>document.querySelector('#ordersay').hidden"))
