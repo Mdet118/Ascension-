@@ -11,7 +11,7 @@ def wr(p,s):
         if p in('boot.js','siege/a.js'): s=KEEP+s
     os.makedirs(os.path.dirname(O+'/'+p),exist_ok=True);open(O+'/'+p,'w',encoding='utf8').write(s)
 def cp(a,b=None): b=b or a.replace('game/','',1);os.makedirs(os.path.dirname(O+'/'+b),exist_ok=True);shutil.copy(R+'/'+a,O+'/'+b)
-clean=lambda s:re.sub(r"\?r=\w+|\?v=\w+",'',s)
+clean=lambda s:re.sub(r"\?r=\w+|\?v=\w+",'',s).replace('.test(location.hostname)',".test('localhost')")   # a trial never counts as a play and never reaches the shared leaderboard
 uri=lambda p:'data:image/webp;base64,'+base64.b64encode(open(p,'rb').read()).decode()
 pics={d:{f[:-5]:uri(f'{R}/game/look/{d}/{f}') for f in sorted(os.listdir(f'{R}/game/look/{d}'))} for d in('lords','cards')}
 wr('pictures.js','window.LORD_PICS='+json.dumps(pics['lords'])+';\n');wr('cards.js','window.CARD_PICS='+json.dumps(pics['cards'])+';\n')
@@ -46,16 +46,21 @@ shim+="<script>(()=>{const go=setInterval(()=>{const G=window.slice;if(!G||!G.S|
 shim+="<script>(()=>{let s;const ready=async()=>{if(s===undefined)s=await(window.claude&&claude.use?claude.use('sample'):null);return s};setTimeout(()=>{ready().then(x=>{if(x)window.AllyMind=async t=>{const r=await x(t,{modelTier:'default',cache:false});return r.text}}).catch(()=>{})},1500)})();</script>"
 head,body=h.split('</head>',1);body=re.sub(r'<script.*?</script>','',body,flags=re.S)
 desc='A private playable trial of Ascension, a single-player medieval fantasy strategy game for phones. Unexplored land is a pencil sketch that fills with colour as an army marches. It has crooked fairy-tale castles, storybook nobles, small creatures, towns to build and battles.'
-head=re.sub(r'<title>.*?</title>','<title>Ascension storybook trial</title><meta name="claude:search" content="'+desc+'"><link rel="stylesheet" href="lord-entry.css">',head)
+head=re.sub(r'<title>.*?</title>','<title>Ascension storybook trial</title><meta name="claude:search" content="'+desc+'"><link rel="stylesheet" href="lord-entry.css"><link rel="stylesheet" href="hub.css">',head)
 wr('index.html',clean(head)+'</head>'+body.replace('<body>','<body class="choosing">'+('' if APP else shim)).replace('</body>','<script src="pictures.js"></script><script src="cards.js"></script><script src="boot.js"></script></body>'))
 w=rd('game/siege/index.html');names=[os.path.normpath('game/siege/'+clean(x)) for x in re.findall(r'<script src="([^"]+)"',w)];three='game/siege/three.min.js';k=names.index(three)
 w=re.sub(r'<script src="[^"]+"[^>]*></script>','',w);w=w.replace('</body>','<script src="a.js"></script><script src="three.min.js"></script><script src="b.js"></script></body>');assert 'b.js' in w
 wr('siege/index.html',w);wr('siege/a.js','window.LOOK_HERE="../look/";\n'+bundle(names[:k]));wr('siege/b.js',bundle(names[k+1:]));cp(three)
-for f in('lord-entry.css','world3d-land.js','storymap-land.js'): wr(f,clean(rd('game/'+f)))
+for f in('lord-entry.css','hub.css','world3d-land.js','storymap-land.js'): wr(f,clean(rd('game/'+f)))
 for d in('look','art','audio'):
     for f in os.listdir(R+'/game/'+d):
         if os.path.isfile(f'{R}/game/{d}/{f}') and not f.endswith('.md') and f not in('look.js',): cp(f'game/{d}/{f}')
-for f in os.listdir(R+'/game/look/realms'): cp('game/look/realms/'+f)
+for d in('look/realms','look/hub','look/wild','wild3d','waves'):   # the games of the wild and Endless Waves are pages of their own
+    for f in os.listdir(f'{R}/game/{d}'):
+        if f.endswith(('.html','.js')): wr(f'{d}/{f}',clean(rd(f'game/{d}/{f}')))
+        else: cp(f'game/{d}/{f}')
+for f in set(re.findall(r'src="\.\./([\w/.-]+\.js)',clean(rd('game/waves/index.html')+rd('game/wild3d/index.html')))):
+    if not os.path.exists(O+'/'+f): wr(f,clean(rd('game/'+f)))
 for f in os.listdir(R+'/slice/art'): cp('slice/art/'+f,'slice/art/'+f)
 if APP:
     for f in os.listdir(R+'/game/app'): cp('game/app/'+f)

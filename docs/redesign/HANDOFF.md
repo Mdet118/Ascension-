@@ -497,3 +497,15 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Works on the world map (`SendArmy.atlas`). Without the file the old taps still work.
 - March times now count the season, before and after the order. Nothing new is written into saves.
 - Tests: `send-army.py`; `map-tap.py`, `garrison.py`, `play-fixes.py` follow the new taps.
+
+## 2026-12-24, smoother, and time stands still while you are away (asked by the owner: "I had some lagging in game. Can you optimize the game?", and "make the campaign single player not rts so time doesn't keep going when your off the game")
+- **No time passes while nobody plays.** `catchUpAway`, its summary and the wagons' time away are gone. Do not bring them back. `savedAt` stays in saves and only says when you last played; the save format is the same. All timers (buildings up to 60 min, research) now count only while the game is open. Shorter times were offered; the owner said on 2026-12-25: "Keep the timing the way it is."
+- The biggest cost: under a 3D battle the game still drew the old flat battle, man by man. `CampaignBattle.covers` is true while the battle covers the game; then nothing is drawn below it and the world ticks ten times a second.
+- `accounts()` (income, building, training, upkeep) runs five times a second and adds up the time in `econLag`. `saveGame` calls it first. Do not put per-place work back into `frame`.
+- `fogTick` walks over the world only after sight was looked up (and only when an army, a scout or a place changed) or while the mist still moves.
+- `barY()` and other sizes read from the page are kept for a quarter of a second. `roadTo` keeps the last 24 roads, so the card, the check and the order search once.
+- `storymap.js`: land with colours no longer computes the pencil drawing and the other way round. Pictures compared: not one pixel differs.
+- `GL3.pace`: softer picture below about 40 pictures a second; if that does not help (low power mode holds everything at 30) the sharpness comes back.
+- `chartLand`/`chartRow`: the unchanging part of the world map is worked out ahead of time in slices of 4 ms.
+- `checkShaderErrors` is off (set `window.__shaderCheck=1` to look for faults in shaders).
+- Measured on a computer slowed down four times, without the graphics chip: game work per picture with 12 places 19.8 to 5.3 ms standing still, 23.9 to 9.7 ms moving the map; a battle of 1,200 men about 190 to 19 ms. Not measured on a phone.

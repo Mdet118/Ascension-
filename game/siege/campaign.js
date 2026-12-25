@@ -203,10 +203,10 @@ function install(game){
   if(active)return;
   const frame=document.createElement('iframe');
   frame.title='Ascension battle';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:#121b21';
-  function detach(){clearTimeout(timeout);frame.remove();active=null;}
+  function detach(){clearTimeout(timeout);frame.remove();active=null;api.covers=false;}
   function fallback(){if(active!==frame)return;legacy.add(b);detach();}
   const timeout=setTimeout(fallback,20000);
-  active=frame;
+  active=frame;api.covers=true;   // the game underneath stops drawing while this covers it
   try{
    frame.encounter=encounter(game,b);
    frame.ready=()=>clearTimeout(timeout);
@@ -218,7 +218,7 @@ function install(game){
     detach();b.usedPower=!!r.usedPower;b.duel=r.duel;b.lordDown=r.lordDown;
     conclude(game,b,r);game.saveGame('battle');
    };
-   frame.src='siege/index.html?campaign=44';frame.onerror=fallback;document.body.append(frame);
+   frame.src='siege/index.html?campaign=45';frame.onerror=fallback;document.body.append(frame);
   }catch{fallback();}
  };
 }

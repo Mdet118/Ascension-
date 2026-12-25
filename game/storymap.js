@@ -20,6 +20,7 @@ float ns(vec2 p){return texture2D(hatch,p).b;}
 void main(){vec2 uv=wp/N;vec3 w=wash(wp);vec4 g0=texture2D(gr,uv);vec2 a0=texture2D(aux,uv).rg;vec3 n=normalize(wn),c=g0.rgb;float m=vk.x,rocky=smoothstep(.35,1.1,m);
  if(rocky>.0){vec3 fn=normalize(cross(dFdx(vec3(wp.x,wy,wp.y)),dFdy(vec3(wp.x,wy,wp.y))));if(fn.y<0.)fn=-fn;n=normalize(mix(n,fn,.24*rocky));}
  float sun=max(0.,dot(n,normalize(vec3(-.62,.66,.42)))),wet=1.-smoothstep(.40,.56,g0.a),nr=1.-smoothstep(26.,110.,dz),big=ns(wp*.023),mid=ns(wp*.11),green=smoothstep(0.,.10,c.g-max(c.r*.9,c.b));
+ if(w.x>0.){   // land that has its colours
  float blades=texture2D(blade,vec2(wp.x,wp.y)*.335).r-.5;c*=1.+blades*mix(.20,.62,green)*mix(.35,1.,nr);
  // paths
  float path=smoothstep(.70,.76,a0.r+(mid-.5)*.10+(ns(wp*.41)-.5)*.06)*(1.-wet);c=mix(c,vec3(.80,.68,.50)*(.86+.34*ns(wp*.27))*(1.+blades*.10),path);c*=1.-.22*(smoothstep(.62,.70,a0.r)-smoothstep(.70,.78,a0.r))*(1.-wet);
@@ -33,17 +34,18 @@ void main(){vec2 uv=wp/N;vec3 w=wash(wp);vec4 g0=texture2D(gr,uv);vec2 a0=textur
  // water: broad painted ripples and a light rim along the shore
  if(wet>0.){float q=ns(wp*.055+vec2(tm*.004,tm*.003))*ns(wp*.071-vec2(tm*.004,0.)),d=smoothstep(.0,.42,g0.a);vec3 b=mix(vec3(.13,.50,.60),vec3(.33,.76,.78),d);b+=smoothstep(.34,.46,q)*.20*nr;b=mix(b,vec3(.92,.98,.95),smoothstep(.20,.36,g0.a+sin(tm*.9+mid*9.)*.05)*step(.46,ns(wp*.33+tm*.01))*.65);c=mix(c,mix(b,vec3(.75,.87,.94),cold*.7),wet);}
  // whose land it is: a painted line where it ends
- {vec2 ow=wp+(vec2(ns(wp*.0045),ns(wp*.0045+.4))-.5)*2.2,op=ow*2.-.5,of=fract(op),ob=(floor(op)+.5)/(N*2.),o1=vec2(.5/N,0.);vec4 A=texture2D(ownT,ob),B=texture2D(ownT,ob+o1),C=texture2D(ownT,ob+o1.yx),D=texture2D(ownT,ob+o1.xx);vec4 ww=vec4((1.-of.x)*(1.-of.y),of.x*(1.-of.y),(1.-of.x)*of.y,of.x*of.y);
+ if(dz>16.){vec2 ow=wp+(vec2(ns(wp*.0045),ns(wp*.0045+.4))-.5)*2.2,op=ow*2.-.5,of=fract(op),ob=(floor(op)+.5)/(N*2.),o1=vec2(.5/N,0.);vec4 A=texture2D(ownT,ob),B=texture2D(ownT,ob+o1),C=texture2D(ownT,ob+o1.yx),D=texture2D(ownT,ob+o1.xx);vec4 ww=vec4((1.-of.x)*(1.-of.y),of.x*(1.-of.y),(1.-of.x)*of.y,of.x*of.y);
   float sA=ww.x+ww.y*step(distance(A,B),.02)+ww.z*step(distance(A,C),.02)+ww.w*step(distance(A,D),.02),sB=ww.y+ww.x*step(distance(B,A),.02)+ww.z*step(distance(B,C),.02)+ww.w*step(distance(B,D),.02),sC=ww.z+ww.x*step(distance(C,A),.02)+ww.y*step(distance(C,B),.02)+ww.w*step(distance(C,D),.02),sD=ww.w+ww.x*step(distance(D,A),.02)+ww.y*step(distance(D,B),.02)+ww.z*step(distance(D,C),.02);
   vec4 o0=A;float os=sA;if(sB>os){o0=B;os=sB;}if(sC>os){o0=C;os=sC;}if(sD>os){o0=D;os=sD;}float wd=clamp(dz*.0062,.18,.46),on=step(.1,o0.a)*(1.-wet)*smoothstep(16.,34.,dz),line=(1.-smoothstep(.5+wd*.8,.5+wd,os))*on,edge=(1.-smoothstep(.5+wd*.22,.5+wd*.34,os))*on;
   c=mix(c,o0.rgb*1.05+.06,line*.80);c=mix(c,vec3(1.,.95,.80),edge*.75);c=mix(c,o0.rgb*1.1+.05,on*.12*smoothstep(40.,130.,dz));}
  c*=1.-.17*smoothstep(.50,.62,ns(wp*.0062+vec2(tm*.00042,-tm*.00016)));
  c=lit(c);if(vk.z>2.5){float vq=distance(wp,volc.xy)/volc.z,cr=smoothstep(.17,.08,vq),st=smoothstep(.55,.64,ns(vec2(atan(wp.y-volc.y,wp.x-volc.x)*.32,vq*.2)))*smoothstep(.8,.2,vq);c=mix(c,vec3(1.,.50,.12)*(.9+.25*sin(tm*1.4+big*20.)),max(cr,st*.85));}
- // the drawing underneath
- vec4 h=texture2D(hatch,wp*.24);float dark=max(a0.g*.75,rocky*smoothstep(.75,.25,sun)),pen=1.-max(h.r*smoothstep(.12,.5,dark)*.44,h.g*smoothstep(.55,.95,dark)*.44);float px1=max(fwidth(g0.a)*1.2,.02),pr=max(fwidth(a0.r)*1.1,.012),rag=(mid-.5)*.06;
+ }
+ // the drawing underneath, where it still shows
+ float pen=1.,px1=max(fwidth(g0.a)*1.2,.02),pr=max(fwidth(a0.r)*1.1,.012);if(w.x<1.){vec4 h=texture2D(hatch,wp*.24);float dark=max(a0.g*.75,rocky*smoothstep(.75,.25,sun)),rag=(mid-.5)*.06;pen=1.-max(h.r*smoothstep(.12,.5,dark)*.44,h.g*smoothstep(.55,.95,dark)*.44);
  pen*=1.-.70*(1.-smoothstep(px1*.6,px1*1.5,abs(g0.a-.48+rag)));pen*=1.-.56*(1.-smoothstep(pr*.5,pr*1.3,abs(a0.r-.72+rag)))*(1.-wet);pen*=1.-.30*wet*smoothstep(.80,.96,sin(wp.y*5.2+mid*5.))*step(.42,big);
  if(rocky>0.){float el=fract(wy*.55+big*.4);pen*=1.-.30*rocky*smoothstep(.10,.0,abs(el-.5))*step(.3,1.-n.y);pen*=1.-.34*rocky*smoothstep(.05,.22,1.-n.y)*h.r;}
- pen*=1.-.20*step(.86,texture2D(blade,wp*.17).r)*(1.-wet)*nr;
+ pen*=1.-.20*step(.86,texture2D(blade,wp*.17).r)*(1.-wet)*nr;}
  c=join(paper()*pen,c,w);float far=smoothstep(haze.x,haze.y,dz);c=mix(c,mix(vec3(.96,.88,.70),vec3(.30,.36,.56),night)*mix(vec3(1.),day,.6),far*.85*w.x);c=mix(c,paper(),far*(1.-w.x));gl_FragColor=vec4(c,1.);}`;
 function setup(){scene=new T.Scene();scene.background=new T.Color(.965,.95,.905);cam=new T.PerspectiveCamera(FOV,1,1,1500);
   const tex=(a,W,f,s)=>{const t=new T.DataTexture(a,W,W,f);t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=s||1;t.unpackAlignment=1;t.needsUpdate=true;return t};
