@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phone: ['34 swiftshader_indirect', '34 swangle_indirect', '35 lavapipe', '36 swangle_indirect']
+        phone: ['34 lavapipe', '36 swangle_indirect']   # Android version, and how the emulator draws: swiftshader_indirect crashes it
     timeout-minutes: 60
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -40,14 +40,18 @@ jobs:
         if: always()
         with: { name: 'android ${{ matrix.phone }}', path: mobile/out }
   ios:
-    runs-on: macos-latest
+    runs-on: ${{ matrix.mac }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15-intel]
     timeout-minutes: 75
     defaults: { run: { working-directory: mobile } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: xcodebuild -version && npm ci && node make-www.mjs --walk && npx cap sync ios
+      - run: ls -d /Applications/Xcode*.app; sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"; xcodebuild -version && npm ci && node make-www.mjs --walk && npx cap sync ios
       - name: Build for the simulator
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Walk through it on a simulator
@@ -60,4 +64,4 @@ jobs:
         run: node make-www.mjs && npx cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build && ls build/Build/Products
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ios, path: mobile/out }
+        with: { name: 'ios ${{ matrix.mac }}', path: mobile/out }

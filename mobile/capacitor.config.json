@@ -3,6 +3,17 @@
   "appName": "Ascension",
   "webDir": "www",
   "backgroundColor": "#0b0f1d",
-  "ios": { "contentInset": "never", "scrollEnabled": false },
-  "android": { "allowMixedContent": false }
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
 }
