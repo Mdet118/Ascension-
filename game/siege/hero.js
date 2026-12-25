@@ -4,7 +4,7 @@
 'use strict';
 const HP=700,NEAR=15,HEART=.9,ZEAL=1.06,REACH=2.7,EVERY=1.1,HIT=30,BITE=4.2,RIDE=5.4,FALL=16,LIFT=8,REFUSE=7;
 const roll=s=>(s.dice=(Math.imul((s.dice||616)>>>0,1664525)+1013904223)>>>0)/4294967296;
-function setup(s,list){s.heroes=[null,null];s.inspired={};s.duel=s.dare=null;s.duels=0;for(const t of[0,1]){const h=list&&list[t];if(!h)continue;const sg=t?-1:1;s.heroes[t]={team:t,name:h.name,id:h.id,p:h.p||{},might:Math.max(3,Math.min(5,h.might||3)),hp:HP,max:HP,x:0,z:s.field?sg*62:t?-9:74,y:0,angle:t?0:Math.PI,cool:1,swing:0,walk:0,moving:false,way:null,foe:null,bold:!!h.bold}}s.dice=(616+(list&&list.seed||0))>>>0;}
+function setup(s,list){s.heroes=[null,null];s.inspired={};s.duel=s.dare=null;s.duels=0;for(const t of[0,1]){const h=list&&list[t];if(!h)continue;const sg=t?-1:1;s.heroes[t]={team:t,name:h.name,id:h.id,p:h.p||{},might:Math.max(3,Math.min(5,h.might||3)),hit:1+(h.gear?.dmg||0),hp:Math.round(HP*(1+(h.gear?.hp||0))),max:Math.round(HP*(1+(h.gear?.hp||0))),x:0,z:s.field?sg*62:t?-9:74,y:0,angle:t?0:Math.PI,cool:1,swing:0,walk:0,moving:false,way:null,foe:null,bold:!!h.bold}}s.dice=(616+(list&&list.seed||0))>>>0;}
 const up=h=>!!h&&h.hp>0,both=s=>!!s.heroes&&up(s.heroes[0])&&up(s.heroes[1]);
 function shake(s,team,n){for(const q in s.lines||{})if(s.lines[q].team===team&&s.morale[q]!=null)s.morale[q]=Math.max(1,Math.min(100*(s.nerve[q]||1),s.morale[q]+n/(n<0?s.nerve[q]||1:1)))}
 function down(s,h,how){if(!up(h))return;h.hp=0;h.fell=s.time;h.how=how;shake(s,h.team,-FALL);shake(s,1-h.team,LIFT);if(s.fx)s.fx.push({n:s.fxn++,kind:'lord',x:h.x,z:h.z,t:s.time,team:h.team,how})}
@@ -31,7 +31,7 @@ function tick(s,dt,api){if(!s.heroes)return;s.inspired={};
   // he waits where you sent him, but not for ever: when the fight has moved on he goes after his men
   if(h.told&&!h.way&&h.foe==null&&s.time-(h.since??s.time)>14&&!foes.some(f=>!f.run&&Math.hypot(f.x-h.x,f.z-h.z)<16))h.told=false;
   const near=[];for(const u of api.live)if(u.team!==h.team&&u.hp>0&&!u.high&&(s.field||Math.min(2,u.zone||0)===ward(h.z)&&!(u.zone===3&&s.gates[2]>0))){const d=Math.hypot(u.x-h.x,u.z-h.z);if(d<REACH&&!s.rout[u.squad])near.push([d,u])}
-  if(near.length){near.sort((a,b)=>a[0]-b[0]);h.hp-=Math.min(7,near.length)*BITE*dt;const u=near[0][1];if(!go)h.angle=Math.atan2(u.x-h.x,u.z-h.z);if(h.cool<=0){h.cool=EVERY;h.swing=.43;for(const [,b]of near.slice(0,3))api.hurt(b,HIT*(b.weight||1),1.5)}if(h.hp<=0){h.hp=1;down(s,h,'cut down')}}
+  if(near.length){near.sort((a,b)=>a[0]-b[0]);h.hp-=Math.min(7,near.length)*BITE*dt;const u=near[0][1];if(!go)h.angle=Math.atan2(u.x-h.x,u.z-h.z);if(h.cool<=0){h.cool=EVERY;h.swing=.43;for(const [,b]of near.slice(0,3))api.hurt(b,HIT*(h.hit||1)*(b.weight||1),1.5)}if(h.hp<=0){h.hp=1;down(s,h,'cut down')}}
   else if(h.hp<h.max)h.hp=Math.min(h.max,h.hp+dt*2.5)}
  // a bold lord calls you out when the fight has begun
  const e=s.foe!=null&&s.heroes[s.foe];if(up(e)&&both(s)&&!s.duels&&!s.duel&&!s.dare&&!s.deputy&&(e.p.B||3)>=4&&s.time>(s.dareAt||(s.dareAt=22+roll(s)*18))){s.dare={by:s.foe,at:s.time};s.duels=1}}

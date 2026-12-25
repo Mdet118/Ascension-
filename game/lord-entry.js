@@ -335,7 +335,7 @@
   function hub(){
     const house=saved&&family(saved);
     Hub.open($('hub'),{
-      waves:()=>{try{sessionStorage.setItem('ascension-in','1');}catch{}location.href='waves/';},
+      waves:q=>{try{sessionStorage.setItem('ascension-in','1');}catch{}location.href='waves/'+(q||'');},
       stored,record:null,name:player==='name'?profile:'',lord:saved?.name||'',house:house?.name||'',
       crest:Banners.bannerSVG(house?.id||FIRST.clan,40),realm:house?realm(saved).id:'',canLoad:!stored&&!blocked,
       go:()=>{returning=true;if(!saved){show('kingdom');return;}selected=saved;enter();},
@@ -509,7 +509,7 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261225c';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261225d';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
