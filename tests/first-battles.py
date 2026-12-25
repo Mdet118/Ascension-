@@ -31,6 +31,7 @@ try:
       if led==2:check('and a weak one is warned','risky' in t)
       E("()=>document.querySelector('#contact [data-c=enter]').click()");f=pg.wait_for_selector('iframe[title="Ascension battle"]').content_frame();f.wait_for_selector('#cards button');f.wait_for_function("()=>{const t=document.querySelector('#allGo');return t&&t.offsetParent!==null}");w(400)
       see=f.evaluate("()=>{const on=s=>[...document.querySelectorAll(s)].some(e=>e.offsetParent!==null&&e.getBoundingClientRect().height>0);return {hold:on('#allHold'),skills:on('#skills button'),cards:document.querySelectorAll('#cards button').length}}");print(led,see)
+      n=E("()=>new Promise(r=>{let n=0;const P=CanvasRenderingContext2D.prototype,o=P.drawImage;P.drawImage=function(){n++;return o.apply(this,arguments)};setTimeout(()=>{P.drawImage=o;r(n)},1200)})");check('the game draws nothing under the battle ('+str(n)+')',n==0)
       if led==0:check('first battle: squads and one big button',not see['skills'] and not see['hold'])
       if led==1:check('second battle: the skills come in',see['skills'])
       f.evaluate("()=>{document.querySelector('#allGo').click();__v.tick(6000)}");f.wait_for_function("()=>{const w=document.querySelector('#why');return w&&w.textContent.length>10}");print(led,f.inner_text('#why'))

@@ -34,8 +34,5 @@ function news(x){const B=x.to?x.to.name:'the market';if(x.type==='gang'){G.toast
   else if(x.type==='ended')G.toast('The trade route to '+B+' is closed: '+{home:'you lost the place it starts from',market:'they no longer trade with you',road:'the road is blocked'}[x.why],'\u{1F6D2}')}
 let bell=null;function alarm(x){if(bell)bell.remove();bell=btn('\u26A0 Robbers near '+(x.to?x.to.name:'the road')+' \u00b7 Show',()=>{const g=T.gangOf(env(),x.route);bell.remove();bell=null;if(g)G.locate(g)});bell.id='tradebell';bell.style.cssText='position:fixed;left:12px;bottom:calc(120px + env(safe-area-inset-bottom));z-index:8;min-height:46px;padding:8px 14px;border-radius:23px;border:2px solid #ff9a80;background:#b5412c;color:#fffaf0;font:600 14px AscIcons,system-ui;box-shadow:0 3px 10px rgba(0,0,0,.4)';document.body.append(bell);const mine=bell;setTimeout(()=>{if(bell===mine){bell.remove();bell=null}},45000)}
 let last=0;function tick(busy){if(busy||S.time-last<.25&&S.time>=last)return;last=S.time;for(const x of T.tick(env(),K))news(x);if(bell)bell.style.display=G.inside||G.panel.style.display==='block'?'none':''}
-// time away
-{const st=T.state(K),gone=st.seen?(Date.now()-st.seen)/1000:0;if(st.routes.length&&gone>300){const o=T.away(env(),K,gone);if(o){G.toast('Your wagons made '+o.trips+' trip'+(o.trips>1?'s':'')+' while you were away: '+Object.entries(o.got).map(([r,n])=>'+'+n+' '+IC[r]).join(' '),'\u{1F6D2}');G.hud()}}}
-setInterval(()=>{T.state(K).seen=Date.now()},5000);
 window.TradeUI={section,choose,draw,tick,env,show};
 })();

@@ -22,6 +22,7 @@ const d=new T.Object3D(),paint=new T.Color(),oak=0x573623,gold=0xf1b952;
 // the same materials each empire uses in its 3D town (LOOK in town3d.js): stone, plaster, roofs, tower tops
 const LOOK={vellmark:{stone:0x878b92,plaster:[0x8f6d48,0x7d5f40],roof:[0x5a4632,0x4a3a2c],spire:[0x2c2622,0x3b332c,0x4a4038]},highcairn:{stone:0x949da8,plaster:[0xb7b2a8,0xa29d94],roof:[0x5f6f80,0x4d5c6c],spire:[0x2b3947,0x394a5b,0x475a6c]},thornwood:{stone:0x838871,plaster:[0xa98f62,0x927a52],roof:[0x4f6a3a,0x5d6f38],spire:[0x25402a,0x335239,0x416348]},emberfell:{stone:0x675e5c,plaster:[0x9a6a52,0x835844],roof:[0x5a2a22,0x46251f],spire:[0x2a1d1c,0x3a2624,0x4b302c]},kharaz:{stone:0xcfb684,plaster:[0xe8d3a2,0xd6bd88],roof:[0xc98a4a,0xb87a3e],spire:[0x256260,0x327672,0x3f8a86]},fenmoor:{stone:0x7f8373,plaster:[0x9c9474,0x878063],roof:[0x5f5a42,0x6c6748],spire:[0x2d3a33,0x3c4b42,0x4c5c51]},saltreach:{stone:0xb9b9b1,plaster:[0xe6e4da,0xd2d1c6],roof:[0x3f6f96,0x2f5878],spire:[0x1f435e,0x2b5674,0x386a8a]}};
 const look0=Object.assign({stone:0xc4b394,plaster:[0xf2dcaa,0xe2c48c],roof:[0xc2512c,0xd9ae4a],spire:[0x4a68b0,0x4a68b0,0x4a68b0]},LOOK[campaign?.empire]),stone=look0.stone;
+renderer.debug.checkShaderErrors=false;   // asking makes the phone wait for every shader
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
