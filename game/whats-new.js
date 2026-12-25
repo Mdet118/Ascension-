@@ -4,6 +4,7 @@
 (function(root){
 'use strict';
 const NEWS=[
+{n:19,day:'2026-12-25',icon:'\u2694',title:'Every battle ends',lines:['Now and then a battle in the open never ended, because beaten soldiers ran on for ever. Now they leave the field.','Soldiers who got away still count as alive.']},
 {n:18,day:'2026-12-24',icon:'\u2600',title:'Smoother, and it waits for you',lines:['The campaign stands still while you are not playing. You come back to the same moment.','Battles run much smoother.','The map stays smooth when your realm grows.','Marching orders answer faster.','If your phone still has trouble, the picture gets a little softer instead of slower.']},
 {n:17,day:'2026-12-24',icon:'\u{1F4DC}',title:'Help and support',lines:['Report a problem or send an idea from Help in the main menu, from Game, or from the pause in Endless Waves.','Answers come back into the game, under Your messages.','Common questions have short answers there.','You can delete what you sent at any time.']},
 {n:16,day:'2026-12-24',icon:'\u{1F525}',title:'Endless Waves is here',lines:['Open it from the main menu. Twelve kinds of zombies come at night, and every night is harder.','Six bosses wait: a giant, a bone king, a plague mother, a rider, a witch and a dragon.','Pick a ready castle, or draw your own and save it.','Tap the ground to move your noble. He fights by himself, and your troops shoot fire arrows.','Every level lets you choose one of three powers. Every sunrise makes your castle better.','Put your name on the leaderboard, for everyone who plays.']},

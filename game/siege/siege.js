@@ -252,6 +252,7 @@ function steady(s,live,dt){
    shock(g.team,g.x,g.z,q);
   }else if(s.rout[q]&&s.morale[q]>Rules.RALLY&&near>Rules.SAFE&&hp[q]>Rules.SPENT*s.capacity[q])delete s.rout[q];   // a squad cut to pieces does not come back
  }
+ s.lost={};for(const q in hp)s.lost[q]=hp[q]<=Rules.SPENT*s.capacity[q];
  s.lines=groups;
 }
 function moraleState(s,q){return !s.campaign||s.morale[q]==null?'':s.rout[q]?'Routing':s.morale[q]<Rules.WAVER?'Wavering':'';}
@@ -570,7 +571,7 @@ function contact(s,sides){
 }
 // GUESS arrival times. Each contingent is independent of player orders.
 // Every squad still standing on this side is running.
-function fled(s,team){let any=false;for(const u of s.units)if(u.team===team&&u.hp>0){if(!s.rout[u.squad])return false;any=true;}return any;}
+function fled(s,team){let any=false;for(const u of s.units)if(u.team===team&&u.hp>0){if(!u.gone&&!s.rout[u.squad])return false;any=true;}return any;}
 function trial(s){
  s.pending=[
   [1,18,'Corbin Blackfeather'],[0,35,'Sir Roland Merrow'],
@@ -723,7 +724,7 @@ function tick(s,dt){
  s.flashes=s.flashes.filter(v=>(v.t-=dt)>0);
  s.arrows=s.arrows.filter(v=>{v.life+=dt;if(v.life<v.total)return true;if(s.campaign){s.by=v.squad;spill(s,v.b,v.damage,v.terror||1,14);s.by=null;}else hurt(s,v.b,v.damage);return false;});
  artillery(s,dt);
- const live=s.units.filter(a=>a.hp>0);
+ const live=s.units.filter(a=>a.hp>0&&!a.gone);
  if(s.campaign){
   crews(s,live,dt);steady(s,live,dt);command(s);follow(s);
   if(s.heroes)Hero.tick(s,dt,{live,siege:!s.field,stride:Rules.STRIDE,pace:h=>s.land?Land.pace(s.land,h,true):1,hurt:(u,n,shake)=>hurt(s,u,n,shake)});
@@ -751,7 +752,9 @@ function tick(s,dt){
   if(s.campaign){
    if(s.land){a.y=Land.height(s.land,a.x,a.z);a.land=a.bow?Land.reach(s.land,a):1;}
    a.haste=Rules.STRIDE*(s.land?Land.pace(s.land,a,kind(a.squad)===2):1)*(a.pace||1)*Skills.pace(s,a)*Vets.pace(s,a)*(boost(s,a.team)?.speed||1)*(s.field&&Rules.GROUND[s.field.biome]?.speed||1)*(deep(s,a)?MOAT:1);
-   if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25*Rules.STRIDE;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;continue;}
+   if(s.rout[a.squad]&&canRun(s,a)){a.haste=1.25*Rules.STRIDE;move(a,a.x*1.02,(a.team?-1:1)*(s.field?84:96),3.7,dt);a.run=0;
+    // over the edge: men who cannot come back have left the battle, alive. Otherwise both sides could chase each other for ever
+    if(s.field&&Math.abs(a.z)>=83&&(s.lost?.[a.squad]||Math.abs(a.x)>120))a.gone=true;continue;}
   }
   if(a.stun>s.time)continue;
   const dest=s.targets[a.squad],lane=laneOf(s,a.lane);
