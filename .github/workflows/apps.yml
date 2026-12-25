@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phone: ['34 lavapipe', '36 swangle_indirect']   # Android version, and how the emulator draws: swiftshader_indirect crashes it
+        phone: ['34 lavapipe', '34 swangle_indirect', '36 swangle_indirect']   # Android version, and how the emulator draws: swiftshader_indirect crashes it
     timeout-minutes: 60
     defaults: { run: { working-directory: mobile } }
     steps:
