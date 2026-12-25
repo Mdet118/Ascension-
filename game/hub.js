@@ -73,19 +73,20 @@ function stats(b){const f=facts(C.stored),P=C.record.past;b.append(el('header','
   tiles('In the wild',[['Fish caught',comma(f.fish)],['Birds caught',comma(f.birds)],['Beasts hunted',comma(f.game)],['Great beasts slain',comma(f.slain)],['Biggest fish',f.best?f.best.lb+' lb':'\u2013'],['Gold from sales',comma(f.sold)]])}
  if(P.length){const L=P.concat(f?[f]:[]),sum=k=>L.reduce((a,x)=>a+(x[k]||0),0);tiles('All campaigns',[['Campaigns',comma(L.length)],['Time played',span(sum('time'))],['Battles you led',comma(sum('led'))],['Most lands',comma(Math.max(...L.map(x=>x.lands||0)))],['Fish caught',comma(sum('fish'))],['Great beasts slain',comma(sum('slain'))]])}}
 // ---- Tips and store
-function tips(b){b.append(el('header','head','<h2>Tips and tricks</h2>'));TIPS.forEach(([t,i,L],n)=>{const d=el('details','tipbox','<summary>'+HAVE[i]+'<b>'+t+'</b></summary><ul>'+L.map(x=>'<li>'+x+'</li>').join('')+'</ul>');d.open=n===0;b.append(d)})}
+function tips(b){b.append(el('header','head','<h2>Help and tips</h2>'));if(window.Support){const n=Support.news;b.append(button('Help and support'+(n?' <span class="dot">'+n+' new</span>':''),'hubHelp',()=>Support.open('hub',()=>{mark();if(page==='tips')draw()}),'wide'),el('p','note','Report a problem, send an idea, or read an answer to your message.'))}TIPS.forEach(([t,i,L],n)=>{const d=el('details','tipbox','<summary>'+HAVE[i]+'<b>'+t+'</b></summary><ul>'+L.map(x=>'<li>'+x+'</li>').join('')+'</ul>');d.open=n===0;b.append(d)})}
 function shop(b){b.append(el('header','head shop',art('store','50% 50%')+'<h2>Store</h2><p>The store is not open yet. Nothing is for sale.</p>'));const g=el('div','shelf');for(const[i,t]of SHELF)g.append(el('div','good',ICON[i]+'<b>'+t+'</b><span class="tag">'+ICON.lock+'Soon</span>'));b.append(g)}
 const PAGES={play,deeds,stats,tips,store:shop};
 function go(p){page=p;draw();const b=root.querySelector('.hb-body');b.scrollTop=0;C.tap&&C.tap()}
 function draw(){const b=root.querySelector('.hb-body'),y=b.scrollTop;b.className='hb-body p-'+page;b.replaceChildren();PAGES[page](b);b.scrollTop=y;root.querySelectorAll('.hb-tabs button').forEach(t=>t.toggleAttribute('aria-current',t.dataset.p===(page==='store'?'play':page)));const bk=root.querySelector('#hubBack');bk.hidden=page!=='store'}
 function sound(){const b=root.querySelector('#hubSound'),m=C.muted();b.innerHTML=m?ICON.off:ICON.on;b.setAttribute('aria-label',m?'Turn sound on':'Turn sound off')}
+const mark=()=>{const t=root&&root.querySelector('#tab-tips');if(t)t.classList.toggle('news',!!(window.Support&&Support.news))};
 // host: the element to fill. c: what the first screens know and can do (lord-entry.js)
 function open(host,c){C=c;root=host;const r=merge(load(),c.stored);store(r);C.record=r;
  root.innerHTML='<div class="hb-bg" aria-hidden="true"></div><header class="hb-top"><button id="hubBack" type="button" hidden aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15.5 3.5L7 12l8.5 8.5 2-2L11 12l6.5-6.5z"/></svg></button><button id="hubPlayer" type="button"><span class="crest">'+(c.crest||'')+'</span><span><b></b><small></small></span></button><h1>Ascension</h1><button id="hubSound" type="button"></button></header><main class="hb-body"></main><nav class="hb-tabs" aria-label="Main menu"></nav><dialog id="hubBox"></dialog>';
  root.querySelector('#hubPlayer b').textContent=c.name||'Guest';root.querySelector('#hubPlayer small').textContent=c.house||'Playing on this device';root.querySelector('#hubPlayer').onclick=me;root.querySelector('#hubBack').onclick=()=>go('play');root.querySelector('#hubSound').onclick=()=>{c.sound();sound()};sound();
  box=root.querySelector('#hubBox');box.addEventListener('click',e=>{if(e.target===box)box.close()});
- for(const[p,t]of[['play','Play'],['deeds','Accomplishments'],['stats','Statistics'],['tips','Tips']]){const b=button(ICON[p]+'<span>'+t+'</span>','tab-'+p,()=>go(p));b.dataset.p=p;root.querySelector('.hb-tabs').append(b)}
- page='play';draw()}
+ for(const[p,t]of[['play','Play'],['deeds','Accomplishments'],['stats','Statistics'],['tips','Help']]){const b=button(ICON[p]+'<span>'+t+'</span>','tab-'+p,()=>go(p));b.dataset.p=p;root.querySelector('.hb-tabs').append(b)}
+ page='play';draw();if(window.Cloud)Cloud.visit();if(window.Support)Support.unread().then(()=>{mark();if(page==='tips')draw()})}
 const API={open,facts,merge,retire,load,span,TIPS,WAVES,won,sum,go,get page(){return page}};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;if(typeof window!=='undefined')window.Hub=API;
 })();
