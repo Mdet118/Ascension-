@@ -42,9 +42,8 @@ jobs:
   ios:
     runs-on: ${{ matrix.mac }}
     strategy:
-      fail-fast: false
       matrix:
-        mac: [macos-26, macos-15-intel]
+        mac: [macos-15-intel]   # macos-26 is faster, when GitHub has one free
     timeout-minutes: 75
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -59,9 +58,17 @@ jobs:
       - name: Small pictures of the walk, into the log
         if: always()
         run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pillow && /tmp/v/bin/python pictures.py out/ios
-      - name: Build for a real iPhone, unsigned
-        if: always()
-        run: node make-www.mjs && npx cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build && ls build/Build/Products
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'ios ${{ matrix.mac }}', path: mobile/out }
+  ios-device:
+    # the same app for a real iPhone, optimized and unsigned: slow, so it stands alone
+    runs-on: macos-15-intel
+    timeout-minutes: 170
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"; xcodebuild -version && npm ci && node make-www.mjs && npx cap sync ios
+      - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build && du -sh build/Build/Products/Release-iphoneos/App.app && echo DEVICE BUILD OK
