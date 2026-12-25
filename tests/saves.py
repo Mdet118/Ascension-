@@ -45,7 +45,7 @@ try:
       pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500);now=pg.evaluate("()=>slice.K.cities[0].tiles.find(t=>t.building==='Quarry').remaining||0")
       check(label+': an hour away changes nothing',not pg.is_visible('#away') and (left<20 or left-now<20))
       # notifications while playing: start an upgrade and let it finish
-      pg.evaluate("()=>{const s=slice,K=s.K,c=K.cities[0],i=c.tiles.findIndex(t=>t.building==='Quarry');K.res.wood=K.res.stone=K.res.iron=K.res.gold=9e4;const h=c.tiles.findIndex(t=>t.building==='Hall');c.tiles[h].level=3;s.kcmds.dispatch({type:'upgrade',city:c.id,tile:i});c.tiles[i].remaining=.5}")
+      pg.evaluate("()=>{const s=slice,K=s.K,c=K.cities[0],i=c.tiles.findIndex(t=>t.building==='Quarry');K.res.wood=K.res.stone=K.res.iron=K.res.gold=9e4;const h=c.tiles.findIndex(t=>t.building==='Hall');c.tiles[h].level=3;c.tiles[i].remaining=0;s.Economy.touch(c);s.kcmds.dispatch({type:'upgrade',city:c.id,tile:i});c.tiles[i].remaining=.5}")
       pg.wait_for_timeout(1500)
       check(label+': a toast says the upgrade finished',any('Quarry reached tier 2' in x['text'] for x in pg.evaluate("()=>slice.toastLog")))
       pg.evaluate("()=>{const K=slice.K;K.reserve.cavalry=(K.reserve.cavalry||0);K.training=[{type:'cavalry',troop:'cavalry',count:2,per:.3,prog:0}];const c=K.cities[0];c.tiles.find(t=>t.building==='Barracks').remaining=0}")
