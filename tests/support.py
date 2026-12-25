@@ -44,7 +44,7 @@ try:
     def shot(n):
       if OUT:w(400);pg.screenshot(path=os.path.join(OUT,'sup_'+n+'.png'))
     fits="()=>{const d=document.querySelector('#support').shadowRoot.querySelector('dialog'),r=d.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+1&&d.scrollWidth<=d.clientWidth&&[...d.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)}"
-    U='http://localhost:'+PORT+'/game/';pg.goto(U);pg.tap('#guest');pg.wait_for_selector('.hb-tabs');E('()=>Cloud.flush()');w(500);c=DB['counts'];check('a first visit is counted once, as new, with the kind of phone and no name',c.get('players')==1 and c.get('new')==1 and c.get('iphone')==1 and set(c)<={'players','new','iphone','minutes'})
+    U='http://localhost:'+PORT+'/game/';pg.goto(U);pg.tap('#guest');pg.wait_for_selector('.hb-tabs');w(3000);c=DB['counts'];check('a first visit is counted once, as new, with the kind of phone and no name',c.get('players')==1 and c.get('new')==1 and c.get('iphone')==1 and set(c)<={'players','new','iphone','minutes'})
     pg.reload();pg.wait_for_selector('.hb-tabs');E('()=>Cloud.flush()');w(300);check('the same day is not counted twice',DB['counts']['players']==1)
     E("()=>{const s=Cloud.state();s.day='2020-01-01';s.first='2020-01-01';s.w={};localStorage.setItem('ascension-count',JSON.stringify(s));Cloud.visit()}");E('()=>Cloud.flush()');w(300);check('coming back after a week is counted as that',DB['counts']['players']==2 and DB['counts']['new']==1 and DB['counts']['back7']==1)
     # ---- help
