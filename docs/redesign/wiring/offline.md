@@ -444,6 +444,14 @@ game/treaties.js
 game/units.js
 game/warband.js
 game/warbook.js
+game/waves/board.js
+game/waves/icons.js
+game/waves/index.html
+game/waves/models.js
+game/waves/plan.js
+game/waves/play.js
+game/waves/rules.js
+game/waves/view.js
 game/whats-new.js
 game/wild3d/index.html
 game/wild3d/models.js

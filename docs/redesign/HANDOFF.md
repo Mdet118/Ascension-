@@ -2,12 +2,21 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## Endless Waves (24 December 2026)
+The owner's second game, opened from the hub card. One night after another: single zombies (no squads), your noble moves by tapping and fights by himself, troops shoot fire arrows and cannot be commanded. Three random cards at every level of the noble, three for the castle at every sunrise. Lost when the keep or the noble falls.
+- `game/waves/`: a page of its own. `rules.js` the whole simulation with chance handed in (robots play it in `tests/waves.cjs`; all tuning numbers are GUESS), `models.js` low-poly models and their paint (bricks, shingles, glowing windows, limbs that swing in the shader), `view.js` the land, light and effects (one draw call per kind of thing), `play.js` screens and flow, `plan.js` the castle designer, `icons.js` card pictures, `board.js` the leaderboard.
+- The dead follow a map of costs (`flow`): walls cost as much as they are strong, so an open door draws most of them in; about a third and all brutes go straight on. Two such maps, made anew when a wall falls.
+- Every game starts from zero, so the board is fair. A game is saved at each sunrise (`ascension-waves-run`); leaving in the middle of a night starts that night again, three times at most. Own castles: `ascension-waves-castles`, budget 150 stones.
+- **Leaderboard**: Supabase project `ascension` (id `dsfkcxwasvznnuwmkupi`, Free plan, the owner's organisation Rising Games; he approved it). Tables are closed; players reach `waves_begin`, `waves_submit`, `waves_top` only (`tools/waves/board.sql`). A score needs a ticket from the start of the game and must be possible in points and time. The key in `board.js` is the public one. Free projects sleep after a week without use: the owner gets a mail and wakes it in the Supabase dashboard. On localhost the board is off (`WavesOnlineTest` in tests).
+- `board.js` keeps scores that could not be sent and tries again the next time.
+- Counts for the hub (statistics, accomplishments): `ascension-waves-sum`.
+- Tests: `tests/waves.cjs`, `tests/waves.py` (a thumb; `window.WavesHold` stops the clock, `Waves.step(dt, quiet)` moves it), `tests/hub.py`.
+
 ## The hub (24 December 2026)
 The owner's order: first screen (guest or log in), then a hub with areas; the game as it was is the single player campaign inside it.
 - `lord-entry.js`: `title` (guest / log in; a name on this device, there is no server), then page `campaign` = the hub. `sessionStorage ascension-in` skips the first screen after a reload in the same visit; `ascension-player` is `guest` or `name`.
 - `hub.js` + `hub.css`: Play (campaign, Endless Waves, Multiplayer, Store), Accomplishments (Book of the Wild and `Deeds.HONOURS`), Statistics, Tips. It only reads the save. `ascension-record` keeps finds, honours and past campaigns when a new one replaces the save (`Hub.retire`, called before a save is replaced or erased).
-- Endless Waves, Multiplayer and Store are doors without a room yet. The store must not take money or show prices before the owner decides (see research/monetisation.md).
-- Next (owner): Endless Waves. Design your own base or take a recommended one, endless waves, choose an upgrade after each round.
+- Multiplayer and Store are doors without a room yet. The store must not take money or show prices before the owner decides (see research/monetisation.md).
 - Pictures: `look/hub/*.webp`, made with `tools/art/hub/` (Blender as the Python package `bpy`: `python hub.py waves|multi|store WIDTH SAMPLES`, then `post.py`). `nodes.py` holds the shader helpers the realm kit needs.
 - Game, Main menu, leads back. Tests: `tests/hub.cjs`, `tests/hub.py`. Tests that start a game tap `#guest` first, then `#playNow` or `#newCampaign`.
 
