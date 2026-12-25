@@ -8,6 +8,7 @@ A.deepEqual(R.clean([['wall',1e9,3],['keep',C,C+8],null,['wall',C+8,C],['wall',C
 A.equal(R.NAME('  <b>Mat\u00efs</b>  the   Great of Everything '),'bMat\u00efsb the Grea');
 // ---- the noble
 let W=R.make({rnd:mul(1),items:R.READY[1].items});W.move(C+12,C);A(W.hero.path.length>1,'through the gate, around the wall');for(let i=0;i<300;i++)W.step(1/30);A(Math.hypot(W.hero.x-C-12,W.hero.z-C)<.6,'he gets there');
+{const w=R.make({rnd:mul(1),items:R.READY[1].items});w.move(C,C+11);let gate=0;for(let i=0;i<200;i++){w.step(1/30);const p=w.solidAt(w.hero.x,w.hero.z);if(p&&p.gate)gate=1}A(gate&&w.hero.z>C+10,'the gate opens for the noble')}
 W=R.make({rnd:mul(1),items:R.clean(R.line(C-7,C-7,C+7,C-7).concat(R.line(C+7,C-6,C+7,C+7),R.line(C+6,C+7,C-7,C+7),R.line(C-7,C+6,C-7,C-6)).map(([x,z])=>['wall',x,z]))});W.move(C+12,C);for(let i=0;i<300;i++)W.step(1/30);A(W.hero.x<C+7,'no gate, no way out');
 // ---- the dead go for the keep, walls hold them, and an open door draws them in
 W=R.make({rnd:mul(2),items:[]});W.night=0;W.nightfall();W.queue.length=0;W.hero.x=2;W.hero.z=2;const z=W.spawn('walker',C+20,C);for(const p of W.pieces)p.bow=0;for(let i=0;i<900;i++){W.hero.hp=99;W.step(1/30)}A(W.pieces[0].hp<W.pieces[0].max,'a zombie reaches the keep and hits it');

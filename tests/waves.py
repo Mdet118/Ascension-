@@ -20,10 +20,13 @@ try:
       E('()=>{for(let i=0;i<25;i++)Waves.step(.04)}')
       if OUT:w(500);pg.screenshot(path=os.path.join(OUT,'waves_'+n+'.png'))
     seen="s=>{const e=document.querySelector(s);if(!e)return false;const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.width>=43&&r.height>=43&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&(e===t||e.contains(t))}"
+    def see(q):                                                    # a slow machine is still sliding the sheet in
+      try:pg.wait_for_function(seen,arg=q,timeout=9000);return True
+      except Exception:return False
     U='http://localhost:'+PORT+'/game/waves/';pg.goto(U);pg.wait_for_function('()=>window.Waves');w(500)
     check('six castles and three nobles to choose from',pg.locator('.pick:not(.add)').count()==6 and pg.locator('.who button').count()==3);shot('menu')
     for vw,vh in [(320,568),(375,667),(844,390),(667,375),(1280,800),(390,844)]:
-      pg.set_viewport_size({'width':vw,'height':vh});w(450);bad=[s for s in ['#toHub','#how','#toBoard','#edit','#n-gareth','#n-agatha'] if not E(seen,s)];E("()=>document.querySelector('#begin').scrollIntoView()");w(60);bad+=[] if E(seen,'#begin') else ['#begin'];check('%dx%d the menu fits %s'%(vw,vh,bad or ''),not bad);E("()=>document.querySelector('#menu').scrollTop=0")
+      pg.set_viewport_size({'width':vw,'height':vh});w(450);bad=[s for s in ['#toHub','#how','#toBoard','#edit','#n-gareth','#n-agatha'] if not see(s)];E("()=>document.querySelector('#begin').scrollIntoView()");w(60);bad+=[] if see('#begin') else ['#begin'];check('%dx%d the menu fits %s'%(vw,vh,bad or ''),not bad);E("()=>document.querySelector('#menu').scrollTop=0")
     # ---- a castle of your own
     pg.tap('#draw');w(200);r=pg.locator('#plan canvas').bounding_box();u=r['width']/28;P=lambda x,z:(r['x']+(x+.5)*u,r['y']+(z+.5)*u)
     def line(a,c):pg.mouse.move(*P(*a));pg.mouse.down();pg.mouse.move(*P(*c),steps=12);pg.mouse.up()
@@ -36,8 +39,8 @@ try:
     pg.reload();pg.wait_for_function('()=>window.Waves');w(500);check('and still there the next time','Dragon hold' in pg.inner_text('.pick[aria-pressed=true]'));check('the castle stands in 3D as drawn',E("()=>Waves.W.pieces.filter(p=>p.k==='archer').length")==4)
     # ---- the first night
     pg.tap('#n-gareth');E("()=>document.querySelector('#begin').scrollIntoView()");pg.tap('#begin');w(200);check('the night begins',E('()=>[Waves.mode,Waves.W.phase,Waves.W.night].join()')=='night,night,1');check('a ticket was asked for the board',calls and calls[-1][0]=='waves_begin')
-    go(1);go(2,0);a=E('()=>[Waves.W.H.x,Waves.W.H.z]');pg.touchscreen.tap(300,560);go(1.2);c=E('()=>[Waves.W.H.x,Waves.W.H.z]');check('he goes where you tap',c[0]>a[0]+1);check('war cry and pause can be reached',E(seen,'#cry') and E(seen,'#pause'))
-    E("()=>{Waves.W.H.xp=Waves.W.H.next;Waves.W.gems.push({x:Waves.W.H.x,z:Waves.W.H.z,n:1,v:1,id:1})}");go(.6);w(700);check('level up: three cards in the middle of the screen',pg.locator('.card').count()==3 and all(E(seen,'#card%d'%i) for i in (1,2,3)));t0=E('()=>Waves.W.t');go(1);check('and the fight waits',E('()=>Waves.W.t')==t0);shot('level')
+    go(1);go(2,0);a=E('()=>[Waves.W.H.x,Waves.W.H.z]');pg.touchscreen.tap(300,560);go(1.2);c=E('()=>[Waves.W.H.x,Waves.W.H.z]');check('he goes where you tap',c[0]>a[0]+1);check('war cry and pause can be reached',see('#cry') and see('#pause'))
+    E("()=>{Waves.W.H.xp=Waves.W.H.next;Waves.W.gems.push({x:Waves.W.H.x,z:Waves.W.H.z,n:1,v:1,id:1})}");go(.6);w(700);check('level up: three cards in the middle of the screen',pg.locator('.card').count()==3 and all(see('#card%d'%i) for i in (1,2,3)));t0=E('()=>Waves.W.t');go(1);check('and the fight waits',E('()=>Waves.W.t')==t0);shot('level')
     k=pg.get_attribute('#card2','data-k');h=E('k=>Waves.W.cards[k]||0',k);pg.tap('#card2');check('the card is yours',E('k=>Waves.W.cards[k]',k)==h+1 and E('()=>Waves.mode')=='night')
     pg.tap('#pause');check('pause',E('()=>Waves.mode')=='pause' and pg.is_visible('#goOn'));pg.tap('#goOn');w(150);check('and on',E('()=>Waves.mode')=='night')
     fire=False
@@ -52,8 +55,8 @@ try:
     for _ in range(4):
       if E('()=>Waves.mode')=='level':w(300);pg.locator('#card1').tap()
     w(700);check('at sunrise the castle gets its three cards',E('()=>Waves.mode')=='base' and pg.locator('.card').count()==3 and 'survived' in pg.inner_text('#veil h2'))
-    E("()=>{const W=Waves.W,o=W.offer;W.offer=()=>['tower','walls','mage']}");pg.tap('#reroll');w(700);pg.tap('#card1');w(500);check('a new tower wants a place',E('()=>Waves.mode')=='place' and E(seen,'#here'));shot('place');n=E('()=>Waves.W.pieces.length');pg.tap('#here');check('it is built',E('()=>Waves.W.pieces.length')==n+1 and E('()=>Waves.mode')=='day')
-    w(400);check('the next night waits for you',E(seen,'#next'));s0=E('()=>Waves.W.score');pg.reload();pg.wait_for_function('()=>window.Waves');w(500);check('a game can be left and gone on with',pg.is_visible('#again'));pg.tap('#again');w(400);check('nothing is lost',E('()=>[Waves.W.score,Waves.W.pieces.length]')==[s0,n+1]);pg.tap('#next');w(100);check('night two',E('()=>Waves.W.night')==2)
+    E("()=>{const W=Waves.W,o=W.offer;W.offer=()=>['tower','walls','mage']}");pg.tap('#reroll');w(700);pg.tap('#card1');w(500);check('a new tower wants a place',E('()=>Waves.mode')=='place' and see('#here'));shot('place');n=E('()=>Waves.W.pieces.length');pg.tap('#here');check('it is built',E('()=>Waves.W.pieces.length')==n+1 and E('()=>Waves.mode')=='day')
+    w(400);check('the next night waits for you',see('#next'));s0=E('()=>Waves.W.score');pg.reload();pg.wait_for_function('()=>window.Waves');w(500);check('a game can be left and gone on with',pg.is_visible('#again'));pg.tap('#again');w(400);check('nothing is lost',E('()=>[Waves.W.score,Waves.W.pieces.length]')==[s0,n+1]);pg.tap('#next');w(100);check('night two',E('()=>Waves.W.night')==2)
     # ---- the end and the board
     go(1);E("()=>{Waves.W.cards.life=0;Waves.W.wound(1e6)}");go(.2);w(2200);check('the end tells how far you came','night 2' in pg.inner_text('#res'));shot('end');pg.fill('#myName','Matthew');pg.tap('#send');w(400);sent=[a for n,a in calls if n=='waves_submit'];check('the score goes to the board with its ticket',len(sent)==1 and sent[0]['p_name']=='Matthew' and sent[0]['p_run'].startswith('1111') and sent[0]['p_nights']==2);check('and your place is told','number 2' in pg.inner_text('#res'))
     pg.locator('#res .b').first.tap();w(400);t=pg.inner_text('#rows');check('the leaderboard shows everybody, names as plain text','Rowan <b>' in t and '90,210' in t and '(you)' in t);pg.tap('#seg-here');check('and this phone','Matthew' in pg.inner_text('#rows'))
