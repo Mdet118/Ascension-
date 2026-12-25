@@ -2,6 +2,10 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## The phone apps (2026-12-25)
+
+`mobile/` holds the iPhone and Android projects (Capacitor 9), see `mobile/README.md`. In an app `window.InApp` exists. An app cannot open a folder address: link to `waves/index.html`, not to `waves/`. The workflow `apps` runs when `mobile/` changes, or by hand.
+
 ## Looks and crowns (2026-12-25)
 
 The owner turned the plan of the Lord Hall around: crowns are paid for, packs stay free, free crowns are rare. All about selling: `docs/redesign/store/crowns.md`.

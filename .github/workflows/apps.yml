@@ -1,5 +1,6 @@
 name: apps
 # Builds the phone apps and lets a robot play through them on an emulator and a simulator. Nothing is signed and nothing is sent to a store.
+concurrency: { group: 'apps-${{ github.ref }}', cancel-in-progress: true }
 on:
   pull_request:
     paths: ['mobile/**', '.github/workflows/apps.yml']
@@ -24,8 +25,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           S=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-36;google_apis;x86_64"; yes | $S/sdkmanager "platform-tools" "emulator" "$I" >/dev/null
-          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; echo no | $S/avdmanager create avd -n p -k "$I" -d pixel_7
-          (emulator -avd p -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/emu.txt 2>&1 &); timeout 2400 bash android-walk.sh out/android
+          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; ls -la /dev/kvm; echo no | $S/avdmanager create avd -n p -k "$I" -d pixel_7
+          (emulator -avd p -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/emu.txt 2>&1 &); timeout 1500 bash android-walk.sh out/android
+      - name: Small pictures of the walk, into the log
+        if: always()
+        run: python3 -c "import PIL" 2>/dev/null || pip install -q pillow; python3 pictures.py out/android
       - name: Build the app without the robot
         if: always()
         run: node make-www.mjs && npx cap sync android && cd android && ./gradlew --no-daemon assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../out/Ascension-test.apk && ls -la ../out
@@ -45,6 +49,9 @@ jobs:
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Walk through it on a simulator
         run: bash ios-walk.sh build/Build/Products/Debug-iphonesimulator/App.app out/ios
+      - name: Small pictures of the walk, into the log
+        if: always()
+        run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pillow && /tmp/v/bin/python pictures.py out/ios
       - name: Build for a real iPhone, unsigned
         if: always()
         run: node make-www.mjs && npx cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build && ls build/Build/Products

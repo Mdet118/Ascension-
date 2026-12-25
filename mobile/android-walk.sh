@@ -1,6 +1,7 @@
 #!/bin/bash
 # Installs the test app on a running emulator, lets the robot walk, takes a picture each time it asks. Pictures and log go to $1
-out=$1; mkdir -p $out; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+out=$1; mkdir -p $out; for i in $(seq 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+[ $i = 180 ] && { echo 'the emulator does not start'; adb devices; tail -40 /tmp/emu.txt; exit 1; }; echo "started after $((i*2)) s"
 adb shell settings put global hide_error_dialogs 1; adb install -r android/app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb logcat -c; adb logcat -v brief > $out/log.txt & L=$!; adb shell am start -W -n com.mdet118.ascension/.MainActivity
 seen=0; for i in $(seq 600); do n=$(grep -c 'WALK SHOT' $out/log.txt); if [ "$n" -gt "$seen" ]; then seen=$n; sleep 1; w=$(grep -o 'WALK SHOT [a-z]*' $out/log.txt | tail -1 | awk '{print $3}'); adb exec-out screencap -p > $out/$w.png; fi; grep -q 'WALK END' $out/log.txt && break; sleep 1; done
