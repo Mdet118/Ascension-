@@ -118,7 +118,7 @@ function finishDefence(b){const pl=b.defend,army=b.foe,won=b.over&&b.over.winner
   {const cm=b.cmd;if(cm){const foeLost=b.squads.filter(q=>q.side==='foe').reduce((n,q)=>n+(q.start-q.count),0);Commanders.addXp(cm,Math.round(foeLost*(won?3:1.2)+(won?40:10)))}}
   if(window.StoryUI)StoryUI.fought(b,won);
   army.held=null;note(Object.assign(Reports.battle(b,won,'at '+pl.name+(k?', attacked by '+k.name:'')),{place:{x:pl.x,y:pl.y}}));if(b.usedPower)K.powerUsed=true;
-  if(won)awardRenown({id:'defence-'+pl.id+'-'+army.id+'-'+Math.round(S.time*10),kind:'battle',confirmed:true,won:true,army:{id:'defence-'+pl.id,owner:'you'},foe:army,lost:army});
+  if(won)hallPay();if(won)awardRenown({id:'defence-'+pl.id+'-'+army.id+'-'+Math.round(S.time*10),kind:'battle',confirmed:true,won:true,army:{id:'defence-'+pl.id,owner:'you'},foe:army,lost:army});
   if(won){if(k)k.beaten=(k.beaten||0)+1;S.armies=S.armies.filter(a=>a!==army);if(window.CourtUI)CourtUI.beaten(army,!!b.duel);info('Victory! '+pl.name+' held. '+(k?k.name:'The rival')+'\'s army is broken.');toast(pl.name+' held against '+(k?k.name:'the rival'),'\u{1F6E1}')}
   else{army.count=Math.max(1,Squads.total(b,'foe'));army.troops=Kingdoms.troopsFor(army.count,k?k.style:'Aggressive');army.target='home';army.wait=6;
     lostPlace(pl,army.kid)}
@@ -1307,8 +1307,10 @@ function awardRenown(ev){if(!ev)return null;const r=AdaptRenown.award(K,ev);if(!
   for(const p of r.promotions||[])setTimeout(()=>{toast('Rank: '+p.title+'!','\u{1F396}');info('Your renown has grown: you are now a '+p.title+'.')},1800);return r}
 function renownEventId(b,tag){return tag+'-'+(b.me&&b.me.id||'def')+'-'+(b.foe&&b.foe.id||(b.foe&&b.foe.place&&b.foe.place.id)||'foe')+'-'+Math.round(S.time*10)}
 const plunder=(b,L)=>{const m=b.me&&commanderOf(b.me)?Commanders.mods(commanderOf(b.me)).loot:1;return m===1||!L?L:Object.fromEntries(Object.entries(L).map(([k,v])=>[k,typeof v==='number'?Math.round(v*m):v]))};
+// a battle that was won pays seals and crowns for the Lord Hall (purse.js)
+function hallPay(){if(!window.Purse)return;const r=Purse.change(p=>Purse.earn(p,'battle',1,Purse.today()));if(r[0])setTimeout(()=>toast('For the Lord Hall: +'+r[0]+' seals'+(r[1]?', +'+r[1]+(r[1]===1?' crown':' crowns'):''),'\u{1F396}'),3200)}
 function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}saveGateWear(b);const won=b.over&&b.over.winner==='you';if(window.StoryUI)StoryUI.fought(b,won);
-  if(won)awardRenown(AdaptRenown.battle(renownEventId(b,'battle'),b));
+  if(won){awardRenown(AdaptRenown.battle(renownEventId(b,'battle'),b));hallPay()}
   {const fp=b.foe.place;note(Object.assign(Reports.battle(b,won,fp?'at '+fp.name:'over the '+describeFoe(b.foe).replace(/ \(.*/,'').toLowerCase()),{place:{x:(fp||b.me).x,y:(fp||b.me).y}}));if(won&&fp&&fp.kind==='den')K.dens=(K.dens||0)+1;if(b.usedPower)K.powerUsed=true}
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
   const lost=won?b.foe:b.me,winner=won?b.me:b.foe,sideKey=won?'foe':'you';

@@ -2,6 +2,19 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## The Lord Hall: nobles, gear, skills, packs, store (25 December 2026)
+The owner's order, after research (`research/currency.md`): "Okay let's go with your recommendations". So: **seals** come only from playing and open packs; **crowns** are earned (they may be sold one day) and buy what you can see. No random pack for crowns, no price in money, no real money anywhere. He decides about selling later; it needs real accounts and purchases checked on a server first, because the purse is only in the browser now.
+- `game/purse.js`: pure rules and all data (26 nobles, 24 gear, 16 skills, 17 looks, 6 sets, chances, prices). GUESS: every number. One key, `ascension-hall`; always change it through `Purse.change(p=>...)`, because the hub, the campaign and Endless Waves are pages of their own. `Purse.champion(p,id,fair)` is what goes into a game, `Purse.lordGear(p)` what the campaign lord wears.
+- `game/hall.js` + `hall.css`: pages `lords`, `packs`, `store` of the hub. The 3D noble uses `waves/models.js` (`WavesModels.hero(look)`), loaded only there; one WebGL context, closed when you leave.
+- Endless Waves: `R.make({arm,boon,look,fair})`; the rules read boons with `Q_('hp')` and so on. New weapons hammer and spear. `?try=id`: three nights with a noble you do not have, without score, seals or crowns. A held night pays once (`paid` in the saved run).
+- **Two boards**: `fair` (only the weapon counts; every score from before belongs here) and `full` (with gear). `tools/waves/board.sql` has the change at the end.
+- Campaign: a battle won pays 3 seals and 4 crowns (`hallPay` in game.js); your own lord gets the health and damage of the gear of the chosen noble (siege/hero.js, `gear`).
+- Crowns from playing stop at 40 a day; accomplishments pay once (`Purse.claim`, also those from before).
+- Pictures: `look/hall/`, made with `tools/art/hall/hall.py` (Blender as `bpy`) and `post.py`.
+- Counts: `hall` (players who opened it, once a day) and `packs`.
+- Tests: `tests/purse.cjs` (rules, chances, 1,500 players for each pace), `tests/hall.py` (a thumb). Balance: a careful robot holds about 14 nights with a common noble, 17 to 20 with a legend, 22 to 27 with the best gear.
+- Next, when he wants: more nobles and sets, a season pass, chests for multiplayer; then the decision about selling.
+
 ## Safari's engine can be tested (25 December 2026)
 The owner plays on an iPhone. He sent a picture of the kingdom page: only the shields, no cards and no words. Cause: `.scenery` and `.motes` had `z-index:-2` inside `#hall`, which scrolls; WebKit then paints only what has a layer of its own (the shields have a filter). Now the picture is at 0 and the pages at 1 (`tests/layers.cjs`).
 - `tools/safari/look.py` opens the game in WebKitGTK and takes pictures. **Use it for every new page or big change of style**: it showed this fault at once, Chromium never did.
@@ -31,7 +44,7 @@ The owner's second game, opened from the hub card. One night after another: sing
 The owner's order: first screen (guest or log in), then a hub with areas; the game as it was is the single player campaign inside it.
 - `lord-entry.js`: `title` (guest / log in; a name on this device, there is no server), then page `campaign` = the hub. `sessionStorage ascension-in` skips the first screen after a reload in the same visit; `ascension-player` is `guest` or `name`.
 - `hub.js` + `hub.css`: Play (campaign, Endless Waves, Multiplayer, Store), Accomplishments (Book of the Wild and `Deeds.HONOURS`), Statistics, Tips. It only reads the save. `ascension-record` keeps finds, honours and past campaigns when a new one replaces the save (`Hub.retire`, called before a save is replaced or erased).
-- Multiplayer and Store are doors without a room yet. The store must not take money or show prices before the owner decides (see research/monetisation.md).
+- Multiplayer is a door without a room yet. The store sells for crowns only; it must not take money or show prices in money before the owner decides (see research/currency.md).
 - Pictures: `look/hub/*.webp`, made with `tools/art/hub/` (Blender as the Python package `bpy`: `python hub.py waves|multi|store WIDTH SAMPLES`, then `post.py`). `nodes.py` holds the shader helpers the realm kit needs.
 - Game, Main menu, leads back. Tests: `tests/hub.cjs`, `tests/hub.py`. Tests that start a game tap `#guest` first, then `#playNow` or `#newCampaign`.
 

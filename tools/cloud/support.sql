@@ -26,8 +26,8 @@ begin
   if (select n from public.pulse_days where day=d and what='calls')>300000 then return;end if;
   if jsonb_typeof(p_counts)='object' then
     for k,v in select x.key,(x.value#>>'{}')::numeric from jsonb_each(p_counts) x where jsonb_typeof(x.value)='number' limit 24 loop
-      if k!~'^(players|new|back1|back7|back30|iphone|android|computer|installed|campaign|waves|games|minutes|night[0-9]{1,2})$' then continue;end if;
-      v:=least(greatest(floor(v),0),case when k='minutes' then 180 when k='games' or k like 'night%' then 40 else 1 end);
+      if k!~'^(players|new|back1|back7|back30|iphone|android|computer|installed|campaign|waves|games|minutes|hall|packs|night[0-9]{1,2})$' then continue;end if;
+      v:=least(greatest(floor(v),0),case when k='minutes' then 180 when k in('games','packs') or k like 'night%' then 40 else 1 end);
       if v>0 then insert into public.pulse_days as p values(d,k,v::bigint) on conflict(day,what) do update set n=p.n+excluded.n;end if;
     end loop;
   end if;
@@ -57,7 +57,7 @@ end$$;
 create function public.forget_me(p_support uuid,p_waves uuid) returns text language plpgsql security definer set search_path='' as $$
 begin
   if p_support is not null then delete from public.support_messages where who=p_support;end if;
-  if p_waves is not null then delete from public.waves_scores where player=p_waves;delete from public.waves_runs where player=p_waves;end if;
+  if p_waves is not null then delete from public.waves_scores where player=p_waves;delete from public.waves_scores_full where player=p_waves;delete from public.waves_runs where player=p_waves;end if;
   return 'ok';
 end$$;
 
@@ -93,7 +93,7 @@ begin
   f:=t-(least(greatest(coalesce(p_days,30),1),365)-1);
   return jsonb_build_object('ok',true,'today',t,'from',f,
     'days',(select coalesce(jsonb_agg(jsonb_build_object('day',q.day,'c',q.c) order by q.day),'[]') from (select day,jsonb_object_agg(what,n) c from public.pulse_days where day>=f group by day) q),
-    'waves',jsonb_build_object('players',(select count(distinct player) from public.waves_scores),'best',(select max(score) from public.waves_scores),'far',(select max(nights) from public.waves_scores)),
+    'waves',(select jsonb_build_object('players',count(distinct x.player),'best',max(x.score),'far',max(x.nights)) from (select player,score,nights from public.waves_scores union all select player,score,nights from public.waves_scores_full) x),
     'messages',(select coalesce(jsonb_agg(to_jsonb(m)-'who' order by m.done,m.at desc),'[]') from (select * from public.support_messages order by done,at desc limit 100) m),
     'open',(select count(*) from public.support_messages where not done),
     'errors',(select coalesce(jsonb_agg(jsonb_build_object('text',e.text,'n',e.n,'last',e.last) order by e.n desc),'[]') from (select text,sum(n) n,max(day) last from public.pulse_errors where day>t-7 group by text order by sum(n) desc limit 20) e));

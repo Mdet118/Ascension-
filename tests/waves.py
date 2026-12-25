@@ -24,9 +24,9 @@ try:
       try:pg.wait_for_function(seen,arg=q,timeout=9000);return True
       except Exception:return False
     U='http://localhost:'+PORT+'/game/waves/';pg.goto(U);pg.wait_for_function('()=>window.Waves');w(500)
-    check('six castles and three nobles to choose from',pg.locator('.pick:not(.add)').count()==6 and pg.locator('.who button').count()==3);shot('menu')
+    check('six castles, your noble and the way to the Lord Hall',pg.locator('.pick:not(.add)').count()==6 and pg.locator('.who button').count()==2 and pg.is_visible('#toHall'));shot('menu')
     for vw,vh in [(320,568),(375,667),(844,390),(667,375),(1280,800),(390,844)]:
-      pg.set_viewport_size({'width':vw,'height':vh});w(450);bad=[s for s in ['#toHub','#how','#toBoard','#edit','#n-gareth','#n-agatha'] if not see(s)];E("()=>document.querySelector('#begin').scrollIntoView()");w(60);bad+=[] if see('#begin') else ['#begin'];check('%dx%d the menu fits %s'%(vw,vh,bad or ''),not bad);E("()=>document.querySelector('#menu').scrollTop=0")
+      pg.set_viewport_size({'width':vw,'height':vh});w(450);bad=[s for s in ['#toHub','#how','#toBoard','#edit','#n-gareth'] if not see(s)];E("()=>document.querySelector('#begin').scrollIntoView()");w(60);bad+=[s for s in ['#fairOn','#begin'] if not see(s)];check('%dx%d the menu fits %s'%(vw,vh,bad or ''),not bad);E("()=>document.querySelector('#menu').scrollTop=0")
     # ---- a castle of your own
     pg.tap('#draw');w(200);r=pg.locator('#plan canvas').bounding_box();u=r['width']/28;P=lambda x,z:(r['x']+(x+.5)*u,r['y']+(z+.5)*u)
     def line(a,c):pg.mouse.move(*P(*a));pg.mouse.down();pg.mouse.move(*P(*c),steps=12);pg.mouse.up()
@@ -58,8 +58,8 @@ try:
     E("()=>{const W=Waves.W,o=W.offer;W.offer=()=>['tower','walls','mage']}");pg.tap('#reroll');w(700);pg.tap('#card1');w(500);check('a new tower wants a place',E('()=>Waves.mode')=='place' and see('#here'));shot('place');n=E('()=>Waves.W.pieces.length');pg.tap('#here');check('it is built',E('()=>Waves.W.pieces.length')==n+1 and E('()=>Waves.mode')=='day')
     w(400);check('the next night waits for you',see('#next'));s0=E('()=>Waves.W.score');pg.reload();pg.wait_for_function('()=>window.Waves');w(500);check('a game can be left and gone on with',pg.is_visible('#again'));pg.tap('#again');w(400);check('nothing is lost',E('()=>[Waves.W.score,Waves.W.pieces.length]')==[s0,n+1]);pg.tap('#next');w(100);check('night two',E('()=>Waves.W.night')==2)
     # ---- the end and the board
-    go(1);E("()=>{Waves.W.cards.life=0;Waves.W.wound(1e6)}");go(.2);w(2200);check('the end tells how far you came','night 2' in pg.inner_text('#res'));shot('end');pg.fill('#myName','Matthew');pg.tap('#send');w(400);sent=[a for n,a in calls if n=='waves_submit'];check('the score goes to the board with its ticket',len(sent)==1 and sent[0]['p_name']=='Matthew' and sent[0]['p_run'].startswith('1111') and sent[0]['p_nights']==2);check('and your place is told','number 2' in pg.inner_text('#res'))
-    pg.locator('#res .b').first.tap();w(400);t=pg.inner_text('#rows');check('the leaderboard shows everybody, names as plain text','Rowan <b>' in t and '90,210' in t and '(you)' in t);pg.tap('#seg-here');check('and this phone','Matthew' in pg.inner_text('#rows'))
+    go(1);E("()=>{Waves.W.cards.life=0;Waves.W.wound(1e6)}");go(.2);w(2200);check('the end tells how far you came','night 2' in pg.inner_text('#res'));shot('end');pg.fill('#myName','Matthew');pg.tap('#send');w(400);sent=[a for n,a in calls if n=='waves_submit'];check('the score goes to the board with its ticket',len(sent)==1 and sent[0]['p_name']=='Matthew' and sent[0]['p_run'].startswith('1111') and sent[0]['p_nights']==2 and sent[0]['p_board']=='full');check('and your place is told','number 2' in pg.inner_text('#res'))
+    pg.tap('#resBoard');w(400);t=pg.inner_text('#rows');check('the leaderboard shows everybody, names as plain text','Rowan <b>' in t and '90,210' in t and '(you)' in t);pg.tap('#seg-here');check('and this phone','Matthew' in pg.inner_text('#rows'))
     if OUT:pg.screenshot(path=os.path.join(OUT,'waves_board.png'))
     up[0]=False;pg.tap('#seg-ever');w(400);check('without internet it says so','cannot be reached' in pg.inner_text('#rows'))
     check('the games of this device are counted',E("()=>WavesBoard.sum().games")==1);check('no errors %s'%errs[:3],not errs);b.close()
