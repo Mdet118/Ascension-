@@ -2,6 +2,11 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## Safari's engine can be tested (25 December 2026)
+The owner plays on an iPhone. He sent a picture of the kingdom page: only the shields, no cards and no words. Cause: `.scenery` and `.motes` had `z-index:-2` inside `#hall`, which scrolls; WebKit then paints only what has a layer of its own (the shields have a filter). Now the picture is at 0 and the pages at 1 (`tests/layers.cjs`).
+- `tools/safari/look.py` opens the game in WebKitGTK and takes pictures. **Use it for every new page or big change of style**: it showed this fault at once, Chromium never did.
+- Do not put a layer with a negative z-index into anything that scrolls.
+
 ## Help, counts and the owner's page (24 December 2026)
 The owner asked for a way to follow downloads, purchases, ads, reviews, and for support, for the time when the game is in the app stores. He approved: support in the game, a private page, and keeping messages and counts in his Supabase project.
 - `game/cloud.js`: the way to Supabase, and counting. The device knows its own first and last day and sends only sums ("one more player today"); no id is ever sent with a count. Switch: `ascension-count-off`. Mistakes (window errors) go along, at most five a visit.
