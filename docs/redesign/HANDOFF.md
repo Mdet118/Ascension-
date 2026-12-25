@@ -494,7 +494,7 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - Tests: `send-army.py`; `map-tap.py`, `garrison.py`, `play-fixes.py` follow the new taps.
 
 ## 2026-12-24, smoother, and time stands still while you are away (asked by the owner: "I had some lagging in game. Can you optimize the game?", and "make the campaign single player not rts so time doesn't keep going when your off the game")
-- **No time passes while nobody plays.** `catchUpAway`, its summary and the wagons' time away are gone. Do not bring them back. `savedAt` stays in saves and only says when you last played; the save format is the same. All timers (buildings up to 60 min, research) now count only while the game is open.
+- **No time passes while nobody plays.** `catchUpAway`, its summary and the wagons' time away are gone. Do not bring them back. `savedAt` stays in saves and only says when you last played; the save format is the same. All timers (buildings up to 60 min, research) now count only while the game is open. Shorter times were offered; the owner said on 2026-12-25: "Keep the timing the way it is."
 - The biggest cost: under a 3D battle the game still drew the old flat battle, man by man. `CampaignBattle.covers` is true while the battle covers the game; then nothing is drawn below it and the world ticks ten times a second.
 - `accounts()` (income, building, training, upkeep) runs five times a second and adds up the time in `econLag`. `saveGame` calls it first. Do not put per-place work back into `frame`.
 - `fogTick` walks over the world only after sight was looked up (and only when an army, a scout or a place changed) or while the mist still moves.
