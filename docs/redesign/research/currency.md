@@ -1,5 +1,8 @@
 # Crowns, packs and the Lord Hall · research and proposal (25 December 2026)
 
+> Changed by the owner on 2026-12-25: crowns are sold and hard to earn, packs open with seals only. See `../store/crowns.md`. What follows is the first plan.
+
+
 The owner's idea: an area in the hub with my lords, starting with a basic one. Gear raises their health, damage and more. Common, uncommon, rare and legendary lords, each with qualities of his own. Packs for nobles, for skills and for gear, cosmetics packs, a free basic pack every day, value packs in the store. **Crowns** are earned by winning and from achievements, and sold. **The owner said yes to the recommendations on the same day: way B. Step 1 is built (see HANDOFF.md, The Lord Hall). No real money and no prices in money before he says so.** This replaces the "no random rewards, no power" advice in `monetisation.md` only where he decides it.
 
 ## What the research says
