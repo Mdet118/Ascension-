@@ -36,9 +36,9 @@ html,body{margin:0;height:100%;background:#fbf0d4;color:#4a3222;font-family:AscI
 // game/index.html remains the direct simulation entry used by game tools.
 if(location.hash==='#choose'||location.pathname.endsWith('/')){
   document.body.classList.add('choosing');
-  document.write('<link rel="stylesheet" href="lord-entry.css"><link rel="stylesheet" href="hub.css?r=20261224n">');
+  document.write('<link rel="stylesheet" href="lord-entry.css"><link rel="stylesheet" href="hub.css?r=20261224o">');
   for(const file of ['lore','banners','portraits','sfx','lord-cues','lord-voices','lord-stage','deeds','cloud','support','hub','lord-entry'])
-    document.write('<script src="'+file+'.js?r=20261224n"><\/script>');
+    document.write('<script src="'+file+'.js?r=20261224o"><\/script>');
 }else document.write('<script src="game.js"><\/script>');
 </script>
 </body></html>
