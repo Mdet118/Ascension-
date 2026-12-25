@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phone: ['34 lavapipe', '34 swangle_indirect', '36 swangle_indirect']   # Android version, and how the emulator draws: swiftshader_indirect crashes it
+        phone: ['34 lavapipe default', '36 swangle_indirect google_apis']   # Android version, how the emulator draws (swiftshader_indirect crashes it), system image (on 34 Google's services update themselves and take the app down)
     timeout-minutes: 60
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -27,7 +27,7 @@ jobs:
       - name: Walk through it on an emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          S=$ANDROID_HOME/cmdline-tools/latest/bin; set -- ${{ matrix.phone }}; I="system-images;android-$1;google_apis;x86_64"; yes | $S/sdkmanager "platform-tools" "emulator" "$I" >/dev/null
+          S=$ANDROID_HOME/cmdline-tools/latest/bin; set -- ${{ matrix.phone }}; I="system-images;android-$1;$3;x86_64"; yes | $S/sdkmanager "platform-tools" "emulator" "$I" >/dev/null
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; ls -la /dev/kvm; echo no | $S/avdmanager create avd -n p -k "$I" -d pixel_7; sed -i "s/^hw.lcd.density.*/hw.lcd.density=280/" $ANDROID_AVD_HOME/p.avd/config.ini
           (emulator -avd p -no-window -no-audio -no-boot-anim -gpu $2 -skin 720x1560 -no-snapshot -no-metrics -memory 4096 -cores 4 > /tmp/emu.txt 2>&1 &); timeout 1500 bash android-walk.sh out/android
       - name: Small pictures of the walk, into the log
