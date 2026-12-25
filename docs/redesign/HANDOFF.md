@@ -522,3 +522,7 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - `chartLand`/`chartRow`: the unchanging part of the world map is worked out ahead of time in slices of 4 ms.
 - `checkShaderErrors` is off (set `window.__shaderCheck=1` to look for faults in shaders).
 - Measured on a computer slowed down four times, without the graphics chip: game work per picture with 12 places 19.8 to 5.3 ms standing still, 23.9 to 9.7 ms moving the map; a battle of 1,200 men about 190 to 19 ms. Not measured on a phone.
+
+## 2026-12-25, every battle in the open ends (found while testing, fixed with the owner's yes)
+- Broken squads ran on beyond the field for ever, with pursuers after them: 2 of 480 simulated battles had no winner. Now a man of a squad that can no longer rally (`s.lost`, below `Rules.SPENT`) who passes the edge is `u.gone`: not in `live`, not drawn, but alive and counted. Squads that can still rally are untouched.
+- The same 480 battles after the fix: all end, the longest after 202 s; who wins did not change in the others. Test: `battle-ends.cjs`.

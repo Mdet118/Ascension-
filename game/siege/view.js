@@ -640,7 +640,7 @@ const HORNS={vellmark:1,emberfell:1,bandit:1},SIDE=[[38,98,196],[196,52,38]],LAI
 const modelOf=(u,type)=>(type===2?'knight':u.bow?'archer':'guard')+(HORNS[(campaign?.looks||[])[u.team]]||!campaign&&u.team?'_red':'_blue');
 function soldiers(s){
  if(crowd){const film=!!cine?.phase,lod=lite||dist>78?'_far':dist>34?'':'_hi',big=film?1.12:T.MathUtils.clamp(dist/50,1,2);crowd.size.value=.74*big;
-  for(const u of s.units){
+  for(const u of s.units){if(u.gone)continue;   // he left the field
    const a=u.angle,x=u.x,z=u.z,type=Siege.kind(u.squad),pose=Skills?.on(s,u.squad),flew=u.thrown?s.time-u.thrown.at:9,arc=flew<.55?Math.sin(flew/.55*pi)*u.thrown.power*.95:0,y=u.y+(u.stage==='wall'?.08:0)+arc,id=modelOf(u,type)+(film?Math.hypot(x-cine.x,z-cine.z)<12?'_hi':dist>60?'_far':'':lod);
    if(u.hp<=0){if(s.time-u.fell<40)crowd.add(id,x,y,z,a+u.id%7*.2,u.id,2,0,LAIN[red(u.team)]);continue;}
    if(film&&(Math.hypot(x-cine.x,z-cine.z)<8||Math.hypot(x-camera.position.x,z-camera.position.z)<6))continue;
@@ -651,7 +651,7 @@ function soldiers(s){
    if(pose==='wall')put(men,x+.62*big*sn,y+.95*big,z+.62*big*c,.95*big,1.2*big,.15,red(u.team)?0xc43426:0x2662c4,-.12,a);
    if(chosen(u.squad))put(focus,x,y+.065,z,1.25*big,1.25*big,1,0xffdf73,-pi/2);
   }
- }else for(const u of s.units){
+ }else for(const u of s.units){if(u.gone)continue;
   const a=u.angle,c=Math.cos(a),sn=Math.sin(a),x=u.x,z=u.z;
   const color=red(u.team)?0xc72d20:0x135dc9,k=dressOf(u.team),flew=u.thrown?s.time-u.thrown.at:9,arc=flew<.55?Math.sin(flew/.55*pi)*u.thrown.power*.95:0;
   let y=u.y+(u.stage==='wall'?.08:0)+arc;
@@ -1282,7 +1282,7 @@ function lordAt(e){const h=state.heroes?.[Number(defending)];if(!h||h.hp<=0)retu
 const whereIs=q=>q==='lord'?state.heroes?.[Number(defending)]:q>=20&&q<100?state.engines[q-20]:state.lines?.[q];
 function pickLord(){const h=whereIs('lord');if(!h||h.hp<=0)return;think();group=null;marks();select(selected);rider=true;tell(h.name.split(' ').slice(0,2).join(' ')+' is ready. Tap where he rides, or an enemy');noise('hooves',.5);}
 function sendLord(e){const p=project(e);if(!p)return;const g=gunAt(e,true),at=g!=null?state.engines[g]:p,foe=g!=null?null:foeAt(p.x,p.z),ok=Hero.order(state,Number(defending),[{x:at.x,z:at.z}],foe);const w=whereIs('lord');if(ok&&foe!=null)w.way=null;tell(ok?foe!=null?'He rides at the enemy!':'He rides there':'He cannot do that now');if(ok)noise('hooves',.8);}
-function menAt(e){let best=20,q=null;for(const u of state.units){if(u.hp<=0||u.ally||u.team!==Number(defending))continue;const [x,y]=toScreen(u.x,u.z),d=Math.hypot(x-e.clientX,y-10-e.clientY);if(d<best){best=d;q=u.squad;}}return q;}
+function menAt(e){let best=20,q=null;for(const u of state.units){if(u.hp<=0||u.gone||u.ally||u.team!==Number(defending))continue;const [x,y]=toScreen(u.x,u.z),d=Math.hypot(x-e.clientX,y-10-e.clientY);if(d<best){best=d;q=u.squad;}}return q;}
 function foeAt(x,z){let b=null,best=6.5;for(const u of state.units){if(u.hp<=0||u.team===Number(defending)||state.rout?.[u.squad])continue;const d=Math.hypot(u.x-x,u.z-z);if(d<best){best=d;b=u.squad;}}return b;}
 function grow(e){const p=project(e);if(!p)return;const l=path.pts[path.pts.length-1];path.at={x:p.x,z:p.z};if(!l||Math.hypot(p.x-l.x,p.z-l.z)>5)path.pts.push({x:p.x,z:p.z});dirty=true;}
 function drawPath(){const l=whereIs(path.q);if(!l||!path.at){trace.style.display='none';return;}trace.style.display='block';const pts=[l,...path.pts,path.at].map(p=>toScreen(p.x,p.z).map(n=>n.toFixed(1)).join(' ')),d='M'+pts.join('L');trace.children[0].setAttribute('d',d);trace.children[1].setAttribute('d',d);const foe=foeAt(path.at.x,path.at.z),[x,y]=toScreen(path.at.x,path.at.z);trace.children[2].setAttribute('cx',x);trace.children[2].setAttribute('cy',y);const o=outcome(path.q,foe,path.pts),R=Siege.Rules,gold=o&&o.side===R.REAR;trace.children[2].setAttribute('stroke',gold?'#ffb000':foe!=null?'#ff5a3c':'#ffe78c');trace.children[2].setAttribute('r',gold?22:17);trace.children[1].setAttribute('stroke',gold?'#ffb000':'#ffe78c');trace.children[1].setAttribute('stroke-width',gold?9:6);sayOrder(o,x,y);}
