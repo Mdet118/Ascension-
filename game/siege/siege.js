@@ -367,7 +367,7 @@ function lead(s,team,style){
 }
 const siegePace=s=>s.campaign&&!s.field?Rules.SIEGE_PACE:1;
 function hurt(s,a,n,shake,exact){
- if(a.hp<=0)return;
+ if(a.hp<=0||a.gone)return;   // dead, or he has left the field
  if(!exact)n*=siegePace(s);
  if(s.campaign){const m=Math.min(n,a.hp);shaken(s,a,m,shake);Skills.warm(s,a.squad,m/s.capacity[a.squad]);Vets.warm(s,a.squad,m/s.capacity[a.squad]);if(s.by!=null){Skills.warm(s,s.by,m/(s.capacity[s.by]||1e9));Vets.warm(s,s.by,m/(s.capacity[s.by]||1e9));}}
  heat(s,a.squad);a.hp-=n;
