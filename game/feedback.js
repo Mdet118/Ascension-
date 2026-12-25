@@ -1,4 +1,4 @@
-// "Tell us what you think": three short questions and a few facts about the game so far, sent by the player through the phone's own share sheet.
+// "Tell us what you think": three short questions and a few facts about the game so far, sent to the owner's page (support.js), or without internet through the phone's own share sheet.
 // Nothing leaves the device by itself: the whole text stands on the screen before it goes. After twenty minutes of play it asks once.
 (function(){
 'use strict';
@@ -30,7 +30,8 @@ function open(asked){if(document.getElementById('fb'))return;const o=Object.assi
  for(const b of box.querySelectorAll('[data-f]'))b.onclick=()=>{o.fun=+b.dataset.f;d.draft=o;for(const x of box.querySelectorAll('[data-f]'))x.setAttribute('aria-pressed',String(x===b))};
  for(const t of box.querySelectorAll('textarea')){t.value=o[t.dataset.k]||'';t.oninput=()=>{o[t.dataset.k]=t.value.trim();d.draft=o}}
  box.querySelector('.no').onclick=close;
- box.querySelector('.go').onclick=async()=>{const text=words(o);try{if(navigator.share){await navigator.share({title:'Ascension',text});say.textContent='Thank you!';d.draft=null;keep();return}}catch(e){if(e.name==='AbortError')return}
+ box.querySelector('.go').onclick=async()=>{const text=words(o);try{if(window.Support&&await Support.send('opinion','campaign',text.slice(0,3000))==='ok'){say.textContent='Thank you! It has arrived.';d.draft=null;keep();return}}catch{}
+  try{if(navigator.share){await navigator.share({title:'Ascension',text});say.textContent='Thank you!';d.draft=null;keep();return}}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text);say.textContent='Copied. Paste it into a message to the person who sent you the game. Thank you!'}catch{const t=document.createElement('textarea');t.value=text;t.readOnly=true;say.textContent='Copy this text and send it to the person who sent you the game:';say.after(t);t.select()}};
  document.body.append(box)}
 window.Feedback={open,facts,words};
