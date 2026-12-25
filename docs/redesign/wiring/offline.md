@@ -38,6 +38,7 @@ game/building-sprites.js
 game/city-art.js
 game/city-plan.js
 game/city-tabs.js
+game/cloud.js
 game/commanders.js
 game/court-ui.js
 game/court.js
@@ -402,6 +403,8 @@ game/lore.js
 game/market.js
 game/moot.js
 game/opinions.js
+game/owner/index.html
+game/owner/owner.js
 game/portraits.js
 game/quest-lines.js
 game/quest-ui.js
@@ -436,6 +439,7 @@ game/story-ui.js
 game/story.js
 game/storymap-land.js
 game/storymap.js
+game/support.js
 game/town-screens.js
 game/town3d.js
 game/trade-ui.js
