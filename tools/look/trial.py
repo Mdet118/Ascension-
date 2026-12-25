@@ -11,7 +11,7 @@ def wr(p,s):
         if p in('boot.js','siege/a.js'): s=KEEP+s
     os.makedirs(os.path.dirname(O+'/'+p),exist_ok=True);open(O+'/'+p,'w',encoding='utf8').write(s)
 def cp(a,b=None): b=b or a.replace('game/','',1);os.makedirs(os.path.dirname(O+'/'+b),exist_ok=True);shutil.copy(R+'/'+a,O+'/'+b)
-clean=lambda s:re.sub(r"\?r=\w+|\?v=\w+",'',s)
+clean=lambda s:re.sub(r"\?r=\w+|\?v=\w+",'',s).replace('.test(location.hostname)',".test('localhost')")   # a trial never counts as a play and never reaches the shared leaderboard
 uri=lambda p:'data:image/webp;base64,'+base64.b64encode(open(p,'rb').read()).decode()
 pics={d:{f[:-5]:uri(f'{R}/game/look/{d}/{f}') for f in sorted(os.listdir(f'{R}/game/look/{d}'))} for d in('lords','cards')}
 wr('pictures.js','window.LORD_PICS='+json.dumps(pics['lords'])+';\n');wr('cards.js','window.CARD_PICS='+json.dumps(pics['cards'])+';\n')
