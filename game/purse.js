@@ -84,9 +84,10 @@ const turn=(p,d)=>{if(p.day.d!==d)p.day={d,crowns:0,free:0};return p};
 function earn(p,what,n,d){turn(p,d);const e=EARN[what];if(!e||!(n>0))return[0,0];const c=Math.min(e[1]*n,Math.max(0,DAYMAX-p.day.crowns));p.day.crowns+=c;p.crowns+=c;p.seals+=e[0]*n;return[e[0]*n,c]}
 // accomplishments pay once each, also those from before there was a purse. L: [[kind, id], ...] of what is done
 function claim(p,L){let n=0,c=0;for(const[k,id]of L){const q=k+':'+id;if(!ONCE[k]||p.paid[q])continue;p.paid[q]=1;n++;c+=ONCE[k]}p.crowns+=c;return{n,crowns:c}}
-// the first visit: seals for three packs. Bryony and Agatha join in the first nights of Endless Waves; whoever played it before there was a hall keeps them
+// Bryony and Agatha join in the first nights of Endless Waves; whoever played it before there was a hall keeps them. The first visit to the hall gives seals for three packs
 const FRIENDS=[['bryony',2],['agatha',5]];
-function meet(p,waves){const w=waves||{},g=[],old=!p.met&&whole(w.games)>0;if(!p.met){p.met=1;p.seals+=GIFT;g.push('gift')}for(const[id,n]of FRIENDS)if(!p.paid['met:'+id]&&(old||whole(w.far)>=n)){p.paid['met:'+id]=1;if(!p.nobles[id]){add(p,'noble',id);g.push(id)}}return g}
+function friends(p,waves){const w=waves||{},g=[],old=!p.paid.met&&whole(w.games)>0;p.paid.met=1;for(const[id,n]of FRIENDS)if(!p.paid['met:'+id]&&(old||whole(w.far)>=n)){p.paid['met:'+id]=1;if(!p.nobles[id]){add(p,'noble',id);g.push(id)}}return g}
+const gift=p=>{if(p.met)return false;p.met=1;p.seals+=GIFT;return true};
 function add(p,kind,id){const x=OF[kind][id],B=p[BAG[kind]];if(!x)return null;const o=B[id];if(!o){B[id]=kind==='noble'?{l:1,n:0,w:{},s:[]}:{l:1,n:0};return{kind,id,rar:x.rar,fresh:1}}if(o.l>=TOP){p.seals+=SPARE[x.rar];return{kind,id,rar:x.rar,spare:SPARE[x.rar]}}o.n++;const r={kind,id,rar:x.rar,more:1,ready:0};if(o.n>=COPIES[x.rar][o.l-1])r.ready=1;return r}
 const needs=(kind,id,o)=>o.l>=TOP?0:COPIES[OF[kind][id].rar][o.l-1];
 function raise(p,kind,id){const o=p[BAG[kind]][id];if(!o||o.l>=TOP)return false;const n=needs(kind,id,o);if(o.n<n)return false;o.n-=n;o.l++;if(o.l>=TOP&&o.n){p.seals+=o.n*SPARE[OF[kind][id].rar];o.n=0}return true}
@@ -123,6 +124,6 @@ function lordGear(p){const o=p.nobles[p.on.noble];if(!o)return null;let hp=0,dmg
 const ls=()=>{try{return root.localStorage}catch(e){return null}},load=()=>{let r=null;try{r=JSON.parse(ls().getItem(KEY))}catch(e){}return read(r)},save=p=>{try{ls().setItem(KEY,JSON.stringify(p));return true}catch(e){return false}};
 // read, change, write in one go: the hub, the campaign and Endless Waves are pages of their own and share one purse
 const change=f=>{const p=load(),r=f(p);save(p);return r};
-const API={KEY,RARE,RNAME,ODDS,FIRST,PITY,COPIES,TOP,PRICE,SPARE,PACK,CARDS,DAYMAX,GIFT,EARN,ONCE,MOST,ARMS,NOBLES,GEAR,SKILLS,LOOKS,SLOTS,PACKS,nobleOf,gearOf,skillOf,lookOf,OF,SET,BAG,FRIENDS,fresh,read,today,earn,claim,meet,add,needs,raise,left,draw,can,open,priceOf,buy,SETS,setOf,buySet,has,wear,learn,use,atLevel,boonOf,say,tell,champion,lordGear,load,save,change};
+const API={KEY,RARE,RNAME,ODDS,FIRST,PITY,COPIES,TOP,PRICE,SPARE,PACK,CARDS,DAYMAX,GIFT,EARN,ONCE,MOST,ARMS,NOBLES,GEAR,SKILLS,LOOKS,SLOTS,PACKS,nobleOf,gearOf,skillOf,lookOf,OF,SET,BAG,FRIENDS,fresh,read,today,earn,claim,friends,gift,add,needs,raise,left,draw,can,open,priceOf,buy,SETS,setOf,buySet,has,wear,learn,use,atLevel,boonOf,say,tell,champion,lordGear,load,save,change};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.Purse=API;
 })(typeof window!=='undefined'?window:globalThis);

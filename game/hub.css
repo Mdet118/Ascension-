@@ -1,5 +1,5 @@
 /* The hub (hub.js): the castle at dusk, gold frames, painted cards. Lettering comes from look/ui.css. */
-#hub{--gold:#e8bd62;--pale:#ffe9b8;--night:#12172a;--deep:#0b0f1d;--cream:#fbf0d4;--soft:#cfc6b4;position:fixed;inset:0;z-index:2;display:grid;grid-template:auto 1fr auto/minmax(0,1fr);color:var(--cream);background:var(--deep);font:500 16px/1.35 AscIcons,system-ui,sans-serif;text-align:left;overflow:hidden}
+#hub{--gold:#e8bd62;--pale:#ffe9b8;--night:#12172a;--deep:#0b0f1d;--cream:#fbf0d4;--soft:#cfc6b4;position:fixed;inset:0;z-index:2;display:grid;grid-template:auto 1fr auto/minmax(0,1fr);color:var(--cream);background:var(--deep);font:500 16px/1.35 AscIcons,system-ui,sans-serif;text-align:left;overflow:hidden;overflow:clip}
 #hub[hidden]{display:none!important}
 #hub *{box-sizing:border-box}#hub h1,#hub h2,#hub h3{font-family:Almendra,Georgia,serif;font-weight:700;margin:0;letter-spacing:.01em}
 .hb-bg{position:absolute;inset:-12px;z-index:-1;background:linear-gradient(#0b0f1dcc,#12172ad9 45%,#0b0f1df2),url(look/title.webp) 50% 25%/cover;filter:saturate(.8)}

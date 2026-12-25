@@ -9,7 +9,7 @@ for(const [,src] of html.matchAll(/(?:src|href)="([^"']+\.(?:js|css))"/g))
 for(const name of html.match(/file of \[([^\]]+)/)[1].replaceAll("'","").split(',')) files.add('game/'+name+'.js');
 for(const [,src] of read('game/lord-entry.css').matchAll(/url\(([^)]+)\)/g)) files.add('game/'+src);
 for(const [,src] of read('game/lord-entry.js').matchAll(/\.src='([^']+\.\w+)'/g)) files.add('game/'+src);
-files.add('game/lord-entry.css');files.add('game/hub.css');for(const n of ['cloud.js','support.js','owner/index.html','owner/owner.js'])files.add('game/'+n);for(const n of ['index.html','rules.js','models.js','icons.js','board.js','plan.js','view.js','play.js'])files.add('game/waves/'+n);files.add('game/siege/index.html');for(const n of ['index.html','models.js','play.js','rules.js'])files.add('game/wild3d/'+n);
+files.add('game/lord-entry.css');files.add('game/hub.css');files.add('game/hall.css');files.add('game/purse.js');files.add('game/hall.js');for(const n of ['cloud.js','support.js','owner/index.html','owner/owner.js'])files.add('game/'+n);for(const n of ['index.html','rules.js','models.js','icons.js','board.js','plan.js','view.js','play.js'])files.add('game/waves/'+n);files.add('game/siege/index.html');for(const n of ['index.html','models.js','play.js','rules.js'])files.add('game/wild3d/'+n);
 for(const [,src] of read('game/storymap.js').matchAll(/new Worker\('([^']+)'/g)) files.add('game/'+src);
 files.add('game/world3d-land.js');                                             // the map's worker reads it
 const walk=dir=>{for(const e of fs.readdirSync(path.join(root,dir),{withFileTypes:true}))e.isDirectory()?walk(dir+'/'+e.name):files.add(dir+'/'+e.name)};walk('game/look');
