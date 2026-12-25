@@ -123,7 +123,7 @@ Stop and check before building more.
 - [x] 75. **Events**: wire `events.js`. It has only 8; write at least 40, with real trade-offs and named lords in them. **Done 2026-12-22:** 40 written decisions with real prices, some risky, some with a consequence later, some only in one season (game/court.js). They wait while someone marches on you.
 - [x] 76. **Quest chains**: wire the 7 in `quests.js`, one at a time, each playable to its end. **Done 2026-12-22:** the seven mysteries arrive by letter from the 15th minute, nearest first; steps need an army near a place; two endings each (game/deeds.js).
 - [x] 77. **Seasons**: wire `seasons.js` so winter changes marching and food. **Done 2026-12-22:** a year is one hour: harvest, marching and the look of the land change (game/court.js, world3d.js, town3d.js). seasons.js itself is not used.
-- [x] 78. **"While you were away" ends with one decision to make.** **Done 2026-12-22:** after time away, a decision follows the summary.
+- [x] 78. **"While you were away" ends with one decision to make.** **Done 2026-12-22:** after time away, a decision follows the summary. **Gone 2026-12-24 (owner):** no time passes while you are away.
 - [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing. **Partly done 2026-12-22:** captures by other realms, wars and leagues are in the reports. Personal letters between lords are still to do.
 - [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam. **Partly done 2026-12-22:** the beast of the den, or the enemy lord's portrait, stands in the battle offer. Dens on the map keep their cave look.
 - [x] 81. **Trade routes you can protect or raid**, shown on the map. **Done 2026-12-22:** your own routes with wagons, guards, robbers and an alarm (game/trade.js); robbing a realm's merchants costs relations.
@@ -161,7 +161,7 @@ Store fees need the owner's yes first.
 - [ ] 104. **Split up `game.js`** (about 240 KB in one file) so changes are safer and two helpers can work at once. Do it in small steps alongside other work.
 - [ ] 105. **Load faster**: a new player downloads about 2.9 MB before reaching the map. Load battle art and music when needed. **Partly done 2026-12-22:** the title page now needs about 1.1 MB instead of 2.0 (building pictures load later). The map still needs about 2.9 MB more.
 - [x] 106. **Play offline**: add the planned offline worker. **Done 2026-12-22:** game/sw.js: always asks the network first, uses the stored copy when there is no connection.
-- [x] 107. **Catch-up that is fair**: marching armies stand still while you are away; decide what continues and make sure you never lose a castle unseen. **Done 2026-12-22:** your marching armies arrive while you are away; rivals wait for you, so no place falls unseen.
+- [x] 107. **Catch-up that is fair**: marching armies stand still while you are away; decide what continues and make sure you never lose a castle unseen. **Done 2026-12-22:** your marching armies arrive while you are away; rivals wait for you, so no place falls unseen. **Replaced 2026-12-24 (owner):** the campaign stands still while you are away.
 - [ ] 108. **Wrap it as an app**, Android test version first.
 - [ ] 109. **Privacy page, age rating, real screenshots and store text.**
 - [x] 110. **Achievements**: wire `achievements.js`. **Done 2026-12-22:** 27 honours with a list in the game menu.

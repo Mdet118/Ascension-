@@ -1,4 +1,4 @@
-# A newer version on the site is offered; an update shows once what it brought; fishing is always one tap away; coming back after a while reads right
+# A newer version on the site is offered; an update shows once what it brought; fishing is always one tap away; the campaign stands still while nobody plays
 import os,re,subprocess,sys,time
 from playwright.sync_api import sync_playwright
 CHROME=os.getenv('CHROMIUM') or next(c for c in ['/usr/bin/chromium','/usr/bin/google-chrome'] if os.path.exists(c))
@@ -20,8 +20,9 @@ try:
     w(5000);check('the newest version says nothing',pg.locator('#fresh').count()==0)
     check('a new player gets no list of updates',pg.locator('#letter').count()==0)
     # an older save, with the army inside the castle, comes back after two days
-    E("()=>{const G=slice,K=G.K,a=G.myArmies()[0];K.story.step='x';K.newsSeen=WhatsNew.latest-2;delete K.newsTold;Wilds.state(K).next=1e9;a.in=G.S.places[0].id;G.S.coolUntil=1e9;G.saveGame('t');const d=JSON.parse(localStorage.getItem(G.SAVE_KEY));d.savedAt=Date.now()-2*864e5;const h=d.S.places[0],q=d.S.armies.find(x=>x.owner==='you');q.in=null;q.path=[{x:q.x,y:q.y},{x:q.x+1,y:q.y}];window.__noSave=true;localStorage.setItem(G.SAVE_KEY,JSON.stringify(d))}")
-    pg.goto(U);pg.click('#continueGame');pg.wait_for_selector('#away');t=pg.inner_text('#away');print(t.replace('\n',' | '));check('the summary has words',' arrived' in t and 'undefined' not in t);pg.locator('#away button').tap()
+    E("()=>{const G=slice,K=G.K,a=G.myArmies()[0];K.story.step='x';K.newsSeen=WhatsNew.latest-2;delete K.newsTold;Wilds.state(K).next=1e9;a.in=G.S.places[0].id;G.S.coolUntil=1e9;G.saveGame('t');const d=JSON.parse(localStorage.getItem(G.SAVE_KEY));d.savedAt=Date.now()-2*864e5;const h=d.S.places[0],q=d.S.armies.find(x=>x.owner==='you');q.in=null;q.path=[{x:q.x,y:q.y},{x:q.x+1,y:q.y}];d.K.res.wood=123;d.K.researching=[{tech:Object.keys(slice.K.tech||{})[0]||'Masonry',level:1,remaining:3000}];window.__noSave=true;localStorage.setItem(G.SAVE_KEY,JSON.stringify(d))}");t0=E("()=>JSON.parse(localStorage.getItem(slice.SAVE_KEY)).S.time")
+    pg.goto(U);pg.click('#continueGame');pg.wait_for_function('()=>window.slice&&window.Fresh&&!document.querySelector("#hall")');v=E("()=>[slice.S.time,slice.K.res.wood,slice.K.researching[0].remaining,!!document.querySelector('#away')]");print(t0,v)
+    check('two days away: the clock, the stores and the work stand where they stood',v[0]-t0<40 and 122<v[1]<140 and v[2]>2950 and not v[3])
     pg.wait_for_selector('#letter');t=pg.inner_text('#letter');check('the update tells what is new','Into the wild' in t or E('()=>WhatsNew.NEWS[0].title') in t);OUT and pg.screenshot(path=os.path.join(OUT,'fresh1.png'))
     pg.locator('#letter button').last.tap();w(4000);check('only once',pg.locator('#letter').count()==0)
     # one tap to fishing, also from inside a town

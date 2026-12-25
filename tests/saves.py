@@ -1,6 +1,6 @@
 # Saves, time away and notifications in a real browser at three screen sizes: the game saves itself and comes back as you left it
-# (resources, buildings and tiers, captured places, armies and their troops, commanders, keep troops, research), time away is
-# caught up with a "while you were away" summary, finished work shows a toast, a broken save never stops the game, New game erases.
+# (resources, buildings and tiers, captured places, armies and their troops, commanders, keep troops, research), time away
+# changes nothing, finished work shows a toast, a broken save never stops the game, New game erases.
 import time,subprocess,os,sys,json
 from playwright.sync_api import sync_playwright
 CHROME=next(c for c in ['/usr/bin/chromium','/usr/bin/google-chrome'] if os.path.exists(c))
@@ -39,14 +39,11 @@ try:
       if not same:print('  before',before,'\n  after ',after)
       check(label+': a quick return shows no away summary',not pg.is_visible('#away'))
       check(label+': ids keep counting from the save (no reuse)',pg.evaluate("()=>{const a=slice.ids.make('army');return !slice.S.armies.some(z=>z.id===a)}"))
-      # time away: pretend we left an hour ago, the construction finishes and the summary says so
+      # time away: pretend we left an hour ago. The campaign stands still, so the building is no further
       pg.evaluate("(k)=>{window.__noSave=1;const d=JSON.parse(localStorage.getItem(k));d.savedAt-=3600*1000;localStorage.setItem(k,JSON.stringify(d))}",pg.evaluate("()=>slice.SAVE_KEY"))
-      pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500)
-      check(label+': after an hour away the summary appears',pg.is_visible('#away') and 'While you were away' in pg.inner_text('#away'))
-      t=pg.inner_text('#away');check(label+': it lists what finished and what you earned','Quarry is built' in t and ('🪙' in t or '🌾' in t))
-      check(label+': the construction really finished while away',pg.evaluate("(i)=>{const t=slice.K.cities[0].tiles[i];return t.building==='Quarry'&&!(t.remaining>0)}",json.loads(raw)['K'] and pg.evaluate("()=>window.__free") or 0) or pg.evaluate("()=>slice.K.cities[0].tiles.some(t=>t.building==='Quarry'&&!(t.remaining>0))"))
-      pg.screenshot(path=OUT+'/away_%s.png'%tag);pg.get_by_role('button',name='Continue').click();pg.wait_for_timeout(200)
-      check(label+': Continue closes the summary',not pg.is_visible('#away'))
+      left=pg.evaluate("()=>slice.K.cities[0].tiles.find(t=>t.building==='Quarry').remaining||0")
+      pg.reload();pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(500);now=pg.evaluate("()=>slice.K.cities[0].tiles.find(t=>t.building==='Quarry').remaining||0")
+      check(label+': an hour away changes nothing',not pg.is_visible('#away') and (left<20 or left-now<20))
       # notifications while playing: start an upgrade and let it finish
       pg.evaluate("()=>{const s=slice,K=s.K,c=K.cities[0],i=c.tiles.findIndex(t=>t.building==='Quarry');K.res.wood=K.res.stone=K.res.iron=K.res.gold=9e4;const h=c.tiles.findIndex(t=>t.building==='Hall');c.tiles[h].level=3;s.kcmds.dispatch({type:'upgrade',city:c.id,tile:i});c.tiles[i].remaining=.5}")
       pg.wait_for_timeout(1500)
