@@ -60,3 +60,33 @@ create function public.waves_top(p_week boolean default false,p_player uuid defa
 $$;
 revoke all on function public.waves_begin(uuid,integer),public.waves_submit(uuid,uuid,text,integer,integer,integer,integer,text,text),public.waves_top(boolean,uuid,integer) from public;
 grant execute on function public.waves_begin(uuid,integer),public.waves_submit(uuid,uuid,text,integer,integer,integer,integer,text,text),public.waves_top(boolean,uuid,integer) to anon,authenticated;
+
+-- 25 December 2026: two boards. 'fair': only the weapon counts (all games played before the Lord Hall belong here, table waves_scores); 'full': with gear, levels and skills
+-- (table waves_scores_full). The functions without p_board stay for pages that are still open; they mean 'fair'.
+create table public.waves_scores_full(like public.waves_scores including all);
+alter table public.waves_scores_full enable row level security;
+revoke all on public.waves_scores_full from anon,authenticated;
+create function public.waves_submit(p_run uuid,p_player uuid,p_name text,p_score integer,p_nights integer,p_kills integer,p_secs integer,p_castle text,p_noble text,p_board text) returns text language plpgsql security definer set search_path='' as $$
+declare r public.waves_runs;n text;w date:=date_trunc('week',now() at time zone 'utc')::date;
+begin
+  if p_board is distinct from 'full' then return public.waves_submit(p_run,p_player,p_name,p_score,p_nights,p_kills,p_secs,p_castle,p_noble);end if;
+  select * into r from public.waves_runs where id=p_run and player=p_player for update;
+  if not found or r.used then return 'no ticket';end if;
+  if p_score is null or p_nights is null or p_kills is null or p_secs is null or p_score<0 or p_kills<0 or p_nights not between 0 and 500 then return 'not possible';end if;
+  if p_score>4000+900::bigint*(p_nights+1)*(p_nights+1) or p_kills>400+40::bigint*(p_nights+1)*(p_nights+1) or p_secs<greatest(0,p_nights-1)*15 then return 'not possible';end if;
+  if extract(epoch from now()-r.started_at)<greatest(0,p_nights-1-r.night)*15 then return 'not possible';end if;
+  n:=btrim(regexp_replace(regexp_replace(coalesce(p_name,''),'[^[:alnum:] ''.-]','','g'),'\s+',' ','g'));n:=btrim(left(n,16));
+  if n='' or lower(regexp_replace(n,'[^[:alnum:]]','','g'))~'(fuck|shit|cunt|nigg|fagg|rape|hitler|nazi|porn|penis|vagina|bitch|whore|slut)' then n:='Guest';end if;
+  update public.waves_runs set used=true where id=r.id;
+  insert into public.waves_scores_full as s(player,week,name,score,nights,kills,secs,castle,noble) values(p_player,w,n,p_score,p_nights,p_kills,p_secs,left(coalesce(p_castle,''),24),left(coalesce(p_noble,''),16))
+  on conflict(player,week) do update set name=excluded.name,score=excluded.score,nights=excluded.nights,kills=excluded.kills,secs=excluded.secs,castle=excluded.castle,noble=excluded.noble,at=now() where excluded.score>s.score;
+  return 'ok';
+end$$;
+create function public.waves_top(p_week boolean,p_player uuid,p_limit integer,p_board text) returns table(rank bigint,name text,score integer,nights smallint,castle text,noble text,mine boolean) language sql stable security definer set search_path='' as $$
+  with a as(select s.* from public.waves_scores s where p_board is distinct from 'full' union all select f.* from public.waves_scores_full f where p_board='full'),
+  best as(select distinct on(s.player) s.* from a s where not coalesce(p_week,false) or s.week=date_trunc('week',now() at time zone 'utc')::date order by s.player,s.score desc,s.at),
+  r as(select row_number() over(order by b.score desc,b.nights desc,b.at) k,b.* from best b)
+  select r.k,r.name,r.score,r.nights,r.castle,r.noble,r.player is not distinct from p_player from r where r.k<=least(greatest(coalesce(p_limit,50),1),100) or r.player=p_player order by r.k
+$$;
+revoke all on function public.waves_submit(uuid,uuid,text,integer,integer,integer,integer,text,text,text),public.waves_top(boolean,uuid,integer,text) from public;
+grant execute on function public.waves_submit(uuid,uuid,text,integer,integer,integer,integer,text,text,text),public.waves_top(boolean,uuid,integer,text) to anon,authenticated;

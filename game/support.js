@@ -4,12 +4,12 @@
 const C=window.Cloud,ID='ascension-support-id',who=()=>{let i=C.get(ID,'');if(!/^[0-9a-f-]{36}$/.test(i)){i=C.uuid();C.put(ID,i)}return i};
 const AREA={hub:'Main menu',campaign:'Campaign',waves:'Endless Waves'};
 const ASK=[
- ['Where is my game saved?','It saves itself on this device. To keep a copy or move to another phone, open Game in the campaign and tap Save to a file. On the new phone, tap Load from a file.'],
+ ['Where is my game saved?','It saves itself on this device. To keep a copy or move to another phone, open Game in the campaign and tap Save to a file. On the new phone, tap Load from a file. Your nobles, gear, seals and crowns stay on this device.'],
  ['I hear nothing','Tap the speaker at the top of the main menu. In the campaign, look at Sound under Game. Then turn up the volume of your phone.'],
  ['The game is slow, or my phone gets hot','Close other apps. In the campaign, open Game and set Town and Map to painted. Endless Waves makes its picture lighter by itself.'],
  ['I do not see the newest update','Close the game completely and open it again. If a bar says that a new version is ready, tap Update.'],
  ['My score is not on the leaderboard','You need internet when you begin the game. The board shows only your best score. A score that could not be sent goes out the next time you open Endless Waves.'],
- ['Does the game cost money?','No. The store is not open, and nothing is for sale.']];
+ ['Does the game cost money?','No. Seals and crowns are earned by playing, and nothing in the store costs money.']];
 const CSS=`:host{all:initial}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}dialog{width:min(94vw,460px);max-height:calc(100dvh - 24px);padding:0;border:3px solid #8a6a48;border-radius:18px;background:#fbf0d4;color:#40291a;font:500 17px/1.4 Ale,AscIcons,system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;margin:auto;touch-action:pan-y}dialog::backdrop{background:#0b0f2ecc}
 .in{padding:16px 16px 18px}header{display:flex;align-items:center;gap:10px;margin-bottom:10px}h2{flex:1;margin:0;font:400 28px/1.05 Almendra,Tale,Georgia,serif;color:#8a3b16}p{margin:8px 0}
 button{-webkit-user-select:none;user-select:none;font:700 17px/1.2 Ale,AscIcons,system-ui,sans-serif;color:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible,summary:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #d2622c;outline-offset:2px}

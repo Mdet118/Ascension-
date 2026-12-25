@@ -1,0 +1,40 @@
+// The Lord Hall: what a purse earns, what packs hold, what gear adds, and thousands of players who open packs
+const P=require('../game/purse.js'),Lore=require('../game/lore.js'),fs=require('fs'),A=(c,m)=>{if(!c){console.log('FAIL',m);process.exitCode=1}else console.log('PASS',m)};
+const mul=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const D='2026-12-25',dir=__dirname+'/../game/look/';
+A(P.NOBLES.every(n=>Lore.lords.some(l=>l.id===n.file&&l.name===n.name)),'every noble comes from the lore, with his own name');
+A(P.NOBLES.every(n=>fs.existsSync(dir+'lords/'+n.file+'.webp'))&&P.GEAR.every(g=>fs.existsSync(dir+'hall/'+g.id+'.webp'))&&Object.keys(P.PACKS).every(k=>fs.existsSync(dir+'hall/pk-'+k+'.webp')),'every noble, every piece of gear and every pack has a picture');
+A(P.NOBLES.every(n=>n.q.length===({c:1,u:2,r:3,l:4})[n.rar]&&P.ARMS[n.arm]),'one quality more for every rarity');A(new Set(P.NOBLES.map(n=>n.q[n.q.length-1][0])).size===P.NOBLES.length,'each has a quality of his own');
+{const W=require('../game/waves/rules.js');A(P.NOBLES.every(n=>W.NC[n.arm]&&W.NC[n.arm].arm),'every weapon exists in Endless Waves')}
+for(const L of[P.NOBLES,P.GEAR,P.SKILLS])for(const x of L)for(const k of Object.keys(x.b||{}).concat((x.q||[]).map(q=>q[1])))if(!P.say(k,.1))A(false,'words for '+k);A(Math.abs(Object.values(P.ODDS).reduce((a,b)=>a+b)-1)<1e-9,'the chances add up to all');
+// a new player
+let p=P.fresh();A(Object.keys(p.nobles).join()==='gareth'&&p.seals===0&&p.crowns===0,'it starts with Sir Gareth and nothing else');
+A(P.gift(p)&&p.seals===30&&!P.gift(p)&&p.seals===30,'the first visit gives seals for three packs, once');A(!P.friends(p,{}).length&&P.friends(p,{far:2,games:1}).join()==='bryony'&&P.friends(p,{far:7,games:3}).join()==='agatha'&&!P.friends(p,{far:9,games:9}).length,'Bryony and Agatha join in the first nights');
+{const q=P.fresh();A(P.friends(q,{games:4,far:1}).join()==='bryony,agatha','whoever played before keeps them')}
+// earning
+p=P.fresh();A(P.earn(p,'night',1,D).join()==='1,1'&&P.earn(p,'boss',2,D).join()==='4,6'&&P.earn(p,'battle',1,D).join()==='3,4'&&p.seals===8&&p.crowns===11,'nights, bosses and battles pay');
+for(let i=0;i<60;i++)P.earn(p,'night',1,D);A(p.crowns===P.DAYMAX&&p.seals===68,'crowns from playing stop at '+P.DAYMAX+' a day, seals do not');P.earn(p,'night',1,'2026-12-26');A(p.crowns===P.DAYMAX+1,'the next day they come again');
+{const c=p.crowns,r=P.claim(p,[['honour','held'],['find','trout'],['feat','x'],['honour','held'],['nonsense','x']]);A(r.n===3&&p.crowns===c+50&&P.claim(p,[['honour','held']]).n===0,'an accomplishment pays once')}
+// packs
+p=P.fresh();A(P.can(p,'daily',D)&&!P.can(p,'noble',D)&&P.open(p,'noble',Math.random,D)===null,'only the free pack without seals');{const c=P.open(p,'daily',mul(1),D);A(c.length===3&&c.map(x=>x.kind).sort().join()==='gear,noble,skill'&&!P.can(p,'daily',D)&&P.can(p,'daily','2026-12-26'),'one free pack a day: a noble, gear and a skill')}
+// players
+const med=(L,k=.5)=>L.slice().sort((a,b)=>a-b)[Math.floor(L.length*k)];
+function live(seed,perDay,days){const r=mul(seed),p=P.fresh(),o={cards:{c:0,u:0,r:0,l:0},n:0};let acc=0,turn=0;for(let d=1;d<=days;d++){const day='d'+d;for(const c of P.open(p,'daily',r,day)){o.cards[c.rar]++;o.n++}acc+=perDay-1;while(acc>=1){acc--;p.seals+=P.PACK;const k=['noble','gear','skill'][turn++%3];for(const c of P.open(p,k,r,day)){o.cards[c.rar]++;o.n++}}if(!o.first&&P.NOBLES.some(n=>n.rar==='l'&&p.nobles[n.id]))o.first=d;if(!o.all&&P.NOBLES.every(n=>p.nobles[n.id])){o.all=d;break}}o.p=p;return o}
+for(const[t,k]of[['only the free pack',1],['2 packs a day',2],['3 packs a day',3]]){const L=[];for(let i=0;i<1500;i++)L.push(live(i+1,k,900));const f=L.map(x=>x.first||999),a=L.map(x=>x.all||999);console.log('  '+t+': first legendary noble day '+med(f)+' (unlucky '+med(f,.95)+'), all 26 nobles day '+med(a)+' (unlucky '+med(a,.95)+')');if(k===2)A(med(f)<=18&&med(f,.999)<=20&&med(a)<130,'a player with two packs a day has a legendary in three weeks')}
+{const o=live(5,30,400),r=mul(9);const q=P.fresh();let L=0,n=0,run=0,worst=0,firstAt=0;for(let i=0;i<20000;i++){const c=P.draw(q,'gear',r);n++;run++;if(c.rar==='l'){L++;if(!firstAt)firstAt=n;worst=Math.max(worst,run);run=0}}A(firstAt<=P.FIRST&&worst<=P.PITY,'a legendary at the latest with card '+P.FIRST+', then every '+P.PITY);console.log('  legendaries in 20,000 cards: '+(100*L/n).toFixed(2)+'%');A(L/n>=P.ODDS.l*.95,'never less than the chance we tell')}
+{let twice=0;for(let i=0;i<300;i++){const r=mul(i),q=P.fresh(),S=new Set();while(S.size<4){const c=P.draw(q,'noble',r);if(c.rar==='l'){if(S.has(c.id))twice++;S.add(c.id)}}}A(!twice,'no legendary twice before all four are there')}
+// levels, copies, spare cards
+p=P.fresh();for(let i=0;i<20;i++)P.add(p,'noble','gareth');A(p.nobles.gareth.n===20&&P.raise(p,'noble','gareth')&&p.nobles.gareth.l===2&&p.nobles.gareth.n===18,'copies raise a noble');while(P.raise(p,'noble','gareth'));A(p.nobles.gareth.l===5&&p.nobles.gareth.n===0,'five levels, and the rest becomes seals');{const s=p.seals;const r=P.add(p,'noble','gareth');A(r.spare===1&&p.seals===s+1,'a card too many becomes seals')}
+// strength
+p=P.fresh();const all=(l)=>{for(const g of P.GEAR)p.gear[g.id]={l,n:0};for(const s of P.SKILLS)p.skills[s.id]={l,n:0};for(const n of P.NOBLES)p.nobles[n.id]={l,n:0,w:{},s:[]}};all(5);let hp=0,dm=0;for(const w of P.GEAR.filter(g=>g.slot==='w'))for(const h of P.GEAR.filter(g=>g.slot==='h'))for(const a of P.GEAR.filter(g=>g.slot==='a'))for(const c of P.GEAR.filter(g=>g.slot==='c')){for(const[s,x]of[['w',w],['h',h],['a',a],['c',c]])P.wear(p,'aldous',s,x.id);const g=P.lordGear(p)||{};P.use(p,'noble','aldous');const b=P.lordGear(p);hp=Math.max(hp,b?b.hp:0);dm=Math.max(dm,b?b.dmg:0)}
+A(hp<=P.MOST+1e-9&&dm<=P.MOST+1e-9&&hp>.2&&dm>.2,'gear alone never adds more than '+P.MOST*100+'% health or damage ('+Math.round(hp*100)+'%, '+Math.round(dm*100)+'%)');
+p=P.fresh();all(1);const base=id=>P.boonOf(p,id);A(base('leyla').hp<=.121&&base('gareth').hp===0,'a legend is a little stronger, not twice as strong');
+A(P.champion(p,'aurel',true).boon===null&&P.champion(p,'aurel',true).arm==='trail','in a fair game only the weapon counts');A(!P.wear(p,'gareth','w','a-dragon')&&!P.wear(p,'gareth','w','nothing')&&P.wear(p,'gareth','a','a-dragon'),'a thing fits only where it belongs');P.learn(p,'gareth',0,'feet');P.learn(p,'gareth',1,'eye');P.learn(p,'gareth',1,'feet');A(p.nobles.gareth.s.join()==='eye,feet','no skill twice');
+// the store
+p=P.fresh();A(P.buy(p,'noble','leyla')==='Not enough crowns'&&!p.nobles.leyla,'nothing without crowns');p.crowns=1000;A(P.buy(p,'noble','leyla')===''&&p.crowns===0&&P.buy(p,'noble','leyla')==='You have it already','a noble you choose for crowns');
+p.crowns=2000;for(const s of P.SETS){const o=P.setOf(p,s);A(o.price<=o.full&&(o.left.length<2||o.price<o.full),s.name+': '+o.price+' instead of '+o.full)}{const o=P.setOf(p,P.SETS[5]),c=p.crowns;A(!o.left.some(x=>x[1]==='leyla')&&P.buySet(p,'sun')===''&&p.crowns===c-o.price&&p.looks['fire-gold'],'what you have is not paid again')}
+A(P.use(p,'fire','fire-gold')&&!P.use(p,'roof','roof-gold')&&!P.use(p,'roof','fire-gold'),'only looks you own');
+// old, broken and strange purses
+for(const x of[null,1,'x',{},{nobles:{nobody:{l:9},gareth:{l:99,n:-3,w:{w:'a-dragon',x:1},s:['nope',1,null]}},gear:7,seals:'12',crowns:-4,on:{noble:'nobody',roof:'roof-gold'},day:null,paid:3}]){const r=P.read(x);A(r.nobles.gareth&&r.nobles.gareth.l<=5&&r.on.noble==='gareth'&&r.on.roof==='roof-blue'&&r.seals>=0&&r.crowns>=0&&!r.nobles.nobody,'a strange purse is read calmly')}
+{const q=P.read(JSON.parse(JSON.stringify(p)));A(JSON.stringify(q)===JSON.stringify(P.read(JSON.parse(JSON.stringify(q))))&&q.nobles.leyla&&q.looks['fire-gold'],'and a good one comes back as it was')}
+A(!/\$\d|dollar|€|USD/.test(fs.readFileSync(__dirname+'/../game/purse.js','utf8')+fs.readFileSync(__dirname+'/../game/hall.js','utf8')),'no price in money anywhere');console.log(process.exitCode?'purse NOT OK':'purse OK');
