@@ -2,6 +2,15 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## Looks and crowns (2026-12-25)
+
+The owner turned the plan of the Lord Hall around: crowns are paid for, packs stay free, free crowns are rare. All about selling: `docs/redesign/store/crowns.md`.
+
+- `game/waves/skins.js`: outfits (`SKINS`), wings (`BACKS`), castles (`STYLES`), auras (`AURA`), falls (`SLAY`), and `lights`/`little` for the preview. `models.js` calls them. A look never changes a number (`tests/purse.cjs`).
+- A new look: one line in `LOOKS` (purse.js), its model or lights in skins.js, then `CHROMIUM=... python3 tools/art/looks/looks.py <id>` for its picture. `tools/art/looks/sheet.py` shows several side by side.
+- Looks are seen in Endless Waves and in the hall, not in the campaign yet.
+- `game/till.js` asks the server only for players who bought something or are buying.
+
 ## The Lord Hall: nobles, gear, skills, packs, store (25 December 2026)
 The owner's order, after research (`research/currency.md`): "Okay let's go with your recommendations". So: **seals** come only from playing and open packs; **crowns** are earned (they may be sold one day) and buy what you can see. No random pack for crowns, no price in money, no real money anywhere. He decides about selling later; it needs real accounts and purchases checked on a server first, because the purse is only in the browser now.
 - `game/purse.js`: pure rules and all data (26 nobles, 24 gear, 16 skills, 17 looks, 6 sets, chances, prices). GUESS: every number. One key, `ascension-hall`; always change it through `Purse.change(p=>...)`, because the hub, the campaign and Endless Waves are pages of their own. `Purse.champion(p,id,fair)` is what goes into a game, `Purse.lordGear(p)` what the campaign lord wears.

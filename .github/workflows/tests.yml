@@ -16,7 +16,7 @@ jobs:
       - name: Rules and data
         run: |
           fail=0
-          for t in tests/*.cjs; do node "$t" > /tmp/out 2>&1 || { echo "FAILED $t"; tail -20 /tmp/out; fail=1; }; done
+          for t in tests/*.cjs tests/*.mjs; do node "$t" > /tmp/out 2>&1 || { echo "FAILED $t"; tail -20 /tmp/out; fail=1; }; done
           exit $fail
   screens:
     runs-on: ubuntu-latest
@@ -27,7 +27,7 @@ jobs:
         part:
           - hub act-one act-two court realm-life moot lands garrison army-sheet feedback firebrand map-tap send-army alliance-screen
           - builder own-walls town-3d trade city-revamp play-fixes letter-pace town-screens safe-start first-battles army-screen whats-new wilds fresh wild3d waves support
-          - warbook battle-skills lords-duel siege-lords siege-damage battle-units town-walls own-moat sabotage lead-battles hall
+          - warbook battle-skills lords-duel siege-lords siege-damage battle-units town-walls own-moat sabotage lead-battles hall till
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
