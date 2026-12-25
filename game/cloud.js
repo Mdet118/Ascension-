@@ -15,8 +15,10 @@ const version=()=>(window.__rel||'').replace('?r=','')||new Date(document.lastMo
 const CK='ascension-count',off=()=>get('ascension-count-off',0)===1||navigator.webdriver&&!test(),   // robots are not players
  day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),since=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
 const state=()=>Object.assign({first:'',day:'',did:[],w:{},m:0},get(CK,{}));
-function add(k,n=1){if(off())return;const s=state();s.w[k]=(s.w[k]||0)+n;put(CK,s)}
-function once(k){if(off())return;const s=state(),t=day();if(s.day!==t){s.day=t;s.did=[]}if(s.did.includes(k)){put(CK,s);return}s.did.push(k);s.w[k]=(s.w[k]||0)+1;put(CK,s)}
+// sent a moment later, because a phone may close the page without another word
+let due=0;const soon=()=>{if(home&&!test())return;clearTimeout(due);due=setTimeout(()=>flush(),1500)};
+function add(k,n=1){if(off())return;const s=state();s.w[k]=(s.w[k]||0)+n;put(CK,s);soon()}
+function once(k){if(off())return;const s=state(),t=day();if(s.day!==t){s.day=t;s.did=[]}if(s.did.includes(k)){put(CK,s);return}s.did.push(k);s.w[k]=(s.w[k]||0)+1;put(CK,s);soon()}
 // a device that played before the counting began is not a new player (looked at before any page writes something)
 let had=false;try{had=['ascension-redesign-save','ascension-waves-sum','ascension-record'].some(k=>localStorage.getItem(k))}catch(e){}
 let plays=false;function visit(){plays=true;if(off())return;const t=day(),s=state();if(!s.first){s.first=had?day(new Date(Date.now()-864e5)):t;put(CK,s)}
