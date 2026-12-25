@@ -7,7 +7,10 @@ body.choosing>#top,body.choosing>#info,body.choosing>#wrap{visibility:hidden}
 #hall button:focus-visible,#hall select:focus-visible,#hall input:focus-visible{outline:3px solid #ffcf72;outline-offset:2px}
 #hall button:active{filter:brightness(1.35)}
 #hall button>svg:not([role]){width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#hall .scenery,#hall .motes{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden}
+/* The page on a layer of its own above the picture. Never put the picture below the page with a negative z-index: this box scrolls, and then
+   Safari (iPhone) stops painting everything on the page that has no layer of its own, so the kingdom page was empty but for its shields. */
+#hall .scenery,#hall .motes{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#hall>:is(#landing,#nav,#picker,#lords){position:relative;z-index:1}
 #hall .scenery{background:linear-gradient(#07131ebd,#07131e20 25%,#07131e10 40%,#07131ef5 69%,#07131e),url(entry-landscape.svg) center 24% /cover no-repeat}
 #hall .motes i{position:absolute;bottom:12%;width:3px;height:3px;background:#ffdc83;box-shadow:0 0 6px 2px #ff963c88;border-radius:50%;animation:ember 8s linear infinite}
 @keyframes ember{0%{opacity:0;transform:translate(0,0)}30%{opacity:.86}100%{opacity:0;transform:translate(44px,-65vh)}}
