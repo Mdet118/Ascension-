@@ -4,6 +4,9 @@ import os,subprocess,sys,time
 from playwright.sync_api import sync_playwright
 CHROME=os.getenv('CHROMIUM') or next(c for c in ['/usr/bin/chromium','/usr/bin/google-chrome'] if os.path.exists(c));OUT=os.getenv('OUT')
 PORT='8797';srv=subprocess.Popen([sys.executable,'-m','http.server',PORT],stdout=-3,stderr=-3);time.sleep(1);fails=[]
+def soon(pg,js,arg=None):
+  try:pg.wait_for_function(js,arg=arg,timeout=20000);return True
+  except Exception:return False
 def check(n,ok):
   print(('PASS ' if ok else 'FAIL ')+n)
   if not ok:fails.append(n)
@@ -19,7 +22,9 @@ try:
       E("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_function("()=>slice.D3()&&Town3D.stats().tris>5000");pg.wait_for_timeout(2500);st=E("()=>Town3D.stats()");check(L+'the town is drawn in 3D, light enough for a phone %s'%st,st['calls']<=14 and st['tris']<120000)
       bad=E("()=>{const c=slice.cityOf(slice.S.places[0]),bad=[];c.tiles.forEach((t,i)=>{if(!t.building)return;const[x,y]=slice.tileScreen(i);if(Town3D.pick(c,x,y)!==i)bad.push(t.building+i)});return bad}");check(L+'buildings can be tapped, apart from up to three hidden behind others %s'%bad[:6],len(bad)<=3)
       E("()=>{Town3D.fit();Town3D.settle()}");pg.wait_for_timeout(300);i=E("()=>slice.cityOf(slice.S.places[0]).tiles.findIndex(t=>t.building==='Barracks')");x,y=E("i=>slice.tileScreen(i)",i);pg.touchscreen.tap(x,y);pg.wait_for_timeout(300);check(L+'a tap opens the building','Barracks' in pg.inner_text('#tilepanel'))
-      E("()=>{slice.panel.style.display='none';Town3D.fit();Town3D.settle()}");v=E("()=>[Town3D.V.x,Town3D.V.z]");pg.mouse.move(vw/2,vh/2);pg.mouse.down();pg.mouse.move(vw/2+60,vh/2+40,steps=5);pg.mouse.up();w=E("()=>[Town3D.V.x,Town3D.V.z]");check(L+'dragging moves the view',abs(v[0]-w[0])+abs(v[1]-w[1])>.4);d=E("()=>Town3D.W.d");pg.mouse.wheel(0,-300);pg.wait_for_timeout(200);check(L+'the wheel zooms in',E("()=>Town3D.W.d")<d)
+      E("()=>{slice.panel.style.display='none';Town3D.fit();Town3D.settle()}");v=E("()=>[Town3D.V.x,Town3D.V.z]");pg.mouse.move(vw/2,vh/2);pg.mouse.down();pg.mouse.move(vw/2+60,vh/2+40,steps=5);pg.mouse.up();w=E("()=>[Town3D.V.x,Town3D.V.z]");check(L+'dragging moves the view',abs(v[0]-w[0])+abs(v[1]-w[1])>.4);d=E("()=>Town3D.W.d");pg.mouse.wheel(0,-300)
+      # the wheel does not wait for the page. On a slow machine it used to arrive during the next steps and move the town under the finger
+      check(L+'the wheel zooms in',soon(pg,"d=>Town3D.W.d<d",d));E("()=>Town3D.settle()")
       # a gold spot
       E("()=>{for(const r in slice.K.res)slice.K.res[r]=5000;slice.startPlace('Lumbermill');Town3D.settle()}");pg.wait_for_timeout(400)
       q=E("()=>{for(const s of slice.place.spots.filter(s=>s.bonus>0)){const[x,y]=slice.spotAt(s.i).map(v=>v/devicePixelRatio);if(document.elementFromPoint(x,y)===document.getElementById('c'))return[x,y]}}");check(L+'a gold spot is free to tap',bool(q));q and pg.touchscreen.tap(*q);pg.wait_for_timeout(300);check(L+'the building goes up on a gold spot',E("()=>slice.cityOf(slice.S.places[0]).tiles.some(t=>t.building==='Lumbermill'&&t.bonus>0)"))
