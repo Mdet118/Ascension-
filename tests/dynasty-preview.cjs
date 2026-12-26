@@ -13,7 +13,7 @@ for(const empire of L.empires){
  assert(D.appoint(G,'seat'));assert(D.dispute(G,A))
  const before=G.K.res.gold
  assert(D.tick(G,A,true));assert.equal(G.K.res.gold,before-60)
- const fork={...G,K:JSON.parse(JSON.stringify(G.K))};assert(D.inherit(fork));assert.equal(fork.K.lineage.leader,G.K.lineage.spouse.name);assert(!D.inherit(fork))
+ const fork={...G,S:JSON.parse(JSON.stringify(G.S)),K:JSON.parse(JSON.stringify(G.K))};assert(D.inherit(fork));assert.equal(fork.K.lineage.leader,G.K.lineage.spouse.name);assert(!D.inherit(fork))
  assert(D.dispute(G,A));G.K=JSON.parse(JSON.stringify(G.K));S.time=121
  G.battle={};assert(!D.tick(G,A));G.battle=null
  assert(D.tick(G,A));assert.equal(S.armies[0].target,'seat')
