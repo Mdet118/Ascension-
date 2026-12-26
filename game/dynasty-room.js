@@ -1,6 +1,27 @@
 // Small perspective renderer for the lab. Painter-sorted faces, ambient torch light.
-window.dynastyRoom=function(canvas,age){
+window.dynastyRoom=function(canvas,age,name){
  canvas.width=760;canvas.height=350
+ const stillMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const gl=window.THREE&&canvas.getContext('webgl2',{antialias:true})
+ if(gl){
+ const model=makeCourt(THREE,age,name),renderer=new THREE.WebGLRenderer({canvas,context:gl,antialias:true})
+ const dialog=canvas.closest('dialog')
+ let id,ended=false
+ const observer=new MutationObserver(()=>{if(!canvas.isConnected)stop()})
+ function stop(){
+ if(ended)return
+ ended=true;observer.disconnect();cancelAnimationFrame(id);dialog.removeEventListener('close',stop)
+ renderer.dispose();model.dispose();renderer.forceContextLoss()
+ }
+ observer.observe(dialog,{childList:true})
+ dialog.addEventListener('close',stop)
+ function draw(ms){
+ if(!canvas.isConnected||!dialog.open){stop();return}
+ model.pose(stillMotion?0:ms/1000);renderer.render(model.scene,model.cam)
+ if(!stillMotion)id=requestAnimationFrame(draw)
+ }
+ id=requestAnimationFrame(draw);return
+ }
  const g=canvas.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)').matches
  if(!g)return
  function frame(ms){
