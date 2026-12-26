@@ -1,5 +1,6 @@
 // Endless Waves: the screens and the flow. Menu, castle designer, night, level cards, dawn, base cards, building, day, and the end with the leaderboard.
 (function(){
+if(window.No3D)return;
 const R=WavesRules,PU=Purse,Vw=WavesView,Bo=WavesBoard,Pl=WavesPlan,Ic=WavesIcon,{C}=R,$=s=>document.querySelector(s),ui=$('#ui'),box=$('#box'),clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const el=(t,o={},h)=>{const e=document.createElement(t);for(const k in o)if(k in e&&k!=='style')e[k]=o[k];else e.setAttribute(k,o[k]);if(h!==undefined)e.innerHTML=h;return e},esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),comma=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g,',');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
