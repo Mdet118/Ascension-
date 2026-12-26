@@ -4,7 +4,7 @@
 'use strict';
 const G=window.slice,L=window.Lore,{S,K}=G;if(window.__noStory||!G||!L||!window.Story||!window.Goals||!K.playerLordId)return;
 const css=document.createElement('style');css.textContent=`
-#goal{position:fixed;z-index:7;left:8px;display:none;max-width:min(330px,calc(100vw - 178px));border:2px solid #8a6a48;border-radius:12px;background:rgba(251,240,212,0.94);color:#4a3222;box-shadow:0 3px 10px rgba(0,0,0,.45);overflow:hidden}
+#goal{position:fixed;z-index:7;left:8px;display:none;max-width:min(380px,calc(100vw - var(--maproom,116px)));border:2px solid #8a6a48;border-radius:12px;background:rgba(251,240,212,0.94);color:#4a3222;box-shadow:0 3px 10px rgba(0,0,0,.45);overflow:hidden}
 #goal button{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;background:none;color:inherit;font:14px/1.3 AscIcons,system-ui;text-align:left}
 #goal b{color:#8a3b16}#goal small{color:#7a6146;font-size:12.5px}#goal i{display:block;height:4px;background:#f6e2b3}#goal i::before{content:'';display:block;height:100%;width:var(--w,0%);background:#e2b84f}
 #goalmark{position:fixed;z-index:4;width:0;height:0;pointer-events:none;display:none}
@@ -54,7 +54,7 @@ function look(p,tap){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.ins
 async function choose(){const st=K.story,p=place(st.target),f=st.friend&&lord(st.friend),rec=L.places.find(x=>x.id===Story.loreId(p));if(!p||!f){Story.advance(L,S,K,st);return}
   const lost=/lost seat/.test(rec&&rec.tenure||'')&&rec.tenure.includes(clan(f).name);
   const r=await card({who:f,title:p.name+' is yours',text:['\u201c'+say(f)+'\u201d',lost?clan(f).name+' held '+p.name+' before it was lost. Everyone is waiting to see what you do.':f.name+' asks you to leave '+p.name+' in the care of '+clan(f).name+'.'],
-    buttons:[{id:'give',label:'Give it to '+f.name,note:'Your empire warms to you, and '+clan(f).name+' votes with you'},{id:'keep',label:'Keep it for '+clan(me).name,note:'A second place and a second army, but your empire cools'}]});
+    buttons:[{id:'give',label:'Give it to '+f.name,note:'Your empire warms to you, and '+clan(f).name+' votes with you'},{id:'keep',label:'Keep it for '+clan(me).name,note:'A second place and room for one more army, but your empire cools'}]});
   const k=kin();
   if(r==='give'){for(const a of S.armies)if(a.owner==='you'&&Math.hypot(a.x-p.x,a.y-p.y)<4)a.path=null;S.cities&&(K.cities=K.cities.filter(c=>c!==S.cities[p.id]));p.owner=k.id;p.kingdom=k.id;p.troops=null;p.takenAt=S.time;p.garrison=Math.max(p.garrison,Math.round(p.max*.5));k.relation=Math.min(100,(k.relation||0)+20);st.given=f.id;K.res.gold+=150;
     G.toast(f.name+' will not forget this. +150 gold','\u{1F4DC}');G.rebakeTerritory()}

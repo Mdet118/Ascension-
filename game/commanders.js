@@ -43,7 +43,7 @@ function mods(c){const m={size:200,dmg:1,armor:1,morale:1,speed:1,upkeep:1,type:
   if(c.name==='Aurelian the Unbroken')m.moraleFloor=.5;if(c.name==='Khaldun Swiftblade')m.charges=2;if(c.name==='Isolde of the Pass')m.wall=1.25;
   return m}
 const UNIQUE_ACTIVE={'Aurelian the Unbroken':true,'Khaldun Swiftblade':true,'Isolde of the Pass':true};
-function armiesAllowed(holdings){return Math.min(ARMY_CAP,1+holdings)}
+function armiesAllowed(holdings){return Math.min(ARMY_CAP,2+holdings)}
 function install(cmds){
   cmds.register('hire',{check(k,c){if(!tavernTier(k))return'Build a Tavern first';const e=entryOf(c.name);if(!e)return'Unknown commander';if(!offers(k).some(s=>s.names.includes(c.name)))return'Not on offer at the Tavern now';
     const cost=RARITY[e[1]].cost;return k.res.gold<cost?'Not enough gold ('+cost+' needed)':null},

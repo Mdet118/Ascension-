@@ -1371,7 +1371,7 @@ const K=Economy.newKingdom(),kcmds=Sim.createCommands(()=>K);Economy.install(kcm
 // every army needs a commander: your first army starts with a Common one from the Tavern pool
 K.commanders=[Commanders.make(Commanders.POOL[0])];K.hired=[Commanders.POOL[0][0]];K.commanders[0].army=S.armies.find(a=>a.owner==='you').id;
 function commanderOf(a){return a&&(K.commanders||[]).find(c=>c.army===a.id)||null}
-// ---- more armies: one for your castle plus one for every other place you hold, up to 8 (design doc). A new army is raised at the castle
+// ---- more armies: two for your castle (a second commander has work at once) plus one for every other place you hold, up to 8 (design doc). A new army is raised at the castle
 // from the soldiers waiting at the Barracks, under a commander who leads no army yet.
 const myArmies=()=>S.armies.filter(a=>a.owner==='you');
 const holdings=()=>S.places.filter(p=>p.owner==='you'&&p!==S.places[0]&&p.kind!=='camp').length;
@@ -1439,7 +1439,7 @@ function keepSection(pl,ti,h){const pool=poolOf(pl),pk=pickOf(pl),here=armiesAt(
     panel.append(go('in','Add picked to '+(cm?cm.name.split(' ')[0]+'\'s':'this')+' army',pk),go('out','Send picked back to the keep',pk),go('out','Send all back (disband)',troopsOf(a)))}
   if(!here.length)h('<small>No army of yours is at '+(isCastle(pl)?'the castle':pl.name)+'. March one here to fill it, or form a new one.</small>');
   const free=(K.commanders||[]).filter(c=>!c.army);
-  h('<b>Form a new army</b> <small>(armies '+myArmies().length+'/'+armyCap()+' · one for your castle and one more per place you hold, up to '+Commanders.ARMY_CAP+')</small>');
+  h('<b>Form a new army</b> <small>(armies '+myArmies().length+'/'+armyCap()+' · two for your castle and one more per place you hold, up to '+Commanders.ARMY_CAP+')</small>');
   if(!free.length)h('<small>Every commander already leads an army. Hire one at a Tavern.</small>');
   for(const cm of free)panel.append(btn('Form an army with '+cm.name+' (up to '+Commanders.mods(cm).size+')',formBlock(pl,cm,pk),()=>{const r=formArmy(pl,cm.id,pk);info(r.ok?cm.name+' forms an army of '+r.army.count+' inside '+(isCastle(pl)?'your castle':pl.name)+'. It is selected: leave and tap a place to send it.':r.reason);if(r.ok)for(const t of TROOP_TYPES)pk[t]=0;re()}))}
 function addCity(pl){const c=cityOf(pl);if(!c)return;c.id=pl.id;if(!K.cities.includes(c))K.cities.push(c)}
@@ -1508,9 +1508,9 @@ const armyName=a=>ArmyManage.nameOf(a,commanderOf(a),myArmies().indexOf(a));
 const arrives=a=>a.takes&&isMarching(a)?' Arrives in about '+a.takes+'.':'';   // said with every order to march
 const isMarching=a=>!!(a.path&&a.prog&&!a.prog.done);
 function armyStatus(a){if(inFight(a))return'In battle';if(a.in){const p=S.places.find(p=>p.id===a.in);if(p&&p.owner!=='you')return'Inside '+p.name}const k=keepOfArmy(a);if(a.in&&k)return'Inside '+(isCastle(k)?'your castle':k.name);if(a.into){const p=S.places.find(p=>p.id===a.into);if(p&&isMarching(a))return'Marching to '+p.name}if(isMarching(a))return'Marching'+(Warbook.tiredWord(a)?', '+Warbook.tiredWord(a):'');if(Warbook.tiredWord(a))return'Resting, still '+Warbook.tiredWord(a);if(k)return'Outside '+(isCastle(k)?'your castle':k.name);return'Standing in the field'}
-function splitArmy(a){const k=keepOfArmy(a);if(!k)return{ok:false,reason:'Armies are split at a keep: march this one to a place you hold'};
+function splitArmy(a,cmId){const k=keepOfArmy(a);if(!k)return{ok:false,reason:'Armies are split at a keep: march this one to a place you hold'};
   const plan=ArmyManage.splitPlan(troopsOf(a),FORM_MIN,1);if(!plan.ok)return plan;
-  const cm=(K.commanders||[]).find(c=>!c.army);if(!cm)return{ok:false,reason:'Every commander already leads an army. Hire one at a Tavern'};
+  const cm=(K.commanders||[]).find(c=>!c.army&&!c.guest&&(!cmId||c.id===cmId));if(!cm)return{ok:false,reason:'Every commander already leads an army. Hire one at a Tavern'};
   if(myArmies().length>=armyCap())return{ok:false,reason:'Armies '+myArmies().length+'/'+armyCap()+': take another place to field one more'};
   const out=transfer(k,a,plan.take,'out');if(!out.ok)return out;
   const f=formArmy(k,cm.id,plan.take);if(!f.ok){transfer(k,a,plan.take,'in');return{ok:false,reason:f.reason||'Could not form the new army'}}
@@ -1825,7 +1825,7 @@ function miniDraw(){const c=miniCv.getContext('2d'),S0=miniCv.width,k=S0/N;c.ima
   const x0=cam.x,x1=cam.x+cv.width/cam.s,y0=cam.y/TILT,y1=(cam.y+cv.height/cam.s)/TILT;
   c.lineWidth=1.8*devicePixelRatio;c.strokeStyle='#a3241c';c.shadowColor='rgba(255,250,235,.9)';c.shadowBlur=2*devicePixelRatio;c.strokeRect(Math.max(0,x0)*k,Math.max(0,y0)*k,(Math.min(N,x1)-Math.max(0,x0))*k,(Math.min(N,y1)-Math.max(0,y0))*k);c.shadowBlur=0}
 let miniLast=0,miniBuilt=0;
-function miniSync(now){const on=!battle&&!inside&&!offer&&!atlas;miniBox.style.display=on&&miniOpen?'block':'none';if(!on)return;
+function miniSync(now){const on=!battle&&!inside&&!offer&&!atlas;miniBox.style.display=on&&miniOpen?'block':'none';if(miniSync.was!==miniOpen){miniSync.was=miniOpen;document.body.style.setProperty('--maproom',miniOpen?'178px':'116px')}if(!on)return;
   if(now-(miniSync.at||-1e9)>250||!miniSize){miniSync.at=now;miniLayout()}if(!miniOpen)return;
   const army=S.armies.reduce((s,a)=>s+((a.owner==='you'||seeFoe(a))?1:0),0);
   const key=FG.rev+':'+FG.visRev+':'+fogOn+':'+S.places.map(p=>p.owner).join('')+':'+miniSize;if(key!==miniKey&&now-miniBuilt>250){miniKey=key;miniBuilt=now;miniRebuild();miniLast=0}
