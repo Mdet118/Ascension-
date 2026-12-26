@@ -1,7 +1,8 @@
 // How Endless Waves looks: the land at dusk, night, dawn and day, the castle, the crowds and every spark. It reads the world (rules.js) and never changes it.
 (function(){
 const T=THREE,R=WavesRules,M=WavesModels,OWN=window.Purse?Purse.load().on:{},LK=k=>window.Purse&&Purse.lookOf[OWN[k]],{N,C}=R,rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a),lerp=(a,b,k)=>a+(b-a)*k,clamp=(v,a,b)=>v<a?a:v>b?b:v,V=(x,y,z)=>new T.Vector3(x,y,z);
-const rend=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,powerPreference:'high-performance'});let ratio=Math.min(devicePixelRatio||1,2);rend.setPixelRatio(ratio);rend.shadowMap.enabled=true;rend.shadowMap.type=T.PCFSoftShadowMap;rend.shadowMap.autoUpdate=false;
+let rend;try{rend=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,powerPreference:'high-performance'})}catch(e){window.No3D=true;window.tell3D&&tell3D(e.message);return}   // no 3D in this browser: a clear page, and no mistake to report
+let ratio=Math.min(devicePixelRatio||1,2);rend.setPixelRatio(ratio);rend.shadowMap.enabled=true;rend.shadowMap.type=T.PCFSoftShadowMap;rend.shadowMap.autoUpdate=false;
 const sc=new T.Scene();sc.fog=new T.Fog('#2a2350',40,120);const cam=new T.PerspectiveCamera(42,1,.5,420);
 const hemi=new T.HemisphereLight('#fff','#444',1),dir=new T.DirectionalLight('#fff',1),lamp=new T.PointLight('#ffb765',40,10,1.7),hall=new T.PointLight('#ffa64a',60,14,1.7),boomL=new T.PointLight('#ff8a3a',0,14,1.5);sc.add(hemi,dir,dir.target,lamp,hall,boomL);hall.position.set(C,2.6,C+4);
 dir.castShadow=true;dir.shadow.mapSize.set(2048,2048);dir.shadow.bias=-.0012;dir.shadow.normalBias=.04;{const c=dir.shadow.camera;c.left=c.bottom=-19;c.right=c.top=19;c.near=1;c.far=110;dir.target.position.set(C,0,C)}
