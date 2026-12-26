@@ -1,18 +1,27 @@
 // Optional campaign extension. Everything persistent lives in K, which saveData serializes.
 (function(root){
 'use strict'
+const lore=typeof module!=='undefined'?require('./lore'):root.Lore
+const kin=typeof module!=='undefined'?require('./dynasty'):root.Dynasty
+const original=kin.create(lore.lords)
+function eligible(G,l){
+ const me=G.K.playerLordId||G.you()?.id
+ if(!original.people.has(l.id)||kin.age(original,l.id)<18)return false
+ return !original.people.has(me)||kin.propose(original,me,l.id)
+}
 function options(G){
  const {S,K}=G
- return S.kingdoms.kingdoms.filter(k=>!k.kin&&!k.fallen&&!!k.met).map(k=>{
- const lord=(k.lords||[]).find(l=>!l.ruler&&l.id!==K.playerLordId&&l.name!==K.lineage?.leader&&!S.armies.some(a=>a.lord===l.id))
+ return S.kingdoms.kingdoms.filter(k=>!k.kin&&!k.rebellion&&!k.fallen&&!!k.met).map(k=>{
+ const lord=(k.lords||[]).find(l=>eligible(G,l)&&!l.ruler&&!(K.ancestors||[]).includes(l.id)&&l.id!==K.playerLordId&&l.name!==K.lineage?.leader&&!S.armies.some(a=>a.lord===l.id))
  return {k,lord}
  }).filter(x=>x.lord)
 }
 function state(G){
  const {K,S}=G
  if(!K.lineage){
- const leader=G.you()?.name||'Founder'
- K.lineage={born:S.time,age:35,leader,log:[],heir:null,claim:null}
+ const leader=G.you()?.name||K.commanders?.[0]?.name||'Founder'
+ const id=K.playerLordId||G.you()?.id
+ K.lineage={born:S.time,age:original.people.has(id)?kin.age(original,id):35,leader,log:[],heir:null,claim:null}
  }
  return K.lineage
 }
@@ -48,13 +57,33 @@ function dispute(G,A){
  d.heir=null
  return true
 }
+// The sponsor lends its roads. Only a captured seat becomes a new realm.
+function separate(G,k,p,c,d){
+ const L=G.S.kingdoms,member=k.lords.find(l=>l.id===d.spouse.id)
+ if(!member||k.lords.length<2)return false
+ const id='claim-'+c.army
+ if(L.kingdoms.some(x=>x.id===id))return false
+ const rebel={id,num:L.kingdoms.length+1,empire:k.empire,name:member.clanName||member.name,
+  color:'#9b3742',style:k.style,alignment:k.alignment,gold:60,power:20,relation:-60,
+  armyId:null,rearmAt:G.S.time+90,nextThink:G.S.time+10,fallen:false,met:true,rebellion:true,
+  capital:{x:p.x,y:p.y},lords:[{...member,ruler:true,armyId:null}]}
+ k.lords=k.lords.filter(l=>l!==member)
+ L.kingdoms.push(rebel);G.Kingdoms.initRelations(L)
+ p.owner=p.kingdom=id;p.capitalOf=id;p.claimSeat=true
+ const a=G.S.armies.find(x=>x.id===c.army)
+ if(a){a.kid=id;a.target=null;a.path=null;a.prog=null;a.grudge=false;a.home={id:p.id,x:p.x,y:p.y};rebel.armyId=a.id}
+ d.spouse=null
+ return true
+}
 function tick(G,A,pay=false){
  const d=state(G),c=d.claim,{S,K}=G
  if(!c||blocked(G))return false
  const p=S.places.find(p=>p.id===c.seat),k=S.kingdoms.kingdoms.find(k=>k.id===c.realm)
  function end(msg){record(d,msg);d.claim=null;return true}
  if(c.army){
- if(S.armies.some(a=>a.id===c.army))return false
+ if(k&&p&&p.owner===k.id&&separate(G,k,p,c,d))return end(p.name+' has become an independent claimant seat. Retake it on the map.')
+ const march=S.armies.find(a=>a.id===c.army)
+ if(march&&(march.target===c.seat||march.held))return false
  return end(p?.owner==='you'?'The claimant failed. Your banner still flies.':'The seat fell to foreign hands.')
  }
  if(!p||p.owner!=='you'||!k||k.fallen||!A.on(k))return end('The claim lapsed after the balance of power changed.')
@@ -74,8 +103,19 @@ function tick(G,A,pay=false){
 function inherit(G){
  const d=state(G)
  if(blocked(G)||d.claim||!d.heir||!holdings(G).some(p=>p.id===d.heir.seat))return false
- const old=d.leader
- d.leader=d.heir.name;d.age=35;d.born=G.S.time
+ const old=d.leader,sp=d.spouse,K=G.K
+ if(!sp||G.S.armies.some(a=>a.lord===sp.id&&a.owner!=='you'))return false
+ const realm=G.S.kingdoms.kingdoms.find(k=>k.id===sp.realm)
+ const next=realm?.lords.find(l=>l.id===sp.id)
+ if(!next||next.ruler||realm.lords.length<2)return false
+ const prior=K.playerLordId||G.you()?.id
+ const cm=K.commanders?.find(c=>prior&&c.lord===prior)||K.commanders?.[0]
+ if(cm){cm.name=next.name;cm.lord=next.id}
+ if(prior)K.ancestors=[...new Set([...(K.ancestors||[]),prior])]
+ K.playerLordId=sp.id;d.sovereign=sp.id
+ realm.lords=realm.lords.filter(l=>l!==next)
+ for(const post of Object.keys(K.posts||{}))if([sp.id,prior].includes(K.posts[post]))delete K.posts[post]
+ d.leader=d.heir.name;d.age=kin.age(original,sp.id)+Math.floor(G.S.time/480);d.born=G.S.time
  d.heir=null;d.spouse=null
  record(d,d.leader+' succeeded '+old+'. Holdings and treasury remained with the house.')
  return true
@@ -84,6 +124,20 @@ const api={inherit,state,options,year,marry,holdings,appoint,dispute,tick,blocke
 if(typeof module!=='undefined'){module.exports=api;return}
 const G=root.slice,A=root.Alliance
 if(!G||!A)return
+const originalYou=G.you.bind(G)
+if(!G.K.playerLordId&&originalYou()){
+ const ruler=originalYou()
+ G.K.playerLordId=ruler.id
+ const cm=G.K.commanders?.[0]
+ if(cm){cm.lord=ruler.id;cm.name=ruler.name}
+}
+state(G)
+G.you=()=>G.K.lineage?.sovereign?{id:G.K.lineage.sovereign,name:G.K.lineage.leader}:originalYou()
+function restoreSeats(){
+ for(const p of G.S.places)if(p.claimSeat&&p.owner!==p.capitalOf){
+ delete p.claimSeat;delete p.capitalOf
+ }
+}
 const tag=(parent,type,label,cls='')=>{
  const e=document.createElement(type);e.className=cls;e.textContent=label;parent.append(e);return e
 }
@@ -112,7 +166,7 @@ function show(message=''){
  tag(court,'button','Return to map','dyn-exit').onclick=()=>court.close()
  tag(court,'small','YEAR '+(1+year(G))+'   /   '+Math.floor(K.res.gold)+' GOLD')
  tag(court,'h2',d.leader)
- root.dynastyRoom(tag(court,'canvas',''),d.age+year(G))
+ root.dynastyRoom(tag(court,'canvas',''),d.age+year(G),d.leader)
  tag(court,'p','Age '+(d.age+year(G))+' · '+(d.spouse?'Married to '+d.spouse.name:'Unwed'))
  if(message)tag(court,'strong',message)
  function action(label,fn,disabled=false){
@@ -133,11 +187,11 @@ function show(message=''){
  tag(court,'h3',c.army?'Claimant army on the march':'Succession crisis')
  if(!c.army)action('Restore heir · 60 gold · '+Math.ceil(c.due-S.time)+'s',()=>tick(G,A,true),K.res.gold<60)
  }else if(d.heir){
- tag(court,'p','Heir · '+d.heir.name)
+ tag(court,'p','Heir · '+d.heir.name+' inherits your command, '+Math.floor(K.res.gold)+' gold and '+S.places.filter(p=>p.owner==='you').length+' holdings. An heir leading a foreign army must return first.')
  if(holdings(G).some(p=>p.id===d.heir.seat)){
- action('Pass the house title',()=>confirm('Transfer the house title? Your campaign commander and realm remain unchanged.')&&inherit(G))
+ action('Pass the house title',()=>confirm('Pass command and the crown? Your successor keeps the army, treasury and land. The former ruler retires.')&&inherit(G))
  }else action('Vacate lost seat',()=>{d.heir=null;return true})
- action('Disinherit and risk war',()=>confirm('Pay 60 gold within 120 campaign seconds to reverse this, or risk an attack on the sworn seat. Continue?')&&dispute(G,A))
+ action('Disinherit and risk war',()=>confirm('Pay 60 gold in 120 campaign seconds to reverse this. If the claimant wins, the seat becomes independent. Continue?')&&dispute(G,A))
  }else{
  tag(court,'h3','Name your spouse as successor')
  tag(court,'p','Select a held village, town or fort as the ancestral seat.')
@@ -152,6 +206,7 @@ function show(message=''){
 }
 open.onclick=()=>show()
 setInterval(()=>{
+ restoreSeats()
  open.hidden=blocked(G)||!!G.inside
  if(open.hidden&&court.open)court.close()
  if(G.K.lineage?.claim&&tick(G,A)){G.saveGame('claim');G.toast(state(G).log[0]);if(court.open)show()}
