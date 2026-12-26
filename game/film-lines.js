@@ -1,4 +1,4 @@
-// Made by tools/voice/film.py: what the storyteller of the opening film says, phrase by phrase: [words, begins, ends] in game/audio/voice-film.mp3
+// Made by tools/voice/film.py: what the storyteller of the opening film says, phrase by phrase: [words, begins, ends] in game/audio/voice-teller.mp3
 window.FilmLines={
 "one":[["Come closer, and sit by the fire.", 0, 2.13], ["Long ago, a single crown held this whole land together,", 3.0, 6.63], ["from sea to sea.", 7.03, 8.23]],
 "broke":[["Then the mountain burned.", 8.89, 10.31], ["The sky went dark,", 10.85, 11.98], ["and the winter stayed for three long years.", 12.34, 14.85], ["And that, my friend, is when the crown broke.", 15.44, 18.07]],

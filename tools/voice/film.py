@@ -1,4 +1,4 @@
-# The storyteller of the opening film (game/opening.js): python3 tools/voice/film.py RECORDING -> game/audio/voice-film.mp3 and game/film-lines.js
+# The storyteller of the opening film (game/opening.js): python3 tools/voice/film.py RECORDING -> game/audio/voice-teller.mp3 and game/film-lines.js
 # RECORDING is the owner's own file, made with ElevenLabs on 2026-12-26 from the script below (their terms: free accounts may not use it commercially, see HANDOFF).
 # The times are where each phrase begins and ends in that recording: a new recording needs new times.
 import sys,json,subprocess,os
@@ -18,5 +18,5 @@ P=[('one',[("Come closer, and sit by the fire.",0,2.13),("Long ago, a single cro
 ('g3',[("And when you are ready, bring all eight kingdoms home again, under one crown.",91.59,96.15)]),('go',[("Go on, now. Your reign begins today.",96.7,99.17)])]
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../game/')
 # gentle: a little warmth, a small stone room, an even loudness; no change of pitch or speed
-subprocess.run(['ffmpeg','-v','error','-y','-i',sys.argv[1],'-map_metadata','-1','-af','highpass=f=60,equalizer=f=170:t=q:w=1:g=1.5,aecho=0.9:0.5:23|41|67:0.10|0.07|0.045,loudnorm=I=-17:TP=-2:LRA=9','-ar','44100','-ac','1','-b:a','64k',R+'audio/voice-film.mp3'],check=True)
-with open(R+'film-lines.js','w') as f:f.write('// Made by tools/voice/film.py: what the storyteller of the opening film says, phrase by phrase: [words, begins, ends] in game/audio/voice-film.mp3\nwindow.FilmLines={\n'+',\n'.join(json.dumps(i)+':'+json.dumps(p) for i,p in P)+'};\n')
+subprocess.run(['ffmpeg','-v','error','-y','-i',sys.argv[1],'-map_metadata','-1','-af','highpass=f=60,equalizer=f=170:t=q:w=1:g=1.5,aecho=0.9:0.5:23|41|67:0.10|0.07|0.045,loudnorm=I=-17:TP=-2:LRA=9','-ar','44100','-ac','1','-b:a','64k',R+'audio/voice-teller.mp3'],check=True)
+with open(R+'film-lines.js','w') as f:f.write('// Made by tools/voice/film.py: what the storyteller of the opening film says, phrase by phrase: [words, begins, ends] in game/audio/voice-teller.mp3\nwindow.FilmLines={\n'+',\n'.join(json.dumps(i)+':'+json.dumps(p) for i,p in P)+'};\n')
