@@ -495,6 +495,7 @@ game/lord-voices.js
 game/lore.js
 game/market.js
 game/moot.js
+game/mouse.js
 game/opening.js
 game/opinions.js
 game/owner/index.html
