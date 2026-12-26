@@ -2,6 +2,10 @@
 
 Read this first. Each scheduled run starts with no memory of earlier chats. Update this file at the end of every run.
 
+## The phone apps (2026-12-25)
+
+`mobile/` holds the iPhone and Android projects (Capacitor 9), see `mobile/README.md`. In an app `window.InApp` exists. An app cannot open a folder address: link to `waves/index.html`, not to `waves/`. The workflow `apps` runs when `mobile/` changes, or by hand.
+
 ## Looks and crowns (2026-12-25)
 
 The owner turned the plan of the Lord Hall around: crowns are paid for, packs stay free, free crowns are rare. All about selling: `docs/redesign/store/crowns.md`.
@@ -535,3 +539,14 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 ## 2026-12-25, every battle in the open ends (found while testing, fixed with the owner's yes)
 - Broken squads ran on beyond the field for ever, with pursuers after them: 2 of 480 simulated battles had no winner. Now a man of a squad that can no longer rally (`s.lost`, below `Rules.SPENT`) who passes the edge is `u.gone`: not in `live`, not drawn, but alive and counted. Squads that can still rally are untouched.
 - The same 480 battles after the fix: all end, the longest after 202 s; who wins did not change in the others. Test: `battle-ends.cjs`.
+
+## 2026-12-25, the owner's big list (story, second army, kingdoms, ultimates)
+- **Film**: `game/opening.js` (own canvas and renderer, models of `waves/models.js` and `skins.js`, thrown away at the end), words and times in `game/film-lines.js`, voice in `game/audio/voice-film.mp3`. Both made by `tools/voice/film.py`: a changed line needs a new recording. `lord-entry.js` plays it before a new campaign loads; a failure or Skip goes straight on. Browsers driven by a test (`navigator.webdriver`) skip it unless `window.ASCENSION_FILM` is set. `Opening.play.debug` seeks and draws single pictures. Less motion or no 3D: the painting with the same words. Again from Game.
+- **Three chapters** (`StoryUI.chapter/road`): your clan, your kingdom, all eight. The steps in `story.js` are unchanged.
+- **Second army**: `armiesAllowed` is 2 + places held (cap 8). `army-screen.js` `raise()` lists what is missing and offers to share an army (`G.splitArmy(a,commanderId)`), call it home, or train. New lesson `army2`; `quests.v=2` moves older saves on by one.
+- **Lessons**: `quest-ui.js` card with chapter, how, reward; `SEE` tells the hand which button to point at on every page.
+- **Kingdoms**: `game/realm-book.js`, screen `kingdoms` in TownScreens: ranking (`standing()`, land and soldiers), kingdom, clan, noble. The top button opens it (the Round Table if a letter waits); tabs lead to the Round Table and the trade page.
+- **Walls**: snap points in `builder.js` (`pins`, `magnet`, `lineTo`, `corners`, `dotsDraw`). "Straight" is on by default (`ascension-wall-lines`), off gives the free finger line.
+- **Small map** off by default (`ascension-corner-map`), switch in Game. Bandit patrols keep `HOME_PEACE`/`HELD_PEACE` cells away from your places (`life.js`).
+- **Endless Waves**: `BASIC` attacks and `ULT` in `waves/rules.js`; a level waits for the Level up button; `purse.js` counts gear pieces per noble, `ODDS` differ for nobles; one board (`waves_top` 'all').
+- Tests: `opening.py`, new parts in `builder.py`, `game-life.cjs`, `minimap.py`, `purse.cjs`, `waves.*`, `hall.py`.

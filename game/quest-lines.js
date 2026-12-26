@@ -6,6 +6,8 @@ const blds=(E,k,n)=>E.allBuildings(k).filter(b=>(!n||b.building===n)&&(n||!(b.re
 // only houses in your own castle count: a town you take brings its own
 const homes=x=>{const p=x.S.places&&x.S.places[0],c=p&&x.S.cities&&x.S.cities[p.id];return c?x.E.countIn(c,'House'):blds(x.E,x.K,'House').length};
 const Q=(id,title,how,go,have,need,pay)=>({id,title,how,go,have,need:need||1,pay});
+// the lessons come in small chapters, so you know what a step is good for
+const PARTS={enter:'Your castle',post:'Your people',train:'Your army',tavern:'A second army',study:'Growing stronger',second:'Holding your land'};
 const LINES=[
  {id:'learn',name:'Learn to rule',icon:'\u{1F393}',about:'Every part of the game, one step at a time.',quests:[
   Q('enter','Visit your home','Tap your castle on the map.','home',x=>x.flags.entered?1:0,1,{wood:100}),
@@ -25,9 +27,10 @@ const LINES=[
   Q('scout','Send a scout','Tap your army, then Scout, then a far spot.','map',x=>x.K.scouted?1:0,1,{food:100}),
   Q('tavern','Build a Tavern','Commanders come here to be hired.','build:Tavern',x=>blds(x.E,x.K,'Tavern').length,1,{gold:250}),
   Q('hire','Hire a second commander','Tap the Tavern. A second commander can lead a second army.','tavern',x=>(x.K.commanders||[]).length,2,{gold:150}),
+  Q('army2','Raise a second army','Bring your army home and share its soldiers, or train 20 new ones. Then one army guards and the other marches.','armies',x=>(x.S.armies||[]).filter(a=>a.owner==='you'&&!a.ally).length,2,{food:250,gold:100}),
   Q('study','Start research','Build an Academy and pick a subject.','academy',x=>Object.keys(x.K.tech||{}).length+(x.K.researching||[]).length,1,{gold:100,iron:40}),
   Q('envoy','Send an envoy','The white flag at the top. Friends trade with you and leave you alone.','realms',x=>x.K.envoys||0,1,{gold:60}),
-  Q('second','Hold two places','Each place you hold lets you raise one more army.','map',x=>held(x.S),2,{gold:200,wood:300,stone:300}),
+  Q('second','Hold two places','Each place you hold makes room for one more army.','map',x=>held(x.S),2,{gold:200,wood:300,stone:300}),
   Q('garrison','Guard a town with an army','Tap your town twice and choose an army. It marches there and goes inside.','map',x=>(x.S.armies||[]).some(a=>a.owner==='you'&&a.in)?1:0,1,{gold:150})]},
  {id:'builder',name:'Master builder',icon:'\u{1F3D7}',about:'Grow a village into a city.',quests:[
   Q('b10','Own 30 finished buildings','Walls and towers do not count.','home',x=>blds(x.E,x.K).filter(b=>!['Wall','Gate','Watchtower','Platform'].includes(b.building)).length,30,{wood:300,stone:300}),
@@ -64,7 +67,9 @@ const LINES=[
   Q('e3','Send 3 gifts','Tap Realms, then a lord.','realms',x=>x.K.envoys||0,3,{gold:150}),
   Q('pact','Sign a treaty','Tap Realms, then Trade, treaties and war.','realms',x=>x.S.kingdoms.kingdoms.some(k=>k.pact&&k.pact.status==='active')?1:0,1,{gold:200}),
   Q('ally','Make an ally','Seal an alliance with a lord at the Round Table.','realms',x=>x.S.kingdoms.kingdoms.filter(k=>!k.fallen&&(k.relation||0)>=60).length,1,{gold:400})]}];
-const state=K=>K.quests=K.quests||{at:{},done:0,off:{}};
+// v 2: a lesson was added after 'hire'. Who had passed it stays where he was
+{let p='';for(const q of LINES[0].quests)q.part=p=PARTS[q.id]||p}
+const state=K=>{const s=K.quests=K.quests||{at:{},done:0,off:{},v:2};if(!s.v){s.v=2;const i=LINES[0].quests.findIndex(q=>q.id==='army2');if((s.at.learn||0)>=i)s.at.learn++}return s};
 const line=id=>LINES.find(l=>l.id===id);
 function current(K,l){return l.quests[state(K).at[l.id]||0]||null}
 function progress(q,x){return Math.max(0,Math.min(q.need,Math.floor(q.have(x))))}

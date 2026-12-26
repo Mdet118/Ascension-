@@ -1,0 +1,13 @@
+node_modules/
+www/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.*.json
+android/capacitor-cordova-android-plugins/
+ios/App/CapApp-SPM/symlinks/
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+out/
+build/

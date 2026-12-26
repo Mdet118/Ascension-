@@ -1,5 +1,5 @@
 # Minimap at desktop, phone landscape and phone portrait: shown on the map, hidden in a town, fog respected, real tap/drag jumps the view,
-# toggle button, territory/places painted, does not cover the info bar or the top bar. Screenshots to $MM_SHOTS.
+# the switch in the settings (off unless you want it), territory/places painted, does not cover the info bar or the top bar. Screenshots to $MM_SHOTS.
 import time,subprocess,os,sys
 from playwright.sync_api import sync_playwright
 CHROME=next((c for c in ['/usr/bin/chromium','/usr/bin/google-chrome'] if os.path.exists(c)),None)
@@ -13,7 +13,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(**({'executable_path':CHROME} if CHROME else {}))
     for vw,vh,label in [(1000,640,'desktop'),(844,390,'phone landscape'),(390,844,'phone portrait')]:
-      ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=1,has_touch=(vw<900));pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
+      ctx=b.new_context(viewport={'width':vw,'height':vh},device_scale_factor=1,has_touch=(vw<900));ctx.add_init_script("try{localStorage.getItem('ascension-corner-map')===null&&localStorage.setItem('ascension-corner-map','1')}catch(e){}");pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
       pg.goto('http://localhost:8798/game/index.html');pg.wait_for_function('()=>window.slice');pg.wait_for_timeout(1500)
       E=lambda js,a=None:pg.evaluate(js,a) if a is not None else pg.evaluate(js)
       E("()=>{window.__noSave=true;slice.fogOn=true}");pg.wait_for_timeout(600)
@@ -46,13 +46,11 @@ try:
       check(label+': dragging along the minimap pans the view',c3['x']>c2['x']+20)
       check(label+': the tap did not order an army (nothing selected, map not changed by it)',E("()=>!slice.S.sel"))
       if SHOTS:pg.screenshot(path=os.path.join(SHOTS,'mm-moved-'+label.replace(' ','-')+'.png'))
-      # toggle off and on
-      E("()=>slice.miniBtn.style.display"); 
-      pg.click('#mini',position={'x':3,'y':3}) if False else None
-      E("()=>{slice.miniOpen=false}");pg.wait_for_timeout(300)
-      check(label+': closing leaves just the 🗺 button',E("()=>getComputedStyle(slice.miniBox).display==='none'&&getComputedStyle(slice.miniBtn).display!=='none'"))
-      pg.click('#miniBtn');pg.wait_for_timeout(300)
-      check(label+': the button brings the minimap back',E("()=>getComputedStyle(slice.miniBox).display!=='none'"))
+      # off and on again, in the settings
+      E("()=>slice.gameMenu()");pg.click('[data-life=minimap]');pg.wait_for_timeout(300)
+      check(label+': the switch in the settings takes it away',E("()=>getComputedStyle(slice.miniBox).display==='none'&&localStorage.getItem('ascension-corner-map')==='0'"))
+      pg.click('[data-life=minimap]');pg.wait_for_timeout(300)
+      check(label+': the switch brings the minimap back',E("()=>getComputedStyle(slice.miniBox).display!=='none'"));E("()=>{slice.panel.style.display='none'}")
       # hidden inside a town
       E("()=>{slice.S.coolUntil=1e9}")
       E("()=>{const c=slice.S.places[0];slice.enterPlace?slice.enterPlace(c):0}")

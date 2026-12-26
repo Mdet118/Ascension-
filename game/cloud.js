@@ -4,12 +4,12 @@
 'use strict';
 const URL_='https://dsfkcxwasvznnuwmkupi.supabase.co/rest/v1/rpc/',KEY='sb_publishable_Q-TJnnPIj3HE4zY1i-sGsQ_o1bjfLoj';   // the public key, made to stand in a web page
 const get=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const home=/^(localhost|127\.|\[::1\])/.test(location.hostname),test=()=>window.CloudTest;               // tests and practice at home never reach the project
+const home=!window.InApp&&/^(localhost|127\.|\[::1\])/.test(location.hostname),test=()=>window.CloudTest;               // tests and practice at home never reach the project. InApp: the phone app, whose own pages also stand on "localhost" (mobile/native.js)
 async function call(fn,body,stay){if(home&&!test())throw Error('at home');const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch((test()||URL_)+fn,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify(body),signal:c.signal,keepalive:!!stay});if(!r.ok)throw Error('cloud '+r.status);const x=await r.text();return x?JSON.parse(x):null}finally{clearTimeout(t)}}
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 // ---- what kind of device, in words a player understands
 function phone(){const u=navigator.userAgent,m=/iPhone OS (\d+)[_.](\d+)/.exec(u),a=/Android (\d+)/.exec(u);return m?'iPhone, iOS '+m[1]+'.'+m[2]:a?'Android '+a[1]:/iPad/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'iPad':'computer'}
-const kind=()=>{const p=phone();return p.startsWith('iP')?'iphone':p.startsWith('And')?'android':'computer'},installed=()=>navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;
+const kind=()=>{const p=phone();return p.startsWith('iP')?'iphone':p.startsWith('And')?'android':'computer'},installed=()=>!!window.InApp||navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;
 const version=()=>(window.__rel||'').replace('?r=','')||new Date(document.lastModified).toISOString().slice(0,16).replace('T',' ');
 // ---- counting. s.first: the first day here, s.day: the last day here, s.did: what is counted for this day, s.w: what still has to be sent
 const CK='ascension-count',off=()=>get('ascension-count-off',0)===1||navigator.webdriver&&!test(),   // robots are not players
