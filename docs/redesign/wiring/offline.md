@@ -49,6 +49,7 @@ game/discoveries.js
 game/economy.js
 game/entry-landscape.svg
 game/feedback.js
+game/film-lines.js
 game/firebrand.js
 game/fog.js
 game/fort.js
@@ -493,6 +494,7 @@ game/lord-voices.js
 game/lore.js
 game/market.js
 game/moot.js
+game/opening.js
 game/opinions.js
 game/owner/index.html
 game/owner/owner.js
@@ -501,6 +503,7 @@ game/purse.js
 game/quest-lines.js
 game/quest-ui.js
 game/quests.js
+game/realm-book.js
 game/realm-life.js
 game/renown.js
 game/reports.js
