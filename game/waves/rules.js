@@ -35,6 +35,10 @@ const DEAD={
 const BOSSES=['giant','bones','plague','rider','witch','dragon'];
 function bossOrder(rnd){const L=BOSSES.slice(1);for(let i=4;i>0;i--){const j=Math.floor(rnd()*(i+1));[L[i],L[j]]=[L[j],L[i]]}if(L[0]==='dragon')L.push(L.shift());return['giant',...L]}
 const NOBLE={hp:130,sp:4.8,regen:.5,pick:2.3,cry:{cd:16,r:4.2,dmg:22}};
+// ultimates: one for each noble, chosen in the Lord Hall (names and prices: purse.js). The number: seconds until it is ready again
+const ULT={cry:16,quake:22,rain:24,rally:26,bless:30,frost:28,pack:32,star:34};
+// what a noble does by himself when his own weapon does not strike what stands before him: axe and crook swing, mages throw a spell. [kind, reach, seconds, harm]
+const BASIC={axes:['swing',1.75,.72,11],hounds:['swing',1.7,.8,9],light:['holy',6.2,.85,9],storm:['spark',6.8,.95,10],trail:['ember',5.8,.8,8.5]};
 const need=l=>Math.round(5+l*4.4+l*l*.42);                       // gems for the next level
 const hpUp=n=>(1+.085*(n-1))*Math.pow(1.04,n-1),dmgUp=n=>.72+.06*(n-1);
 const many=n=>Math.round(Math.min(700,17+13*n+.75*n*n)),nightLong=n=>Math.min(72,38+2*n);
@@ -58,7 +62,7 @@ const NC={
  magnet:{n:'Lucky charm',max:3,w:6,t:()=>'Gems fly to you from further away'},
  reach:{n:'Long arm',max:5,w:6,t:()=>'All your weapons reach 12% further'},
  luck:{n:'Sharp eye',max:5,w:6,t:()=>'+8% chance to hit for more than double'},
- cry:{n:'War cry',max:5,w:6,t:()=>'Your war cry is stronger and ready sooner'},
+ cry:{n:'Battle voice',max:5,w:6,t:()=>'Your ultimate is stronger and ready sooner'},
  leech:{n:'Blood oath',max:4,w:4,rare:1,t:l=>'Every '+[14,10,7,5][l-1]+' zombies you slay heal you a little'},
  banner:{n:'Your banner',max:4,w:5,rare:1,t:()=>'Archers near you shoot 25% faster'},
  mason:{n:'Mason\u2019s hammer',max:3,w:4,rare:1,t:()=>'Walls near you mend by themselves'},
@@ -115,7 +119,7 @@ const READY=[
  {id:'brave',name:'Swords and towers',text:'Hardly a wall. Guards, towers and a brave noble.',items:flat([...four([['tower',5,5],['archer',3,8],['archer',8,3]]),['guard',C-1,C+5],['guard',C-1,C-7],['guard',C+5,C-1],['guard',C-7,C-1],...four([['spikes',0,10],['spikes',1,10],['spikes',2,10],['spikes',10,0],['spikes',10,1],['spikes',10,2]])])}];
 // ---- the world
 function make(o){
- const rnd=o.rnd||Math.random,W={phase:'day',night:0,t:0,left:0,time:0,score:0,kills:0,ev:[],zs:[],shots:[],gems:[],flames:[],pools:[],guards:[],hounds:[],pieces:[],castle:o.castle||'',noble:o.noble||'gareth',arm:(o.snap||o).arm||'',boon:(o.snap||o).boon||null,look:(o.snap||o).look||null,fair:o.snap?o.snap.fair!==false:!!o.fair,cards:{},base:{},picks:0,basePick:0,over:null,rerolls:o.rerolls===undefined?3:o.rerolls,slain:{}};
+ const rnd=o.rnd||Math.random,W={phase:'day',night:0,t:0,left:0,time:0,score:0,kills:0,ev:[],zs:[],shots:[],gems:[],flames:[],pools:[],guards:[],hounds:[],pieces:[],castle:o.castle||'',noble:o.noble||'gareth',arm:(o.snap||o).arm||'',boon:(o.snap||o).boon||null,look:(o.snap||o).look||null,ult:ULT[(o.snap||o).ult]?(o.snap||o).ult:'cry',fair:o.snap?o.snap.fair!==false:!!o.fair,cards:{},base:{},picks:0,basePick:0,over:null,rerolls:o.rerolls===undefined?3:o.rerolls,slain:{}};
  const cell=new Int16Array(N*N).fill(-1),idx=(x,z)=>z*N+x,at=(x,z)=>x<0||z<0||x>=N||z>=N?-1:cell[idx(x|0,z|0)];
  const solidAt=(x,z)=>{const p=at(x,z);return p>=0&&W.pieces[p].solid?W.pieces[p]:null},shut=(x,z)=>{const p=solidAt(x,z);return p&&!p.gate?p:null};
  const ev=(t,q)=>{if(W.ev.length<400)W.ev.push(Object.assign({t},q))};
@@ -168,16 +172,29 @@ function make(o){
  function walk(m,d){let any=false;while(m.path.length&&d>0){const p=m.path[0],dx=p.x-m.x,dz=p.z-m.z,l=hyp(dx,dz);if(l<=d+.02){m.x=p.x;m.z=p.z;d-=l;m.path.shift();any=true;continue}const u=m.x+dx/l*d,v=m.z+dz/l*d;if(shut(u,v)&&!shut(m.x,m.z)){m.path=[];return any}m.x=u;m.z=v;const a=Math.atan2(dz,dx);m.dir+=Math.atan2(Math.sin(a-m.dir),Math.cos(a-m.dir))*.4;any=true;d=0}return any}
  // ---- the noble
  function move(x,z){if(W.over)return;const far=hyp(x-C,z-C);if(far>28){x=C+(x-C)/far*28;z=C+(z-C)/far*28}W.goal={x,z};H.path=route(H.x,H.z,x,z)}
- const cryTime=()=>Math.max(5,Math.max(6,NOBLE.cry.cd-C_('cry')*2)*(1-Math.min(.5,Q_('cry'))));
- function cry(){if(W.over||H.cry>0||W.phase!=='night')return false;const l=C_('cry'),r=NOBLE.cry.r+l*.55;H.cry=cryTime();if(Q_('wolf'))H.wolf=6;near(H.x,H.z,r,(q,d)=>harm(q,NOBLE.cry.dmg*(1+.4*l)*(1+Q_('roar')),'n',{push:11,px:(q.x-H.x)/(d||1),pz:(q.z-H.z)/(d||1),stun:1+.15*l}));ev('cry',{x:H.x,z:H.z,r});return true}
+ const cryTime=()=>Math.max(5,Math.max(6,ULT[W.ult]*(1-.12*C_('cry')))*(1-Math.min(.5,Q_('cry'))));
+ function cry(){if(W.over||H.cry>0||W.phase!=='night')return false;const l=C_('cry'),r=NOBLE.cry.r+l*.55,m=(1+.3*l)*(1+Q_('roar'))*(1+.05*(W.night-1)),u=W.ult,all=(r,d,o)=>near(H.x,H.z,r,(q,e)=>harm(q,d*m,'n',Object.assign({px:(q.x-H.x)/(e||1),pz:(q.z-H.z)/(e||1)},o)));H.cry=cryTime();if(Q_('wolf'))H.wolf=6;
+  if(u!=='cry'){let x=H.x,z=H.z,R=6;
+   if(u==='quake'){R=6.2+l*.4;all(R,34,{push:5,stun:2.2+.2*l})}
+   else if(u==='frost'){R=8.5+l*.5;near(H.x,H.z,R,q=>{harm(q,12*m,'n',{stun:3.2+.3*l});q.slow=Math.max(q.slow||0,5)})}
+   else if(u==='bless'){heal(H.max*(.45+.05*l));H.inv=3.2+.3*l}
+   else if(u==='rally'){W.rally=8+l;for(const p of W.pieces)if(p.up&&p.hp<p.max)p.hp=Math.min(p.max,p.hp+p.max*(p.k==='keep'?.12:.35))}
+   else if(u==='pack')H.pack=11+l*1.5;
+   else{let b=null,bn=0;near(H.x,H.z,9,q=>{let n=0;near(q.x,q.z,2.6,()=>n++);if(DEAD[q.k].boss)n+=8;if(n>bn){bn=n;b=q}});if(b){x=b.x;z=b.z}else{x=clamp(H.x+Math.cos(H.dir)*3,1,N-1);z=clamp(H.z+Math.sin(H.dir)*3,1,N-1)}if(u==='rain'){R=3.8+.25*l;W.rain={x,z,r:R,t:3.4,cd:0,d:15*m}}else{R=3.4+.25*l;W.star={x,z,r:R,t:.75,d:150*m}}}
+   ev('ult',{k:u,x,z,r:R});return true}
+  near(H.x,H.z,r,(q,d)=>harm(q,NOBLE.cry.dmg*(1+.4*l)*(1+Q_('roar')),'n',{push:11,px:(q.x-H.x)/(d||1),pz:(q.z-H.z)/(d||1),stun:1+.15*l}));ev('cry',{x:H.x,z:H.z,r});return true}
  const ready=(k,cd,dt)=>{H.cds[k]=(H.cds[k]||0)-dt;if(H.cds[k]>0)return false;H.cds[k]=cd*fast();return true},wait=(k,t)=>{H.cds[k]=t};
  function heroStep(dt){H.inv-=dt;H.wolf=Math.max(0,(H.wolf||0)-dt);H.hurt-=dt;H.cry=Math.max(0,H.cry-dt);H.swing=Math.max(0,H.swing-dt);let crowd=0;near(H.x,H.z,.75,()=>crowd++);H.chill=Math.max(0,(H.chill||0)-dt);const sp=NOBLE.sp*(H.chill>0?.55:1)*(1+.1*C_('swift'))*(1+Q_('sp'))*(crowd>2?.72:crowd?.88:1);H.moving=walk(H,sp*dt)?1:0;
   let rg=NOBLE.regen+.6*C_('regrow')+Q_('regen');if(B_('shrine')&&hyp(H.x-C,H.z-C)<5.5)rg+=2.2*B_('shrine');H.hp=Math.min(H.max,H.hp+rg*dt);
+  if(H.pack>0)H.pack-=dt;if(W.rally>0)W.rally-=dt;
   // gems
   const pick=NOBLE.pick*(1+.45*C_('magnet'))*(1+Q_('pick'));for(const g of W.gems){const dx=H.x-g.x,dz=H.z-g.z,d=hyp(dx,dz);if(d<pick||g.v>0||W.phase==='day'){g.v=Math.min(W.phase==='day'?70:26,g.v+dt*(W.phase==='day'?110:34));const m=Math.min(d,g.v*dt);if(d>.01){g.x+=dx/d*m;g.z+=dz/d*m}if(d<.45){g.got=1;if(g.heart){heal(H.max*.25);ev('feast',{})}else gain(g.n)}}}if(W.gems.some(g=>g.got))W.gems=W.gems.filter(g=>!g.got);
   if(W.phase!=='night')return;
+  const Ba=BASIC[W.arm];if(Ba){H.cds.basic=(H.cds.basic||0)-dt;if(H.cds.basic<=0){const r=Ba[1]*area(),t=nearest(H.x,H.z,r);if(t){H.cds.basic=Ba[2]*fast();const a=Math.atan2(t.z-H.z,t.x-H.x),d=Ba[3]*(1+.05*(H.lv-1));if(!H.moving)H.dir=a;H.swing=.22;H.aim=a;if(Ba[0]==='swing'){ev('swing',{x:H.x,z:H.z,a,r});near(H.x,H.z,r,(q,e)=>{const b=Math.atan2(q.z-H.z,q.x-H.x)-a;if(Math.abs(Math.atan2(Math.sin(b),Math.cos(b)))<=1.05||e<.7)harm(q,d,'n',{push:2,px:(q.x-H.x)/(e||1),pz:(q.z-H.z)/(e||1)})})}else{shoot({x:H.x+Math.cos(a)*.4,z:H.z+Math.sin(a)*.4,y:1.2,a,sp:13,d,by:'n',life:.7,pierce:0,look:Ba[0]});ev('spell',{x:H.x,z:H.z,k:Ba[0]})}}}}
+  if(W.rain){const q=W.rain;q.t-=dt;q.cd-=dt;while(q.cd<=0){q.cd+=.07;const a=rnd()*6.283,m=Math.sqrt(rnd())*q.r,x=q.x+Math.cos(a)*m,z=q.z+Math.sin(a)*m;ev('drop',{x,z});near(x,z,.95,e=>harm(e,q.d,'n',{burn:1.6,heat:4+.4*W.night}))}if(q.t<=0)W.rain=null}
+  if(W.star){const q=W.star;q.t-=dt;if(q.t<=0){W.star=null;ev('starfall',q);near(q.x,q.z,q.r,(e,d)=>harm(e,q.d*(d<1.4?1:.7),'n',{push:7,px:(e.x-q.x)/(d||1),pz:(e.z-q.z)/(d||1),stun:1,burn:2,heat:6}))}}
   const S=C_('sword');if(S){const r=(1.75+.14*S)*area();H.cds.sword=(H.cds.sword||0)-dt;if(H.cds.sword<=0){const t=nearest(H.x,H.z,r);if(t){H.cds.sword=.6*fast();const a=Math.atan2(t.z-H.z,t.x-H.x),half=S>=4?4:1.15;if(!H.moving)H.dir=a;H.swing=.22;H.side=-(H.side||1);H.aim=a;ev('swing',{x:H.x,z:H.z,a,r,full:S>=4});near(H.x,H.z,r,(q,d)=>{const b=Math.atan2(q.z-H.z,q.x-H.x)-a;if(Math.abs(Math.atan2(Math.sin(b),Math.cos(b)))<=half||d<.7)harm(q,15*Math.pow(1.25,S-1),'n',{push:2.4,px:(q.x-H.x)/(d||1),pz:(q.z-H.z)/(d||1)})})}}}
-  const Bw=C_('bow');if(Bw){H.cds.bow=(H.cds.bow||0)-dt;if(H.cds.bow<=0){const t=nearest(H.x,H.z,8.5*area());if(t){H.cds.bow=(1.05-.05*Bw)*fast();const n=1+Math.floor((Bw-1)/2),a=Math.atan2(t.z-H.z,t.x-H.x);if(!H.moving)H.dir=a;for(let i=0;i<n;i++)shoot({x:H.x,z:H.z,y:1.1,a:a+(i-(n-1)/2)*.16,sp:17,d:(13+4.5*Bw),by:'n',life:.75,pierce:Bw>=5?1:0,look:'arrow'});ev('bow',{x:H.x,z:H.z})}}}
+  const Bw=C_('bow');if(Bw){H.cds.bow=(H.cds.bow||0)-dt;if(H.cds.bow<=0){const t=nearest(H.x,H.z,8.5*area());if(t){H.cds.bow=(1.05-.05*Bw)*fast();H.swing=.18;H.aim=Math.atan2(t.z-H.z,t.x-H.x);const n=1+Math.floor((Bw-1)/2),a=Math.atan2(t.z-H.z,t.x-H.x);if(!H.moving)H.dir=a;for(let i=0;i<n;i++)shoot({x:H.x,z:H.z,y:1.1,a:a+(i-(n-1)/2)*.16,sp:17,d:(13+4.5*Bw),by:'n',life:.75,pierce:Bw>=5?1:0,look:'arrow'});ev('bow',{x:H.x,z:H.z})}}}
   const Ax=C_('axes');if(Ax){const n=1+Ax,r=2.05*area();H.spin+=dt*3.4/fast();for(let i=0;i<n;i++){const a=H.spin+i/n*6.2832;near(H.x+Math.cos(a)*r,H.z+Math.sin(a)*r,.5,q=>{if((q.ax||0)<W.time){q.ax=W.time+.42;harm(q,10+3.6*Ax,'n',{push:1.6,px:Math.cos(a),pz:Math.sin(a)})}})}}
   const Tr=C_('trail');if(Tr&&H.moving){H.drop-=dt;if(H.drop<=0){H.drop=.24;W.flames.push({x:H.x,z:H.z,r:.8*area(),t:2+.35*Tr,T:2+.35*Tr,d:9+6*Tr,by:'n'})}}
   const Li=C_('light');if(Li&&ready('light',4.4-.35*Li,dt)){const r=(2.6+.35*Li)*area();near(H.x,H.z,r,(q,d)=>harm(q,15+9*Li,'n',{push:1.5,px:(q.x-H.x)/(d||1),pz:(q.z-H.z)/(d||1),stun:Q_('sun')?.9:0,burn:Q_('sun')?2.2:0,heat:4+W.night*.5}));H.hp=Math.min(H.max,H.hp+Li*.5);ev('light',{x:H.x,z:H.z,r})}
@@ -185,7 +202,7 @@ function make(o){
   const Hm=C_('hammer');if(Hm){H.cds.hammer=(H.cds.hammer||0)-dt;if(H.cds.hammer<=0){const r=(1.75+.13*Hm)*area(),t=nearest(H.x,H.z,r+.9);if(t){H.cds.hammer=1.35*fast();const a=Math.atan2(t.z-H.z,t.x-H.x),x=H.x+Math.cos(a)*.9,z=H.z+Math.sin(a)*.9;if(!H.moving)H.dir=a;H.swing=.22;H.aim=a;ev('hammer',{x,z,r});near(x,z,r,(q,d)=>harm(q,30*Math.pow(1.27,Hm-1),'n',{push:3.4,px:(q.x-H.x)/(d||1),pz:(q.z-H.z)/(d||1),stun:.45+.07*Hm}))}}}
   const Sp=C_('spear');if(Sp){H.cds.spear=(H.cds.spear||0)-dt;if(H.cds.spear<=0){const l=(3.1+.16*Sp)*area(),t=nearest(H.x,H.z,l);if(t){H.cds.spear=.78*fast();const a=Math.atan2(t.z-H.z,t.x-H.x);if(!H.moving)H.dir=a;H.swing=.22;H.aim=a;for(const b of Sp>=4?[a,a+Math.PI]:[a]){const c=Math.cos(b),i=Math.sin(b);ev('thrust',{x:H.x,z:H.z,a:b,l});near(H.x+c*l/2,H.z+i*l/2,l/2+.4,q=>{const dx=q.x-H.x,dz=q.z-H.z,u=dx*c+dz*i;if(u>-.2&&u<l+q.r&&Math.abs(dx*i-dz*c)<.42+q.r)harm(q,17*Math.pow(1.26,Sp-1),'n',{push:2,px:c,pz:i})})}}}}
   const St=C_('storm');if(St&&ready('storm',2.5,dt)){const L=[];near(H.x,H.z,8*area(),q=>L.push(q));if(!L.length)wait('storm',.3);for(let i=0;i<St&&L.length;i++){const q=L.splice(Math.floor(rnd()*L.length),1)[0];ev('bolt',{x:q.x,z:q.z});near(q.x,q.z,1*area(),e=>harm(e,26+9*St,'n'))}}
-  const Ho=C_('hounds'),nh=Ho?1+Math.floor(Ho/2):0;while(W.hounds.length<nh)W.hounds.push({x:H.x-1,z:H.z,cd:0,path:[],think:0,dir:0,go:0,id:W.hounds.length});for(const h of W.hounds){h.cd-=dt;h.think-=dt;const q=nearest(h.x,h.z,.95);if(q&&hyp(h.x-H.x,h.z-H.z)<9){h.go=0;h.dir=Math.atan2(q.z-h.z,q.x-h.x);if(h.cd<=0){h.cd=.5*fast();h.bite=.2;harm(q,9+5*Ho,'n',{push:.8,px:Math.cos(h.dir),pz:Math.sin(h.dir)})}}else{if(h.think<=0){h.think=.3+rnd()*.2;const t=nearest(H.x,H.z,6.5),a=h.id*2.2+H.dir;h.path=t?route(h.x,h.z,t.x,t.z):route(h.x,h.z,H.x-Math.cos(a)*1.3,H.z-Math.sin(a)*1.3)}h.go=walk(h,7*dt)?1:0}h.bite=Math.max(0,(h.bite||0)-dt)}}
+  const Ho=C_('hounds'),nh=(Ho?1+Math.floor(Ho/2):0)+(H.pack>0?4:0);if(W.hounds.length>nh)W.hounds.length=nh;while(W.hounds.length<nh)W.hounds.push({x:H.x-1,z:H.z,cd:0,path:[],think:0,dir:0,go:0,id:W.hounds.length});for(const h of W.hounds){h.cd-=dt;h.think-=dt;const q=nearest(h.x,h.z,.95);if(q&&hyp(h.x-H.x,h.z-H.z)<9){h.go=0;h.dir=Math.atan2(q.z-h.z,q.x-h.x);if(h.cd<=0){h.cd=.5*fast();h.bite=.2;harm(q,(H.pack>0?16+2*W.night:9)+5*Ho,'n',{push:.8,px:Math.cos(h.dir),pz:Math.sin(h.dir)})}}else{if(h.think<=0){h.think=.3+rnd()*.2;const t=nearest(H.x,H.z,6.5),a=h.id*2.2+H.dir;h.path=t?route(h.x,h.z,t.x,t.z):route(h.x,h.z,H.x-Math.cos(a)*1.3,H.z-Math.sin(a)*1.3)}h.go=walk(h,7*dt)?1:0}h.bite=Math.max(0,(h.bite||0)-dt)}}
  function gain(n){H.xp+=n*(1+Q_('xp'));while(H.xp>=H.next){H.xp-=H.next;H.lv++;H.next=need(H.lv);W.picks++;ev('level',{l:H.lv})}}
  // ---- things that fly
  function shoot(s){s.vx=Math.cos(s.a)*s.sp;s.vz=Math.sin(s.a)*s.sp;s.id=W.sid=(W.sid||0)+1;s.y0=s.y||1;s.t=0;W.shots.push(s)}
@@ -197,7 +214,7 @@ function make(o){
   if(!s.q){near(s.x,s.z,.28,q=>{if(s.dead||s.hit&&s.hit.includes(q.id))return;harm(q,s.d,s.by,{push:s.look==='bolt'?3:1.4,px:Math.cos(s.a),pz:Math.sin(s.a),burn:1.2,heat:3});if(s.pierce>0){s.pierce--;(s.hit=s.hit||[]).push(q.id)}else s.dead=1})}
   if(s.t>s.life)s.dead=1}
  // ---- the castle fights by itself
- function castleStep(dt){const dmg=(1+.22*B_('sharp'))*(1+Q_('arrow')),rate=1/(1+.14*B_('quick')),rng=1+.1*B_('far');for(const p of W.pieces){if(p.hit>0)p.hit-=dt;if(!p.up)continue;if(p.k!=='keep'&&(B_('masons')||Q_('mend'))&&p.hp<p.max)p.hp=Math.min(p.max,p.hp+p.max*(.012*B_('masons')+(Q_('mend')?.008:0))*dt);if(C_('mason')&&p.k!=='keep'&&p.hp<p.max&&hyp(p.cx-H.x,p.cz-H.z)<4)p.hp=Math.min(p.max,p.hp+p.max*.025*C_('mason')*dt);
+ function castleStep(dt){const dmg=(1+.22*B_('sharp'))*(1+Q_('arrow')),rate=(W.rally>0?.5:1)/(1+.14*B_('quick')),rng=1+.1*B_('far');for(const p of W.pieces){if(p.hit>0)p.hit-=dt;if(!p.up)continue;if(p.k!=='keep'&&(B_('masons')||Q_('mend'))&&p.hp<p.max)p.hp=Math.min(p.max,p.hp+p.max*(.012*B_('masons')+(Q_('mend')?.008:0))*dt);if(C_('mason')&&p.k!=='keep'&&p.hp<p.max&&hyp(p.cx-H.x,p.cz-H.z)<4)p.hp=Math.min(p.max,p.hp+p.max*.025*C_('mason')*dt);
    if(p.k==='spikes'){near(p.cx,p.cz,.35,q=>{if((q.sp0||0)<W.time&&p.up){q.sp0=W.time+.55;harm(q,11*(1+.3*B_('walls')),'b');q.slow=.4;p.hp-=DEAD[q.k].boss?9:2;if(p.hp<=0)fall(p)}});continue}
    if(p.k==='fire'){p.cd-=dt;if(p.cd<=0){p.cd=.4;near(p.cx,p.cz,p.range*rng,q=>harm(q,5*dmg,'b',{burn:.8,heat:4}))}continue}
    if(p.ice>0){p.ice-=dt;continue}if(p.gate&&B_('oil')){p.oil=(p.oil||0)-dt;if(p.oil<=0){let any=false;near(p.cx,p.cz,1.7,()=>any=true);if(any){p.oil=4.2;ev('oil',{x:p.cx,z:p.cz});near(p.cx,p.cz,1.9,q=>harm(q,18+14*B_('oil'),'b',{burn:2,heat:5}))}else p.oil=.3}}
@@ -262,7 +279,7 @@ function make(o){
   // cursed champions: a few of the ordinary dead, much bigger, with a reward
   if(n>=3)for(let i=0,c=Math.min(6,Math.floor(n/4)+(rnd()<.6?1:0));i<c;i++){const O=L.filter(e=>!e.elite&&!DEAD[e.k].boss&&e.k!=='brute'&&e.t>len*.2);if(O.length)O[Math.floor(rnd()*O.length)].elite=1}
   L.sort((a,b)=>a.t-b.t);W.sides=A;W.mood=mood;return L}
- function nightfall(){if(W.phase!=='day'||W.over)return;W.night++;W.phase='night';W.t=0;W.sun=false;W.long=nightLong(W.night);W.left=W.long;W.queue=plan(W.night);W.total=W.queue.length;W.early=0;mudMap=null;H.wind=0;H.proud=0;ways();men();ev('night',{n:W.night,mood:W.mood})}
+ function nightfall(){if(W.phase!=='day'||W.over)return;W.rain=W.star=null;W.rally=H.pack=0;W.night++;W.phase='night';W.t=0;W.sun=false;W.long=nightLong(W.night);W.left=W.long;W.queue=plan(W.night);W.total=W.queue.length;W.early=0;mudMap=null;H.wind=0;H.proud=0;ways();men();ev('night',{n:W.night,mood:W.mood})}
  function dawn(){W.phase='day';W.sun=false;W.zs.length=0;W.shots.length=0;W.flames.length=0;W.pools.length=0;for(const p of W.pieces)p.ice=0;const pts=100*W.night+W.early;W.score+=pts;for(const p of W.pieces){if(p.k==='keep')p.hp=Math.min(p.max,p.hp+p.max*.25);else{p.hp=p.max;if(!p.up)stand(p)}}H.hp=Math.min(H.max,H.hp+H.max*.35*(1+Q_('dawn')));W.basePick=1;men();ev('dawn',{n:W.night,pts,early:W.early})}
  function step(dt){W.time+=dt;if(W.over)return;if(W.phase==='night')waysSoon(dt);else if(dirty)ways();
   if(W.phase==='night'){W.t+=dt;W.left=Math.max(0,W.long-W.t);while(W.queue.length&&W.queue[0].t<=W.t&&W.zs.length<MAXED){const e=W.queue.shift(),r=27+rnd()*3.5;spawn(e.k,clamp(C+Math.cos(e.a)*r,1,N-1.01),clamp(C+Math.sin(e.a)*r,1,N-1.01),e.elite)}
@@ -285,7 +302,7 @@ function make(o){
  // how far out the wall stands in this direction
  const gapR=(x,z)=>{const a=Math.atan2(z-C,x-C);for(let r=HALF;r>3;r-=.5)if(solidAt(C+Math.cos(a)*r,C+Math.sin(a)*r))return r;return 4};
  // ---- a run is kept at dawn, so a call or a full battery does not end it
- const snap=()=>({v:1,items:items(),night:W.night,score:W.score,kills:W.kills,time:W.time,castle:W.castle,noble:W.noble,arm:W.arm,boon:W.boon,look:W.look,fair:W.fair,order:W.order,cards:W.cards,base:W.base,rerolls:W.rerolls,keep:W.pieces[0].hp,slain:W.slain,picks:W.picks,basePick:W.basePick,toPlace:W.toPlace||null,hero:{hp:H.hp,max:H.max,lv:H.lv,xp:H.xp,life:H.life,proud:H.proud||0,wind:H.wind||0}});
+ const snap=()=>({v:1,items:items(),night:W.night,score:W.score,kills:W.kills,time:W.time,castle:W.castle,noble:W.noble,arm:W.arm,boon:W.boon,look:W.look,ult:W.ult,fair:W.fair,order:W.order,cards:W.cards,base:W.base,rerolls:W.rerolls,keep:W.pieces[0].hp,slain:W.slain,picks:W.picks,basePick:W.basePick,toPlace:W.toPlace||null,hero:{hp:H.hp,max:H.max,lv:H.lv,xp:H.xp,life:H.life,proud:H.proud||0,wind:H.wind||0}});
  // ---- begin
  const s=o.snap;if(s){W.cards=Object.assign({},s.cards);W.base=Object.assign({},s.base)}else {if(!W.arm)W.arm=({bryony:'bow',agatha:'light'})[W.noble]||'sword';W.cards={[NC[W.arm]&&NC[W.arm].arm?W.arm:'sword']:1};W.rerolls+=Q_('cards');W.picks=Q_('start')}
  piece('keep',T0,T0);for(const i of s?s.items:clean(o.items||READY[0].items))if(KIND[i[0]])piece(i[0],i[1],i[2]);
@@ -298,6 +315,6 @@ const better=(a,b)=>b.score-a.score||b.nights-a.nights||a.at-b.at;
 const NAME=t=>String(t||'').replace(/[^\p{L}\p{N} '.\-]/gu,'').replace(/\s+/g,' ').trim().slice(0,16);
 // what a score can be at most for a night: a door against made-up numbers, on the device and online
 const believable=e=>Number.isInteger(e.score)&&Number.isInteger(e.nights)&&e.nights>=0&&e.nights<=500&&e.score>=0&&e.score<=(e.nights+1)*(e.nights+1)*900+4000&&e.secs>=(e.nights-1)*15;
-const API={N,C,HALF,BUDGET,KIND,TOOLS,DEAD,BOSSES,bossOrder,NOBLE,NC,BC,READY,need,many,nightLong,hpUp,dmgUp,inside,why,clean,costOf,line,make,better,NAME,believable};
+const API={ULT,BASIC,N,C,HALF,BUDGET,KIND,TOOLS,DEAD,BOSSES,bossOrder,NOBLE,NC,BC,READY,need,many,nightLong,hpUp,dmgUp,inside,why,clean,costOf,line,make,better,NAME,believable};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.WavesRules=API;
 })(typeof window!=='undefined'?window:globalThis);
