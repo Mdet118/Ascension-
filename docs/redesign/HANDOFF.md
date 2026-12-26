@@ -550,3 +550,9 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - **Small map** off by default (`ascension-corner-map`), switch in Game. Bandit patrols keep `HOME_PEACE`/`HELD_PEACE` cells away from your places (`life.js`).
 - **Endless Waves**: `BASIC` attacks and `ULT` in `waves/rules.js`; a level waits for the Level up button; `purse.js` counts gear pieces per noble, `ODDS` differ for nobles; one board (`waves_top` 'all').
 - Tests: `opening.py`, new parts in `builder.py`, `game-life.cjs`, `minimap.py`, `purse.cjs`, `waves.*`, `hall.py`.
+
+## 2026-12-26, the opening film again (owner: better pictures, his own storyteller)
+- `game/film-3d.js` draws it: `FilmStage.open(canvas,{realm,hue,head,crest,crestSvg})`, nine scenes (`SC`), sixteen shots (`NAME` maps a shot to its scene). Own lens (glow, rays, soft edges, colours, grain), shadows, sky that also lights metal. Lords come from `siege/duelist.js` + `siege/heads.js` with real light on their `tone`. All scenes are built before the first picture (loading line), each is let go after its last shot. A phone that falls under about 23 pictures a second gets a smaller picture.
+- `wrap()` gives every changed material its own `customProgramCacheKey`: three.js otherwise mixes them up, because the function text is the same.
+- `game/opening.js` holds the cuts (`SH`), all taken from the phrase times in `film-lines.js`; `play.debug` has `seek`, `step(dt)`, `draw`, `hold`.
+- The first film with `waves/skins.js` and the Kokoro voice is gone.
