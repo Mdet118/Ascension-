@@ -21,4 +21,4 @@ play=change(play,'for(const id of PU.change(p=>PU.friends(p,Bo.sum())))',`
 write('play.js',play)
 let html=read('index.html').replace(/<script src="\.\.\/cloud\.js[^"]*"><\/script>/g,'')
 for(const f of ['../purse','board','play'])html=change(html,'src="'+f+'.js','src="lab-'+path.basename(f)+'.js')
-write('index.html',change(html,'<script src="lab-play','<script src="dynasty-rewards.js"></script><script src="lab-play'))
+write('index.html',change(html,'<script src="lab-play','<script src="dynasty-admob.js"></script><script src="dynasty-rewards.js"></script><script src="lab-play'))
