@@ -37,7 +37,7 @@ try:
     check('a reload carries the story on without repeating the opening',E("slice.K.story.step")=='ambition' and title()=='' and E("slice.K.story.beaten")==1)
     # ambitions, reunion, council
     E("()=>{slice.K.story.rival=null;slice.K.renownLedger.points=80}");wait('Your ambition');press();check('a second ambition follows',E("slice.K.story.step")=='ambition2');print(pg.inner_text('#goal'))
-    t=E("()=>slice.K.story.trial.kind");E("()=>{const c=slice.K.cities[0].tiles.find(t=>t.building==='Hall');c.level=2}");wait('Reunite');shot('10');press();check('the goal counts towns and castles',' of ' in pg.inner_text('#goal'))
+    t=E("()=>slice.K.story.trial.kind");E("()=>{const c=slice.K.cities[0].tiles.find(t=>t.building==='Hall');c.level=2}");wait('Chapter 2');shot('10');press();check('the goal counts towns and castles',' of ' in pg.inner_text('#goal'))
     pg.click('#goalgo');pg.wait_for_timeout(200)
     E("()=>{let n=0;for(const p of slice.S.places)if(p.empire==='aldmere'&&['town','fort'].includes(p.kind)&&n++<9){p.owner='you';p.garrison=p.max}}");wait('The council can meet');press();pg.click('#goalgo');wait('The council');shot('11');txt=pg.inner_text('#letter');check('the council lists five other clans with a reason each',txt.count('✔')+txt.count('✘')==5);check('there are enough votes','Call the vote' in txt);press('Call the vote');pg.wait_for_function("()=>/crowned|You lead/.test(document.querySelector('#letter h2')?.textContent||'')");shot('12');print(pg.inner_text('#letter'));press()
     check('the crown is won and kept',E("()=>slice.K.crown.empire==='aldmere'&&slice.K.story.step==='done'"));check('no page errors '+str(errs[:2]),not errs)
