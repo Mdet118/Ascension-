@@ -1,0 +1,10 @@
+.dyn-open,.dyn-court button{background:#233e45;color:#ffe6aa;border:1px solid #ab8450;border-radius:9px;padding:10px;min-height:44px;font:600 15px system-ui}
+.dyn-open{position:fixed;right:8px;top:34%;z-index:999}
+.dyn-court{background:linear-gradient(#132733,#101b25);color:#f2d8a9;border:1px solid #bc9658;border-radius:16px;width:min(86vw,420px);max-height:80dvh;overflow:auto;touch-action:pan-y;font:16px/1.45 Georgia,serif;padding:16px}
+.dyn-court::backdrop{background:#080d17aa}
+.dyn-court button{width:100%;margin:4px 0;line-height:1.4}
+.dyn-court button:disabled{color:#c0c6c8;border-color:#4e5963;background:#202e37}
+.dyn-court .dyn-exit{width:auto;float:right}
+.dyn-court h2{margin:6px 0 12px;clear:both}
+.dyn-court canvas{display:block;position:static;width:100%;height:auto;border-radius:9px}
+.dyn-court strong{color:#a8ebce}
