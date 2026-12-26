@@ -20,7 +20,7 @@ try:
       E("()=>{window.__noSave=true;slice.K.court.next=1e9;slice.S.coolUntil=1e9;slice.K.story.rival=null;slice.K.story.untold=null}");w(300);main=lambda i=0:pg.locator('[data-main]').nth(i);n=lambda i=0:E("i=>Math.round(slice.myArmies()[i].count)",i)
       pg.tap('#cbtn');w(300);check(L+'the Army button opens it, three tabs under the thumb',E("()=>TownScreens.on")=='armies' and pg.locator('#tstabs button').count()==3 and E("()=>[...document.querySelectorAll('#tstabs button')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.bottom<=innerHeight+1})"))
       # one place to raise it says so; a barracks, a tavern, two villages and three commanders later there is more to do
-      check(L+'one army: it says how to get more','Every place you take' in pg.inner_text('#arraise'))
+      check(L+'one army: it says how to get more','Find a commander' in pg.inner_text('#arraise'))
       E("""()=>{const c=slice.cityOf(slice.S.places[0]);for(const n of['Tavern','Barracks'])if(!slice.Economy.allBuildings(slice.K).some(t=>t.building===n)){const q=CityPlan.best(c,n);Object.assign(c.tiles[q.i],{building:n,level:2,remaining:0})}slice.Economy.touch(c);for(const r in slice.K.res)slice.K.res[r]=4000;
         slice.S.places.filter(p=>p.kind==='village').slice(0,2).forEach(p=>slice.Places.capture(p,'you'));for(const n of slice.Commanders.offers(slice.K)[0].names.slice(0,2))slice.kcmds.dispatch({type:'hire',name:n});
         const a=slice.myArmies()[0];slice.garrisonIn(a,slice.S.places[0]);a.whole={infantry:84,archers:66,cavalry:50};a.troops={infantry:50,archers:41,cavalry:30};a.count=121;slice.K.reserve={infantry:120,archers:80,cavalry:40};TownScreens.redraw()}""")

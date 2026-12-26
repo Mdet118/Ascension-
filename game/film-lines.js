@@ -1,0 +1,17 @@
+// Made by tools/voice/film.py: what the storyteller of the opening film says, where it begins in game/audio/voice-film.mp3, and how long it lasts
+window.FilmLines={"one":["There was a time when one crown held this land together, from sea to sea.",0.35,5.39],
+"broke":["Then the mountain burned, the sky went dark, and winter stayed for three years. The crown broke.",6.09,7.43],
+"war":["Now eight kingdoms fight over the pieces. And nobody is winning.",13.87,6.08],
+"aldmere":["This is Aldmere. Its king died without an heir, and the great houses fight over an empty throne.",20.3,7.72],
+"vellmark":["This is Vellmark. Its High Jarl marched south with three thousand warriors. None came home.",28.37,7.25],
+"highcairn":["This is Highcairn. The circle of stones is broken, and every hill stands alone.",35.97,6.3],
+"thornwood":["This is the Thornwood. The old pact is broken, and no clan of the forest trusts another.",42.62,6.71],
+"emberfell":["This is Emberfell. The mountain buried its city, and its whole council, in a single night.",49.67,6.72],
+"kharaz":["This is Kharaz. The Sultan was poisoned at his own table, and every house suspects another.",56.74,6.74],
+"fenmoor":["This is Fenmoor. The Mire Mother walked into the mist, and she never came back.",63.83,6.5],
+"saltreach":["This is Saltreach. The debts were never paid, and its houses rob each other now.",70.68,7.1],
+"you":["But one clan still has somebody worth following. You.",78.14,4.93],
+"g1":["First, win the trust of your clan.",83.42,3.31],
+"g2":["Then, win the crown of your kingdom.",87.08,3.37],
+"g3":["And at last, bring all eight kingdoms back under one crown.",90.8,4.5],
+"go":["Your reign begins today.",95.65,3.1]};

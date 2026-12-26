@@ -10,6 +10,7 @@ const CARAVAN_SPEED=.7,PATROL_SPEED=.85;                 // share of the base wa
 const CARAVAN_MAX_TRIP=110,   // GUESS: about two minutes at speed 1; on a big world merchants trade with their region, not the far coast
   CARAVAN_MIN_TRIP=12,STOP_SECONDS=8;                // routes are at least 12 cells; a caravan rests 8 s at each stop
 const PATROL_MAX=2,PATROL_EVERY=100,FIRST_PATROL=35,PATROL_RANGE=16,PATROL_PAUSE=[4,12]; // GUESS: 2 per camp, wander up to 16 cells out
+const HOME_PEACE=24,HELD_PEACE=12;                         // GUESS: patrols keep this many cells away from your castle, and from the other places you hold
 const TRADE_FEE=.4;                                      // GUESS: a caravan arriving at your place pays 40% of its gold as a fee
 const TRADE_KINDS=['village','town','hub','fort'];
 
@@ -42,9 +43,11 @@ function spawnPatrol(env,camp,L,seed){const r=rngFor(seed,L)(env),c=30+Math.floo
     speed:PATROL_SPEED,wait:2};env.armies.push(a);return a}
 
 // where a patrol goes next: a walkable cell within range of its camp, preferring a trade road when it can see one
-function patrolTarget(env,a,r){const h=a.home;
-  for(let i=0;i<30;i++){const ang=r()*Math.PI*2,d=4+r()*(PATROL_RANGE-4),x=Math.round(h.x+Math.cos(ang)*d),y=Math.round(h.y+Math.sin(ang)*d);
-    if(x<2||y<2||x>env.w.N-3||y>env.w.N-3)continue;if(env.T.cellSpeed(env.w,x,y)>0)return{x,y}}
+// your own land is safe: bandits do not walk there. How deep a spot lies inside it (0: outside)
+function inYours(env,x,y){let d=0;if(env.isHeld)env.places.forEach((p,i)=>{if(p.kind==='camp'||!env.isHeld(p))return;d=Math.max(d,(i?HELD_PEACE:HOME_PEACE)-Math.hypot(p.x-x,p.y-y))});return d}
+function patrolTarget(env,a,r){const h=a.home,near=inYours(env,h.x,h.y)>0;           // a camp that lies on your land keeps its men close to its own fire
+  for(let i=0;i<30;i++){const ang=r()*Math.PI*2,d=near?2+r()*3:4+r()*(PATROL_RANGE-4),x=Math.round(h.x+Math.cos(ang)*d),y=Math.round(h.y+Math.sin(ang)*d);
+    if(x<2||y<2||x>env.w.N-3||y>env.w.N-3)continue;if(inYours(env,x,y)>(near?inYours(env,h.x,h.y)+.5:0))continue;if(env.T.cellSpeed(env.w,x,y)>0)return{x,y}}
   return{x:h.x,y:h.y}}
 
 function setPath(env,a,to){const p=env.T.findPath(env.w,{x:a.x,y:a.y},to,undefined,{snapTo:true});if(!p)return false;p[0]={x:a.x,y:a.y};a.path=p;a.prog={seg:0,f:0};return true}
@@ -60,16 +63,18 @@ function tick(env,L,dt,fight){
   // new patrols: each living bandit camp refills toward PATROL_MAX
   const camps=env.places.filter(p=>p.kind==='camp'&&p.owner==='bandit');
   for(const c of camps){const mine=patrols(env.armies).filter(a=>a.campId===c.id);if(L.nextPatrol[c.id]==null)L.nextPatrol[c.id]=FIRST_PATROL;
-    if(mine.length<PATROL_MAX&&env.time>=L.nextPatrol[c.id]){spawnPatrol(env,c,L,seed);L.nextPatrol[c.id]=env.time+PATROL_EVERY}}
+    if(mine.length<(inYours(env,c.x,c.y)>0?1:PATROL_MAX)&&env.time>=L.nextPatrol[c.id]){spawnPatrol(env,c,L,seed);L.nextPatrol[c.id]=env.time+PATROL_EVERY}}
   // a destroyed camp disbands its patrols
   for(let i=env.armies.length-1;i>=0;i--){const a=env.armies[i];if(a.role==='patrol'&&!a.trade&&!camps.some(c=>c.id===a.campId))env.armies.splice(i,1)}
   if(fight)return;                                               // nobody takes a new route while a fight or an offer is open
   for(const a of env.armies){
     if(a.role!=='caravan'&&a.role!=='patrol'||a.trade)continue;                     // wagons and robbers of a trade route: trade.js
+    // it has strayed onto your land (you took a place, or an older game): it turns round and goes home
+    if(a.role==='patrol'&&!a.leaving&&inYours(env,a.x,a.y)>inYours(env,a.home.x,a.home.y)+1){a.leaving=true;if(setPath(env,a,a.home)){a.wait=PATROL_PAUSE[1];continue}}
     const idle=!a.path||!a.prog||a.prog.done;if(!idle){continue}
     if(a.wait>0){a.wait-=dt;continue}
     const r=rngFor(seed,L)(env);
-    if(a.role==='patrol'){if(setPath(env,a,patrolTarget(env,a,r)))a.wait=PATROL_PAUSE[0]+r()*(PATROL_PAUSE[1]-PATROL_PAUSE[0]);else a.wait=3}
+    if(a.role==='patrol'){delete a.leaving;if(setPath(env,a,patrolTarget(env,a,r)))a.wait=PATROL_PAUSE[0]+r()*(PATROL_PAUSE[1]-PATROL_PAUSE[0]);else a.wait=3}
     else{const here=env.places.find(p=>p.id===a.to);
       if(here&&Math.hypot(here.x-a.x,here.y-a.y)<2.2){            // arrived: unload, rest, then take a fresh route from here
         if(!a.paid){a.paid=true;const fee=env.isHeld&&env.isHeld(here)?Math.round(a.cargo.gold*TRADE_FEE):0;if(env.onArrive)env.onArrive(a,here,fee)}
@@ -81,6 +86,6 @@ function tick(env,L,dt,fight){
 const describe=a=>a.trade?a.role==='caravan'?'Your trade wagon ('+a.count+' guards)':'Robbers ('+a.count+')':a.role==='caravan'?'Merchant caravan ('+a.count+' guards)':a.role==='patrol'?'Bandit patrol ('+a.count+')':'Enemy army ('+a.count+')';
 const lootOf=a=>a.role==='caravan'?Object.assign({},a.cargo):a.role==='patrol'?{gold:15+Math.round(a.count*.6)+(a.loot?a.loot.gold:0)}:null;
 
-const Life={CARAVAN_MAX,CARAVAN_EVERY,PATROL_MAX,PATROL_EVERY,PATROL_RANGE,TRADE_FEE,CARAVAN_SPEED,PATROL_SPEED,TRADE_KINDS,state,tick,spawnCaravan,spawnPatrol,pickRoute,cargoFor,guardsFor,describe,lootOf,caravans,patrols,isTrade,tradePlaces};
+const Life={CARAVAN_MAX,CARAVAN_EVERY,PATROL_MAX,PATROL_EVERY,PATROL_RANGE,HOME_PEACE,HELD_PEACE,inYours,patrolTarget,TRADE_FEE,CARAVAN_SPEED,PATROL_SPEED,TRADE_KINDS,state,tick,spawnCaravan,spawnPatrol,pickRoute,cargoFor,guardsFor,describe,lootOf,caravans,patrols,isTrade,tradePlaces};
 if(typeof module!=='undefined'&&module.exports)module.exports=Life;else root.Life=Life;
 })(typeof globalThis!=='undefined'?globalThis:this);

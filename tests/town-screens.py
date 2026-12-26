@@ -41,7 +41,7 @@ try:
       a=pg.inner_text('#tsface h2');pg.locator('.tsa.r').tap();w(200);check(L+'one face at a time, and the next with a tap',pg.inner_text('#tsface h2')!=a and pg.locator('#tsface svg, #tsface img').count()>0)
       check(L+'too poor: the button says how much is missing',job('hire').is_disabled() and 'more gold' in job('hire').inner_text())
       E("()=>{slice.K.res.gold=9000}");w(1300);nm=pg.inner_text('#tsface h2');job('hire').tap();w(300);shot('welcome');check(L+'the new commander is yours and says hello',E("n=>slice.K.commanders.some(c=>c.name===n)",nm) and '\u201c' in pg.inner_text('#townscreen'))
-      pg.locator('#tsfoot .tsgo').first.tap();w(300);check(L+'he leads your army with one tap',E("()=>slice.commanderOf(slice.myArmies()[0]).name")==nm)
+      pg.locator('#tsfoot .tsgo.alt').first.tap();w(300);check(L+'he leads your army with one tap',E("()=>slice.commanderOf(slice.myArmies()[0]).name")==nm)
       # research
       check(L+'and you see him on the army',E("()=>TownScreens.on")=='armies' and nm in pg.inner_text('#townscreen'));pg.locator('.tsx').tap();w(200)
       pg.locator('#citytabs [data-tab=kingdom]').tap();w(300);shot('kingdom');E("()=>document.querySelector('#tabpanel .mainjob').click()");w(300);shot('research')

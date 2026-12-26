@@ -26,7 +26,7 @@ try:
     U='http://localhost:'+PORT+'/game/waves/';pg.goto(U);pg.wait_for_function('()=>window.Waves');w(500)
     check('six castles, your noble and the way to the Lord Hall',pg.locator('.pick:not(.add)').count()==6 and pg.locator('.who button').count()==2 and pg.is_visible('#toHall'));shot('menu')
     for vw,vh in [(320,568),(375,667),(844,390),(667,375),(1280,800),(390,844)]:
-      pg.set_viewport_size({'width':vw,'height':vh});w(450);bad=[s for s in ['#toHub','#how','#toBoard','#edit','#n-gareth'] if not see(s)];E("()=>document.querySelector('#begin').scrollIntoView()");w(60);bad+=[s for s in ['#fairOn','#begin'] if not see(s)];check('%dx%d the menu fits %s'%(vw,vh,bad or ''),not bad);E("()=>document.querySelector('#menu').scrollTop=0")
+      pg.set_viewport_size({'width':vw,'height':vh});w(450);bad=[s for s in ['#toHub','#how','#toBoard','#edit','#n-gareth'] if not see(s)];E("()=>document.querySelector('#begin').scrollIntoView()");w(60);bad+=[s for s in ['#begin'] if not see(s)];check('%dx%d the menu fits %s'%(vw,vh,bad or ''),not bad);E("()=>document.querySelector('#menu').scrollTop=0")
     # ---- a castle of your own
     pg.tap('#draw');w(200);r=pg.locator('#plan canvas').bounding_box();u=r['width']/28;P=lambda x,z:(r['x']+(x+.5)*u,r['y']+(z+.5)*u)
     def line(a,c):pg.mouse.move(*P(*a));pg.mouse.down();pg.mouse.move(*P(*c),steps=12);pg.mouse.up()
@@ -40,20 +40,23 @@ try:
     # ---- the first night
     pg.tap('#n-gareth');E("()=>document.querySelector('#begin').scrollIntoView()");pg.tap('#begin');w(200);check('the night begins',E('()=>[Waves.mode,Waves.W.phase,Waves.W.night].join()')=='night,night,1');check('a ticket was asked for the board',calls and calls[-1][0]=='waves_begin')
     go(1);go(2,0);a=E('()=>[Waves.W.H.x,Waves.W.H.z]');pg.touchscreen.tap(300,560);go(1.2);c=E('()=>[Waves.W.H.x,Waves.W.H.z]');check('he goes where you tap',c[0]>a[0]+1);check('war cry and pause can be reached',see('#cry') and see('#pause'))
-    E("()=>{Waves.W.H.xp=Waves.W.H.next;Waves.W.gems.push({x:Waves.W.H.x,z:Waves.W.H.z,n:1,v:1,id:1})}");go(.6);w(700);check('level up: three cards in the middle of the screen',pg.locator('.card').count()==3 and all(see('#card%d'%i) for i in (1,2,3)));t0=E('()=>Waves.W.t');go(1);check('and the fight waits',E('()=>Waves.W.t')==t0);shot('level')
-    k=pg.get_attribute('#card2','data-k');h=E('k=>Waves.W.cards[k]||0',k);pg.tap('#card2');check('the card is yours',E('k=>Waves.W.cards[k]',k)==h+1 and E('()=>Waves.mode')=='night')
+    E("()=>{Waves.W.H.xp=Waves.W.H.next;Waves.W.gems.push({x:Waves.W.H.x,z:Waves.W.H.z,n:1,v:1,id:1})}");go(.6);check('a level does not break into the fight',E('()=>Waves.mode')=='night' and see('#lvup'));t1=E('()=>Waves.W.t');go(.5);check('the fight goes on',E('()=>Waves.W.t')>t1);pg.tap('#lvup');w(900);check('level up: three cards in the middle of the screen',pg.locator('.card').count()==3 and all(see('#card%d'%i) for i in (1,2,3)));t0=E('()=>Waves.W.t');go(1);check('and the fight waits',E('()=>Waves.W.t')==t0);shot('level')
+    E('()=>{document.querySelector("#veil").dataset.at=performance.now()}');pg.tap('#card2');check('a hasty tap chooses nothing',pg.locator('#veil').count()==1);w(700);k=pg.get_attribute('#card2','data-k');h=E('k=>Waves.W.cards[k]||0',k);pg.tap('#card2');check('the card is yours',E('k=>Waves.W.cards[k]',k)==h+1 and E('()=>Waves.mode')=='night')
     pg.tap('#pause');check('pause',E('()=>Waves.mode')=='pause' and pg.is_visible('#goOn'));pg.tap('#goOn');w(150);check('and on',E('()=>Waves.mode')=='night')
+    # two fingers: one steers, the other presses the ultimate
+    E("()=>{const c=document.querySelector('#c'),b=document.querySelector('#cry'),f=(e,t,id,x,y)=>e.dispatchEvent(new PointerEvent(t,{pointerId:id,isPrimary:id===1,bubbles:true,cancelable:true,clientX:x,clientY:y,pointerType:'touch'}));Waves.W.H.cry=0;f(c,'pointerdown',1,200,300);f(c,'pointermove',1,205,300);f(b,'pointerdown',2,340,780);window.cryNow=Waves.W.H.cry;f(b,'pointerup',2,340,780);f(c,'pointerup',1,205,300)}");check('the ultimate works while another finger steers',E('()=>cryNow')>5)
     fire=False
     for i in range(40):
       go(1);fire=fire or E("()=>Waves.W.shots.some(s=>s.look==='fire')")
       if i==12:shot('night')
       for _ in range(4):
-        if pg.locator('#veil').count():w(300);pg.locator('#card1').tap()
+        if E('()=>Waves.mode==="night"&&Waves.W.picks>0'):pg.tap('#lvup')
+        if pg.locator('#veil').count():w(650);pg.locator('#card1').tap()
       if E('()=>Waves.mode') in ('base','dawn'):break
       E("()=>{const W=Waves.W;W.H.hp=W.H.max;let b=null,d=1e9;for(const q of W.zs){const e=Math.hypot(q.x-32,q.z-32);if(e<d){d=e;b=q}}if(b&&d<14)W.move(b.x,b.z)}")
     check('the troops shoot fire arrows',fire);go(3)
     for _ in range(4):
-      if E('()=>Waves.mode')=='level':w(300);pg.locator('#card1').tap()
+      if E('()=>Waves.mode')=='level':w(650);pg.locator('#card1').tap()
     w(700);check('at sunrise the castle gets its three cards',E('()=>Waves.mode')=='base' and pg.locator('.card').count()==3 and 'survived' in pg.inner_text('#veil h2'))
     E("()=>{const W=Waves.W,o=W.offer;W.offer=()=>['tower','walls','mage']}");pg.tap('#reroll');w(700);pg.tap('#card1');w(500);check('a new tower wants a place',E('()=>Waves.mode')=='place' and see('#here'));shot('place');n=E('()=>Waves.W.pieces.length');pg.tap('#here');check('it is built',E('()=>Waves.W.pieces.length')==n+1 and E('()=>Waves.mode')=='day')
     w(400);check('the next night waits for you',see('#next'));s0=E('()=>Waves.W.score');pg.reload();pg.wait_for_function('()=>window.Waves');w(500);check('a game can be left and gone on with',pg.is_visible('#again'));pg.tap('#again');w(400);check('nothing is lost',E('()=>[Waves.W.score,Waves.W.pieces.length]')==[s0,n+1]);pg.tap('#next');w(100);check('night two',E('()=>Waves.W.night')==2)

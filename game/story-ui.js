@@ -4,9 +4,9 @@
 'use strict';
 const G=window.slice,L=window.Lore,{S,K}=G;if(window.__noStory||!G||!L||!window.Story||!window.Goals||!K.playerLordId)return;
 const css=document.createElement('style');css.textContent=`
-#goal{position:fixed;z-index:7;left:8px;display:none;max-width:min(330px,calc(100vw - 178px));border:2px solid #8a6a48;border-radius:12px;background:rgba(251,240,212,0.94);color:#4a3222;box-shadow:0 3px 10px rgba(0,0,0,.45);overflow:hidden}
+#goal{position:fixed;z-index:7;left:8px;display:none;max-width:min(380px,calc(100vw - var(--maproom,116px)));border:2px solid #8a6a48;border-radius:12px;background:rgba(251,240,212,0.94);color:#4a3222;box-shadow:0 3px 10px rgba(0,0,0,.45);overflow:hidden}
 #goal button{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;background:none;color:inherit;font:14px/1.3 AscIcons,system-ui;text-align:left}
-#goal b{color:#8a3b16}#goal small{color:#7a6146;font-size:12.5px}#goal i{display:block;height:4px;background:#f6e2b3}#goal i::before{content:'';display:block;height:100%;width:var(--w,0%);background:#e2b84f}
+#goal .ch{display:block;font-size:12px;font-weight:600;color:#6b5136;margin-bottom:1px}#goal.slim .ch{display:none}#goal b{color:#8a3b16}#goal small{color:#7a6146;font-size:12.5px}#goal i{display:block;height:4px;background:#f6e2b3}#goal i::before{content:'';display:block;height:100%;width:var(--w,0%);background:#e2b84f}
 #goalmark{position:fixed;z-index:4;width:0;height:0;pointer-events:none;display:none}
 #goalmark::before{content:'';position:absolute;left:-26px;top:-26px;width:52px;height:52px;border:3px solid #8a6a48;border-radius:50%;animation:gm 1.6s ease-out infinite}
 #goalmark::after{content:'\\25BC';position:absolute;left:-11px;top:-62px;font-size:22px;color:#b5301f;text-shadow:0 0 3px #fdf6e3,0 0 3px #fdf6e3}
@@ -18,6 +18,8 @@ const css=document.createElement('style');css.textContent=`
 #letter button small{display:block;font-weight:400;font-size:13px;color:#4a3222}#letter button.quiet{background:none;border-color:#cdb283;color:#7a6146}
 #letter ul{list-style:none;margin:10px 0;padding:0;text-align:left;font:14px/1.4 AscIcons,system-ui}#letter li{padding:7px 4px;border-bottom:1px solid #cdb283}#letter li b{color:#8a3b16}
 @media(prefers-reduced-motion:reduce){#goalmark::before{animation:none}}`;document.head.append(css);
+// the whole campaign in three chapters: your clan, your kingdom, all eight
+const CH={first:1,choice:1,ambition:1,ambition2:1,reunite:2,crown:2,done:3},chapter=n=>n===1?(/^Head/.test(me.role)?'Make '+clan(me).name+' strong':'Lead '+clan(me).name):n===2?'Win the crown of '+kin().name:'Reunite all eight kingdoms';
 const lord=id=>L.lords.find(l=>l.id===id),clan=l=>L.clans.find(c=>c.id===l.clan),empire=id=>L.empires.find(e=>e.id===id),me=lord(K.playerLordId);
 if(!me||!Story.kinOf(S))return;                                                 // a game from before lords had homes has no empire to win: it plays on as it was
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]),place=id=>S.places.find(p=>p.id===id),kin=()=>Story.kinOf(S),say=l=>l.says[(K.story&&K.story.done.length||0)%l.says.length];
@@ -39,7 +41,7 @@ const reach=p=>G.T.reachable?G.T.reachable(G.w,S.places[0],p):true;
 // the two long letters about you and your empire. After "Play now" they come one by one, once the first town is taken
 const ABOUT={me:(c)=>({who:me,title:'You are '+me.name,text:[me.story,c.story]}),realm:(c,e)=>({title:her(e).replace(/^t/,'T')+' is broken',text:[e.howItBroke]})};
 async function opening(){const st=K.story,c=clan(me),e=empire(c.empire),f=st.friend&&lord(st.friend),t=place(st.target);
-  if(window.ASCENSION_QUICK&&t){st.untold=['me','realm'];await card({who:me,title:'Take '+t.name,text:['You are '+me.name+', and '+t.name+' should be yours. '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' soldiers wait for your word.','Tap the town, then tap March.'],buttons:[{id:0,label:'Show me '+t.name}]});return look(t)}
+  if((window.ASCENSION_QUICK||window.ASCENSION_FILMED)&&t){st.untold=['me','realm'];await card({who:me,title:'Take '+t.name,text:['Chapter 1: '+chapter(1)+'. It begins with one town. '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' soldiers wait for your word.','Tap the town, then tap March.'],buttons:[{id:0,label:'Show me '+t.name}]});return look(t)}
   const skip=await card({who:me,title:'You are '+me.name,text:[me.story,c.story],buttons:[{id:0,label:'Go on'},{id:1,label:'Skip the story',quiet:true}]});if(skip)return look(t);
   if(await card({title:her(e).replace(/^t/,'T')+' is broken',text:[e.howItBroke],buttons:[{id:0,label:'Go on'},{id:1,label:'Skip',quiet:true}]}))return look(t);
   if(t){await card({who:f||me,title:f?'A letter from '+f.name:'Your first step',text:[f?'\u201c'+say(f)+'\u201d':'',Story.heldText(L,t)+' '+(st.why==='aim'?'You have sworn to see it in the right hands.':'Whoever takes it will be heard in the council.')+' Your army of '+S.armies.filter(a=>a.owner==='you').reduce((n,a)=>n+a.count,0)+' stands ready at '+S.places[0].name+'.'].filter(Boolean),
@@ -54,14 +56,14 @@ function look(p,tap){if(!p)return;if(G.atlas)G.leaveAtlas(p.x,p.y,null);if(G.ins
 async function choose(){const st=K.story,p=place(st.target),f=st.friend&&lord(st.friend),rec=L.places.find(x=>x.id===Story.loreId(p));if(!p||!f){Story.advance(L,S,K,st);return}
   const lost=/lost seat/.test(rec&&rec.tenure||'')&&rec.tenure.includes(clan(f).name);
   const r=await card({who:f,title:p.name+' is yours',text:['\u201c'+say(f)+'\u201d',lost?clan(f).name+' held '+p.name+' before it was lost. Everyone is waiting to see what you do.':f.name+' asks you to leave '+p.name+' in the care of '+clan(f).name+'.'],
-    buttons:[{id:'give',label:'Give it to '+f.name,note:'Your empire warms to you, and '+clan(f).name+' votes with you'},{id:'keep',label:'Keep it for '+clan(me).name,note:'A second place and a second army, but your empire cools'}]});
+    buttons:[{id:'give',label:'Give it to '+f.name,note:'Your empire warms to you, and '+clan(f).name+' votes with you'},{id:'keep',label:'Keep it for '+clan(me).name,note:'A second place and room for one more army, but your empire cools'}]});
   const k=kin();
   if(r==='give'){for(const a of S.armies)if(a.owner==='you'&&Math.hypot(a.x-p.x,a.y-p.y)<4)a.path=null;S.cities&&(K.cities=K.cities.filter(c=>c!==S.cities[p.id]));p.owner=k.id;p.kingdom=k.id;p.troops=null;p.takenAt=S.time;p.garrison=Math.max(p.garrison,Math.round(p.max*.5));k.relation=Math.min(100,(k.relation||0)+20);st.given=f.id;K.res.gold+=150;
     G.toast(f.name+' will not forget this. +150 gold','\u{1F4DC}');G.rebakeTerritory()}
   else{k.relation=Math.max(-20,(k.relation||0)-15);st.kept=f.id;G.toast('You keep '+p.name+'. '+f.name+' says nothing at all.','\u{1F4DC}')}
   Story.advance(L,S,K,st);announce()}
 function announce(){const st=K.story,n=Story.now(L,S,K,st,keep());if(st.step==='ambition'||st.step==='ambition2')card({who:me,title:'Your ambition',text:['\u201c'+st.trial.want+'\u201d',n.title+'.'],buttons:[{id:0,label:'So be it'}]});
-  else if(st.step==='reunite'){const e=empire(clan(me).empire),r=Story.reunion(S,e.id);card({who:me,title:'Reunite '+her(e),text:['You have made your name. Now bring the empire together: '+r.need+' of its '+r.all+' towns and castles must be held by you or your fellow clans.','They hold '+r.held+' today.'],buttons:[{id:0,label:'To work'}]})}
+  else if(st.step==='reunite'){const e=empire(clan(me).empire),r=Story.reunion(S,e.id);card({who:me,title:'Chapter 2: '+chapter(2),text:[clan(me).name+' follows you now. Next, bring your kingdom together: '+r.need+' of its '+r.all+' towns and castles must be held by you or your fellow clans.','They hold '+r.held+' today.'],buttons:[{id:0,label:'To work'}]})}
   else if(st.step==='crown')card({who:me,title:'The council can meet',text:['The empire is whole again. Six clans will choose who leads it. Win more than half.'],buttons:[{id:0,label:'Good'}]});paint(true)}
 
 async function council(){const st=K.story,v=Story.votes(L,S,K,st),t=Story.tally(v),list=v.map(x=>'<b>'+(x.yes?'\u2714':'\u2718')+' '+esc(x.name)+'</b> \u00b7 '+esc(x.head)+' '+esc(x.why));
@@ -100,13 +102,14 @@ function rivalTick(){const st=K.story;if(!st.rival||open||G.battle||G.offer||G.c
 // ---- the goal that is always in view
 let last='';
 function paint(force){const st=K.story;if(!st)return;const n=st.step==='done'&&window.ReunionUI&&ReunionUI.goal()||Story.now(L,S,K,st,keep()),busy=G.battle||G.inside||G.atlas||G.offer||G.contact;goal.style.display=busy||!n.title?'none':'block';goal.style.top=(document.getElementById('top').getBoundingClientRect().bottom+8)+'px';
-  const key=n.title+n.have+n.ready+(st.step==='done'?n.text:'');if(key!==last||force){last=key;const p=n.place&&place(n.place);go.innerHTML='<b>'+esc(n.title)+'</b><br><small>'+(st.step==='crown'?(n.have+' of '+(n.need*2-2)+' clans with you'):n.need>1&&st.step!=='done'?Math.min(n.have,n.need)+' of '+n.need+(st.trial&&st.trial.kind==='renown'?' \u00b7 win battles to earn it':''):n.text||'')+(p||st.step==='crown'||st.step==='done'?' \u00b7 <u>'+(st.step==='crown'?'See the votes':'Show')+'</u>':'')+'</small>';goal.lastChild.style.setProperty('--w',(n.need?100*Math.min(1,n.have/n.need):0)+'%')}
+  const key=n.title+n.have+n.ready+(st.step==='done'?n.text:'');if(key!==last||force){last=key;const p=n.place&&place(n.place);go.innerHTML='<span class="ch">Chapter '+CH[st.step]+' \u00b7 '+esc(chapter(CH[st.step]))+'</span><b>'+esc(n.title)+'</b><br><small>'+(st.step==='crown'?(n.have+' of '+(n.need*2-2)+' clans with you'):n.need>1&&st.step!=='done'?Math.min(n.have,n.need)+' of '+n.need+(st.trial&&st.trial.kind==='renown'?' \u00b7 win battles to earn it':''):n.text||'')+(p||st.step==='crown'||st.step==='done'?' \u00b7 <u>'+(st.step==='crown'?'See the votes':'Show')+'</u>':'')+'</small>';goal.lastChild.style.setProperty('--w',(n.need?100*Math.min(1,n.have/n.need):0)+'%')}
   {const t=document.getElementById('toasts');if(t&&goal.style.display==='block')t.style.top=(goal.getBoundingClientRect().bottom+8)+'px'}   // messages go under the goal, not over it
   return n}
 go.onclick=()=>{const st=K.story;if(open)return;if(st.step==='done'&&window.ReunionUI&&ReunionUI.goal())return ReunionUI.view();if(st.step==='crown')return council();const n=Story.now(L,S,K,st,keep()),p=n.place&&place(n.place);if(p)return look(p,true);
   card({who:me,title:'Your story',text:n.text?[n.text]:[],list:steps(),buttons:[{id:0,label:'Back'}]})};
 function rivalLine(){const st=K.story,g=st.grudge;if(!st.met||!st.rival)return[];const r=lord(st.rival);return['<b>\u2694 '+esc(r.name)+'</b> \u00b7 '+esc(g&&window.Grudge?Grudge.mood(g):'your rival')+(st.beaten?' \u00b7 beaten '+st.beaten+(st.beaten>1?' times':' time'):'')]}
-function steps(){const st=K.story,at=Story.STEPS.indexOf(st.step),names=['Win your first place','Decide its fate','Your ambition','Your greater ambition','Reunite your empire','Win the council vote'];return names.map((t,i)=>(i<at?'\u2714 ':i===at?'<b>\u25B6 ':'')+t+(i===at?'</b>':'')).concat(rivalLine())}
+function steps(){const st=K.story,at=Story.STEPS.indexOf(st.step),names=['Win your first town','Decide its fate','Your ambition','Your greater ambition','Bring your kingdom together','Win the council vote'],line=(t,i)=>(i<at?'\u2714 ':i===at?'<b>\u25B6 ':'\u00b7 ')+t+(i===at?'</b>':''),head=n=>'<b style="font:700 18px Almendra,AscIcons,serif">'+n+'. '+esc(chapter(n))+'</b>';return[head(1),...names.slice(0,4).map(line),head(2),...names.slice(4).map((t,i)=>line(t,i+4)),head(3),line('Seven more crowns, by the sword or by friendship',6)].concat(rivalLine())}
+const road=()=>card({who:me,title:'Your road to the crown',list:steps(),buttons:[{id:0,label:'Back'}]});
 // follow the marked place on the screen
 (function track(){const st=K.story,n=st&&Story.now(L,S,K,st,1),p=n&&n.place&&place(n.place);if(!p||G.battle||G.inside||G.atlas||G.offer||G.contact||open){mark.style.display='none'}else{const [x,y]=G.toScreen(p.x+.5,p.y+.5).map(v=>v/devicePixelRatio),top=document.getElementById('top').getBoundingClientRect().bottom;if(x<0||y<top+40||x>innerWidth||y>innerHeight)mark.style.display='none';else{mark.style.display='block';mark.style.transform='translate('+x+'px,'+y+'px)'}}requestAnimationFrame(track)})();
 function tick(){const st=K.story;if(!st||open)return;if(G.battle||G.offer||G.contact){paint();return}
@@ -119,5 +122,5 @@ function tick(){const st=K.story;if(!st||open)return;if(G.battle||G.offer||G.con
   rivalTick()}
 if(!K.story){K.story=Story.begin(L,Goals.goalsFor(me.id),S,K,me.id,reach);if(!K.story)return;if(K.story.step!=='first'){K.story.step='choice';Story.advance(L,S,K,K.story)}if(S.time<60)opening()}
 paint(true);setInterval(tick,1000);
-window.StoryUI={POST,mayWrite,remember,fought,council,opening,choose,rivalTick,RAID,tick,card,get open(){return !!open}};
+window.StoryUI={road,chapter,POST,mayWrite,remember,fought,council,opening,choose,rivalTick,RAID,tick,card,get open(){return !!open}};
 })();

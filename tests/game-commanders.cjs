@@ -6,7 +6,7 @@ const lo=C.mods(C.make(C.POOL[0])),hi=C.make(C.POOL[0]);hi.level=30;const mh=C.m
 ok(lo.size===200&&mh.size===600,'army size 200 at level 1, 600 at level 30');ok(Math.abs(mh.dmg-1.29)<.001,'about 1 percent damage per level');
 ok(mh.type.infantry>lo.type.infantry,'Guard Master grows with level');
 const leg=C.make(C.POOL.find(p=>p[1]==='Legendary'));leg.level=30;const com=C.make(C.POOL.find(p=>p[1]==='Common'&&p[2][0]==='Guard Master'));com.level=30;ok(C.mods(leg).type.infantry>C.mods(com).type.infantry,'a Legendary is stronger than a Common at the same level');
-ok(C.armiesAllowed(0)===1&&C.armiesAllowed(3)===4&&C.armiesAllowed(20)===8,'1 army plus one per city, cap 8');
+ok(C.armiesAllowed(0)===2&&C.armiesAllowed(3)===5&&C.armiesAllowed(20)===8,'2 armies plus one per city, cap 8');
 const k=E.newKingdom(),city=City.create('castle',7);city.id='p';k.cities.push(city);const cmds=Sim.createCommands(()=>k);E.install(cmds);C.install(cmds);
 ok(cmds.can({type:'hire',name:'Aldric Vane'}).reason==='Build a Tavern first','hiring needs a Tavern');
 const free=city.tiles.findIndex(t=>!t.building&&t.terrain==='grass');k.res.wood=k.res.stone=k.res.gold=1e6;cmds.dispatch({type:'build',city:'p',tile:free,name:'Tavern'});E.tick(k,600);

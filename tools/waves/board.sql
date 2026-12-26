@@ -90,3 +90,7 @@ create function public.waves_top(p_week boolean,p_player uuid,p_limit integer,p_
 $$;
 revoke all on function public.waves_submit(uuid,uuid,text,integer,integer,integer,integer,text,text,text),public.waves_top(boolean,uuid,integer,text) from public;
 grant execute on function public.waves_submit(uuid,uuid,text,integer,integer,integer,integer,text,text,text),public.waves_top(boolean,uuid,integer,text) to anon,authenticated;
+
+-- Later the same day the owner wanted one leaderboard: 'all' reads both tables and shows the best score of each player. New scores go to waves_scores_full. Applied as migration waves_one_board
+-- (create or replace of the four-argument waves_top: the first line became
+--  with a as(select s.* from public.waves_scores s where p_board is distinct from 'full' union all select f.* from public.waves_scores_full f where p_board in('full','all')), ...)
