@@ -506,10 +506,21 @@
     const launch=quick?$('playNow'):page==='campaign'?$('continueGame'):$('enterGame');
     launch.textContent='Opening the realm…';
     root.inert=true;
+    // a new campaign begins with the film (opening.js); it can always be skipped. A browser driven by a test does not watch it unless it asks to
+    if(!returning&&!(navigator.webdriver&&!window.ASCENSION_FILM)) film().then(reign,reign);
+    else reign();
+    function film(){
+      const part=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+'?r=20261225g';s.onload=ok;s.onerror=no;document.head.append(s);});
+      return Promise.all([part('film-lines.js'),part('opening.js')]).then(()=>{
+        window.ASCENSION_FILMED=true;
+        return Opening.play({lord:selected,clan:family(selected),empire:realm(selected)});
+      });
+    }
+    function reign(){
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261225f';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261225g';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
@@ -552,6 +563,7 @@
     script.onerror=fail;
     // Paint once before synchronous world generation, even on a warm cache.
     requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.append(script)));
+    }
   };
 
   if(!reduced.matches) for(let i=0;i<24;i++){
