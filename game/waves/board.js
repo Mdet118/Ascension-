@@ -6,7 +6,7 @@ const URL_='https://dsfkcxwasvznnuwmkupi.supabase.co/rest/v1/rpc/',KEY='sb_publi
 const get=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 function who(){let i=get('ascension-waves-id','');if(!/^[0-9a-f-]{36}$/.test(i)){i=uuid();put('ascension-waves-id',i)}return i}
-const local=/^(localhost|127\.|\[::1\])/.test(location.hostname);     // tests and practice at home never reach the shared board
+const local=!window.InApp&&/^(localhost|127\.|\[::1\])/.test(location.hostname);     // tests and practice at home never reach the shared board
 async function call(fn,body){if(local&&!window.WavesOnlineTest)throw Error('at home');const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch((window.WavesOnlineTest||URL_)+fn,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify(body),signal:c.signal});if(!r.ok)throw Error('board '+r.status);return await r.json()}finally{clearTimeout(t)}}
 // this device
 const mine=()=>get('ascension-waves-board',[]).filter(e=>e&&Number.isFinite(e.score));

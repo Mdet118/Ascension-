@@ -22,7 +22,7 @@ const set=Object.assign({castle:'round',noble:'gareth',name:'',seen:0,fair:0},Bo
 const all=()=>R.READY.concat(castles),castleOf=id=>all().find(c=>c.id===id)||R.READY[0];
 let W=null,mode='menu',ticket=null,after=0,held=null,lateT=0,backs=0,wasP='',tipT=0;
 const best=f=>Bo.mine().filter(e=>(e.board==='full')===!f)[0];
-function leave(to){try{sessionStorage.setItem('ascension-in','1');if(typeof to==='string')sessionStorage.setItem('ascension-hub',to)}catch(e){}location.href='../'}
+function leave(to){try{sessionStorage.setItem('ascension-in','1');if(typeof to==='string')sessionStorage.setItem('ascension-hub',to)}catch(e){}location.href=window.InApp?'../index.html#choose':'../'}
 // ---------- small helpers for the screen
 function clear(){for(const e of[...ui.children])e.remove()}
 function say(t,s='',ms=1900){const o=$('#say');if(o)o.remove();if(!t)return;const e=el('div',{id:'say'},'<span>'+t+(s?'<small>'+s+'</small>':'')+'</span>');ui.append(e);clearTimeout(say.t);say.t=setTimeout(()=>e.remove(),ms)}
