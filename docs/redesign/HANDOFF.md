@@ -541,7 +541,7 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - The same 480 battles after the fix: all end, the longest after 202 s; who wins did not change in the others. Test: `battle-ends.cjs`.
 
 ## 2026-12-25, the owner's big list (story, second army, kingdoms, ultimates)
-- **Film**: `game/opening.js` (own canvas and renderer, models of `waves/models.js` and `skins.js`, thrown away at the end), words and times in `game/film-lines.js`, voice in `game/audio/voice-film.mp3`. Both made by `tools/voice/film.py`: a changed line needs a new recording. `lord-entry.js` plays it before a new campaign loads; a failure or Skip goes straight on. Browsers driven by a test (`navigator.webdriver`) skip it unless `window.ASCENSION_FILM` is set. `Opening.play.debug` seeks and draws single pictures. Less motion or no 3D: the painting with the same words. Again from Game.
+- **Film**: `game/opening.js` (own canvas and renderer, models of `waves/models.js` and `skins.js`, thrown away at the end), words and times in `game/film-lines.js`, voice in `game/audio/voice-teller.mp3`. Both made by `tools/voice/film.py`: a changed line needs a new recording. `lord-entry.js` plays it before a new campaign loads; a failure or Skip goes straight on. Browsers driven by a test (`navigator.webdriver`) skip it unless `window.ASCENSION_FILM` is set. `Opening.play.debug` seeks and draws single pictures. Less motion or no 3D: the painting with the same words. Again from Game.
 - **Three chapters** (`StoryUI.chapter/road`): your clan, your kingdom, all eight. The steps in `story.js` are unchanged.
 - **Second army**: `armiesAllowed` is 2 + places held (cap 8). `army-screen.js` `raise()` lists what is missing and offers to share an army (`G.splitArmy(a,commanderId)`), call it home, or train. New lesson `army2`; `quests.v=2` moves older saves on by one.
 - **Lessons**: `quest-ui.js` card with chapter, how, reward; `SEE` tells the hand which button to point at on every page.
@@ -550,3 +550,9 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - **Small map** off by default (`ascension-corner-map`), switch in Game. Bandit patrols keep `HOME_PEACE`/`HELD_PEACE` cells away from your places (`life.js`).
 - **Endless Waves**: `BASIC` attacks and `ULT` in `waves/rules.js`; a level waits for the Level up button; `purse.js` counts gear pieces per noble, `ODDS` differ for nobles; one board (`waves_top` 'all').
 - Tests: `opening.py`, new parts in `builder.py`, `game-life.cjs`, `minimap.py`, `purse.cjs`, `waves.*`, `hall.py`.
+
+## 2026-12-26, the opening film again (owner: better pictures, his own storyteller)
+- `game/film-3d.js` draws it: `FilmStage.open(canvas,{realm,hue,head,crest,crestSvg})`, nine scenes (`SC`), sixteen shots (`NAME` maps a shot to its scene). Own lens (glow, rays, soft edges, colours, grain), shadows, sky that also lights metal. Lords come from `siege/duelist.js` + `siege/heads.js` with real light on their `tone`. All scenes are built before the first picture (loading line), each is let go after its last shot. A phone that falls under about 23 pictures a second gets a smaller picture.
+- `wrap()` gives every changed material its own `customProgramCacheKey`: three.js otherwise mixes them up, because the function text is the same.
+- `game/opening.js` holds the cuts (`SH`), all taken from the phrase times in `film-lines.js`; `play.debug` has `seek`, `step(dt)`, `draw`, `hold`.
+- The first film with `waves/skins.js` and the Kokoro voice is gone.

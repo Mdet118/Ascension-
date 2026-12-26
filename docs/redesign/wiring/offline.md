@@ -49,6 +49,7 @@ game/discoveries.js
 game/economy.js
 game/entry-landscape.svg
 game/feedback.js
+game/film-3d.js
 game/film-lines.js
 game/firebrand.js
 game/fog.js

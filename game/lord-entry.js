@@ -510,7 +510,7 @@
     if(!returning&&!(navigator.webdriver&&!window.ASCENSION_FILM)) film().then(reign,reign);
     else reign();
     function film(){
-      const part=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+'?r=20261225g';s.onload=ok;s.onerror=no;document.head.append(s);});
+      const part=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+'?r=20261226a';s.onload=ok;s.onerror=no;document.head.append(s);});
       return Promise.all([part('film-lines.js'),part('opening.js')]).then(()=>{
         window.ASCENSION_FILMED=true;
         return Opening.play({lord:selected,clan:family(selected),empire:realm(selected)});
@@ -520,7 +520,7 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20261225g';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20261226a';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
