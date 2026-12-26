@@ -556,3 +556,8 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - `wrap()` gives every changed material its own `customProgramCacheKey`: three.js otherwise mixes them up, because the function text is the same.
 - `game/opening.js` holds the cuts (`SH`), all taken from the phrase times in `film-lines.js`; `play.debug` has `seek`, `step(dt)`, `draw`, `hold`.
 - The first film with `waves/skins.js` and the Kokoro voice is gone.
+
+## 2026-12-26, words for a mouse, the link card, no 3D
+- `game/mouse.js` swaps "tap", "swipe", "pinch" and "thumb" for mouse and key words on a device whose main pointer is a mouse. Loaded by the main page, Endless Waves, the siege and the wild. Write new hints for a thumb as always; `tests/mouse.cjs` fails if one has no mouse wording. Robots do not get it unless `window.ASCENSION_MOUSE=1` or `?mouse=test`.
+- The card a pasted link shows: `og:` lines in `index.html` and `game/index.html`, picture `game/app/share.jpg` (1200x630). When the picture changes, give it a new file name: Discord and Reddit keep the old one.
+- `game/waves/view.js` sets `window.No3D` when a browser cannot draw 3D; the page explains it and nothing is reported as a mistake.
