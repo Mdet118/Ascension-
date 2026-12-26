@@ -45,6 +45,11 @@ let arrived=[];
 {const L=Life.state(),armies=[];for(let t=0;t<300;t+=5)Life.tick(mkEnv(t,armies),L,5);ok(Life.patrols(armies).length>0,'patrols exist');
   const keep=places.slice(),camp=places.splice(places.findIndex(p=>p.kind==='camp'),1)[0];Life.tick(mkEnv(305,armies),L,5);ok(Life.patrols(armies).length===0,'camp destroyed: patrols disband');
   for(let t=310;t<900;t+=5)Life.tick(mkEnv(t,armies),L,5);ok(Life.patrols(armies).length===0,'no new patrols without a camp');places.length=0;places.push(...keep)}
+// your land is safe: patrols go round it, and one that is on it goes home
+{const L=Life.state(),armies=[],camp=places.find(p=>p.kind==='camp'),v=places[1],was=[v.x,v.y];v.x=camp.x+14;v.y=camp.y;v.owner='you';let bad=0,seen=0;
+  for(let t=0;t<3000;t++){Life.tick(mkEnv(t,armies),L,1);for(const a of armies){if(a.path&&a.prog&&!a.prog.done){const r=T.advance(w,a.path,a.prog,1,.9*(a.speed||1));a.prog=r;a.x=r.x;a.y=r.y}if(a.role==='patrol'){seen++;if(Math.hypot(a.x-v.x,a.y-v.y)<Life.HELD_PEACE-3)bad++}}}
+  ok(seen>500&&bad===0,'patrols keep off your land ('+bad+' of '+seen+' steps on it)');
+  const p=Life.patrols(armies)[0];p.x=v.x-3;p.y=v.y;p.path=null;p.prog=null;p.wait=0;delete p.leaving;Life.tick(mkEnv(3001,armies),L,1);const e=p.path&&p.path[p.path.length-1];ok(e&&Math.hypot(e.x-camp.x,e.y-camp.y)<3,'a patrol on your land goes home');v.owner='neutral';[v.x,v.y]=was}
 // a fight pauses route handing out
 {const L=Life.state(),armies=[];Life.tick(mkEnv(40,armies),L,1);const c=Life.caravans(armies)[0];c.path=null;c.prog=null;c.wait=0;Life.tick(mkEnv(41,armies),L,1,true);ok(!c.path,'no new route while a fight is open')}
 // loot and text
