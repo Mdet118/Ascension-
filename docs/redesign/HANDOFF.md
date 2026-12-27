@@ -561,3 +561,6 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - `game/mouse.js` swaps "tap", "swipe", "pinch" and "thumb" for mouse and key words on a device whose main pointer is a mouse. Loaded by the main page, Endless Waves, the siege and the wild. Write new hints for a thumb as always; `tests/mouse.cjs` fails if one has no mouse wording. Robots do not get it unless `window.ASCENSION_MOUSE=1` or `?mouse=test`.
 - The card a pasted link shows: `og:` lines in `index.html` and `game/index.html`, picture `game/app/share.jpg` (1200x630). When the picture changes, give it a new file name: Discord and Reddit keep the old one.
 - `game/waves/view.js` sets `window.No3D` when a browser cannot draw 3D; the page explains it and nothing is reported as a mistake.
+
+## 2026-12-27, a new direction: one game
+The owner sent an art direction for the whole game and then decided: one Lord for each player with looks to buy, and champions that are earned or bought, in place of collecting nobles. Read `ART-DIRECTION.md`, then the section ONE GAME in `MASTER-PLAN.md`. Only the plan was written; no game code changed. Do not build new noble, pack, gear, skill, marriage or heir features.

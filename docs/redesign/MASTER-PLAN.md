@@ -12,6 +12,41 @@ Written 2026-12-21 after a full review, at the owner's request. **This is the on
 - **Confirmed by the owner (2026-12-21): empires can be united both by war and peacefully** (marriage, alliance, vassalage, council vote). Both routes must be able to reach the final ending.
 - Proposed: players may stop at the Act 1 victory.
 
+## ONE GAME: the direction since 2026-12-27 (do this before every open task below)
+One game, one world, one art style, one combat engine, two ways to play. Full text and decisions: `docs/redesign/ART-DIRECTION.md`. Small stages; the game stays playable after each one; nothing goes live without the owner's yes. Where an older task below disagrees, this section wins.
+
+### Stage 1. Agree on the look (start Monday 2026-12-28). Nothing is removed in this stage
+- [ ] Q1. **The two master screenshots** are kept safe and a one-page style guide is drawn from them: colours, light, shapes, sizes, camera. *Owner:* send the two screenshots.
+- [ ] Q2. **List what does not match:** every picture, model and screen of both modes, marked keep, improve or replace.
+- [ ] Q3. **List what hangs on nobles** (start: `purse.js`, `hall.js`, `waves/rules.js`, `waves/play.js`, `commanders.js`, `dynasty.js`, `court.js`, `goals.js`, `lord-entry.js`) and write down how each save is carried over. Keys at stake: `ascension-hall` and the campaign saves.
+- [ ] Q4. **One sample scene** in the new look: castle, trees, water, a few soldiers, seen at play distance and close. *Done when:* the owner has said yes to it.
+- [ ] Q5. **Ulric for the game:** a light version of his 3D model (a tenth of the size, same look), tried on the real map in a private test. *Done when:* the owner has said yes to him.
+
+### Stage 2. Your Lord and the champions
+- [ ] Q6. Lord maker: face, hair, beard, body, colours, banner, name. One Lord for both modes.
+- [ ] Q7. Champions: rules, the first one (Ulric), one ability, no gear.
+- [ ] Q8. Carry players over: nobles, gear, skills and seals become crowns or a matching champion. A copy of the old save is kept. *Done when:* tests open old saves of every kind and nothing is lost.
+- [ ] Q9. Store: looks for the Lord, champions one by one, no packs. Then the Lord Hall, packs, gear and skill pages leave; their files go to an archive folder.
+- [ ] Q10. Marriage and heirs leave the Campaign. **Open question for the owner:** uniting kingdoms by marriage is one of the peaceful ways to win. Proposal: alliance, vassalage and the council vote stay, marriage goes.
+
+### Stage 3. One library
+- [ ] Q11. One set of models and pictures for both modes (soldiers, castles, walls, trees, water, effects, sounds).
+- [ ] Q12. One set of buttons, panels, icons and headings; every screen moved over, one at a time.
+- [ ] Q13. The map: ground, plants, shores, cloud shadows, drawn fog.
+
+### Stage 4. Armies
+- [ ] Q14. Armies without a noble: generic commander, own name and banner, three from the start (now two and one more for each place held).
+- [ ] Q15. Veteran ranks up to 10%, history of battles, fewer points when troops are replaced, no farming. Build on `siege/veterans.js`.
+
+### Stage 5. One combat engine (the largest job, so it comes late and in small steps)
+- [ ] Q16. Compare `siege/` and `waves/rules.js`; choose what is shared first (soldiers, then walls, then siege engines).
+- [ ] Q17. Endless Waves with the shared engine: your Lord on the field leading troops, siege waves, repairs and recruits between waves. **Open question for the owner:** Lord and army together, or an army only. Proposal: both together. The leaderboard starts a new season when the rules change.
+
+### Stage 6. Life, sound, finish
+- [ ] Q18. Wind, birds, smoke, wildlife; music that belongs together in both modes.
+- [ ] Q19. Phones: speed, landscape and upright, a test on a real iPhone, iPad and Android.
+- [ ] Q20. Film, posts and store page tell the same story as the game (they still speak of 192 nobles).
+
 ## Next ten, reviewed 2026-12-23 after the storybook release (owner agreed to start)
 1. [x] Browser tests green on GitHub.
 2. [x] Burning arrows and real nights in battle (owner).

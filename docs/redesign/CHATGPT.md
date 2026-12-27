@@ -2,6 +2,8 @@
 
 This repo is shared by the owner (Matthew), Claude and ChatGPT. Everything lives here so we can all work from the same files.
 
+**New since 2026-12-27:** the direction has changed. Read `docs/redesign/ART-DIRECTION.md` and the section ONE GAME in `docs/redesign/MASTER-PLAN.md` before any work.
+
 ## Where things are
 - `docs/redesign/HANDOFF.md`: the rules, product direction, stage plan and status. Read it first, every time.
 - `docs/design/design-doc.md`: the full game design (copy of the owner's design doc).
