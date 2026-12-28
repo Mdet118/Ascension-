@@ -17,8 +17,8 @@ He agreed to the idea as a whole ("Yeah that sounds good"). Check these with him
 - The other nobles stay in the world as rival lords and kings with their painted portraits. Lord duels stay.
 - Real money waits for the developer accounts and for a new storyteller recording on a paid plan (`game/audio/README.md`).
 
-## Still missing
-- **The two screenshots he calls the master references did not arrive.** No new art is approved until they are here.
+## The master pictures
+- The two screenshots and a picture of three characters arrived on 2026-12-27. They are the owner's and are kept outside this public repository; `STYLE-GUIDE.md` is drawn from them.
 - The repo is public: ask him before any reference picture is added to it.
 
 ## The owner's text

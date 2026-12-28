@@ -16,11 +16,11 @@ Written 2026-12-21 after a full review, at the owner's request. **This is the on
 One game, one world, one art style, one combat engine, two ways to play. Full text and decisions: `docs/redesign/ART-DIRECTION.md`. Small stages; the game stays playable after each one; nothing goes live without the owner's yes. Where an older task below disagrees, this section wins.
 
 ### Stage 1. Agree on the look (start Monday 2026-12-28). Nothing is removed in this stage
-- [ ] Q1. **The two master screenshots** are kept safe and a one-page style guide is drawn from them: colours, light, shapes, sizes, camera. *Owner:* send the two screenshots.
-- [ ] Q2. **List what does not match:** every picture, model and screen of both modes, marked keep, improve or replace.
-- [ ] Q3. **List what hangs on nobles** (start: `purse.js`, `hall.js`, `waves/rules.js`, `waves/play.js`, `commanders.js`, `dynasty.js`, `court.js`, `goals.js`, `lord-entry.js`) and write down how each save is carried over. Keys at stake: `ascension-hall` and the campaign saves.
-- [ ] Q4. **One sample scene** in the new look: castle, trees, water, a few soldiers, seen at play distance and close. *Done when:* the owner has said yes to it.
-- [ ] Q5. **Ulric for the game:** a light version of his 3D model (a tenth of the size, same look), tried on the real map in a private test. *Done when:* the owner has said yes to him.
+- [x] Q1. (`STYLE-GUIDE.md`, 2026-12-28) **The two master screenshots** are kept safe and a one-page style guide is drawn from them: colours, light, shapes, sizes, camera. *Owner:* send the two screenshots.
+- [x] Q2. (`LOOK-AUDIT.md`, 2026-12-28) **List what does not match:** every picture, model and screen of both modes, marked keep, improve or replace.
+- [x] Q3. (`NOBLES-AND-SAVES.md`, 2026-12-28) **List what hangs on nobles** (start: `purse.js`, `hall.js`, `waves/rules.js`, `waves/play.js`, `commanders.js`, `dynasty.js`, `court.js`, `goals.js`, `lord-entry.js`) and write down how each save is carried over. Keys at stake: `ascension-hall` and the campaign saves.
+- [ ] Q4. (made 2026-12-28 as a private test, waits for the owner's yes; `tools/look/kingsward/`) **One sample scene** in the new look: castle, trees, water, a few soldiers, seen at play distance and close. *Done when:* the owner has said yes to it.
+- [ ] Q5. (made 2026-12-28 as a private test, waits for the owner's yes; `tools/look/kingsward/`) **Ulric for the game:** a light version of his 3D model (a tenth of the size, same look), tried on the real map in a private test. *Done when:* the owner has said yes to him.
 
 ### Stage 2. Your Lord and the champions
 - [ ] Q6. Lord maker: face, hair, beard, body, colours, banner, name. One Lord for both modes.

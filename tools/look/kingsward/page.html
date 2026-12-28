@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Kingsward, the new look</title>
+<meta name="claude:search" content="A private test of the new storybook look for the game Ascension: Kingsward castle with its lake, road, trees and army in 3D, and Lord Ulric Varn walking to wherever you tap. Shows how fast the phone draws it.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@font-face{font-family:Almendra;src:url(look/almendra.woff2);font-display:swap}@font-face{font-family:Alegreya;src:url(look/alegreya-sans-latin-700-normal.woff2);font-weight:700;font-display:swap}
+:root{color-scheme:light}*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;overflow:hidden;background:#f6f2e7;color:#4a3222;font:700 16px/1.35 Alegreya,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#wrap{position:fixed;inset:0;touch-action:none}#wrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:fixed;left:0;top:0;pointer-events:none;will-change:transform}.tag span{display:block;transform:translate(-50%,0);white-space:nowrap;text-align:center}
+#town span{padding:3px 12px 5px;border:2px solid #2f62c0;border-radius:10px;background:#fbf0d4;font:700 19px/1.1 Almendra,Georgia,serif}#men span{padding:3px 10px;border:2px solid #fff;border-radius:99px;background:#2f62c0;color:#fff;font-size:15px}
+#say{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;pointer-events:none}#say p{margin:0;padding:7px 14px;border:2px solid #8a6a48;border-radius:22px;background:rgba(251,240,212,.95)}
+#bar{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:700 17px/1 Alegreya,system-ui,sans-serif;min-height:46px;padding:0 16px;border:2px solid #8a6a48;border-radius:14px;background:#f6e2b3;color:#4a3222;box-shadow:0 3px 0 rgba(138,106,72,.6)}button:active{transform:translateY(2px);box-shadow:none}button:focus-visible{outline:3px solid #2f62c0;outline-offset:2px}button[aria-pressed=true]{background:#8a3b16;color:#fffaf0}
+#wait{position:fixed;inset:0;display:grid;place-content:center;padding:24px;text-align:center;font:700 26px/1.2 Almendra,Georgia,serif;color:#8a3b16;pointer-events:none}[hidden]{display:none!important}
+</style></head><body>
+<div id="wrap" tabindex="0" aria-label="The map around Kingsward. Drag to move, pinch or use the wheel to zoom, tap the grass to send Lord Ulric there."></div>
+<div id="town" class="tag" hidden><span>Kingsward</span></div><div id="men" class="tag" hidden><span>200</span></div>
+<div id="say" hidden><p>Tap the grass: Ulric walks there</p><p id="fps">Measuring speed</p></div>
+<div id="bar" hidden><button id="b-castle">Castle</button><button id="b-ulric">Ulric</button><button id="b-all">Whole land</button><button id="b-night" aria-pressed="false">Night</button></div>
+<div id="wait" role="status">Drawing the land around Kingsward</div>
+<script src="gl3.js"></script><script src="look/look.js"></script><script src="land.js"></script><script src="storymap.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),wrap=$('#wrap'),un=(A,s)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new A(u.buffer)},TILT=.66;
+const bad=m=>{$('#wait').hidden=false;$('#wait').textContent=m};
+async function go(){const d=await(await fetch('scene.json')).json(),H=Float32Array.from(un(Int16Array,d.H),v=>v/16000),own=Array.from(un(Uint8Array,d.own),i=>d.ids[i]||null),mist=Float32Array.from(un(Uint8Array,d.mist),v=>v/255),[hx,hy]=d.home.split(',').map(Number);
+ const st={x:hx+.6,y:hy+2.6,d:0,night:false},U={x:hx+1.35,y:hy+8.7,yaw:-.12,go:false,tx:0,ty:0};window.__ulric=U;
+ await new Promise((ok,no)=>World3D.start({N:d.N,H,biome:un(Uint8Array,d.biome),names:d.names,rivers:d.rivers,trails:d.trails,volcano:d.volcano,places:d.places},r=>r?ok():no(new Error('this browser cannot draw 3D right now'))));
+ World3D.mist(mist,true);World3D.owners(own,c=>c.split(',').map(Number));
+ const S=()=>innerHeight/(2*Math.tan(40*Math.PI/360)*st.d),fit=w=>w*innerHeight/innerWidth/(2*Math.tan(40*Math.PI/360));st.d=fit(9.5);const to={x:st.x,y:st.y,d:st.d};
+ const fly=(x,y,w)=>{to.x=x;to.y=y;to.d=Math.max(5,Math.min(70,fit(w)))};$('#b-castle').onclick=()=>fly(hx+.6,hy+2.6,9.5);$('#b-ulric').onclick=()=>fly(U.x+.3,U.y-.9,3.2);$('#b-all').onclick=()=>fly(hx-1,hy,17);$('#b-night').onclick=e=>{st.night=!st.night;e.target.setAttribute('aria-pressed',st.night)};
+ const P=new Map();let gap=0,moved=0;wrap.onpointerdown=e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});try{wrap.setPointerCapture(e.pointerId)}catch(_){}if(P.size===1)moved=0;gap=0};
+ wrap.onpointermove=e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.hypot(dx,dy);if(P.size===1){to.x-=dx/S();to.y-=dy/S()/TILT}else{moved=99;const[a,b]=[...P.values()],g=Math.hypot(a.x-b.x,a.y-b.y);if(gap)to.d=Math.max(5,Math.min(70,to.d*gap/g));gap=g}to.x=Math.max(hx-16,Math.min(hx+16,to.x));to.y=Math.max(hy-16,Math.min(hy+16,to.y));if(P.size===1){st.x=to.x;st.y=to.y}};
+ const send=(x,y)=>{const w=World3D.toWorld(x,y,innerWidth,innerHeight);if(World3D.seen(w.x,w.y)<.5||World3D.hAt(w.x,w.y)<-.05)return;U.tx=w.x;U.ty=w.y;U.go=true};
+ wrap.onpointerup=wrap.onpointercancel=e=>{if(e.type==='pointerup'&&P.size===1&&moved<9)send(e.clientX,e.clientY);P.delete(e.pointerId);gap=0};wrap.addEventListener('wheel',e=>{e.preventDefault();to.d=Math.max(5,Math.min(70,to.d*Math.exp(e.deltaY*.0012)))},{passive:false});
+ wrap.onkeydown=e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(k){to.x+=k[0];to.y+=k[1];e.preventDefault()}else if(e.key==='+')to.d=Math.max(5,to.d/1.2);else if(e.key==='-')to.d=Math.min(70,to.d*1.2)};
+ const put=(el,x,y,up,dy)=>{const q=World3D.toScreen(x,y,innerWidth,innerHeight,up);el.hidden=q[0]<-80||q[1]<-60;el.style.transform=`translate(${q[0]}px,${q[1]+dy}px)`};
+ let last=0,n=0,sum=0,at=0;function frame(now){requestAnimationFrame(frame);const ms=now-last,dt=Math.min(.05,ms/1000);last=now;if(ms>0&&ms<2500){n++;sum+=ms}if(now-at>1500&&n){at=now;$('#fps').textContent=(f=>f<10?f.toFixed(1):Math.round(f))(1000*n/sum)+' pictures a second';n=sum=0}
+  const k=1-Math.exp(-dt*7);for(const q of['x','y','d'])st[q]+=(to[q]-st[q])*k;
+  if(U.go){let dx=U.tx-U.x,dy=U.ty-U.y;const l=Math.hypot(dx,dy);if(l<.08)U.go=false;else{let ax=dx/l,ay=dy/l;const cx=U.x-hx-.5,cy=U.y-hy-.3,c=Math.hypot(cx,cy);if(c<3.3){const s=ax*cx+ay*cy;if(s<0){ax-=s*cx/c/c;ay-=s*cy/c/c;const m=Math.hypot(ax,ay);if(m<.15)U.go=false;ax/=m||1;ay/=m||1}}const v=Math.min(l,dt*1.5);U.x+=ax*v;U.y+=ay*v;const w=Math.atan2(ax,ay)-U.yaw;U.yaw+=Math.atan2(Math.sin(w),Math.cos(w))*Math.min(1,dt*7)}}else if(!U.go&&Math.abs(U.yaw+.12)>.01){const w=-.12-U.yaw;U.yaw+=Math.atan2(Math.sin(w),Math.cos(w))*Math.min(1,dt*2)}
+  const s=S(),cam={s,x:st.x-innerWidth/s/2,y:st.y*TILT-innerHeight/s/2};World3D.draw({cam,W:innerWidth,H:innerHeight,time:st.night?475:d.o.time,places:d.o.places,placeKey:'k',armies:d.o.armies,live:true});
+  put($('#town'),hx+.5,hy+4.2,0,0);const a=d.o.armies[0];put($('#men'),a.x,a.y,2.6,-14)}
+ $('#wait').hidden=true;$('#say').hidden=$('#bar').hidden=false;window.Test={st,to,U,send};requestAnimationFrame(t=>{last=t;at=t;frame(t)})}
+setTimeout(()=>go().catch(e=>bad('The land could not be shown: '+e.message)),60);
+}
+</script></body></html>
