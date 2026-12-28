@@ -564,3 +564,6 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 
 ## 2026-12-27, a new direction: one game
 The owner sent an art direction for the whole game and then decided: one Lord for each player with looks to buy, and champions that are earned or bought, in place of collecting nobles. Read `ART-DIRECTION.md`, then the section ONE GAME in `MASTER-PLAN.md`. Only the plan was written; no game code changed. Do not build new noble, pack, gear, skill, marriage or heir features.
+
+## 2026-12-28, stage 1 of ONE GAME
+`STYLE-GUIDE.md`, `LOOK-AUDIT.md` and `NOBLES-AND-SAVES.md` are written. A private copy of the map in the new look exists (`tools/look/kingsward/README.md` says how it is made): new plants, soldiers, grass, shores, thrown shadows, and Lord Ulric as a light model of 23,500 triangles and 0.56 MB. The game itself is unchanged. Stage 2 waits for the owner's yes to the scene, the refund values and the question about marriage.
