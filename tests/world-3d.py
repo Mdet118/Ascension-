@@ -19,6 +19,7 @@ try:
       for _ in range(3):pg.wait_for_selector('#letter button');pg.locator('#letter button').first.click();pg.wait_for_timeout(250)
       pg.wait_for_function("()=>slice.W3()||World3D.state()==='no'");check(L+'the 3D map takes over by itself',E("()=>slice.W3()"));pg.wait_for_timeout(1500);st=E("()=>World3D.stats()");check(L+'it is light enough for a phone %s'%st,st['calls']<=170 and st['tris']<420000)
       home=E("()=>[slice.S.places[0].x,slice.S.places[0].y]")
+      E(GO,[home[0],home[1]+4,45])
       try:pg.wait_for_function("()=>World3D.champion&&World3D.champion.shown",timeout=40000);u=E("()=>World3D.champion")
       except Exception:u=None
       check(L+'Lord Ulric stands near the home castle %s'%u,bool(u) and 4<((u['x']-home[0])**2+(u['y']-home[1])**2)**.5<11 and u['tris']<30000);check(L+'and not among the soldiers',bool(u) and E("()=>{const u=World3D.champion;return slice.S.armies.every(a=>Math.hypot(a.x-u.x,a.y-u.y)>2.5)}"))
