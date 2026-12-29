@@ -5,7 +5,7 @@
 let gl=null,cv=null,loading=false,losses=0,sharp=1,slow=0,seen=0;const wait=[],off=[];
 function load(cb){if(root.THREE)return cb(true);wait.push(cb);if(loading)return;loading=true;const s=document.createElement('script'),end=ok=>{loading=false;for(const f of wait.splice(0))f(ok)};s.src='siege/three.min.js';s.onload=()=>end(true);s.onerror=()=>end(false);document.head.append(s)}
 function open(){if(gl)return gl;const T=root.THREE;cv=document.createElement('canvas');cv.id='town3d';cv.style.display='none';document.getElementById('wrap').prepend(cv);
-  try{gl=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'})}catch(e){cv.remove();cv=null;throw e}
+  try{gl=new T.WebGLRenderer({canvas:cv,antialias:true,stencil:true,powerPreference:'high-performance'})}catch(e){cv.remove();cv=null;throw e}
   const mine=cv;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(gl&&cv===mine){losses++;close(true)}});gl.outputColorSpace=T.SRGBColorSpace;gl.toneMapping=T.ACESFilmicToneMapping;gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap;gl.shadowMap.autoUpdate=false;gl.debug.checkShaderErrors=!!root.__shaderCheck;return gl}
 function close(lost){if(!gl)return;const g=gl,c=cv;gl=cv=null;for(const f of off)f(!!lost);g.dispose();if(!lost)g.forceContextLoss();c.remove()}
 function size(){const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio||1,1.9,Math.sqrt(2.2e6/(w*h)))*sharp;if(cv.width!==Math.floor(w*r)||cv.height!==Math.floor(h*r)){gl.setPixelRatio(r);gl.setSize(w,h,false)}return w/h}

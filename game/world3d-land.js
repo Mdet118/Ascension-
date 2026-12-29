@@ -33,6 +33,8 @@ function build(D,own){own=own||{};const N=D.N,NM=D.names,W=N*FN+1,H=Float32Array
     FM[o]=m;FH[o]=h+m}
   settle(FH,FM,W,14,.5);rain(FH,FM,W);settle(FH,FM,W,3,.62);
   for(const l of D.rivers)for(let k=0;k<l.length;k+=2){const[x,y]=l[k];for(let j=Math.max(0,Math.ceil((y-1.1)*FN));j<=Math.min(W-1,(y+1.1)*FN);j++)for(let i=Math.max(0,Math.ceil((x-1.1)*FN));i<=Math.min(W-1,(x+1.1)*FN);i++){const q=Math.hypot(i/FN-x,j/FN-y);if(q<1.1){const o=j*W+i,t=base(i/FN,j/FN)-.28*(1-q/1.1);if(FH[o]>t)FH[o]=t}}}
+  // the storybook's hills roll softly: only true rock keeps its edges
+  {const t=new Float32Array(W);for(let k=0;k<7;k++){for(let j=1;j<W-1;j++){const o=j*W;for(let i=1;i<W-1;i++)t[i]=FM[o+i]>.5||FH[o+i]<.22?FH[o+i]:FH[o+i]*.34+(FH[o+i-1]+FH[o+i+1]+FH[o+i-W]+FH[o+i+W])*.165;for(let i=1;i<W-1;i++)FH[o+i]=t[i]}}}
   const hAt=(x,y)=>grid(FH,W,x*FN,y*FN),mAt=(x,y)=>grid(FM,W,x*FN,y*FN);
   return{N,FN,FH,FM,PX,pic:(own.picture||picture)(D,wet),chunks:chunks(D,hAt,mAt),trees:(own.trees||trees)(D,hAt,mAt,wet)}}
 // slopes that are too steep slide until they rest, as loose rock does
