@@ -20,14 +20,14 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 - [x] Q2. (`LOOK-AUDIT.md`, 2026-12-28) **List what does not match:** every picture, model and screen of both modes, marked keep, improve or replace.
 - [x] Q3. (`NOBLES-AND-SAVES.md`, 2026-12-28) **List what hangs on nobles** (start: `purse.js`, `hall.js`, `waves/rules.js`, `waves/play.js`, `commanders.js`, `dynasty.js`, `court.js`, `goals.js`, `lord-entry.js`) and write down how each save is carried over. Keys at stake: `ascension-hall` and the campaign saves.
 - [x] Q4. (2026-12-28, seen by the owner, who said to keep going; `tools/look/kingsward/`) **One sample scene** in the new look: castle, trees, water, a few soldiers, seen at play distance and close. *Done when:* the owner has said yes to it.
-- [ ] Q5. (made 2026-12-28 as a private test, waits for the owner's yes; `tools/look/kingsward/`) **Ulric for the game:** a light version of his 3D model (a tenth of the size, same look), tried on the real map in a private test. *Done when:* the owner has said yes to him.
+- [x] Q5. (2026-12-28: 59 pictures a second on the owner's iPhone; he stands near the home castle) **Ulric for the game:** a light version of his 3D model (a tenth of the size, same look), tried on the real map in a private test. *Done when:* the owner has said yes to him.
 
 ### Stage 2. Your Lord and the champions
 - [ ] Q6. Lord maker: face, hair, beard, body, colours, banner, name. One Lord for both modes.
 - [ ] Q7. Champions: rules, the first one (Ulric), one ability, no gear.
 - [ ] Q8. Carry players over: nobles, gear, skills and seals become crowns or a matching champion. A copy of the old save is kept. *Done when:* tests open old saves of every kind and nothing is lost.
 - [ ] Q9. Store: looks for the Lord, champions one by one, no packs. Then the Lord Hall, packs, gear and skill pages leave; their files go to an archive folder.
-- [ ] Q10. Marriage and heirs leave the Campaign. **Open question for the owner:** uniting kingdoms by marriage is one of the peaceful ways to win. Proposal: alliance, vassalage and the council vote stay, marriage goes.
+- [x] Q10. (2026-12-28: the owner said weddings go; an oath takes their place, old saves keep theirs) Marriage and heirs leave the Campaign. **Open question for the owner:** uniting kingdoms by marriage is one of the peaceful ways to win. Proposal: alliance, vassalage and the council vote stay, marriage goes.
 
 ### Stage 3. One library
 - [ ] Q11. (soldiers, plants, ground: map, towns and Campaign battles share them since 2026-12-28; open: castles of the battles, all models of Endless Waves) One set of models and pictures for both modes (soldiers, castles, walls, trees, water, effects, sounds).

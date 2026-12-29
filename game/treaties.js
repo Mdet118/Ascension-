@@ -6,7 +6,6 @@
     peace:[60,35,'attack raid declare-war','make-peace'],
     alliance:[90,50,'attack raid refuse-aid','alliance'],
     tribute:[30,25,'attack missed-payment','tribute'],
-    'marriage-pact':[120,45,'attack repudiation','marry'],
     'trade-pact':[45,20,'attack embargo','trade-deal'],
     vassalage:[180,60,'revolt attack refuse-aid','alliance']
   };

@@ -578,3 +578,10 @@ The owner saw the before and after pictures and said to keep going. **On `redesi
 - **Endless Waves**: standard roofs blue and orange like Kingsward, calmer ground.
 - **Lord Ulric is not in the repository.** He waits for the owner's yes to put his art into a public place.
 - At a release: raise the `?r=` stamp in `lord-entry.js` and `index.html`, otherwise phones keep the old pictures; add a What's new entry.
+
+## 2026-12-28, late: the owner's answers
+- **Ulric's art may be in this public repository.** `look/ulric.js` + `ulric-light.bin` + two pictures; `champion()` in `storymap.js` lets him stand and stroll near `S.places[0]`. Not drawn with light effects or from far away. `World3D.champion` tells where he is.
+- **Weddings are gone** from uniting the realms: `Reunion.bond(K,k,'oath'|'gift',t)`. The oath is cheap, the gift counts for more.
+- **Refund** for old nobles, gear and skills: a quarter of the shop price (`NOBLES-AND-SAVES.md`).
+- **Borders** are drawn from a soft depth value in the alpha of `ownT` (`owners()` in `storymap.js`): above half means owned.
+- Release stamp and What's new (n 26) are ready; going live waits for his yes.
