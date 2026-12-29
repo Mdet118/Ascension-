@@ -3,7 +3,7 @@ import numpy as np,math,json,base64,sys
 F=np.float32;H=lambda h:np.array([int(h[i:i+2],16) for i in(1,3,5)],F)
 class M:
     # d: how fine. Small parts are left out of the plainer versions, nobody can see them from there
-    def __init__(s,d=2):s.t=[];s.d=d;s.few=[5,6,11][d];s.small=[.36,.17,0][d]
+    def __init__(s,d=2):s.t=[];s.d=d;s.few=[4,5,11][d];s.small=[.40,.19,0][d]
     def add(s,V,T,col,limb,cloth=0,smooth=True):
         V=np.asarray(V,F);T=np.asarray(T)
         if (V.max(0)-V.min(0)).max()<s.small:return
@@ -18,7 +18,9 @@ class M:
     # rings along a path: [(x,y,z, rx,ry)], closed at both ends
     def tube(s,P,col,limb,cloth=0,n=12,rot=None,cap=True,off=(0,0,0)):
         V=[];T=[];n=min(n,s.few)
-        if s.d==0 and len(P)>4:P=[P[0]]+P[1:-1:2]+[P[-1]]
+        if s.d==0 and len(P)>3:P=[P[0],P[len(P)//2],P[-1]] if len(P)<6 else [P[0],P[len(P)//3],P[2*len(P)//3],P[-1]]
+        if s.d==1 and len(P)>5:P=[P[0]]+P[1:-1:2]+[P[-1]]
+        if s.d==0 and len(P)==2:cap=False
         for x,y,z,rx,ry in P:
             for i in range(n):a=(i+.5)/n*math.tau;V.append((x+math.cos(a)*rx,y+math.sin(a)*ry,z))
         for j in range(len(P)-1):
