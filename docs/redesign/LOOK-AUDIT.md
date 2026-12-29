@@ -22,7 +22,7 @@ Made on 2026-12-28 by opening every main screen on a phone-sized page and compar
 |---|---|---|
 | Town inside | `town3d.js`, `city-art.js` | Improve: thin walls and small buildings beside the map's chunky castle; other trees |
 | Placing buildings, lists, pages | `builder.js`, `town-screens.js` | Keep |
-| Siege and field battle: ground, castle | `siege/view.js`, `siege/settlement.js` | Replace: plain blocks from above, unlike the map |
+| Siege and field battle: ground, castle | `siege/view.js`, `siege/settlement.js` | Done 2026-12-29: towers, houses and keeps are cut from the map's own models (`look/kit.json`, `tools/look/kit`) |
 | Siege and field battle: soldiers, engines | `siege/view.js`, `siege-engines.js` | Replace with the one set of soldiers |
 | Battle orders and buttons | `siege/index.html` | Improve: right colours, small text |
 | Duels | `siege/duelist.js`, `siege/heads.js` | Improve: heads far simpler than Ulric; keep the moves |

@@ -21,7 +21,7 @@ const box=new T.BoxGeometry(),roofG=shapeOf(K.shapes.roof()),hatG=shapeOf(K.shap
 const d=new T.Object3D(),paint=new T.Color(),oak=0x573623,gold=0xf1b952;
 // the same materials each empire uses in its 3D town (LOOK in town3d.js): stone, plaster, roofs, tower tops
 const LOOK={vellmark:{stone:0x878b92,plaster:[0x8f6d48,0x7d5f40],roof:[0x5a4632,0x4a3a2c],spire:[0x2c2622,0x3b332c,0x4a4038]},highcairn:{stone:0x949da8,plaster:[0xb7b2a8,0xa29d94],roof:[0x5f6f80,0x4d5c6c],spire:[0x2b3947,0x394a5b,0x475a6c]},thornwood:{stone:0x838871,plaster:[0xa98f62,0x927a52],roof:[0x4f6a3a,0x5d6f38],spire:[0x25402a,0x335239,0x416348]},emberfell:{stone:0x675e5c,plaster:[0x9a6a52,0x835844],roof:[0x5a2a22,0x46251f],spire:[0x2a1d1c,0x3a2624,0x4b302c]},kharaz:{stone:0xcfb684,plaster:[0xe8d3a2,0xd6bd88],roof:[0xc98a4a,0xb87a3e],spire:[0x256260,0x327672,0x3f8a86]},fenmoor:{stone:0x7f8373,plaster:[0x9c9474,0x878063],roof:[0x5f5a42,0x6c6748],spire:[0x2d3a33,0x3c4b42,0x4c5c51]},saltreach:{stone:0xb9b9b1,plaster:[0xe6e4da,0xd2d1c6],roof:[0x3f6f96,0x2f5878],spire:[0x1f435e,0x2b5674,0x386a8a]}};
-const look0=Object.assign({stone:0xc4b394,plaster:[0xf2dcaa,0xe2c48c],roof:[0xc2512c,0xd9ae4a],spire:[0x4a68b0,0x4a68b0,0x4a68b0]},LOOK[campaign?.empire]),stone=look0.stone;
+const look0=Object.assign({stone:0xe2d6b2,plaster:[0xf2dcaa,0xe2c48c],roof:[0xf0561c,0xf6bb36],spire:[0x3878f0,0x3878f0,0x3878f0]},LOOK[campaign?.empire]),stone=look0.stone;
 renderer.debug.checkShaderErrors=false;   // asking makes the phone wait for every shader
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
@@ -36,7 +36,17 @@ function batch(geo,n,mat=solid){
 }
 const blocks=batch(box,15500),towers=batch(round,450),spires=batch(hatG,1800),roofs=batch(roofG,900),lights=batch(box,1600,lit);
 const shadows=batch(new T.CircleGeometry(.5,10),1300,new T.MeshBasicMaterial({transparent:true,opacity:.29,depthWrite:false,color:0x151827}));
-let turn=0;
+// ---- towers, houses and keeps are the very ones of the map (look/kit.json and look/props.json), measured in eighths of a map cell. Until they are there, and where they cannot come, plain shapes stand in
+const KIT={corner:120,gate:70,house0:150,house1:150,house2:150,house3:150,house4:150,castle:3,fort:3},kit={},kitFog={c:{value:new T.Color()},d:{value:0}};
+const both=(a,b)=>{const g=new T.BufferGeometry(),p=[a,b].map(q=>q.index?q.toNonIndexed():q);for(const k of ['position','normal'])g.setAttribute(k,new T.BufferAttribute(Float32Array.from([...p[0].attributes[k].array,...p[1].attributes[k].array]),3));return g;};
+{const tow=(r,h,R,H)=>both(new T.CylinderGeometry(r,r,h,9).translate(0,h/2,0),hatG.clone().scale(R*2,H,R*2).translate(0,h+H/2,0)),home=both(new T.BoxGeometry(6.6,6,9).translate(0,3,0),roofG.clone().scale(9,6,11).translate(0,6,0));
+ for(const k in KIT)kit[k]=batch(k==='corner'?tow(4.4,10,5.9,12):k==='gate'?tow(3.4,10,4.1,9):k==='castle'||k==='fort'?tow(14,18,17,24):home,KIT[k]);}
+let kitNear=null;
+function kitSwap(d){if(!K.data.kit)return;const lv=kitNear==null?(d<30)+(d<50):kitNear===2?(d<34)+(d<56):kitNear===1?(d<28)+(d<56):(d<28)+(d<48);if(lv===kitNear)return;kitNear=lv;for(const k in KIT){const o=kit[k],n=lv>(k[0]==='h'?1:0)?'':'_lo';o.geometry=o.userData[n]||(o.userData[n]=(()=>{const own=K.shape(K.data.kit[k]?'kit':'props',k+n,256),g=new T.BufferGeometry();for(const a in own)if(a==='index')g.setIndex(own[a]);else g.setAttribute(a,own[a]);return g;})());}}
+let turn=0,drawnSide=0;
+const facing=(j=0)=>(defending?pi:0)+j+drawnSide*pi/2-turn;   // buildings look at you, wherever the attack comes from
+const raw3=(m,c)=>{paint.setHex(c,T.LinearSRGBColorSpace);if(look0.roof[0]!==0xf0561c){const l=paint.r*.3+paint.g*.59+paint.b*.11;for(const k of 'rgb')paint[k]=Math.max(0,l+(paint[k]-l)*1.35)*1.4;}m.setColorAt(m.count-1,paint);};
+const model=(k,x,z,w,h,l,c,a=0,y=0)=>{put(kit[k],x,y,z,w,h,l,0xffffff,0,a);raw3(kit[k],c);};
 function put(m,x,y,z,w,h,l,c,rx=0,ry=0,rz=0){
  if(turn){
   const c=Math.cos(turn),sn=Math.sin(turn);
@@ -47,6 +57,7 @@ function put(m,x,y,z,w,h,l,c,rx=0,ry=0,rz=0){
 }
 const cube=(...a)=>put(blocks,...a);
 const shade=(x,z,w,h)=>put(shadows,x,.035,z,w,h,1,0xffffff,-pi/2);
+const leaves=batch(new T.IcosahedronGeometry(.5,1),900);
 const map=document.createElement('canvas');map.width=map.height=1024;
 const ctx=map.getContext('2d');ctx.fillStyle='#899055';ctx.fillRect(0,0,1024,1024);
 for(let i=0;i<85000;i++){
@@ -59,9 +70,10 @@ ground.receiveShadow=true;ground.rotation.x=-pi/2;scene.add(ground);
 // Terrain and the approach road stay in camera space when the fortress rotates.
 const farTrees=[];const terrain=batch(box,1600),trees=batch(cone,1300);
 const treeShade=batch(shadows.geometry,360,shadows.material);
+const mounds=batch(new T.SphereGeometry(.5,11,5,0,pi*2,0,pi/2),120);mounds.castShadow=false;
 for(let i=0;i<116;i++){
- const a=rand()*pi*2,r=216+rand()*71;
- put(trees,r*Math.cos(a),-2,r*Math.sin(a)-74,48+rand()*42,25+rand()*55,67,rand()<.5?0x636e69:0x5c6550);
+ const a=rand()*pi*2,r=222+rand()*75,w=58+rand()*62;
+ put(mounds,r*Math.cos(a),-2,r*Math.sin(a)-74,w,26+rand()*46,w*.9,[0x7fae4c,0x93bd55,0x6f9f58,0x86a96b][Math.floor(rand()*4)]);
 }
 for(let i=0;i<360;i++){
  const x=rand()*260-130,z=rand()*258-158,h=1.8+rand()*5;
@@ -74,46 +86,34 @@ const dirtRoad=(()=>{const c=document.createElement('canvas');c.width=128;c.heig
  const band=(w,col)=>{g.fillStyle=col;g.beginPath();for(let y=-20;y<=1044;y+=8)g.lineTo(64-w+edge(y,1),y);for(let y=1044;y>=-20;y-=8)g.lineTo(64+w+edge(y,2),y);g.fill();};
  for(let k=0;k<9;k++)band(54-k*1.3,'#bd935f40');for(let k=0;k<7;k++)band(44-k*1.2,'#d8ae7655');for(let k=0;k<14;k++)band(36-k*2.2,'#e8c48e16');   // soft edges in thin layers: Safari knows no blur here
  for(let i=0;i<420;i++){const y=n()*1024,x=64+(n()-.5)*78;g.fillStyle=n()<.5?'#b88e5a66':'#f0cf9a55';g.beginPath();g.ellipse(x,y,1+n()*3,.6+n()*1.6,n()*3,0,7);g.fill();}
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;const m=new T.Mesh(new T.PlaneGeometry(13,186),new T.MeshLambertMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));m.rotation.x=-pi/2;m.position.set(0,.03,11);m.receiveShadow=true;scene.add(m);return m;})();
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;const m=new T.Mesh(new T.PlaneGeometry(13,186),painted(new T.MeshLambertMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),'tree'));m.rotation.x=-pi/2;m.position.set(0,.03,11);m.receiveShadow=true;scene.add(m);return m;})();
 put(terrain,0,0,-7,85,.04,4,0xd3aa73);
 put(terrain,0,0,-47,47,.042,5,0xd3aa73);
+const trim=new T.Color(stone).multiplyScalar(.80).getHex(),foot=new T.Color(stone).multiplyScalar(.55).getHex(),rib=new T.Color(stone).multiplyScalar(.93).getHex();
 function wall(x,z,len,side=false){
+ cube(x,.4,z,side?3.3:len,.8,side?len:3.3,foot);
  cube(x,2.5,z,side?2.5:len,5,side?len:2.5,stone);
- cube(x,4.7,z,side?2.8:len,.33,side?len:2.8,0x766c61);
+ cube(x,4.7,z,side?2.8:len,.33,side?len:2.8,trim);
  for(let i=0;i<len;i+=2){
   const a=i-len/2+.5;
-  cube(x+(side?1:a),5.43,z+(side?a:.96),side?.58:1.08,.9,side?1.08:.58,stone);
+  cube(x+(side?1:a),5.43,z+(side?a:.96),side?.8:1.25,1.15,side?1.25:.8,stone);
  }
  for(let i=0;i<len-1;i+=4){
   const a=i-len/2+1;
-  cube(x+(side?0:a),2,z+(side?a:0),side?3.2:.7,4.2,side?.7:3.2,0x827969);
+  cube(x+(side?0:a),2,z+(side?a:0),side?3.2:.7,4.2,side?.7:3.2,rib);
  }
 }
+let rural=false,defending=false;
 const beacons=[];   // where fires burn at night: the tops of towers
-function tower(x,z,h,w){
- if(turn){const c=Math.cos(turn),n=Math.sin(turn);beacons.push([c*x+n*(z+74),h,c*(z+74)-n*x-74]);}else beacons.push([x,h,z]);
+function tower(x,z,h,w,kind='corner'){
+ const c=Math.cos(turn),n=Math.sin(turn),fz=z+w*.62;beacons.push([c*x+n*(fz+74),h*.6,c*(fz+74)-n*x-74]);
  shade(x+1,z,w*1.7,w*1.4);
- put(towers,x,h/2,z,w,h,w,stone);
- for(const y of [.35,h-1,h])put(towers,x,y,z,w+.6,.47,w+.6,0x756b63);
- for(let i=0;i<12;i++){
-  const a=i*pi/6,X=x+Math.sin(a)*w/2,Z=z+Math.cos(a)*w/2;
-  cube(X,h+.57,Z,.69,.85,.66,stone,0,a);
-  if(i%2===0)cube(X,h-2.5,Z,.22,1,.2,0x302925,0,a);
- }
- // Open the fighting deck on watchtowers. Keep the citadel roofs.
- if(h<=12){
-  cube(x,h+1.2,z-2,.1,2.5,.1,oak);
-  cube(x+.8,h+2,z-2,1.6,.8,.1,0xb6281b);
-  return;
- }
- const roof=w*1.17;
- put(spires,x,h+roof*.62,z,w*1.5,roof*1.25,w*1.5,look0.spire[0]);
- cube(x,h-3.4,z+w*.5,.98,3.68,.14,0xa52320);
- put(lights,x,h-3,z+w*.5+.1,.6,.6,.09,gold,0,0,.785);
- h+=roof-4.5;
- cube(x,h+5.18,z,.1,2,.1,oak);
- cube(x+.91,h+5.65,z,1.85,.94,.1,0xb6281b);
+ const s=w/(kind==='gate'?6.5:8.6),color=kind==='gate'?look0.roof[0]:look0.spire[beacons.length%3];
+ model(kind,x,z,s,Math.min(s*1.7,Math.max(s*.95,h/11)),s,color,facing((rand()-.5)*.7));
 }
+// the round top of a gateway, set between its two posts
+const archG=(()=>{const q=new T.Shape();q.moveTo(-4.75,0);q.lineTo(-4.75,3);q.lineTo(4.75,3);q.lineTo(4.75,0);q.lineTo(4.3,0);for(let i=0;i<=12;i++)q.lineTo(Math.cos(i/12*pi)*4.3,Math.sin(i/12*pi)*2.3);return new T.ExtrudeGeometry(q,{depth:1,bevelEnabled:false}).translate(0,0,-.5);})(),arches=batch(archG,60);
+const arch=(x,z,l=4.2,a=0)=>{if(!rural)put(arches,x,2.25,z,1,1,l,trim,0,a);};
 // Independent curtain walls, broad gatehouses and a taller inner citadel.
 function ring(w,z,back,inner){
  const h=inner?15:10;
@@ -126,7 +126,7 @@ function ring(w,z,back,inner){
    for(let i=5;i<w;i+=2)cube(a*i,8.45,z+1,1,.9,.7,stone);
   }
   if(a===1)tower(a*w,z,h+2,7);
-  tower(a*7.35,z,h+2,6.6);
+  tower(a*7.35,z,h+2,6.6,'gate');
   if(!inner)tower(a*59,z,h+1,6);
   if(!inner){
    tower(a*41,z,h,6);
@@ -137,8 +137,8 @@ function ring(w,z,back,inner){
   }
  }
 
- cube(0,(h+4.5)/2,z,10,h-4.5,4,stone);
- cube(0,h-.4,z,11,.52,4.8,0x73645b);
+ cube(0,(h+4.5)/2,z,10,h-4.5,4,stone);arch(0,z);
+ cube(0,h-.4,z,11,.52,4.8,trim);
  for(let x=-4;x<=4;x+=2){
   cube(x,h+.44,z+1.9,1,.92,.72,stone);
   put(lights,x,h-2,z+2.06,.45,1.2,.1,gold);
@@ -150,19 +150,9 @@ function ring(w,z,back,inner){
 
 const homes=[];   // every house: where it stands and which pieces it is made of, so that it can burn down
 function house(x,z,w,h,l){
- const from=[blocks.count,roofs.count,lights.count];
- shade(x+.9,z,w*1.68,l*1.42);
- cube(x,h*.5,z,w,h,l,look0.plaster[rand()<.56?0:1]);
- for(const a of [-1,1]){
-  const color=look0.roof[rand()<.65?0:1];
-  if(a>0)put(roofs,x,h,z,w*1.42,w*.92,l*1.24,color);
-  for(let v of [-1,1])cube(x+a*w*.38,h*.52,z+v*l*.37,.24,h,.23,oak);
-  cube(x+a*w*.435,h/2,z,w*.075,h+.23,l+.16,oak);
-  cube(x,h/2,z+a*l*.46,w+.16,h,.23,oak);
-  for(let j=1;j<=2;j++)put(lights,x+a*(w*.5+.02),h*.59,z+(j-1.5)*l*.4,.1,.77,.56,rand()<.8?0xffc24e:0x5a3a22);
- }
- cube(x,h*.78,z,w+.1,.15,l+.13,oak);cube(x+w*.25,h+.78,z-l*.24,.56,2.52,.66,stone);
- const c=Math.cos(turn),n=Math.sin(turn);homes.push({x:turn?c*x+n*(z+74):x,z:turn?c*(z+74)-n*x-74:z,w,h,l,from,to:[blocks.count,roofs.count,lights.count]});
+ const b=kit['house'+Math.floor(rand()*4.99)],q=rand(),s=w*.158;shade(x+.9,z,w*1.68,l*1.42);
+ put(b,x,0,z,s,s*(w>8?.9:Math.min(1.4,Math.max(.9,Math.sqrt(h/3.6)))),Math.max(s*.86,l*.118),0xffffff,0,facing((rand()-.5)*.24));raw3(b,q<.5?look0.roof[0]:q<.76?look0.roof[1]:look0.spire[0]);
+ const c=Math.cos(turn),n=Math.sin(turn);homes.push({x:turn?c*x+n*(z+74):x,z:turn?c*(z+74)-n*x-74:z,w,h,l,b,i:b.count-1});
 }
 // Build the appropriate curtain afresh on a change of settlement.
 function stoneWard(fort){
@@ -191,7 +181,6 @@ for(let side=0;side<4;side++){
 }
 turn=0;
 }
-let rural=false;
 // ---- walls the player drew (fort.js front): every piece of his line stands where he put it. live: the pieces the fight can change are drawn in scenery()
 function logs(x,z,len,h=4.9){for(let i=0;i<len;i+=.92){const a=i-len/2+.46,k=h+rand()*.52;cube(x+a,k/2,z,.89,k,1.2,rand()<.52?0x805233:0x67422b);put(spires,x+a,k+.42,z,1.1,1,1.25,0xad8251);}cube(x,4.8,z-.8,len,.4,2.8,0x715033);for(const y of [1,3.6])cube(x,y,z+.73,len,.33,.26,0x4a301d);}
 const stretch0=(x,z,len)=>{if(len>.6)(rural?logs:wall)(x,z,len);};
@@ -208,9 +197,9 @@ function curtain(f,line,z,limit,live){
    span(a,Math.max(a,c.x-4.5),z);span(Math.min(b,c.x+4.5),b,z);
    if(c.type==='Gate'){
     const h=z?9:8;
-    for(const s of [-1,1])if(rural)cube(c.x+s*4.6,3.6,z,1.1,7.2,1.7,oak);else{put(towers,c.x+s*6.2,h/2+.5,z,4.2,h+1,4.2,stone);cube(c.x+s*6.2,h+1.4,z,4.8,.6,4.8,0x756b63);}
+    for(const s of [-1,1])if(rural)cube(c.x+s*4.6,3.6,z,1.1,7.2,1.7,oak);else{tower(c.x+s*6.4,z,h+1.5,5,'gate');}
     cube(c.x,rural?5.6:6.2,z,9.4,rural?.8:2.6,rural?1.7:3.4,rural?oak:stone);
-    if(!rural){for(let i=-4;i<=4;i+=2)cube(c.x+i,8,z+1.3,1,.9,.7,stone);cube(c.x,6.2,z+1.8,1.8,1.8,.24,0x922029,0,0,.785);}
+    if(!rural){for(let i=-4;i<=4;i+=2)cube(c.x+i,8,z+1.3,1,.9,.7,stone);cube(c.x,6.2,z+1.8,1.8,1.8,.24,0x922029,0,0,.785);arch(c.x,z,3.5);}
     if(!live||!middle)cube(c.x,2.26,z,9,4.55,1,oak);
    }else if(!live)span(c.x-4.5,c.x+4.5,z);
   }else span(a,b,z);
@@ -222,7 +211,7 @@ function curtain(f,line,z,limit,live){
  const e=cells[cells.length-1];if(e&&e.type&&e.x+sc/2<limit)span(e.x+sc/2,limit,z);
 }
 // ---- how the streets of a planned town lie behind its wall (City.PLANS, yard): x from 19 outwards, z from the wall inwards. The middle stays open for the assault
-function tree(x,z,h){shade(x+1,z,h*.7,h*.5);cube(x,h*.2,z,.5,h*.4,.5,oak);for(let j=0;j<3;j++)put(spires,x,h*(.45+j*.2),z,h*(.62-j*.13),h*.5,h*(.62-j*.13),[0x4d7a34,0x5f8f3c,0x74a549][j]);}
+function tree(x,z,h){shade(x+1,z,h*.7,h*.5);cube(x,h*.2,z,.5,h*.4,.5,oak);for(const[a,b,c,r,k]of[[0,.62,0,.66,0],[-.2,.52,.1,.44,1],[.2,.56,.12,.46,2],[.02,.84,.06,.44,3]])put(leaves,x+a*h,h*b,z+c*h,h*r,h*r*.86,h*r,[0x4f9a2c,0x5fae34,0x6fbd3c,0x84cc48][k],0,a*9);}
 function field(x,z,w,l){const c=rand()<.5?0xd3ad49:0x7f9c3f;cube(x,.1,z,w+1,.2,l+1,0x8a6a42);for(let i=0;i<w;i+=1.3)cube(x-w/2+i+.4,.45,z,.7,.7,l,c);}
 function stand(x,z){const c=[0xb6281b,0x2f6fa8,0xd9a52a,0x4c8a3c][Math.floor(rand()*4)];shade(x+.5,z,5,4);for(const i of [-1.7,1.7])for(const k of [-1.2,1.2])cube(x+i,1.4,z+k,.22,2.8,.22,oak);for(let j=-2;j<=2;j++)cube(x+j*.86,2.95,z,.86,.24,3.4,j%2?0xf6ead0:c);cube(x,.8,z,3.2,.9,1.5,0x9a6a3a);for(let j=-1;j<=1;j++)cube(x+j,1.4,z,.6,.4,.8,[0xd96b2a,0x8fae3a,0xc93a3a][j+1]);}
 function canvasTent(x,z){shade(x+.6,z,6,5);put(spires,x,2,z,5.4,4,5.4,rand()<.5?0xe9dcc0:0xb5563a);cube(x,1,z+2.2,.9,1.9,.3,0x3a2a1c);cube(x,4.6,z,.12,1.4,.12,oak);cube(x+.5,5,z,.9,.5,.08,0xb6281b);}
@@ -241,16 +230,16 @@ function yard(kind,tight,fits=()=>true){const only=f=>(x,z,...o)=>{if(fits(x,z))
 // a stretch of wall between any two points
 function seg(x0,z0,x1,z1){const L=Math.hypot(x1-x0,z1-z0);if(L<.8)return;const a=Math.atan2(z0-z1,x1-x0),ux=(x1-x0)/L,uz=(z1-z0)/L,X=(x0+x1)/2,Z=(z0+z1)/2;
  if(rural){for(let i=.46;i<L;i+=.92){const h=4.9+rand()*.52,x=x0+ux*i,z=z0+uz*i;cube(x,h/2,z,.89,h,1.2,rand()<.52?0x805233:0x67422b,0,a);put(spires,x,h+.42,z,1.1,1,1.25,0xad8251);}for(const y of [1,3.6])cube(X,y,Z,L,.33,1.5,0x4a301d,0,a);return;}
- cube(X,2.5,Z,L+.6,5,2.5,stone,0,a);cube(X,4.7,Z,L+.6,.33,2.8,0x766c61,0,a);
+ cube(X,2.5,Z,L+.6,5,2.5,stone,0,a);cube(X,4.7,Z,L+.6,.33,2.8,trim,0,a);
  for(let i=.6;i<L;i+=2)for(const s of [-1,1])cube(x0+ux*i-uz*s*.96,5.43,z0+uz*i+ux*s*.96,1.08,.9,.58,stone,0,a);
- for(let i=1;i<L-1;i+=4)cube(x0+ux*i,2,z0+uz*i,.7,4.2,3.2,0x827969,0,a);}
+ for(let i=1;i<L-1;i+=4)cube(x0+ux*i,2,z0+uz*i,.7,4.2,3.2,rib,0,a);}
 function gateOn(x,z,a){const c=Math.cos(a),n=-Math.sin(a),at=(l,y,w,h,d,col,o=0)=>cube(x+c*l-n*o,y,z+n*l+c*o,w,h,d,col,0,a);
  if(rural){for(const s of [-1,1])at(s*4.6,3.6,1.1,7.2,1.7,oak);at(0,5.6,9.4,.8,1.7,oak);at(0,2.26,8,4.4,.8,0x6b4a2c);return;}
- for(const s of [-1,1]){put(towers,x+c*s*6.2,5,z+n*s*6.2,4.2,10,4.2,stone);at(s*6.2,10.4,4.8,.6,4.8,0x756b63);}
+ arch(x,z,3.5,a);for(const s of [-1,1])tower(x+c*s*6.4,z+n*s*6.4,10,5,'gate');
  at(0,6.2,9.4,2.6,3.4,stone);for(let i=-4;i<=4;i+=2)at(i,8,1,.9,.7,stone,1.3);at(0,2.26,9,4.55,1,oak);}
 const shaped=()=>{const c=sources[+$('source').value]?.city;return !!c&&c.fronted&&c.plan&&!c.own;};
 // the third wall: a small square of high wall close around the keep, its gate towards you
-function lastRing(){const h=7;for(const[x,z,w,l]of[[-9.7,-58,9.6,2.6],[9.7,-58,9.6,2.6],[0,-90,29,2.6],[-14.5,-74,2.6,32],[14.5,-74,2.6,32]]){cube(x,h/2,z,w,h,l,stone);cube(x,h-.3,z,w+.3,.4,l+.4,0x766c61);const long=w>l,n=Math.floor((long?w:l)/2);for(let i=0;i<n;i++)for(const s of [-1,1])cube(x+(long?i*2-n+1:s*1.1),h+.4,z+(long?s*1.1:i*2-n+1),long?1.08:.5,.9,long?.5:1.08,stone);}
+function lastRing(){const h=7;for(const[x,z,w,l]of[[-9.7,-58,9.6,2.6],[9.7,-58,9.6,2.6],[0,-90,29,2.6],[-14.5,-74,2.6,32],[14.5,-74,2.6,32]]){cube(x,h/2,z,w,h,l,stone);cube(x,h-.3,z,w+.3,.4,l+.4,trim);const long=w>l,n=Math.floor((long?w:l)/2);for(let i=0;i<n;i++)for(const s of [-1,1])cube(x+(long?i*2-n+1:s*1.1),h+.4,z+(long?s*1.1:i*2-n+1),long?1.08:.5,.9,long?.5:1.08,stone);}
  for(const x of [-14.5,14.5])for(const z of [-58,-90])tower(x,z,12.8,5.4);
  cube(0,7.2,-58,10,2.2,3.2,stone);for(let i=-4;i<=4;i+=2)cube(i,8.7,-56.8,1,.9,.6,stone);cube(0,7.2,-56.3,1.9,1.9,.2,0x922029,0,0,.785);}
 // water before the wall, a hand's breadth above the grass, with a bridge at every gate. In dry lands it is a ditch
@@ -272,7 +261,7 @@ function planWard(city,active){
   if(t.flat)continue;
   if(t.type==='Watchtower'){if(rural)woodTower(t.x,t.z,7.5);else tower(t.x,t.z,11.4+rand()*1.2,6.4);}
   else if(t.type==='Gate'){const[p,q]=t.to.length>1?t.to:[{x:t.x-1,z:t.z},{x:t.x+1,z:t.z}];gateOn(t.x,t.z,Math.atan2(p.z-q.z,q.x-p.x));}
-  else if(t.type==='Platform'&&!rural){cube(t.x,3.6,t.z,8,7.2,8,stone);cube(t.x,7.3,t.z,8.8,.5,8.8,0x756b63);}
+  else if(t.type==='Platform'&&!rural){cube(t.x,3.6,t.z,8,7.2,8,stone);cube(t.x,7.3,t.z,8.8,.5,8.8,trim);}
  }
  const spots=Settlement.layout(city,active).map(b=>[b.x,b.z]),ringed=(x,z)=>city.third&&Math.abs(x)<22&&Math.abs(z+74)<22,taken=(x,z,m)=>spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<m);
  for(let side=0;side<4;side++){turn=side*pi/2;const r=(side-active)*pi/2,c=Math.cos(r),n=Math.sin(r);yard(city.yard,!!f.second,(x,z)=>{const X=c*x+n*(z+74),Z=c*(z+74)-n*x-74;if(!S.inside(X,Z)||taken(X,Z,5.6)||ringed(X,Z))return false;spots.push([X,Z]);return true;});}
@@ -284,11 +273,7 @@ function planWard(city,active){
 // five keeps
 function keepOf(n,x,z){
  if(rural){house(x,z,12,6,10);if(n%2){woodTower(x+9,z+1,9);}if(n>2)house(x-10,z+1,6,4,7);return;}
- if(n===1){tower(x,z,22,15);for(const a of [0,1,2])tower(x+Math.sin(a*2.1+.5)*10,z+Math.cos(a*2.1+.5)*10,12.6,4.6);return;}
- if(n===2){house(x,z,13,10,17);tower(x-8.5,z+4,25,6.4);tower(x+8,z-6,14,4.6);return;}
- if(n===3){cube(x,10,z,17,20,17,stone);cube(x,19.8,z,18,.7,18,0x73645b);for(let i=-8;i<=8;i+=2.6)for(const k of [-1,1]){cube(x+i,20.8,z+k*8.5,1.3,1.4,.9,stone);cube(x+k*8.5,20.8,z+i,.9,1.4,1.3,stone);}for(const a of [-1,1])for(const k of [-1,1])tower(x+a*8.5,z+k*8.5,18,5);return;}
- if(n===4){cube(x,6.5,z,13,13,12,look0.plaster[0]);put(roofs,x,13,z,18.4,10,14.5,look0.roof[0]);for(const a of [-1,1]){house(x+a*11.5,z+1,8,7,9);tower(x+a*6.6,z+5.5,15.5,4.4);}return;}
- cube(x,8,z,14,16,14,stone);tower(x,z,24,10);for(const a of [-1,1])for(const k of [-1,1])tower(x+a*6,z+k*6,15,4);
+ const f=n===1||n===3,s=f?.82:.6,c=look0.spire[0];shade(x+2,z,30,24);model(f?'fort':'castle',x,z+(f?-1:2),s,n===2||n===5?s*1.18:s,s,c,facing());beacons.push([x-6,7,z+11],[x+6,7,z+11]);
 }
 function ownWard(city,active){
  const skip=new Set();
@@ -350,10 +335,10 @@ const params=new URLSearchParams(location.search);
 let openTile=null;
 sources.forEach((entry,i)=>$('source').add(new Option(entry.label,String(i))));
 if(!campaign&&params.get("site")==="fort")$("source").value=String(sources.length-1);
-const worldParts=[blocks,towers,lights,spires,shadows,roofs],counts=worldParts.map(m=>m.count);
+const worldParts=[blocks,towers,lights,spires,shadows,roofs,arches,leaves,...Object.values(kit)],counts=worldParts.map(m=>m.count);
 const templateSeed=seed;
 function drawCity(side){
- if(openTile)return;
+ if(openTile)return;drawnSide=side;
  {const c=sources[+$('source').value].city;seed=c.plan?templateSeed^Math.imul(c.seed||1,2654435):templateSeed;}
  worldParts.forEach((m,i)=>m.count=counts[i]);beacons.length=0;homes.length=0;
  rural=sources[+$('source').value].city.kind==='village'||!!sources[+$('source').value].city.wood;
@@ -403,17 +388,17 @@ function drawCity(side){
 drawCity(0);
 const fortress=new T.Group();
 fortress.position.z=-74;scene.add(fortress);
-for(const mesh of [blocks,towers,lights,spires,shadows,roofs]){
+for(const mesh of worldParts){
  mesh.position.z=74;fortress.add(mesh);
  if(mesh.count>mesh.instanceMatrix.count)throw Error('Fortress instance budget exceeded');
 }
 renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.needsUpdate=true;
-const portal=batch(box,340),stairs=batch(box,100),effects=batch(cone,150,lit),smoke=batch(new T.IcosahedronGeometry(.5),150,new T.MeshBasicMaterial({transparent:true,opacity:.35,depthWrite:false}));
+const portal=batch(box,340),stairs=batch(box,100),effects=batch(cone,150,lit),smoke=batch(new T.CircleGeometry(.5,18),150,new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 v;varying vec3 c;void main(){v=position.xy*2.;c=instanceColor;vec4 e=viewMatrix*modelMatrix*vec4(instanceMatrix[3].xyz,1.);e.xy+=position.xy*1.35*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));gl_Position=projectionMatrix*e;}',fragmentShader:'varying vec2 v;varying vec3 c;void main(){float a=1.-dot(v,v);gl_FragColor=vec4(c*1.6+.05,.42*smoothstep(0.,1.,a));}'}));
 // one stretch of the attacked wall that can still change
 function piece(x,len){
  if(rural){for(let j=-len/2+.5;j<len/2;j++)put(portal,x+j,2.5,0,.98,5,1.2,j%2>0?0x84532f:0x69442b);for(const y of [1,3.6])put(portal,x,y,.73,len,.33,.26,oak);put(portal,x,4.8,-.8,len,.4,2.8,oak);return;}
- put(portal,x,2.5,0,len,5,2.5,stone);for(let j=-len/2+1;j<len/2;j+=2)put(portal,x+j,5.43,.96,1,.9,.58,stone);put(portal,x,4.7,0,len,.33,2.8,0x766c61);
+ put(portal,x,2.5,0,len,5,2.5,stone);for(let j=-len/2+1;j<len/2;j+=2)put(portal,x+j,5.43,.96,1,.9,.58,stone);put(portal,x,4.7,0,len,.33,2.8,trim);
 }
 function frontPieces(s){
  for(const l of s.front.lanes){
@@ -427,7 +412,7 @@ const rubble=batch(box,260),bits=[];
 let ruinOf=null,wallHp=[],gateHp=[],nextFire=0,burned=0;
 function shatter(x,y,z,n,color,wide,power){if(lite)n=Math.ceil(n/2);for(let i=0;i<n&&bits.length<250;i++){const a=i*2.399,r=((i*37)%17)/17;bits.push({x:x+(r-.5)*wide,y:y*(.35+.65*((i*13)%7)/7),z:z+((i*7)%5-2)*.3,vx:Math.cos(a)*power*(.3+r),vz:Math.abs(Math.sin(a))*power*(i%3?.9:-.7),vy:2.5+power*.5*((i*5)%9)/9,s:.35+.6*((i*11)%6)/6,born:elapsed,spin:a,color:i%4?color:0x4d3a2a,span:7+i%5});}}
 function ignite(h){if(h.lit!=null)return;h.lit=elapsed;burned++;const p=new T.Vector3(h.x,h.h,h.z+74).applyMatrix4(fortress.matrixWorld);h.at=[p.x,p.y,p.z];}
-function fallIn(h){h.down=true;const m=new T.Matrix4(),c=new T.Color();[blocks,roofs,lights].forEach((b,k)=>{for(let i=h.from[k];i<h.to[k];i++){b.getMatrixAt(i,m);const e=m.elements;if(k===2){for(const j of [0,1,2,4,5,6,8,9,10])e[j]*=.01;}else{const q=k===1?.2:.42;e[1]*=q;e[5]*=q;e[9]*=q;e[13]*=k===1?.3:.42;}b.setMatrixAt(i,m);b.getColorAt(i,c);c.multiplyScalar(.28);b.setColorAt(i,c);}b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true;});renderer.shadowMap.needsUpdate=true;puff(h.at[0],h.at[2],10,h.w*.5,2.4,0x4a4038);noise('thud',.5);}
+function fallIn(h){h.down=true;const m=new T.Matrix4(),b=h.b;b.getMatrixAt(h.i,m);for(const j of [1,5,9])m.elements[j]*=.42;b.setMatrixAt(h.i,m);b.setColorAt(h.i,paint.setRGB(-1,0,0));b.instanceMatrix.needsUpdate=b.instanceColor.needsUpdate=true;renderer.shadowMap.needsUpdate=true;puff(h.at[0],h.at[2],10,h.w*.5,2.4,0x4a4038);noise('thud',.5);}
 function wreck(s){
  if(ruinOf!==s.walls){ruinOf=s.walls;wallHp=s.walls.map(w=>w.hp);gateHp=s.gates.slice();bits.length=0;burned=0;nextFire=0;fortress.updateMatrixWorld();}
  s.walls.forEach((w,i)=>{if(w.hp<wallHp[i]){if(!w.hp){shatter(w.x,5,1,46,rural?oak:stone,11,6);puff(w.x,1,26,6,5,0xb8a88c);moment(w.x,1,true);noise('crash',1);tell(red(0)?'A stretch of your wall comes down!':'Their wall comes down!');}else{shatter(w.x,4.4,1.4,9,rural?oak:stone,9,3.4);noise('thud',.7);}}wallHp[i]=w.hp;});
@@ -523,11 +508,11 @@ function showBattery(s){
   const beam=(i,j,k,w,h,l,col,r=0,b=0)=>put(machinery,x+i*c+k*sn,y+j,z-i*sn+k*c,w,h,l,col,r,a+b);
   const team=red(e.team)?0xb52b20:0x2961dd;
   if(e.team&&!e.mobile&&!s.field){
-   put(machinery,x,(y-2)/2,z,5.4,y-2,5.4,stone);
-   for(const h of [1,y-4,y-2])put(machinery,x,h,z,6,.6,6,0x736658);
-   put(machinery,x,y-1.85,z,7.5,.55,7.5,oak);
+   put(helms,x,(y-2)/2,z,6,y-2,6,stone);put(helms,x,.4,z,6.8,.8,6.8,foot);
+   for(const h of [y-4.4,y-2.2])put(helms,x,h,z,6.8,.5,6.8,trim);
+   put(helms,x,y-1.8,z,7.9,.5,7.9,0x8a5a34);
    put(machinery,x,y-4,z+2.8,2,4,.25,team);
-   for(const i of [-3,3])for(const k of [-3,3])put(machinery,x+i,y-1,z+k,1,1.4,1,stone);
+   for(let i=0;i<10;i++)put(machinery,x+Math.sin(i*pi/5)*3.5,y-1.05,z+Math.cos(i*pi/5)*3.5,1.15,1.2,.7,stone,0,i*pi/5);
   }
   if(s.mode!=='both'&&s.mode!==e.type)continue;
   if(!e.hp){
@@ -641,9 +626,9 @@ const red=team=>+(Number(team||0)!==Number(!!defending));
 const HORNS={vellmark:1,emberfell:1,bandit:1},SIDE=[[38,98,196],[196,52,38]],LAIN=[[70,98,150],[150,74,62]];
 const modelOf=(u,type)=>(type===2?'knight':u.bow?'archer':'guard')+(HORNS[(campaign?.looks||[])[u.team]]||!campaign&&u.team?'_red':'_blue');
 function soldiers(s){
- if(crowd){const film=!!cine?.phase;crowd.plain=lite||film;const lod=lite||dist>78?'_far':dist>34?'':'_hi',big=film?1.12:T.MathUtils.clamp(dist/50,1,2);crowd.size.value=.74*big;
+ if(crowd){const film=!!cine?.phase;crowd.plain=lite||film;const C=camera.position,lod=u=>{const e=lite?999:Math.hypot(C.x-u.x,C.y-u.y,C.z-u.z);return e>62?'_far':e>28?'':'_hi';},big=film?1.12:T.MathUtils.clamp(dist/50,1,2);crowd.size.value=.74*big;
   for(const u of s.units){if(u.gone)continue;   // he left the field
-   const a=u.angle,x=u.x,z=u.z,type=Siege.kind(u.squad),pose=Skills?.on(s,u.squad),flew=u.thrown?s.time-u.thrown.at:9,arc=flew<.55?Math.sin(flew/.55*pi)*u.thrown.power*.95:0,y=u.y+(u.stage==='wall'?.08:0)+arc,id=modelOf(u,type)+(film?Math.hypot(x-cine.x,z-cine.z)<12?'_hi':'_far':lod);
+   const a=u.angle,x=u.x,z=u.z,type=Siege.kind(u.squad),pose=Skills?.on(s,u.squad),flew=u.thrown?s.time-u.thrown.at:9,arc=flew<.55?Math.sin(flew/.55*pi)*u.thrown.power*.95:0,y=u.y+(u.stage==='wall'?.08:0)+arc,id=modelOf(u,type)+(film?Math.hypot(x-cine.x,z-cine.z)<12?'_hi':'_far':lod(u));
    if(u.hp<=0){if(s.time-u.fell<40)crowd.add(id,x,y,z,a+u.id%7*.2,u.id,2,0,LAIN[red(u.team)]);continue;}
    if(film&&(Math.hypot(x-cine.x,z-cine.z)<8||Math.hypot(x-camera.position.x,z-camera.position.z)<6))continue;
    if(u.stun>s.time&&type!==2){crowd.add(id,x,y,z,a,u.id,2,0,SIDE[red(u.team)]);continue;}
@@ -1020,7 +1005,7 @@ function overlays(){
   ring.position.set(x/archers.length,.16,z/archers.length);
  });
 }
-let defending=false;
+
 // ---- the ground of this battle (field.js): hills you can stand on, a river, woods, and the sky
 const H=(x,z)=>state.land?Land.height(state.land,x,z):0;
 const hills=new T.Mesh(new T.PlaneGeometry(134,196,67,98),painted(new T.MeshLambertMaterial({map:tex,vertexColors:true}),'land'));hills.receiveShadow=true;hills.visible=false;scene.add(hills);
@@ -1061,7 +1046,7 @@ const TINTS={plains:['#9dbf55','#aecb5c'],forest:['#7fb245','#9cc050'],hills:['#
 const GROWS={plains:[[0,1,0,1,2],[6,7,4]],river:[[0,1,1,2],[22,7,6]],forest:[[0,1,3,9,8],[4,7,6]],hills:[[20,0,20,1],[7,6,5]],snow:[[12,12,12],[13,13,5]],tundra:[[12,12,3],[13,5,23]],desert:[[16,17,16],[5,23,5]],swamp:[[11,11,9],[10,22,10]],badlands:[[14,14],[15,15]],mountain:[[3,3,20],[5,23,5]],coast:[[18,18,18],[19,5,19]]};
 function paintGround(b){const [c0,c1]=TINTS[b]||TINTS.plains;ctx.fillStyle=c0;ctx.fillRect(0,0,1024,1024);let q=77;const n=()=>((q=Math.imul(q,1664525)+1013904223>>>0)/4294967296);for(let i=0;i<150;i++){const x=n()*1024,y=n()*1024,R=30+n()*110;for(const [X,Y] of [[0,0],[1024,0],[-1024,0],[0,1024],[0,-1024]]){const g=ctx.createRadialGradient(x+X,y+Y,0,x+X,y+Y,R);g.addColorStop(0,c1+'66');g.addColorStop(1,c1+'00');ctx.fillStyle=g;ctx.fillRect(x+X-R,y+Y-R,2*R,2*R);}}tex.needsUpdate=true;}
 let gn=0;function sow(b,x,y,z,h,tall){const G=GROWS[b]||GROWS.plains,L=G[tall?0:1],k=L[Math.floor(Math.abs(Math.sin(++gn*12.9898+x))*43758.5)%L.length],s=tall?h*.72:Math.min(4.5,h*1.15);grove.add(x,y,z,s,k);if(canopy.count<2400)put(canopy,x+s*(tall?.42:.2),y+.05,z-s*(tall?.2:.1),s*(tall?1.25:.8),s*(tall?.8:.5),1,0xffffff,-pi/2);}
-K.load(ok=>{if(!ok)return;grove=new K.Garden(scene,2400);floor=K.setGround(new Float32Array(40000),200,1,100,100);crowd=new K.Crowd(scene,1200);crowd.plain=lite;riders=new K.Crowd(scene,8);poles3=new K.Flags(scene,40);for(const m of [solid,ground.material,hills.material])m.needsUpdate=true;trees.count=Math.min(trees.count,116);landscape(openTile);if(!openTile)grove.done(),canopy.instanceMatrix.needsUpdate=true;landBuilt=undefined;buildLand(state.land||null,state.sky);dirty=rebuild=true;});
+K.load(ok=>{if(!ok)return;grove=new K.Garden(scene,2400);floor=K.setGround(new Float32Array(40000),200,1,100,100);crowd=new K.Crowd(scene,1200);crowd.plain=lite;riders=new K.Crowd(scene,8);poles3=new K.Flags(scene,40);for(const m of [solid,ground.material,hills.material])m.needsUpdate=true;trees.count=0;landscape(openTile);if(!openTile)grove.done(),canopy.instanceMatrix.needsUpdate=true;K.kit().then(()=>{for(const k in KIT)kit[k].material=K.kitMat(k,kitFog);kitSwap(dist);renderer.shadowMap.needsUpdate=true;dirty=rebuild=true;}).catch(e=>console.warn('battle buildings missing',e&&e.message));landBuilt=undefined;buildLand(state.land||null,state.sky);dirty=rebuild=true;});
 function landscape(p){
  renderer.shadowMap.needsUpdate=true;
  fortress.visible=terrain.visible=dirtRoad.visible=treeShade.visible=trees.visible=!p;
@@ -1842,6 +1827,7 @@ function render(now){
  if(running&&(now-ui>160||state.winner)){ui=now;refresh();}
  moon.value=!planning&&state.sky==='night'?1:0;
  scene.fog.density=planning||defending&&!started?.0008:state.field?(cine?.phase?.011:state.land?.sky==='fog'?.0085:state.land?.sky==='sand'?.006:.0017):cine?.phase?.009:.0022;
+ kitFog.c.value.copy(scene.fog.color).convertLinearToSRGB();kitFog.d.value=scene.fog.density;if(kitNear!=null)kitSwap(planning?200:dist);
  if(crowd){const U=K.uniforms(),g=planning?'clear':state.sky;U.mistOn.value=0;U.tm.value=running?elapsed%3600:U.tm.value;U.px.value=renderer.getPixelRatio();U.night.value=g==='night'?.8:0;U.day.value.set(g==='dusk'?1.08:1,g==='dusk'?.9:1,g==='dusk'?.76:.98);}
  renderer.render(scene,planning?overhead:camera);drawBars();requestAnimationFrame(render);
 }
