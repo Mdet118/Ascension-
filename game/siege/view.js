@@ -7,7 +7,7 @@ const Vets=Siege.Vets,Skills=Siege.Skills,Land=Siege.Land,Hero=Siege.Hero;
 let aiming=null,cine=null,eye=null;
 if(host)window.addEventListener('error',()=>host.failed(),{once:true});
 let renderer;
-try{renderer=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});}
+try{renderer=new T.WebGLRenderer({canvas:cv,antialias:true,stencil:true,powerPreference:'high-performance'});}
 catch{host?.failed();document.body.textContent='This siege requires WebGL. Try opening the link in Safari or Chrome with graphics acceleration enabled.';return;}
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(47,1,.3,410),pi=Math.PI;
 const sky=0xf1e3bd;
@@ -69,13 +69,14 @@ for(let i=0;i<360;i++){
  farTrees.push([x,z,h]);put(treeShade,x+1,.035,z,4,2.8,1,0xffffff,-pi/2);put(terrain,x,h*.26,z,.45,h*.49,.45,oak);
  for(let j=0;j<3;j++)put(trees,x,h*(.41+j*.2),z,h*(.67-j*.09),h*.65,h*(.67-j*.09),[0x374831,0x465834,0x526637][j]);
 }
-for(let i=-82;i<104;i++){
- const width=i>0?8:10;
- put(terrain,0,-.05,i,width+rand()*.9,.125,1.15,rand()<.5?0xae936b:0xb49a72);
- for(let j=0;j<5;j++)put(terrain,(rand()-.5)*(width+2),.022,i+rand(),.15+rand()*.62,.02,.15+rand()*.35,0x988260);
-}
-put(terrain,0,0,-7,85,.04,4,0xaf946e);
-put(terrain,0,0,-47,47,.042,5,0xaf946e);
+// The approach: one soft road with worn edges, painted once
+const dirtRoad=(()=>{const c=document.createElement('canvas');c.width=128;c.height=1024;const g=c.getContext('2d');let q=5;const n=()=>((q=Math.imul(q,1664525)+1013904223>>>0)/4294967296),edge=(y,s)=>5*Math.sin(y*.013+s*2)+3*Math.sin(y*.041+s*5);
+ const band=(w,col)=>{g.fillStyle=col;g.beginPath();for(let y=-20;y<=1044;y+=8)g.lineTo(64-w+edge(y,1),y);for(let y=1044;y>=-20;y-=8)g.lineTo(64+w+edge(y,2),y);g.fill();};
+ for(let k=0;k<9;k++)band(54-k*1.3,'#bd935f40');for(let k=0;k<7;k++)band(44-k*1.2,'#d8ae7655');for(let k=0;k<14;k++)band(36-k*2.2,'#e8c48e16');   // soft edges in thin layers: Safari knows no blur here
+ for(let i=0;i<420;i++){const y=n()*1024,x=64+(n()-.5)*78;g.fillStyle=n()<.5?'#b88e5a66':'#f0cf9a55';g.beginPath();g.ellipse(x,y,1+n()*3,.6+n()*1.6,n()*3,0,7);g.fill();}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;const m=new T.Mesh(new T.PlaneGeometry(13,186),new T.MeshLambertMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));m.rotation.x=-pi/2;m.position.set(0,.03,11);m.receiveShadow=true;scene.add(m);return m;})();
+put(terrain,0,0,-7,85,.04,4,0xd3aa73);
+put(terrain,0,0,-47,47,.042,5,0xd3aa73);
 function wall(x,z,len,side=false){
  cube(x,2.5,z,side?2.5:len,5,side?len:2.5,stone);
  cube(x,4.7,z,side?2.8:len,.33,side?len:2.8,0x766c61);
@@ -513,12 +514,12 @@ const glints=batch(box,1500,lit),focus=batch(new T.RingGeometry(.49,.57,16),250,
 const troops=[men,helms,spots,glints,focus,portal,stairs,effects,smoke];
 for(const mesh of troops)mesh.castShadow=false;
 const machinery=batch(box,620),rocks=batch(new T.IcosahedronGeometry(.5,1),140);
-troops.push(machinery,rocks);
+troops.push(machinery,rocks);machinery.castShadow=false;   // the great shadow picture is made once: machines roll, so theirs is laid under them
 function showBattery(s){
  if(planning)return;
  for(const e of s.engines){
   if(e.removed)continue;
-  const {x,z,angle:a}=e,lift=e.mobile?H(x,z):0,y=e.y+lift,c=Math.cos(a),sn=Math.sin(a);
+  const {x,z,angle:a}=e,lift=e.mobile?H(x,z):0,y=(!e.team||e.mobile?1.66:e.y)+lift,c=Math.cos(a),sn=Math.sin(a);
   const beam=(i,j,k,w,h,l,col,r=0,b=0)=>put(machinery,x+i*c+k*sn,y+j,z-i*sn+k*c,w,h,l,col,r,a+b);
   const team=red(e.team)?0xb52b20:0x2961dd;
   if(e.team&&!e.mobile&&!s.field){
@@ -534,6 +535,7 @@ function showBattery(s){
    for(let j=0;j<4;j++)put(effects,x+Math.sin(j*3),y,z+Math.cos(j*3),1.4,3+Math.sin(s.time*6+j),1.4,0xff8125);
    continue;
   }
+  if(!e.team||e.mobile)put(spots,x+.8,lift+.05,z-.55,5.4,4.6,1,0xffffff,-pi/2);
   const recoil=Math.max(0,1-(e.period-e.cool)*2.8);
   beam(0,-.86,0,3.5,.66,4.4,oak);
   for(const i of [-1,1]){
@@ -639,9 +641,9 @@ const red=team=>+(Number(team||0)!==Number(!!defending));
 const HORNS={vellmark:1,emberfell:1,bandit:1},SIDE=[[38,98,196],[196,52,38]],LAIN=[[70,98,150],[150,74,62]];
 const modelOf=(u,type)=>(type===2?'knight':u.bow?'archer':'guard')+(HORNS[(campaign?.looks||[])[u.team]]||!campaign&&u.team?'_red':'_blue');
 function soldiers(s){
- if(crowd){const film=!!cine?.phase,lod=lite||dist>78?'_far':dist>34?'':'_hi',big=film?1.12:T.MathUtils.clamp(dist/50,1,2);crowd.size.value=.74*big;
+ if(crowd){const film=!!cine?.phase;crowd.plain=lite||film;const lod=lite||dist>78?'_far':dist>34?'':'_hi',big=film?1.12:T.MathUtils.clamp(dist/50,1,2);crowd.size.value=.74*big;
   for(const u of s.units){if(u.gone)continue;   // he left the field
-   const a=u.angle,x=u.x,z=u.z,type=Siege.kind(u.squad),pose=Skills?.on(s,u.squad),flew=u.thrown?s.time-u.thrown.at:9,arc=flew<.55?Math.sin(flew/.55*pi)*u.thrown.power*.95:0,y=u.y+(u.stage==='wall'?.08:0)+arc,id=modelOf(u,type)+(film?Math.hypot(x-cine.x,z-cine.z)<12?'_hi':dist>60?'_far':'':lod);
+   const a=u.angle,x=u.x,z=u.z,type=Siege.kind(u.squad),pose=Skills?.on(s,u.squad),flew=u.thrown?s.time-u.thrown.at:9,arc=flew<.55?Math.sin(flew/.55*pi)*u.thrown.power*.95:0,y=u.y+(u.stage==='wall'?.08:0)+arc,id=modelOf(u,type)+(film?Math.hypot(x-cine.x,z-cine.z)<12?'_hi':'_far':lod);
    if(u.hp<=0){if(s.time-u.fell<40)crowd.add(id,x,y,z,a+u.id%7*.2,u.id,2,0,LAIN[red(u.team)]);continue;}
    if(film&&(Math.hypot(x-cine.x,z-cine.z)<8||Math.hypot(x-camera.position.x,z-camera.position.z)<6))continue;
    if(u.stun>s.time&&type!==2){crowd.add(id,x,y,z,a,u.id,2,0,SIDE[red(u.team)]);continue;}
@@ -1028,7 +1030,7 @@ function strip(mesh,g,wide,y,from,to,step=3){const p=[],ix=[];let n=0;for(let x=
 const LIGHT={dusk:{bg:0xe8a678,sun:0xff9c52,s:2.3,h:.95,low:1},night:{bg:0x0d1426,sun:0x86a4f2,s:.5,h:.42},rain:{bg:0x8b9ba6,sun:0xd5dde6,s:.9,h:1.25},fog:{bg:0xc9d0d2,sun:0xf2ead8,s:.9,h:1.5},sand:{bg:0xd9b27a,sun:0xffd9a0,s:1.2,h:1.35},snow:{bg:0xdbe4ec,sun:0xf4f2ee,s:1.2,h:1.5}};
 let landBuilt=null,skyBuilt='clear';
 function buildLand(g,sky=g?.sky||'clear'){
- if(landBuilt===g&&skyBuilt===sky)return;landBuilt=g;skyBuilt=sky;for(const m of [hills,water,shore,shallows])m.visible=false;
+ if(landBuilt===g&&skyBuilt===sky)return;landBuilt=g;if(floor){const F=floor.image.data;for(let j=0;j<200;j++)for(let i=0;i<200;i++){const x=i-100,z=j-100;F[j*200+i]=g&&Math.abs(x)<67&&Math.abs(z)<98?Land.height(g,x,z)+.03:0;}floor.needsUpdate=true;}skyBuilt=sky;for(const m of [hills,water,shore,shallows])m.visible=false;
  hemi.intensity=1.65;sun.intensity=2.2;sun.color.set(0xffe0aa);sun.position.set(-72,110,63);const L=LIGHT[sky];if(L){scene.background.set(L.bg);scene.fog.color.set(L.bg);sun.color.set(L.sun);sun.intensity=L.s;hemi.intensity=L.h;if(L.low)sun.position.set(-120,46,40);}if(!g)return;
  const pos=hills.geometry.attributes.position,uv=hills.geometry.attributes.uv,col=new Float32Array(pos.count*3);if(hills.rotation.x!==0||!hills.done){hills.done=true;}
  for(let i=0;i<=98;i++)for(let j=0;j<=67;j++){const k=i*68+j,x=j*2-67,z=i*2-98,h=Land.rise(g,x,z),w=Land.wooded(g,x,z),t=w?.74:1+h*.035;pos.setXYZ(k,x,h+.02,z);uv.setXY(k,(x+550)/1100,(550-z)/1100);col[k*3]=t;col[k*3+1]=t*(w?1.04:1);col[k*3+2]=t*(h>.2?.9:1);}
@@ -1054,15 +1056,15 @@ const platformNames=['Outer left','Inner left','Outer right','Inner right'];
 const woods=batch(cone,3200),wood=batch(box,1400),crags=batch(new T.IcosahedronGeometry(.5,0),1500);
 const baseTexture=ctx.getImageData(0,0,1024,1024);
 // ---- the storybook pictures: when they have arrived, men, trees and ground are drawn from them. Until then (or without them) the plain shapes stay
-let grove=null,crowd=null,riders=null,poles3=null;const canopy=batch(shadows.geometry,2400,new T.MeshBasicMaterial({transparent:true,opacity:.30,depthWrite:false,color:0x1c2438}));canopy.castShadow=canopy.receiveShadow=false;
-const TINTS={plains:['#a9c650','#c6d066'],forest:['#7fb245','#9cc050'],hills:['#a2bc5a','#c0c868'],snow:['#dcebfb','#cfe2f6'],tundra:['#b8d2d6','#cfdfe0'],desert:['#efcb7a','#e4b863'],swamp:['#5c9674','#74a878'],badlands:['#c4704a','#d68a58'],mountain:['#9ca878','#b4b88a'],coast:['#e6d29a','#d8c486'],river:['#a2c254','#bccb68']};
+let floor=null,grove=null,crowd=null,riders=null,poles3=null;const canopy=batch(shadows.geometry,2400,new T.MeshBasicMaterial({transparent:true,opacity:.30,depthWrite:false,color:0x1c2438}));canopy.castShadow=canopy.receiveShadow=false;
+const TINTS={plains:['#9dbf55','#aecb5c'],forest:['#7fb245','#9cc050'],hills:['#a2bc5a','#c0c868'],snow:['#dcebfb','#cfe2f6'],tundra:['#b8d2d6','#cfdfe0'],desert:['#efcb7a','#e4b863'],swamp:['#5c9674','#74a878'],badlands:['#c4704a','#d68a58'],mountain:['#9ca878','#b4b88a'],coast:['#e6d29a','#d8c486'],river:['#a2c254','#bccb68']};
 const GROWS={plains:[[0,1,0,1,2],[6,7,4]],river:[[0,1,1,2],[22,7,6]],forest:[[0,1,3,9,8],[4,7,6]],hills:[[20,0,20,1],[7,6,5]],snow:[[12,12,12],[13,13,5]],tundra:[[12,12,3],[13,5,23]],desert:[[16,17,16],[5,23,5]],swamp:[[11,11,9],[10,22,10]],badlands:[[14,14],[15,15]],mountain:[[3,3,20],[5,23,5]],coast:[[18,18,18],[19,5,19]]};
 function paintGround(b){const [c0,c1]=TINTS[b]||TINTS.plains;ctx.fillStyle=c0;ctx.fillRect(0,0,1024,1024);let q=77;const n=()=>((q=Math.imul(q,1664525)+1013904223>>>0)/4294967296);for(let i=0;i<150;i++){const x=n()*1024,y=n()*1024,R=30+n()*110;for(const [X,Y] of [[0,0],[1024,0],[-1024,0],[0,1024],[0,-1024]]){const g=ctx.createRadialGradient(x+X,y+Y,0,x+X,y+Y,R);g.addColorStop(0,c1+'66');g.addColorStop(1,c1+'00');ctx.fillStyle=g;ctx.fillRect(x+X-R,y+Y-R,2*R,2*R);}}tex.needsUpdate=true;}
 let gn=0;function sow(b,x,y,z,h,tall){const G=GROWS[b]||GROWS.plains,L=G[tall?0:1],k=L[Math.floor(Math.abs(Math.sin(++gn*12.9898+x))*43758.5)%L.length],s=tall?h*.72:Math.min(4.5,h*1.15);grove.add(x,y,z,s,k);if(canopy.count<2400)put(canopy,x+s*(tall?.42:.2),y+.05,z-s*(tall?.2:.1),s*(tall?1.25:.8),s*(tall?.8:.5),1,0xffffff,-pi/2);}
-K.load(ok=>{if(!ok)return;grove=new K.Garden(scene,2400);crowd=new K.Crowd(scene,1200);riders=new K.Crowd(scene,8);poles3=new K.Flags(scene,40);for(const m of [solid,ground.material,hills.material])m.needsUpdate=true;trees.count=Math.min(trees.count,116);landscape(openTile);if(!openTile)grove.done(),canopy.instanceMatrix.needsUpdate=true;landBuilt=undefined;buildLand(state.land||null,state.sky);dirty=rebuild=true;});
+K.load(ok=>{if(!ok)return;grove=new K.Garden(scene,2400);floor=K.setGround(new Float32Array(40000),200,1,100,100);crowd=new K.Crowd(scene,1200);crowd.plain=lite;riders=new K.Crowd(scene,8);poles3=new K.Flags(scene,40);for(const m of [solid,ground.material,hills.material])m.needsUpdate=true;trees.count=Math.min(trees.count,116);landscape(openTile);if(!openTile)grove.done(),canopy.instanceMatrix.needsUpdate=true;landBuilt=undefined;buildLand(state.land||null,state.sky);dirty=rebuild=true;});
 function landscape(p){
  renderer.shadowMap.needsUpdate=true;
- fortress.visible=terrain.visible=treeShade.visible=trees.visible=!p;
+ fortress.visible=terrain.visible=dirtRoad.visible=treeShade.visible=trees.visible=!p;
  for(const m of [wood,woods,crags]){m.visible=!!p;m.count=0;}
  ctx.putImageData(baseTexture,0,0);tex.needsUpdate=true;if(grove){grove.clear();canopy.count=0;paintGround('plains');if(!p)for(const [x,z,h] of farTrees)sow('plains',x,0,z,h*1.5,true);}
  scene.background.set(sky);scene.fog.color.set(sky);
