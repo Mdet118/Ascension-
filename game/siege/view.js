@@ -641,9 +641,9 @@ const red=team=>+(Number(team||0)!==Number(!!defending));
 const HORNS={vellmark:1,emberfell:1,bandit:1},SIDE=[[38,98,196],[196,52,38]],LAIN=[[70,98,150],[150,74,62]];
 const modelOf=(u,type)=>(type===2?'knight':u.bow?'archer':'guard')+(HORNS[(campaign?.looks||[])[u.team]]||!campaign&&u.team?'_red':'_blue');
 function soldiers(s){
- if(crowd){crowd.plain=lite;const film=!!cine?.phase,lod=lite||dist>78?'_far':dist>34?'':'_hi',big=film?1.12:T.MathUtils.clamp(dist/50,1,2);crowd.size.value=.74*big;
+ if(crowd){const film=!!cine?.phase;crowd.plain=lite||film;const lod=lite||dist>78?'_far':dist>34?'':'_hi',big=film?1.12:T.MathUtils.clamp(dist/50,1,2);crowd.size.value=.74*big;
   for(const u of s.units){if(u.gone)continue;   // he left the field
-   const a=u.angle,x=u.x,z=u.z,type=Siege.kind(u.squad),pose=Skills?.on(s,u.squad),flew=u.thrown?s.time-u.thrown.at:9,arc=flew<.55?Math.sin(flew/.55*pi)*u.thrown.power*.95:0,y=u.y+(u.stage==='wall'?.08:0)+arc,id=modelOf(u,type)+(film?Math.hypot(x-cine.x,z-cine.z)<12?'_hi':dist>60?'_far':'':lod);
+   const a=u.angle,x=u.x,z=u.z,type=Siege.kind(u.squad),pose=Skills?.on(s,u.squad),flew=u.thrown?s.time-u.thrown.at:9,arc=flew<.55?Math.sin(flew/.55*pi)*u.thrown.power*.95:0,y=u.y+(u.stage==='wall'?.08:0)+arc,id=modelOf(u,type)+(film?Math.hypot(x-cine.x,z-cine.z)<12?'_hi':'_far':lod);
    if(u.hp<=0){if(s.time-u.fell<40)crowd.add(id,x,y,z,a+u.id%7*.2,u.id,2,0,LAIN[red(u.team)]);continue;}
    if(film&&(Math.hypot(x-cine.x,z-cine.z)<8||Math.hypot(x-camera.position.x,z-camera.position.z)<6))continue;
    if(u.stun>s.time&&type!==2){crowd.add(id,x,y,z,a,u.id,2,0,SIDE[red(u.team)]);continue;}
