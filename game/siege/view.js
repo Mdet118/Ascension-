@@ -514,7 +514,7 @@ const glints=batch(box,1500,lit),focus=batch(new T.RingGeometry(.49,.57,16),250,
 const troops=[men,helms,spots,glints,focus,portal,stairs,effects,smoke];
 for(const mesh of troops)mesh.castShadow=false;
 const machinery=batch(box,620),rocks=batch(new T.IcosahedronGeometry(.5,1),140);
-troops.push(machinery,rocks);
+troops.push(machinery,rocks);machinery.castShadow=false;   // the great shadow picture is made once: machines roll, so theirs is laid under them
 function showBattery(s){
  if(planning)return;
  for(const e of s.engines){
@@ -535,6 +535,7 @@ function showBattery(s){
    for(let j=0;j<4;j++)put(effects,x+Math.sin(j*3),y,z+Math.cos(j*3),1.4,3+Math.sin(s.time*6+j),1.4,0xff8125);
    continue;
   }
+  if(!e.team||e.mobile)put(spots,x+.8,lift+.05,z-.55,5.4,4.6,1,0xffffff,-pi/2);
   const recoil=Math.max(0,1-(e.period-e.cool)*2.8);
   beam(0,-.86,0,3.5,.66,4.4,oak);
   for(const i of [-1,1]){
