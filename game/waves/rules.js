@@ -34,13 +34,15 @@ const DEAD={
 // one boss every fifth night: the giant first, then the others in a new order each game, the dragon never before night 15
 const BOSSES=['giant','bones','plague','rider','witch','dragon'];
 function bossOrder(rnd){const L=BOSSES.slice(1);for(let i=4;i>0;i--){const j=Math.floor(rnd()*(i+1));[L[i],L[j]]=[L[j],L[i]]}if(L[0]==='dragon')L.push(L.shift());return['giant',...L]}
+// the company of the lord: how many at first, one more every so many nights, never more than max
+const HOST={first:4,every:3,max:10,dmg:6};
 const NOBLE={hp:130,sp:4.8,regen:.5,pick:2.3,cry:{cd:16,r:4.2,dmg:22}};
 // ultimates: one for each noble, chosen in the Lord Hall (names and prices: purse.js). The number: seconds until it is ready again
 const ULT={cry:16,quake:22,rain:24,rally:26,bless:30,frost:28,pack:32,star:34};
 // what a noble does by himself when his own weapon does not strike what stands before him: axe and crook swing, mages throw a spell. [kind, reach, seconds, harm]
 const BASIC={axes:['swing',1.75,.72,11],hounds:['swing',1.7,.8,9],light:['holy',6.2,.85,9],storm:['spark',6.8,.95,10],trail:['ember',5.8,.8,8.5]};
 const need=l=>Math.round(5+l*4.4+l*l*.42);                       // gems for the next level
-const hpUp=n=>(1+.085*(n-1))*Math.pow(1.04,n-1),dmgUp=n=>.72+.06*(n-1);
+const hpUp=n=>1.09*(1+.085*(n-1))*Math.pow(1.04,n-1),dmgUp=n=>.72+.06*(n-1);
 const many=n=>Math.round(Math.min(700,17+13*n+.75*n*n)),nightLong=n=>Math.min(72,38+2*n);
 // ---- cards. t(l): what level l gives, in the player's words. w: how often it comes; rare ones get a purple edge
 const NC={
@@ -119,7 +121,7 @@ const READY=[
  {id:'brave',name:'Swords and towers',text:'Hardly a wall. Guards, towers and a brave noble.',items:flat([...four([['tower',5,5],['archer',3,8],['archer',8,3]]),['guard',C-1,C+5],['guard',C-1,C-7],['guard',C+5,C-1],['guard',C-7,C-1],...four([['spikes',0,10],['spikes',1,10],['spikes',2,10],['spikes',10,0],['spikes',10,1],['spikes',10,2]])])}];
 // ---- the world
 function make(o){
- const rnd=o.rnd||Math.random,W={phase:'day',night:0,t:0,left:0,time:0,score:0,kills:0,ev:[],zs:[],shots:[],gems:[],flames:[],pools:[],guards:[],hounds:[],pieces:[],castle:o.castle||'',noble:o.noble||'gareth',arm:(o.snap||o).arm||'',boon:(o.snap||o).boon||null,look:(o.snap||o).look||null,ult:ULT[(o.snap||o).ult]?(o.snap||o).ult:'cry',fair:o.snap?o.snap.fair!==false:!!o.fair,cards:{},base:{},picks:0,basePick:0,over:null,rerolls:o.rerolls===undefined?3:o.rerolls,slain:{}};
+ const rnd=o.rnd||Math.random,W={phase:'day',night:0,t:0,left:0,time:0,score:0,kills:0,ev:[],zs:[],shots:[],gems:[],flames:[],pools:[],guards:[],men:[],hounds:[],pieces:[],castle:o.castle||'',noble:o.noble||'gareth',arm:(o.snap||o).arm||'',boon:(o.snap||o).boon||null,look:(o.snap||o).look||null,ult:ULT[(o.snap||o).ult]?(o.snap||o).ult:'cry',fair:o.snap?o.snap.fair!==false:!!o.fair,cards:{},base:{},picks:0,basePick:0,over:null,rerolls:o.rerolls===undefined?3:o.rerolls,slain:{}};
  const cell=new Int16Array(N*N).fill(-1),idx=(x,z)=>z*N+x,at=(x,z)=>x<0||z<0||x>=N||z>=N?-1:cell[idx(x|0,z|0)];
  const solidAt=(x,z)=>{const p=at(x,z);return p>=0&&W.pieces[p].solid?W.pieces[p]:null},shut=(x,z)=>{const p=solidAt(x,z);return p&&!p.gate?p:null};
  const ev=(t,q)=>{if(W.ev.length<400)W.ev.push(Object.assign({t},q))};
@@ -164,8 +166,17 @@ function make(o){
  function wound(d,x,z){if(H.inv>0||W.over)return;d=Math.max(1,d*Math.pow(.86,C_('armor'))*(1-Math.min(.6,Q_('armor'))));H.hp-=d;H.inv=.22;H.hurt=.25;ev('hurt',{x:H.x,z:H.z,n:Math.round(d)});if(H.hp>0&&Q_('wind')&&!H.wind&&H.hp<H.max*.3){H.wind=1;heal(H.max*Q_('wind'));ev('wind',{x:H.x,z:H.z})}if(H.hp<=0){const un=Q_('unbeaten')&&!H.proud;if(un||C_('life')&&!H.life){if(un)H.proud=1;else H.life=1;H.hp=H.max*(un?.5:.6);H.inv=2;ev('life',{x:H.x,z:H.z});near(H.x,H.z,6,(q,e)=>harm(q,60,'n',{push:9,px:(q.x-H.x)/(e||1),pz:(q.z-H.z)/(e||1),stun:1.5}))}else{H.hp=0;end('noble')}}}
  function batter(p,d,q){if(!p.up)return;p.hp-=d;p.hit=.15;if(p.k==='keep')ev('keep',{n:d});if(q&&B_('thorns')&&p.k!=='keep')harm(q,4+3*B_('thorns'),'b');if(p.hp<=0){if(p.k==='keep'){p.hp=0;ev('fall',{x:p.cx,z:p.cz,k:'keep',id:p.id});end('keep')}else fall(p)}}
  function end(how){if(W.over)return;W.over=how;W.phase='over';ev('over',{how})}
+ const all=()=>W.men.length?W.guards.concat(W.men):W.guards;
+ // ---- the company: men who go where their lord goes. More of them follow him as the nights pass; the fallen are back at sunset
+ const host=()=>o.host===0?0:Math.min(HOST.max,HOST.first+Math.floor(Math.max(0,W.night-1)/HOST.every));
+ function company(){while(W.men.length<host())W.men.push({x:0,z:0,hp:0,max:1,cd:0,path:[],think:0,dir:0,go:0,ph:rnd()*6,id:W.men.length});for(const g of W.men){g.max=55*(1+.35*B_('drill'));if(g.hp<=0||W.phase==='day'){const p=slot(g);if(g.hp<=0||hyp(p.x-g.x,p.z-g.z)>9){g.x=p.x;g.z=p.z;g.path=[]}g.hp=g.max}}}
+ // his place in the company: two curved rows behind the lord
+ function slot(g){const i=g.id,row=i<5?0:1,k=row?i-5:i,a=H.dir+Math.PI+(k%2?1:-1)*Math.ceil(k/2)*.52+(row?.26:0),r=1.55+row*.95;let x=H.x+Math.cos(a)*r,z=H.z+Math.sin(a)*r;if(shut(x,z)){x=H.x;z=H.z}return{x,z}}
+ function manStep(g,dt){if(g.hp<=0)return;g.cd-=dt;g.think-=dt;g.hit=Math.max(0,(g.hit||0)-dt);const far=hyp(H.x-g.x,H.z-g.z),q=far<6.5&&nearest(g.x,g.z,1.25);if(q){g.path=[];g.go=0;g.dir=Math.atan2(q.z-g.z,q.x-g.x);if(g.cd<=0){g.cd=.85;g.hit=.2;harm(q,HOST.dmg*(1+.35*B_('drill'))*(1+.05*(W.night-1)),'b',{push:1,px:Math.cos(g.dir),pz:Math.sin(g.dir)})}return}
+  if(g.think<=0){g.think=.22+rnd()*.16;const t=far<5?nearest(H.x,H.z,4.2):null,p=t||slot(g);if(t||hyp(p.x-g.x,p.z-g.z)>.35)g.path=route(g.x,g.z,p.x,p.z);else{g.path=[];if(!H.moving)g.dir+=Math.atan2(Math.sin(H.dir-g.dir),Math.cos(H.dir-g.dir))*.4}}
+  g.go=walk(g,(far>4?6.2:4.9)*dt)?1:0}
  // ---- guards
- function men(){const L=W.pieces.filter(p=>p.k==='guard'),n=L.length*2+B_('guards')*2+Q_('guards'),K=W.pieces[0];while(W.guards.length<n){const i=W.guards.length,h=i<L.length*2?L[i>>1]:K,a=i*2.4,r=h.s/2+.9;W.guards.push({hx:h.cx+Math.cos(a)*r,hz:h.cz+Math.sin(a)*r,x:0,z:0,hp:0,max:1,cd:0,path:[],think:0,dir:0,go:0,ph:rnd()*6,id:i})}for(const g of W.guards){g.max=60*(1+.35*B_('drill'));if(g.hp<=0||W.phase==='day'){g.x=g.hx;g.z=g.hz;g.hp=g.max;g.path=[]}}}
+ function men(){company();const L=W.pieces.filter(p=>p.k==='guard'),n=L.length*2+B_('guards')*2+Q_('guards'),K=W.pieces[0];while(W.guards.length<n){const i=W.guards.length,h=i<L.length*2?L[i>>1]:K,a=i*2.4,r=h.s/2+.9;W.guards.push({hx:h.cx+Math.cos(a)*r,hz:h.cz+Math.sin(a)*r,x:0,z:0,hp:0,max:1,cd:0,path:[],think:0,dir:0,go:0,ph:rnd()*6,id:i})}for(const g of W.guards){g.max=60*(1+.35*B_('drill'));if(g.hp<=0||W.phase==='day'){g.x=g.hx;g.z=g.hz;g.hp=g.max;g.path=[]}}}
  function guardStep(g,dt){if(g.hp<=0)return;g.cd-=dt;g.think-=dt;g.hit=Math.max(0,(g.hit||0)-dt);const q=nearest(g.x,g.z,1.25);if(q){g.path=[];g.go=0;g.dir=Math.atan2(q.z-g.z,q.x-g.x);if(g.cd<=0){g.cd=.75;g.hit=.2;harm(q,10*(1+.35*B_('drill')),'b',{push:1.2,px:Math.cos(g.dir),pz:Math.sin(g.dir)})}return}
   if(g.think<=0){g.think=.5+rnd()*.3;const t=nearest(g.hx,g.hz,7.5,z=>!DEAD[z.k].range||rnd()<.5);if(t)g.path=route(g.x,g.z,t.x,t.z);else if(hyp(g.x-g.hx,g.z-g.hz)>.5)g.path=route(g.x,g.z,g.hx,g.hz);else g.path=[]}
   g.go=walk(g,3.4*dt)?1:0}
@@ -208,7 +219,7 @@ function make(o){
  function shoot(s){s.vx=Math.cos(s.a)*s.sp;s.vz=Math.sin(s.a)*s.sp;s.id=W.sid=(W.sid||0)+1;s.y0=s.y||1;s.t=0;W.shots.push(s)}
  function shotStep(s,dt){s.t+=dt;
   if(s.look==='stone'){const k=Math.min(1,s.t/s.life);s.x=s.x0+(s.tx-s.x0)*k;s.z=s.z0+(s.tz-s.z0)*k;s.y=s.y0*(1-k)+Math.sin(k*Math.PI)*5;if(k>=1){s.dead=1;ev('boom',{x:s.x,z:s.z,r:2.1});near(s.x,s.z,2.1,(q,d)=>harm(q,s.d*(d<1?1:.65),'b',{push:5,px:(q.x-s.x)/(d||1),pz:(q.z-s.z)/(d||1),burn:2,heat:4+2*B_('pitch')}));W.flames.push({x:s.x,z:s.z,r:1.3,t:2.2,T:2.2,d:9*(1+.22*B_('sharp')),by:'b'})}return}
-  if(s.look==='spit'||s.look==='ice'){const k=Math.min(1,s.t/s.life);s.x=s.x0+(s.tx-s.x0)*k;s.z=s.z0+(s.tz-s.z0)*k;s.y=1+Math.sin(k*Math.PI)*1.6;if(k>=1){s.dead=1;ev('splat',{x:s.x,z:s.z,ice:s.look==='ice'});if(hyp(H.x-s.x,H.z-s.z)<.95){wound(s.d);if(s.look==='ice')H.chill=1.4}for(const g of W.guards)if(g.hp>0&&hyp(g.x-s.x,g.z-s.z)<.9)strike(g,s.d);const p=solidAt(s.tx,s.tz);if(p)batter(p,s.d*1.3)}return}
+  if(s.look==='spit'||s.look==='ice'){const k=Math.min(1,s.t/s.life);s.x=s.x0+(s.tx-s.x0)*k;s.z=s.z0+(s.tz-s.z0)*k;s.y=1+Math.sin(k*Math.PI)*1.6;if(k>=1){s.dead=1;ev('splat',{x:s.x,z:s.z,ice:s.look==='ice'});if(hyp(H.x-s.x,H.z-s.z)<.95){wound(s.d);if(s.look==='ice')H.chill=1.4}for(const g of all())if(g.hp>0&&hyp(g.x-s.x,g.z-s.z)<.9)strike(g,s.d);const p=solidAt(s.tx,s.tz);if(p)batter(p,s.d*1.3)}return}
   if(s.q){const q=s.q;if(q.hp>0){const a=Math.atan2(q.z-s.z,q.x-s.x);s.vx=Math.cos(a)*s.sp;s.vz=Math.sin(a)*s.sp;s.a=a;if(hyp(q.x-s.x,q.z-s.z)<=s.sp*dt+.25){s.dead=1;harm(q,s.d,s.by,{burn:1.6+.5*B_('pitch'),heat:3+2.2*B_('pitch')});return}}else if(s.y<.3){s.dead=1;return}}
   s.x+=s.vx*dt;s.z+=s.vz*dt;s.y=s.y0+(.8-s.y0)*Math.min(1,s.t/Math.max(.2,s.life*.6));
   if(!s.q){near(s.x,s.z,.28,q=>{if(s.dead||s.hit&&s.hit.includes(q.id))return;harm(q,s.d,s.by,{push:s.look==='bolt'?3:1.4,px:Math.cos(s.a),pz:Math.sin(s.a),burn:1.2,heat:3});if(s.pierce>0){s.pierce--;(s.hit=s.hit||[]).push(q.id)}else s.dead=1})}
@@ -238,7 +249,7 @@ function make(o){
   if(D.howl){q.cast-=dt;if(q.cast<=0){q.cast=D.howl;ev('howl',{x:q.x,z:q.z});near(q.x,q.z,4.5,e=>{if(!DEAD[e.k].boss)e.haste=3})}}
   const reach=q.r+.62,mul_=q.elite?1.4:1;
   if(q.see&&dh<(D.range||reach)){q.vx*=.8;q.vz*=.8;q.dir=Math.atan2(dz,dx);if(q.cd<=0){if(D.range&&dh>1.3)spit(q,H.x,H.z);else{q.cd=D.cd||.95;q.atk=.3;hitHero(q,D)}}return}
-  let g=null;if(!q.see)for(const e of W.guards)if(e.hp>0&&hyp(e.x-q.x,e.z-q.z)<reach+.1){g=e;break}
+  let g=null;if(!q.see)for(const e of all())if(e.hp>0&&hyp(e.x-q.x,e.z-q.z)<reach+.1){g=e;break}
   if(g){q.vx=q.vz=0;q.dir=Math.atan2(g.z-q.z,g.x-q.x);if(q.cd<=0){q.cd=D.cd||.95;q.atk=.3;strike(g,D.dmg*dmgUp(W.night))}return}
   let tx,tz,block=null;const cx=clamp(q.x|0,0,N-1),cz=clamp(q.z|0,0,N-1);
   if(q.see){tx=H.x;tz=H.z}else{const F=far[q.f],cost=prices[q.f];let b=1e9,u=cx,v=cz;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){if(!i&&!j)continue;const x=cx+i,z=cz+j;if(x<0||z<0||x>=N||z>=N)continue;if(i&&j&&(solidAt(x,cz)||solidAt(cx,z)||solidAt(x,z)))continue;const e=idx(x,z),d=F[e]+cost[e]+(i&&j?1.414:1);if(d<b){b=d;u=x;v=z}}block=solidAt(u,v);tx=u+.5+(block?0:q.ox);tz=v+.5+(block?0:q.oz);
@@ -247,7 +258,7 @@ function make(o){
   if(block){const px=clamp(q.x,block.x,block.x+block.s),pz=clamp(q.z,block.z,block.z+block.s),d=hyp(px-q.x,pz-q.z);if(d<(D.range||q.r+.32)){q.vx*=.7;q.vz*=.7;q.dir=Math.atan2(block.cz-q.z,block.cx-q.x);if(q.cd<=0){if(D.range&&d>1)spit(q,block.cx,block.cz);else if(D.boom){q.hp=0;die(q,'b')}else{q.cd=D.cd||.95;q.atk=.3;const n=D.dmg*mul_*dmgUp(W.night)*(D.wall||1);batter(block,n,q);if(q.k==='torch')ev('burnwall',{x:px,z:pz});if(D.slam)slam(q,D);if(rnd()<.35||D.wall)ev('thud',{x:px,z:pz,big:!!D.wall})}}if(!D.range||d<=1)return;if(d<D.range*.9)return}}
   const ux=tx-q.x,uz=tz-q.z,l=hyp(ux,uz)||1,k=Math.min(1,dt*7);q.vx+=(ux/l*sp-q.vx)*k;q.vz+=(uz/l*sp-q.vz)*k;const nx=q.x+q.vx*dt,nz=q.z+q.vz*dt;if(!solidAt(nx,q.z))q.x=nx;else q.vx=0;if(!solidAt(q.x,nz))q.z=nz;else q.vz=0;const a=Math.atan2(q.vz,q.vx);q.dir+=Math.atan2(Math.sin(a-q.dir),Math.cos(a-q.dir))*Math.min(1,dt*9)}
  const hitHero=(q,D)=>{wound(D.dmg*(q.elite?1.4:1)*dmgUp(W.night));if(D.chill)H.chill=D.chill;if(D.slam)slam(q,D)};
- function slam(q,D){ev('slam',{x:q.x,z:q.z,r:D.slam});if(hyp(H.x-q.x,H.z-q.z)<D.slam+.3)wound(D.dmg*.4*dmgUp(W.night));for(const g of W.guards)if(g.hp>0&&hyp(g.x-q.x,g.z-q.z)<D.slam)strike(g,D.dmg*.7)}
+ function slam(q,D){ev('slam',{x:q.x,z:q.z,r:D.slam});if(hyp(H.x-q.x,H.z-q.z)<D.slam+.3)wound(D.dmg*.4*dmgUp(W.night));for(const g of all())if(g.hp>0&&hyp(g.x-q.x,g.z-q.z)<D.slam)strike(g,D.dmg*.7)}
  function spit(q,x,z){const D=DEAD[q.k];q.cd=2.1;q.atk=.35;shoot({x:q.x,z:q.z,x0:q.x,z0:q.z,tx:x,tz:z,y:1,a:0,sp:0,d:D.dmg*dmgUp(W.night),life:.55+hyp(x-q.x,z-q.z)*.06,look:q.k==='witch'?'ice':'spit',by:'z'})}
  const target=(q,r)=>{let b=null,bd=r;for(const p of W.pieces)if(p.up&&p.solid&&(p.bow||p.k==='mage'||p.k==='ballista'||p.k==='catapult')){const d=hyp(p.cx-q.x,p.cz-q.z);if(d<bd){bd=d;b=p}}return b};
  const clear2=(ax,az,bx,bz)=>{const d=hyp(bx-ax,bz-az),n=Math.ceil(d/.4);for(let i=1;i<n;i++)if(solidAt(ax+(bx-ax)*i/n,az+(bz-az)*i/n))return false;return true};
@@ -283,13 +294,13 @@ function make(o){
  function dawn(){W.phase='day';W.sun=false;W.zs.length=0;W.shots.length=0;W.flames.length=0;W.pools.length=0;for(const p of W.pieces)p.ice=0;const pts=100*W.night+W.early;W.score+=pts;for(const p of W.pieces){if(p.k==='keep')p.hp=Math.min(p.max,p.hp+p.max*.25);else{p.hp=p.max;if(!p.up)stand(p)}}H.hp=Math.min(H.max,H.hp+H.max*.35*(1+Q_('dawn')));W.basePick=1;men();ev('dawn',{n:W.night,pts,early:W.early})}
  function step(dt){W.time+=dt;if(W.over)return;if(W.phase==='night')waysSoon(dt);else if(dirty)ways();
   if(W.phase==='night'){W.t+=dt;W.left=Math.max(0,W.long-W.t);while(W.queue.length&&W.queue[0].t<=W.t&&W.zs.length<MAXED){const e=W.queue.shift(),r=27+rnd()*3.5;spawn(e.k,clamp(C+Math.cos(e.a)*r,1,N-1.01),clamp(C+Math.sin(e.a)*r,1,N-1.01),e.elite)}
-   sort();heroStep(dt);if(W.over)return;for(const g of W.guards)guardStep(g,dt);castleStep(dt);for(const s of W.shots)if(!s.dead)shotStep(s,dt);W.shots=W.shots.filter(s=>!s.dead);
+   sort();heroStep(dt);if(W.over)return;for(const g of W.guards)guardStep(g,dt);for(const g of W.men)manStep(g,dt);castleStep(dt);for(const s of W.shots)if(!s.dead)shotStep(s,dt);W.shots=W.shots.filter(s=>!s.dead);
    for(const f of W.flames){f.t-=dt;near(f.x,f.z,f.r,q=>{if((q.fl||0)<W.time){q.fl=W.time+.25;harm(q,f.d*.25,f.by)}})}W.flames=W.flames.filter(f=>f.t>0);for(const f of W.pools){f.t-=dt;f.cd=(f.cd||0)-dt;if(f.cd<=0&&hyp(H.x-f.x,H.z-f.z)<f.r+.15){f.cd=.5;wound(f.d)}}if(W.pools.length)W.pools=W.pools.filter(f=>f.t>0);if(W.over)return;
    for(const q of W.zs)if(q.hp>0)zStep(q,dt);while(booms.length){const b=booms.shift();ev('boom',{x:b.x,z:b.z,r:b.r,foul:1});near(b.x,b.z,b.r,(q,d)=>harm(q,b.d*.8,'b',{push:5,px:(q.x-b.x)/(d||1),pz:(q.z-b.z)/(d||1)}));if(hyp(H.x-b.x,H.z-b.z)<b.r)wound(b.d*.3);for(const p of W.pieces)if(p.up&&p.solid&&hyp(clamp(b.x,p.x,p.x+p.s)-b.x,clamp(b.z,p.z,p.z+p.s)-b.z)<b.r*.7)batter(p,b.d);if(W.over)return}
    apart(dt);W.zs=W.zs.filter(q=>q.hp>0);
    if(!W.sun&&W.left<=0&&(!W.queue.length||W.t>W.long+1)){W.sun=true;W.queue.length=0;ev('sun',{})}
    if(!W.zs.length&&!W.queue.length){if(!W.sun)W.early=Math.round(W.left)*(4+W.night);dawn()}}
-  else{sort();heroStep(dt)}}
+  else{sort();heroStep(dt);for(const g of W.men)manStep(g,dt)}}
  // ---- cards
  function deal(set,have,ok){const L=Object.keys(set).filter(k=>set[k].w>0&&(have[k]||0)<set[k].max&&(!ok||ok(k))),out=[];while(out.length<3&&L.length){let r=rnd()*L.reduce((a,k)=>a+set[k].w,0),i=0;for(;i<L.length-1;i++){r-=set[L[i]].w;if(r<=0)break}out.push(L.splice(i,1)[0])}return out}
  function offer(who){if(who==='noble'){const arms=Object.keys(NC).filter(k=>NC[k].arm&&C_(k)),L=deal(NC,W.cards,k=>!NC[k].arm||C_(k)||arms.length<4);if(H.lv<=4&&!L.some(k=>NC[k].arm)){const A=deal(NC,W.cards,k=>NC[k].arm&&(C_(k)||arms.length<4)&&!L.includes(k));if(A.length)L[2]=A[0]}while(L.length<3)L.push('feast');return[...new Set(L)]}
@@ -315,6 +326,6 @@ const better=(a,b)=>b.score-a.score||b.nights-a.nights||a.at-b.at;
 const NAME=t=>String(t||'').replace(/[^\p{L}\p{N} '.\-]/gu,'').replace(/\s+/g,' ').trim().slice(0,16);
 // what a score can be at most for a night: a door against made-up numbers, on the device and online
 const believable=e=>Number.isInteger(e.score)&&Number.isInteger(e.nights)&&e.nights>=0&&e.nights<=500&&e.score>=0&&e.score<=(e.nights+1)*(e.nights+1)*900+4000&&e.secs>=(e.nights-1)*15;
-const API={ULT,BASIC,N,C,HALF,BUDGET,KIND,TOOLS,DEAD,BOSSES,bossOrder,NOBLE,NC,BC,READY,need,many,nightLong,hpUp,dmgUp,inside,why,clean,costOf,line,make,better,NAME,believable};
+const API={HOST,ULT,BASIC,N,C,HALF,BUDGET,KIND,TOOLS,DEAD,BOSSES,bossOrder,NOBLE,NC,BC,READY,need,many,nightLong,hpUp,dmgUp,inside,why,clean,costOf,line,make,better,NAME,believable};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.WavesRules=API;
 })(typeof window!=='undefined'?window:globalThis);
