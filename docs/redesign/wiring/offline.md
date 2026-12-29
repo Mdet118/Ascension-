@@ -131,6 +131,7 @@ game/look/hatch.webp
 game/look/hub/multi.webp
 game/look/hub/store.webp
 game/look/hub/waves.webp
+game/look/kit.json
 game/look/look.js
 game/look/looks/aura-ember.webp
 game/look/looks/aura-none.webp
