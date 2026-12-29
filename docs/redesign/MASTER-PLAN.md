@@ -19,7 +19,7 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 - [x] Q1. (`STYLE-GUIDE.md`, 2026-12-28) **The two master screenshots** are kept safe and a one-page style guide is drawn from them: colours, light, shapes, sizes, camera. *Owner:* send the two screenshots.
 - [x] Q2. (`LOOK-AUDIT.md`, 2026-12-28) **List what does not match:** every picture, model and screen of both modes, marked keep, improve or replace.
 - [x] Q3. (`NOBLES-AND-SAVES.md`, 2026-12-28) **List what hangs on nobles** (start: `purse.js`, `hall.js`, `waves/rules.js`, `waves/play.js`, `commanders.js`, `dynasty.js`, `court.js`, `goals.js`, `lord-entry.js`) and write down how each save is carried over. Keys at stake: `ascension-hall` and the campaign saves.
-- [ ] Q4. (made 2026-12-28 as a private test, waits for the owner's yes; `tools/look/kingsward/`) **One sample scene** in the new look: castle, trees, water, a few soldiers, seen at play distance and close. *Done when:* the owner has said yes to it.
+- [x] Q4. (2026-12-28, seen by the owner, who said to keep going; `tools/look/kingsward/`) **One sample scene** in the new look: castle, trees, water, a few soldiers, seen at play distance and close. *Done when:* the owner has said yes to it.
 - [ ] Q5. (made 2026-12-28 as a private test, waits for the owner's yes; `tools/look/kingsward/`) **Ulric for the game:** a light version of his 3D model (a tenth of the size, same look), tried on the real map in a private test. *Done when:* the owner has said yes to him.
 
 ### Stage 2. Your Lord and the champions
@@ -30,9 +30,9 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 - [ ] Q10. Marriage and heirs leave the Campaign. **Open question for the owner:** uniting kingdoms by marriage is one of the peaceful ways to win. Proposal: alliance, vassalage and the council vote stay, marriage goes.
 
 ### Stage 3. One library
-- [ ] Q11. One set of models and pictures for both modes (soldiers, castles, walls, trees, water, effects, sounds).
-- [ ] Q12. One set of buttons, panels, icons and headings; every screen moved over, one at a time.
-- [ ] Q13. The map: ground, plants, shores, cloud shadows, drawn fog.
+- [ ] Q11. (soldiers, plants, ground: map, towns and Campaign battles share them since 2026-12-28; open: castles of the battles, all models of Endless Waves) One set of models and pictures for both modes (soldiers, castles, walls, trees, water, effects, sounds).
+- [ ] Q12. (main page and Lord Hall cream since 2026-12-28) One set of buttons, panels, icons and headings; every screen moved over, one at a time.
+- [x] Q13. (2026-12-28, on `redesign`) The map: ground, plants, shores, cloud shadows, drawn fog.
 
 ### Stage 4. Armies
 - [ ] Q14. Armies without a noble: generic commander, own name and banner, three from the start (now two and one more for each place held).

@@ -567,3 +567,14 @@ The owner sent an art direction for the whole game and then decided: one Lord fo
 
 ## 2026-12-28, stage 1 of ONE GAME
 `STYLE-GUIDE.md`, `LOOK-AUDIT.md` and `NOBLES-AND-SAVES.md` are written. A private copy of the map in the new look exists (`tools/look/kingsward/README.md` says how it is made): new plants, soldiers, grass, shores, thrown shadows, and Lord Ulric as a light model of 23,500 triangles and 0.56 MB. The game itself is unchanged. Stage 2 waits for the owner's yes to the scene, the refund values and the question about marriage.
+
+## 2026-12-28, the new look goes into the work branch
+The owner saw the before and after pictures and said to keep going. **On `redesign`, not live**; going live needs his yes.
+- **Plants**: `look/flora.webp` and `florapen.webp` are painted by `tools/look/kingsward/flora.py` + `atlas.py` (24 cells of 512). What grows where, how large and how far apart: `SIZE`, `ROOM` in `storymap-land.js`.
+- **Soldiers**: `look/troops.json` from `tools/look/kingsward/troops.py`, three grades (`_hi`, plain, `_far`). Used by the map, towns and Campaign battles.
+- **Thrown shadows**: `Look.setGround(heights, width, steps, ox, oz)` gives the ground; after that `Props` and `Crowd` draw each shape once more, pressed flat along the sun (stencil: overlaps are not darker). `crowd.plain=true` goes back to round blobs (light effects). Make the crowd after `setGround`.
+- **Battles**: `dirtRoad` in `siege/view.js`, ground tints in `TINTS`. No `ctx.filter`: Safari does not know it.
+- **Main page and Lord Hall**: cream and brown (`hub.css`, `hall.css`). Chosen buttons are burnt orange.
+- **Endless Waves**: standard roofs blue and orange like Kingsward, calmer ground.
+- **Lord Ulric is not in the repository.** He waits for the owner's yes to put his art into a public place.
+- At a release: raise the `?r=` stamp in `lord-entry.js` and `index.html`, otherwise phones keep the old pictures; add a What's new entry.
