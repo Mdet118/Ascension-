@@ -461,6 +461,10 @@ game/look/title.webp
 game/look/titlepen.webp
 game/look/troops.json
 game/look/ui.css
+game/look/ulric-head.jpg
+game/look/ulric-light.bin
+game/look/ulric-tabard.jpg
+game/look/ulric.js
 game/look/war.css
 game/look/wild/bear.webp
 game/look/wild/beast.webp

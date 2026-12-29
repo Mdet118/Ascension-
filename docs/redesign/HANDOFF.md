@@ -561,3 +561,27 @@ Final: (done early, 2026-12-19: the redesign is live on main; keep syncing). Aft
 - `game/mouse.js` swaps "tap", "swipe", "pinch" and "thumb" for mouse and key words on a device whose main pointer is a mouse. Loaded by the main page, Endless Waves, the siege and the wild. Write new hints for a thumb as always; `tests/mouse.cjs` fails if one has no mouse wording. Robots do not get it unless `window.ASCENSION_MOUSE=1` or `?mouse=test`.
 - The card a pasted link shows: `og:` lines in `index.html` and `game/index.html`, picture `game/app/share.jpg` (1200x630). When the picture changes, give it a new file name: Discord and Reddit keep the old one.
 - `game/waves/view.js` sets `window.No3D` when a browser cannot draw 3D; the page explains it and nothing is reported as a mistake.
+
+## 2026-12-27, a new direction: one game
+The owner sent an art direction for the whole game and then decided: one Lord for each player with looks to buy, and champions that are earned or bought, in place of collecting nobles. Read `ART-DIRECTION.md`, then the section ONE GAME in `MASTER-PLAN.md`. Only the plan was written; no game code changed. Do not build new noble, pack, gear, skill, marriage or heir features.
+
+## 2026-12-28, stage 1 of ONE GAME
+`STYLE-GUIDE.md`, `LOOK-AUDIT.md` and `NOBLES-AND-SAVES.md` are written. A private copy of the map in the new look exists (`tools/look/kingsward/README.md` says how it is made): new plants, soldiers, grass, shores, thrown shadows, and Lord Ulric as a light model of 23,500 triangles and 0.56 MB. The game itself is unchanged. Stage 2 waits for the owner's yes to the scene, the refund values and the question about marriage.
+
+## 2026-12-28, the new look goes into the work branch
+The owner saw the before and after pictures and said to keep going. **On `redesign`, not live**; going live needs his yes.
+- **Plants**: `look/flora.webp` and `florapen.webp` are painted by `tools/look/kingsward/flora.py` + `atlas.py` (24 cells of 512). What grows where, how large and how far apart: `SIZE`, `ROOM` in `storymap-land.js`.
+- **Soldiers**: `look/troops.json` from `tools/look/kingsward/troops.py`, three grades (`_hi`, plain, `_far`). Used by the map, towns and Campaign battles.
+- **Thrown shadows**: `Look.setGround(heights, width, steps, ox, oz)` gives the ground; after that `Props` and `Crowd` draw each shape once more, pressed flat along the sun (stencil: overlaps are not darker). `crowd.plain=true` goes back to round blobs (light effects). Make the crowd after `setGround`.
+- **Battles**: `dirtRoad` in `siege/view.js`, ground tints in `TINTS`. No `ctx.filter`: Safari does not know it.
+- **Main page and Lord Hall**: cream and brown (`hub.css`, `hall.css`). Chosen buttons are burnt orange.
+- **Endless Waves**: standard roofs blue and orange like Kingsward, calmer ground.
+- **Lord Ulric is not in the repository.** He waits for the owner's yes to put his art into a public place.
+- At a release: raise the `?r=` stamp in `lord-entry.js` and `index.html`, otherwise phones keep the old pictures; add a What's new entry.
+
+## 2026-12-28, late: the owner's answers
+- **Ulric's art may be in this public repository.** `look/ulric.js` + `ulric-light.bin` + two pictures; `champion()` in `storymap.js` lets him stand and stroll near `S.places[0]`. Not drawn with light effects or from far away. `World3D.champion` tells where he is.
+- **Weddings are gone** from uniting the realms: `Reunion.bond(K,k,'oath'|'gift',t)`. The oath is cheap, the gift counts for more.
+- **Refund** for old nobles, gear and skills: a quarter of the shop price (`NOBLES-AND-SAVES.md`).
+- **Borders** are drawn from a soft depth value in the alpha of `ownT` (`owners()` in `storymap.js`): above half means owned.
+- Release stamp and What's new (n 26) are ready; going live waits for his yes.
