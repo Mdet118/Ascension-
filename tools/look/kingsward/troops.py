@@ -2,9 +2,12 @@
 import numpy as np,math,json,base64,sys
 F=np.float32;H=lambda h:np.array([int(h[i:i+2],16) for i in(1,3,5)],F)
 class M:
-    def __init__(s):s.t=[]
+    # d: how fine. Small parts are left out of the plainer versions, nobody can see them from there
+    def __init__(s,d=2):s.t=[];s.d=d;s.few=[5,6,11][d];s.small=[.36,.17,0][d]
     def add(s,V,T,col,limb,cloth=0,smooth=True):
-        V=np.asarray(V,F);T=np.asarray(T);fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]])
+        V=np.asarray(V,F);T=np.asarray(T)
+        if (V.max(0)-V.min(0)).max()<s.small:return
+        fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]])
         if smooth:
             N=np.zeros_like(V)
             for k in range(3):np.add.at(N,T[:,k],fn)
@@ -14,7 +17,8 @@ class M:
         s.t.append((V[T].reshape(-1,3),n,c,np.full(len(T)*3,limb+16*cloth)))
     # rings along a path: [(x,y,z, rx,ry)], closed at both ends
     def tube(s,P,col,limb,cloth=0,n=12,rot=None,cap=True,off=(0,0,0)):
-        V=[];T=[]
+        V=[];T=[];n=min(n,s.few)
+        if s.d==0 and len(P)>4:P=[P[0]]+P[1:-1:2]+[P[-1]]
         for x,y,z,rx,ry in P:
             for i in range(n):a=(i+.5)/n*math.tau;V.append((x+math.cos(a)*rx,y+math.sin(a)*ry,z))
         for j in range(len(P)-1):
@@ -41,7 +45,7 @@ class M:
 RX=lambda a:[[1,0,0],[0,math.cos(a),-math.sin(a)],[0,math.sin(a),math.cos(a)]];RZ=lambda a:[[math.cos(a),-math.sin(a),0],[math.sin(a),math.cos(a),0],[0,0,1]];RY=lambda a:[[math.cos(a),0,math.sin(a)],[0,1,0],[-math.sin(a),0,math.cos(a)]]
 ST,ST2,GO,SK,LE,LD,WO,WH,CL='#dfe5ec','#aab4c2','#f0b93a','#f2b488','#8a5630','#5a3520','#8c5a30','#fff3d6','#6a6a6a'
 def man(kind,red,d):
-    m=M();hi=d==2;n=[7,10,14][d];b=[4,6,8][d]
+    m=M(d);hi=d==2;n=[5,6,9][d];b=[3,4,5][d]
     for s,l in((-1,1),(1,2)):
         x=.215*s;m.tube([(x,.02,.30,.165,.17),(x,.02,.55,.185,.19),(x,0,.98,.20,.21)],ST2 if kind=='guard' else '#6b4a30',l,0,n);m.ball((x,-.07,.15),(.19,.27,.19),LE,l,0,n,b);m.tube([(x,.02,.24,.20,.21),(x,.02,.36,.205,.215)],LD,l,0,n)
         if hi and kind=='guard':m.ball((x,-.12,.62),(.13,.12,.13),ST,l,0,n,b)
@@ -84,7 +88,7 @@ def man(kind,red,d):
         K=[7,11,17][d];P=[(-.62+.0,-.34-.30*math.cos(a),1.05+.78*math.sin(a)*1.0,.032,.032) for a in np.linspace(-1.35,1.35,K)];m.tube(P,WO,4,0,6);m.tube([(-.62,-.40,.30,.009,.009),(-.62,-.40,1.80,.009,.009)],WH,4,0,4)
     return m.out()
 def knight(red,d):
-    m=M();n=[7,10,14][d];b=[4,6,8][d];HB='#8a4f28' if not red else '#3b2a26';HD='#4a2814' if not red else '#1f1614';HL='#c98d5a' if not red else '#6b4a3c'
+    m=M(d);n=[5,6,9][d];b=[3,4,5][d];HB='#8a4f28' if not red else '#3b2a26';HD='#4a2814' if not red else '#1f1614';HL='#c98d5a' if not red else '#6b4a3c'
     for x,y,l in((-.24,-.60,5),(.24,-.60,6),(-.24,.66,7),(.24,.66,8)):
         m.tube([(x,y,.26,.105,.11),(x,y-.02,.62,.12,.13),(x,y,1.15,.17,.20)],HB,l,0,n);m.tube([(x,y,.10,.135,.15),(x,y,.36,.12,.13)],WH if not red else HL,l,0,n);m.tube([(x,y-.03,0,.15,.17),(x,y-.02,.13,.13,.145)],'#2b1b12',l,0,n)
     m.ball((0,.02,1.32),(.44,.98,.42),HB,0,0,n+4,b+2)
