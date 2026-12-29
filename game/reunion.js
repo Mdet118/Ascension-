@@ -3,7 +3,7 @@
 // Joined realms have loyalty and can break away; when you grow strong the rest form a league. GUESS: all numbers.
 (function(root){
 'use strict';
-const NEED={friend:60},WEDDING=400,GIFT=1500,ASK_WAIT=600,LEAGUE_AT=4,RAID_EVERY=720,CALM=35,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const NEED={friend:60},OATH=400,GIFT=1500,ASK_WAIT=600,LEAGUE_AT=4,RAID_EVERY=720,CALM=35,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const begin=(K,t)=>K.reunion=K.reunion||{at:t,realms:{},league:false,nextRaid:0,nextTrouble:t+600,ended:null};
 const homeOf=S=>S.kingdoms.kingdoms.find(k=>k.kin),others=S=>S.kingdoms.kingdoms.filter(k=>!k.kin),capital=(S,k)=>S.places.find(p=>p.capitalOf===k.id);
 const joined=(K,k)=>!!(k.kin||K.reunion&&K.reunion.realms[k.id]&&K.reunion.realms[k.id].how);
@@ -12,10 +12,11 @@ const rec=(K,k)=>K.reunion.realms[k.id]=K.reunion.realms[k.id]||{how:null,loyalt
 // ---- war: is the capital in your hands (or in the hands of a realm that follows you)?
 function taken(S,K,k){if(joined(K,k))return false;const c=capital(S,k);if(!c)return !!k.fallen;const o=c.owner==='you'||S.kingdoms.kingdoms.some(q=>q!==k&&q.id===c.owner&&joined(K,q));return o}
 // ---- peace, one step at a time
-function step(K,k,t){const r=rec(K,k);if(joined(K,k))return{id:'joined',text:'Follows your crown'};if((k.relation||0)<NEED.friend)return{id:'friend',text:'Become sworn allies first, at the Round Table. Friendship now: '+(k.relation||0)};if(!r.bond)return{id:'bond',text:'Bind the two houses: a wedding or a great gift'};if(t<r.askAt)return{id:'wait',text:'They are still thinking about your last question',left:r.askAt-t};return{id:'ask',text:'Ask them to join your crown'}}
-function bond(K,k,kind,person,t){const r=rec(K,k),cost=kind==='wedding'?WEDDING:GIFT;if((k.relation||0)<NEED.friend)return'They are not close enough to you yet';if(r.bond)return'You are bound already';if(K.res.gold<cost)return'You need '+cost+' gold';if(kind==='wedding'&&!person)return'No relative is free to marry';K.res.gold-=cost;r.bond={kind,who:person?person.name:null,id:person?person.id:null,at:t};k.relation=clamp((k.relation||0)+(kind==='wedding'?15:10),-100,100);if(person&&K.posts)for(const p in K.posts)if(K.posts[p].id===person.id)delete K.posts[p];return null}
+function step(K,k,t){const r=rec(K,k);if(joined(K,k))return{id:'joined',text:'Follows your crown'};if((k.relation||0)<NEED.friend)return{id:'friend',text:'Become sworn allies first, at the Round Table. Friendship now: '+(k.relation||0)};if(!r.bond)return{id:'bond',text:'Bind the two crowns: a sworn oath or a great gift'};if(t<r.askAt)return{id:'wait',text:'They are still thinking about your last question',left:r.askAt-t};return{id:'ask',text:'Ask them to join your crown'}}
+// kind: 'oath' or 'gift' (dearer, and it counts for more). Older saves may still hold a 'wedding': it stays valid and counts like a gift
+function bond(K,k,kind,t){const r=rec(K,k),cost=kind==='gift'?GIFT:OATH;if((k.relation||0)<NEED.friend)return'They are not close enough to you yet';if(r.bond)return'You are bound already';if(K.res.gold<cost)return'You need '+cost+' gold';K.res.gold-=cost;r.bond={kind,who:null,id:null,at:t};k.relation=clamp((k.relation||0)+(kind==='gift'?15:10),-100,100);return null}
 // the chance they say yes, and why. ruler: the lore person who decides
-function odds(S,K,k,renown,ruler){const r=rec(K,k),q=ruler&&ruler.personality||{},why=[],add=(n,t)=>{if(n)why.push([Math.round(n),t]);return n};let v=10;v+=add(((k.relation||0)-40)*.6,'relations');v+=add((count(S,K)-1)*6,'realms already with you');v+=add(Math.min(20,renown/30),'your renown');v+=add(r.bond?(r.bond.kind==='wedding'?18:10):0,r.bond&&r.bond.kind==='wedding'?'the wedding':'your gift');v+=add(((q.M||3)-3)*4,'a ruler who loves peace');v+=add(-((q.A||3)-3)*6,'a ruler with ambitions');if(k.league)v+=add(-15,'the league');return{chance:clamp(v,5,92)/100,why}}
+function odds(S,K,k,renown,ruler){const r=rec(K,k),q=ruler&&ruler.personality||{},why=[],add=(n,t)=>{if(n)why.push([Math.round(n),t]);return n};let v=10;v+=add(((k.relation||0)-40)*.6,'relations');v+=add((count(S,K)-1)*6,'realms already with you');v+=add(Math.min(20,renown/30),'your renown');v+=add(r.bond?(r.bond.kind==='oath'?10:18):0,r.bond&&({oath:'your oath',wedding:'the old wedding'}[r.bond.kind]||'your gift'));v+=add(((q.M||3)-3)*4,'a ruler who loves peace');v+=add(-((q.A||3)-3)*6,'a ruler with ambitions');if(k.league)v+=add(-15,'the league');return{chance:clamp(v,5,92)/100,why}}
 function ask(S,K,k,t,renown,ruler,roll){const s=step(K,k,t);if(s.id!=='ask')return{ok:false,why:s.text};const o=odds(S,K,k,renown,ruler);if(roll<o.chance){join(S,K,k,'peace',t);return{ok:true,yes:true}}rec(K,k).askAt=t+ASK_WAIT;k.relation=clamp((k.relation||0)-6,-100,100);return{ok:true,yes:false}}
 // how: 'war' (you wear their crown) or 'peace' (they keep their ruler) or 'mercy' (beaten, but their own lord rules on under you)
 function join(S,K,k,how,t){const r=rec(K,k);r.how=how;r.at=t;r.loyalty={peace:80,mercy:60,war:38}[how];k.relation=100;k.league=false;delete k.pact;for(const q of S.kingdoms.kingdoms)if(q!==k&&joined(K,q)){(k.rel=k.rel||{})[q.id]=100;(q.rel=q.rel||{})[k.id]=100}return r}
@@ -32,6 +33,6 @@ function minute(S,K,t,roll){const R=K.reunion,ev=[];if(!R||R.ended)return ev;con
 // the end: everyone, or nearly everyone with the rest too weak to matter. power: how strong a realm is
 function ending(S,K,power){if(!K.reunion||K.reunion.ended)return null;const all=S.kingdoms.kingdoms,n=count(S,K),rest=others(S).filter(k=>!joined(K,k)&&!k.fallen);if(!rest.length)return{type:'whole'};if(n>=all.length-2){const mine=all.filter(k=>joined(K,k)).reduce((s,k)=>s+power(k),0)+power(null),left=rest.reduce((s,k)=>s+power(k),0);if(left<mine*.35)return{type:'offer',rest}}return null}
 const how=K=>{const c={peace:0,war:0,mercy:0};for(const id in K.reunion.realms){const h=K.reunion.realms[id].how;if(h)c[h]++}return c};
-const API={NEED,WEDDING,GIFT,LEAGUE_AT,CALM,begin,homeOf,others,capital,joined,count,rec,taken,step,bond,odds,ask,join,leave,calm,minute,ending,how};
+const API={NEED,OATH,GIFT,LEAGUE_AT,CALM,begin,homeOf,others,capital,joined,count,rec,taken,step,bond,odds,ask,join,leave,calm,minute,ending,how};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.Reunion=API;
 })(typeof globalThis!=='undefined'?globalThis:this);

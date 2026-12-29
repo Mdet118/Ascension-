@@ -38,7 +38,7 @@ Made on 2026-12-28 for stage 2 of ONE GAME. Only a plan: no code and no save has
 ## How `ascension-hall` is converted
 1. The whole old text is written to `ascension-hall-before` and stays there. If anything fails, the old one is used and the player loses nothing.
 2. **Crowns, looks, purchases and daily limits are carried over exactly.**
-3. Everything that goes is paid back in crowns. Proposed values, owner to confirm:
+3. Everything that goes is paid back in crowns. Values the owner agreed to on 2026-12-28:
 
 | | Common | Uncommon | Rare | Legendary |
 |---|---|---|---|---|
@@ -59,4 +59,4 @@ Made on 2026-12-28 for stage 2 of ONE GAME. Only a plan: no code and no save has
 
 ## Before stage 2 begins
 - Tests with saves from every version since `fresh.js`: empty, rich, broken, half a campaign, a night in progress.
-- The owner's yes to: the refund values, and marriage as a peaceful way to unite (proposal: it goes, alliance, vassalage and the council vote stay).
+- Done on 2026-12-28: the owner said yes to the refund values, and marriage is gone from uniting the realms (`reunion.js`: `oath` or `gift`; a `wedding` in an older save stays valid).
