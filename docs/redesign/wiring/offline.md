@@ -426,6 +426,7 @@ game/look/lords/torunn-eira.webp
 game/look/lords/torvin-vorne.webp
 game/look/lords/ulla-brannoc.webp
 game/look/lords/ulric-varn.webp
+game/look/lords/ulric.webp
 game/look/lords/varek-vorne.webp
 game/look/lords/vela-kestrel.webp
 game/look/lords/vidar-thorvald.webp
@@ -466,6 +467,7 @@ game/look/ulric-head.jpg
 game/look/ulric-light.bin
 game/look/ulric-tabard.jpg
 game/look/ulric.js
+game/look/undead.json
 game/look/war.css
 game/look/wild/bear.webp
 game/look/wild/beast.webp

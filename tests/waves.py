@@ -24,7 +24,7 @@ try:
       try:pg.wait_for_function(seen,arg=q,timeout=9000);return True
       except Exception:return False
     U='http://localhost:'+PORT+'/game/waves/';pg.goto(U);pg.wait_for_function('()=>window.Waves');w(500)
-    check('six castles, your noble and the way to the Lord Hall',pg.locator('.pick:not(.add)').count()==6 and pg.locator('.who button').count()==2 and pg.is_visible('#toHall'));shot('menu')
+    check('six castles, your noble and the way to the Lord Hall',pg.locator('.pick:not(.add)').count()==6 and pg.locator('.who button').count()==3 and pg.is_visible('#toHall'));check('Lord Ulric leads whoever has not chosen',pg.get_attribute('#n-ulric','aria-pressed')=='true' and E('()=>Waves.W.noble')=='ulric');shot('menu')
     for vw,vh in [(320,568),(375,667),(844,390),(667,375),(1280,800),(390,844)]:
       pg.set_viewport_size({'width':vw,'height':vh});w(450);bad=[s for s in ['#toHub','#how','#toBoard','#edit','#n-gareth'] if not see(s)];E("()=>document.querySelector('#begin').scrollIntoView()");w(60);bad+=[s for s in ['#begin'] if not see(s)];check('%dx%d the menu fits %s'%(vw,vh,bad or ''),not bad);E("()=>document.querySelector('#menu').scrollTop=0")
     # ---- a castle of your own
