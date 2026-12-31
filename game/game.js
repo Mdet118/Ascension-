@@ -1307,8 +1307,8 @@ function awardRenown(ev){if(!ev)return null;const r=AdaptRenown.award(K,ev);if(!
   for(const p of r.promotions||[])setTimeout(()=>{toast('Rank: '+p.title+'!','\u{1F396}');info('Your renown has grown: you are now a '+p.title+'.')},1800);return r}
 function renownEventId(b,tag){return tag+'-'+(b.me&&b.me.id||'def')+'-'+(b.foe&&b.foe.id||(b.foe&&b.foe.place&&b.foe.place.id)||'foe')+'-'+Math.round(S.time*10)}
 const plunder=(b,L)=>{const m=b.me&&commanderOf(b.me)?Commanders.mods(commanderOf(b.me)).loot:1;return m===1||!L?L:Object.fromEntries(Object.entries(L).map(([k,v])=>[k,typeof v==='number'?Math.round(v*m):v]))};
-// a battle that was won pays seals and crowns for the Lord Hall (purse.js)
-function hallPay(){if(!window.Purse)return;const r=Purse.change(p=>Purse.earn(p,'battle',1,Purse.today()));if(r[0])setTimeout(()=>toast('For the Lord Hall: +'+r[0]+' seals'+(r[1]?', +'+r[1]+(r[1]===1?' crown':' crowns'):''),'\u{1F396}'),3200)}
+// a battle that was won pays crowns (purse.js)
+function hallPay(){if(!window.Purse)return;const r=Purse.change(p=>Purse.earn(p,'battle',1,Purse.today()));if(r)setTimeout(()=>toast('For the Store: +'+r+' crowns','\u{1F396}'),3200)}
 function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}saveGateWear(b);const won=b.over&&b.over.winner==='you';if(window.StoryUI)StoryUI.fought(b,won);
   if(won){awardRenown(AdaptRenown.battle(renownEventId(b,'battle'),b));hallPay()}
   {const fp=b.foe.place;note(Object.assign(Reports.battle(b,won,fp?'at '+fp.name:'over the '+describeFoe(b.foe).replace(/ \(.*/,'').toLowerCase()),{place:{x:(fp||b.me).x,y:(fp||b.me).y}}));if(won&&fp&&fp.kind==='den')K.dens=(K.dens||0)+1;if(b.usedPower)K.powerUsed=true}

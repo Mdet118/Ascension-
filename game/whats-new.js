@@ -4,6 +4,7 @@
 (function(root){
 'use strict';
 const NEWS=[
+{n:34,day:'2026-12-31',icon:'\u{1F451}',title:'The Lord Hall has closed',lines:['You play as your own Lord or Lady now, with champions at your side.','Old nobles, gear, skills and seals became crowns. Nothing is lost.','Elin, Orm, Leyla, Bjarki and Wynn stay with everyone who had them.','Nights, bosses and battles now pay crowns.','Castles, effects and ultimates: in the Store, under More.']},
 {n:33,day:'2026-12-31',icon:'\u{1F451}',title:'A new Store',lines:['Your own Lord or Lady tries everything on before you choose.','Horned helmet, wizard’s hat, leaf cloak, fur collar, great axe and more.','Five sets, a fifth cheaper than piece by piece.','What you own also stands among the choices of My Lord.','It changes only how you look, never how strong you are.']},
 {n:32,day:'2026-12-31',icon:'\u{1F451}',title:'Champions',lines:['Six champions to lead your men in Endless Waves. Everyone begins with Ulric.','Earn the others by playing, or call one with crowns.','A bow, a storm staff, a sun staff, a great axe and a hammer: each fights in a different way.','Your own Lord and Ulric are a little tougher than before.']},
 {n:31,day:'2026-12-30',icon:'\u{1F451}',title:'Your Lord walks properly',lines:['Every step stands firmly on the ground. No more gliding.','Knees bend, arms swing, and feet follow the hills.','He turns first, then he goes.','He holds his sword up, ready to fight, and swings it properly.','Better mouths: real lips, teeth and smiles.']},
