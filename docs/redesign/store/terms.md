@@ -1,5 +1,7 @@
 # Ascension terms of play
 
+**Rewrite before a store release:** it says that no purchase exists; crowns change that (see `crowns.md`, step 7).
+
 Draft for owner review. Not legal advice. Proposed offline mobile release.
 
 Effective [date] · [publisher legal name] · [support contact]

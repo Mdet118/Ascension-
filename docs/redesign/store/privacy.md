@@ -1,5 +1,7 @@
 # Ascension privacy notice
 
+**Out of date, do not publish.** The game now has a leaderboard, support messages, counted visits and a purchase code, all stored at Supabase, so "we receive nothing" below is no longer true. The short text in the game (`game/support.js`, Privacy) is right. This page must be rewritten with the final list before a store release (see `crowns.md`, step 7).
+
 Draft for owner review. Not legal advice. For the proposed offline mobile build only. Replace bracketed details and verify the final app before publication.
 
 Effective [date] · [publisher legal name] · [privacy contact]

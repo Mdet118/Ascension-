@@ -1,6 +1,6 @@
 # Selling crowns: what is ready, and the steps to the first sale
 
-Decided by the owner on 2026-12-25: crowns are what is paid for. They buy nobles, gear, skills and looks that the player picks himself. Card packs stay free: only seals open them, and no crown or money ever buys a seal. Free crowns are rare (one for a boss, at most 40 a day; 2 or 5 once for an accomplishment, without a daily limit). Gear and nobles can be bought, but both can also be found in the free packs, gear is capped at +30%, and the fair leaderboard ignores all of it.
+Decided by the owner, last changed 2026-12-30 (ONE GAME): crowns are what is paid for. They buy looks (clothes, castles, effects) and champions. Every champion can also be earned by playing, and looks give no strength. There are no packs, seals, nobles, gear or skills any more. Free crowns come from playing: 3 for a night, 10 for a boss, 5 for a battle, at most 60 a day. The fair leaderboard stays.
 
 ## Ready
 
@@ -40,5 +40,5 @@ Owner = needs his own account, identity or money. Claude can do the rest.
 
 - The server decides what was paid. A phone's word is never enough.
 - No price in money is written in the game. No countdowns, no fake old prices. The crossed-out price of a set is the sum of its pieces, which really cost that.
-- Chances of packs are told, although packs are free.
+- Nothing random is sold or given.
 - One purse lives on one device at a time; the code moves it, at most once a day.
