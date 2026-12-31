@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>My Lord · Ascension</title><link rel="icon" href="../app/icon-192.png"><meta name="theme-color" content="#a9d8ee">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@font-face{font-family:Almendra;src:url(../look/almendra.woff2) format('woff2')}
+@font-face{font-family:AS;src:url(../look/alegreya-sans-latin-500-normal.woff2) format('woff2');font-weight:100 599}
+@font-face{font-family:AS;src:url(../look/alegreya-sans-latin-800-normal.woff2) format('woff2');font-weight:600 900}
+:root{color-scheme:light;--cream:#fbf0d4;--sand:#f1dfb4;--line:#c9ab72;--ink:#3d2415;--red:#b4441c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#8fc95a;color:var(--ink);font:500 17px/1.35 AS,'Trebuchet MS',sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #2f6fd8;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#app{height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#stage{position:relative;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#home{position:absolute;left:10px;top:calc(6px + env(safe-area-inset-top));width:48px;height:44px;padding:0;border-radius:14px;border:2px solid var(--line);background:var(--cream)}#home svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+dialog{border:3px solid var(--line);border-radius:20px;background:var(--cream);color:var(--ink);padding:18px;width:min(88vw,340px)}dialog::backdrop{background:#3d241588}dialog h2{font:400 28px/1.1 Almendra,Georgia,serif;margin:0 0 6px}dialog p{margin:0 0 14px}dialog button{display:block;width:100%;height:52px;border-radius:14px;border:2px solid var(--line);background:var(--sand);font-weight:800;margin-top:9px}#keep{background:var(--red);border:0;color:#fff8e6}
+#name{position:absolute;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(56%,300px);text-align:center;font:400 23px/1 Almendra,Georgia,serif;padding:0 10px;height:44px;border:2px solid var(--line);border-radius:14px;background:var(--cream)}
+.tools{position:absolute;right:10px;bottom:28px;display:grid;gap:8px}
+.tools button{min-width:52px;font-size:16px;height:48px;padding:0 14px;border-radius:14px;border:2px solid var(--line);background:var(--cream);font-weight:800}
+.tools button:disabled{opacity:.5}
+.back{position:absolute;left:10px;bottom:28px;display:flex;gap:8px}.back button{width:48px;height:48px;padding:0;border-radius:14px;border:2px solid var(--line);background:var(--cream)}.back button:disabled{opacity:.45}.back svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+#wait{position:absolute;inset:auto 0 45%;text-align:center;font:400 24px Almendra,Georgia,serif}
+#panel{background:var(--cream);border-top:3px solid var(--line);border-radius:22px 22px 0 0;margin-top:-18px;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:min(47dvh,400px)}
+#tabs{display:flex;gap:4px;padding:10px 10px 0;overflow-x:auto;scrollbar-width:none}
+#tabs button{flex:1 0 auto;height:44px;padding:0 13px;border:0;background:none;border-radius:12px;font-weight:800}
+#tabs button[aria-selected=true]{background:var(--red);color:#fff8e6}
+#opts{overflow-y:auto;padding:4px 14px 12px;overscroll-behavior:contain}
+h2{font:800 16px/1.2 AS,sans-serif;margin:13px 0 7px}
+.row{display:flex;flex-wrap:wrap;gap:9px}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid var(--cream);box-shadow:0 0 0 2px var(--line);background:var(--c)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 4px var(--red)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.pic{padding:0;border:2px solid var(--line);border-radius:14px;background:var(--sand);overflow:hidden;font-weight:600;font-size:14px;line-height:1;display:block}
+.pic canvas{display:block;width:100%;aspect-ratio:1;background:#bfe0d2}
+.pic span{display:block;padding:6px 2px 7px}
+.pic[aria-pressed=true]{border-color:var(--red);box-shadow:0 0 0 2px var(--red);background:#fff8e6}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:15px;background:var(--sand);margin-top:8px}.two button{height:44px;border:0;border-radius:12px;background:none;font-weight:800}.two button[aria-pressed=true]{background:#fff8e6;box-shadow:0 0 0 2px var(--red)}
+.wide{width:100%;min-height:48px;margin-top:11px;border:2px solid var(--line);border-radius:14px;background:var(--sand);font-weight:800}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
+#end{display:flex;gap:10px;padding:8px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--sand)}
+#end button{height:52px;border-radius:14px;font-weight:800;font-size:18px}
+#dice{flex:0 0 38%;border:2px solid var(--line);background:var(--sand)}
+#save{flex:1;border:0;background:var(--red);color:#fff8e6}
+@media(max-width:360px){#tabs{gap:2px;padding-inline:6px}#tabs button{padding:0 9px}.tools button{padding:0 9px}}
+@media(min-width:800px),(orientation:landscape) and (max-height:520px){#app{grid-template:minmax(0,1fr)/minmax(0,1fr) min(44vw,430px)}#panel{height:auto;margin:0;border-top:0;border-left:3px solid var(--line);border-radius:0}}
+</style></head><body>
+<main id="app">
+<section id="stage" aria-label="Your Lord"><canvas id="view" aria-label="Your Lord in 3D. Drag to turn him."></canvas><p id="wait">Getting dressed…</p>
+<button id="home" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+<input id="name" maxlength="22" aria-label="Name of your Lord" autocomplete="off" spellcheck="false">
+<div class="tools"><button id="zoom">Face</button><button id="cheer">Battle cry</button></div><div class="back"><button id="undo" disabled aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/></svg></button><button id="redo" disabled aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a5 5 0 0 0 0 10h3"/></svg></button></div></section>
+<section id="panel"><div id="tabs" role="tablist"></div><div id="opts"></div><div id="end"><button id="dice">Surprise me</button><button id="save">Save my Lord</button></div></section>
+</main>
+<dialog id="ask" aria-labelledby="askT"><h2 id="askT">Keep these changes?</h2><p>You have not saved them yet.</p><button id="keep">Save and go back</button><button id="drop">Go back without saving</button><button id="stay">Stay here</button></dialog>
+<script src="../mouse.js?r=20261230a"></script><script src="../siege/three.min.js"></script><script src="../look/lord-looks.js?v=1"></script><script src="../look/lord.js?v=1"></script>
+<script>{
+const T=THREE,$=i=>document.getElementById(i);
+const{TABS,OUTFIT,BUILD,MADE,HERS,secs,chance}=MyLord,keys=o=>Object.keys(o);
+let L=MyLord.load()||{...MADE[0]},cards=null,past=[],next=[],tab='Lords',me=null,yaw=.12,yawTo=.12,near=0,nearTo=0,t=0,last=0;
+const rack=()=>cards||(L.kind==='lady'?HERS:MADE);
+const CN={lips:'Lip color',skin:'Skin tone',eyes:'Eye color',hair:'Hair color',armor:'Metal',trim:'Trim',leather:'Leather',cloth:'Coat color',cape:'Cape color'};
+const btns=()=>{$('save').textContent=L.kind==='lady'?'Save my Lady':'Save my Lord';$('undo').disabled=!past.length;$('redo').disabled=!next.length};
+function mark(){past.push(JSON.stringify(L));if(past.length>60)past.shift();next=[];btns()}
+let wait=0;function apply(){if(!me)return;me.look(L);clearTimeout(wait);wait=setTimeout(pics,180)}
+const has=o=>keys(o).every(k=>L[k]===o[k]),same=c=>keys(c).every(k=>k==='name'||L[k]===c[k]);
+const card=(k,v,s,on,f)=>`<button class="pic" data-k="${k}" data-v="${v}" aria-pressed="${on}"${s?'':` aria-label="${L.kind==='lady'?'Lady':'Lord'} ${+v+1}"`}><canvas width="176" height="176" data-f="${f}"></canvas>${s?`<span>${s}</span>`:''}</button>`;
+function draw(){$('tabs').innerHTML=keys(TABS).map(k=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${k==='Lords'?'Start':k}</button>`).join('');
+ $('opts').innerHTML=tab==='Lords'?`<div class="two"><button data-kind="lord" aria-pressed="${L.kind==='lord'}">Lord</button><button data-kind="lady" aria-pressed="${L.kind==='lady'}">Lady</button></div><h2>Pick one, then change anything</h2><div class="grid">${rack().map((c,i)=>card('lord',i,'',same(c),'lord')).join('')}</div><button class="wide" id="more">Show me others</button>`:
+ secs(tab,L.kind).map(([k,n,o,c,f])=>`<h2>${n}</h2>`+(c==='c'?`<div class="row">${o.map((h,i)=>`<button class="sw" style="--c:${h}" data-k="${k}" data-v="${h}" aria-label="${CN[k]} ${i+1}" aria-pressed="${L[k]===h}"></button>`).join('')}</div>`:Array.isArray(o)?`<input type="range" id="r-${k}" aria-label="${n}" data-r="${k}" min="${o[0]}" max="${o[1]}" step="0.01" value="${L[k]}">`:`<div class="grid">${keys(o).map(v=>card(k,v,c==='s'?o[v][0]:o[v],c==='s'?has(o[v][1]):L[k]===v,f||'crest')).join('')}</div>`)).join('');if(me)pics()}
+const press=()=>{for(const b of $('opts').querySelectorAll('[data-k]')){const{k,v}=b.dataset;b.setAttribute('aria-pressed',k==='lord'?same(rack()[v]):k==='outfit'?has(OUTFIT[v][1]):k==='build'?has(BUILD[v][1]):String(L[k])===v)}for(const e of $('opts').querySelectorAll('[data-r]'))e.value=L[e.dataset.r]};
+const change=(k,v)=>k==='lord'?{...rack()[v],name:L.name}:k==='outfit'?{...L,...OUTFIT[v][1]}:k==='build'?{...L,...BUILD[v][1]}:{...L,[k]:v};
+let todo=[];function pics(){todo=[...$('opts').querySelectorAll('.pic')]}
+$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;nearTo=tab==='Outfit'||tab==='Body'?0:1;zoomText();draw();$('opts').scrollTop=0};
+$('opts').onclick=e=>{if(e.target.id==='more'){cards=Array.from({length:8},()=>chance(L.kind));draw();$('opts').scrollTop=0;return}const g=e.target.closest('[data-kind]');if(g){if(L.kind===g.dataset.kind)return;mark();const she=g.dataset.kind==='lady',n=L.name;cards=null;L={...(she?HERS:MADE)[0],name:n==='My Lord'||n==='My Lady'?(she?'My Lady':'My Lord'):n};retitle();draw();apply();return}const b=e.target.closest('[data-k]');if(!b||b.getAttribute('aria-pressed')==='true')return;mark();L=change(b.dataset.k,b.dataset.v);press();apply()};
+let held=false;$('opts').oninput=e=>{const k=e.target.dataset.r;if(!k)return;if(!held){mark();held=true}L[k]=+e.target.value;press();apply()};$('opts').onchange=()=>{held=false};
+$('name').value=L.name;btns();$('name').oninput=()=>{L.name=$('name').value;btns()};$('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+const retitle=()=>{$('name').value=L.name;btns();zoomText()};const step=(from,to)=>{if(!from.length)return;const was=L.kind;to.push(JSON.stringify(L));const n=L.name;L=JSON.parse(from.pop());if(n!=='My Lord'&&n!=='My Lady')L.name=n;if(was!==L.kind){cards=null;draw()}retitle();press();apply()};$('undo').onclick=()=>step(past,next);$('redo').onclick=()=>step(next,past);
+$('dice').onclick=()=>{mark();L={...chance(L.kind),name:L.name};press();apply()};
+let kept=JSON.stringify(MyLord.load());const dirty=()=>JSON.stringify(L)!==kept;
+// the first Lord you save also leads in Endless Waves; who already chose somebody else later keeps that choice
+function keep(){L=MyLord.read(L);const first=!MyLord.load(),ok=MyLord.save(L,me?portrait():'');if(ok){kept=JSON.stringify(L);$('name').value=L.name;if(first)try{const k='ascension-waves-set',s=JSON.parse(localStorage.getItem(k))||{};s.champ='mine';localStorage.setItem(k,JSON.stringify(s))}catch(e){}}return ok}
+$('save').onclick=()=>{const ok=keep();$('save').textContent=ok?'Saved':'Could not save here';if(ok&&me)me.cheer()};
+const leave=()=>{try{sessionStorage.setItem('ascension-hub','play')}catch(e){}location.href='../'};$('home').onclick=()=>dirty()&&(past.length||kept!=='null')?$('ask').showModal():leave();$('keep').onclick=()=>{keep();leave()};$('drop').onclick=leave;$('stay').onclick=()=>$('ask').close();
+$('cheer').onclick=()=>me&&me.cheer();const zoomText=()=>{$('zoom').textContent=nearTo?'Whole body':'Face'};$('zoom').onclick=()=>{nearTo=nearTo?0:1;zoomText()};
+const cv=$('view');let grab=null;cv.onpointerdown=e=>{grab=[e.clientX,yawTo];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(grab)yawTo=grab[1]+(e.clientX-grab[0])*.011};cv.onpointerup=cv.onpointercancel=()=>{grab=null};
+draw();
+let portrait=()=>'';try{
+const R=new T.WebGLRenderer({canvas:cv,antialias:true});R.outputColorSpace=T.LinearSRGBColorSpace;R.setPixelRatio(Math.min(2,devicePixelRatio||1));
+const S=new T.Scene(),land=new T.Group();S.add(land);const cam=new T.PerspectiveCamera(24,1,.1,200);S.background=new T.Color().setStyle('#a9d8ee',T.LinearSRGBColorSpace);
+const flat=(c,k=1)=>new T.ShaderMaterial({vertexShader:'varying vec3 n;varying float y;void main(){n=mat3(modelMatrix)*normal;y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 c;varying vec3 n;varying float y;void main(){float s=max(0.,dot(normalize(n),normalize(vec3(-.5,.62,.6))));gl_FragColor=vec4(c*(.74+.36*s),1.);}',uniforms:{c:{value:new T.Color().setStyle(c,T.LinearSRGBColorSpace)}}}),mesh=(g,c,p,s)=>{const m=new T.Mesh(g,flat(c));m.position.set(...p);if(s)m.scale.set(...s);land.add(m);return m};
+// the meadow, hills, a castle and trees behind him
+mesh(new T.CircleGeometry(60,48).rotateX(-Math.PI/2),'#8cc850',[0,0,0]);const sp=new T.SphereGeometry(1,28,18);for(const[x,z,r,h,c]of[[-15,-34,16,4.2,'#7dbb4b'],[13,-38,19,5,'#86c452'],[0,-48,24,7,'#9bd06a'],[-26,-46,15,8,'#a6d680']])mesh(sp,c,[x,0,z],[r,h,r*.6]);
+const cone=new T.ConeGeometry(1,1,20),cyl=new T.CylinderGeometry(.9,1,1,20),box=new T.BoxGeometry(1,1,1);for(const[x,z,r,h,c]of[[4.0,-30,.95,2.5,'#3f74dc'],[5.9,-31,.72,1.9,'#ea6428'],[2.3,-31,.72,1.8,'#ea6428'],[7.4,-32,.8,2.3,'#3f74dc']]){mesh(cyl,'#ecdcb8',[x,1.6+h/2,z],[r,h,r]);mesh(cone,c,[x,1.6+h+r*1.3,z],[r*1.4,r*2.8,r*1.4]);mesh(box,'#ffd56a',[x,1.6+h*.72,z+r],[.24,.46,.1])}mesh(box,'#dccaa2',[4.8,1.9,-31.2],[5.4,1.6,.8]);
+for(const[x,z,s,c]of[[-5.4,-13,1.25,'#5fa83c'],[-8,-17,1.7,'#e08a2c'],[-3.6,-20,1.5,'#6db548'],[4.3,-14,1,'#e59a34'],[10,-19,1.7,'#5fa83c'],[-11,-22,2.1,'#6db548']]){mesh(cyl,'#8a5a36',[x,s*.6,z],[s*.17,s*1.3,s*.17]);for(const[a,b,d,r]of[[0,1.9,0,.85],[-.55,1.5,.1,.6],[.55,1.55,.1,.62],[.1,1.45,.5,.55]])mesh(sp,c,[x+a*s,b*s,z+d*s],[r*s,r*s,r*s])}
+for(let i=0;i<46;i++){const a=i*2.4,r=1.7+(i*37%23)*.24,x=Math.sin(a)*r,z=Math.cos(a)*r-2.4;if(Math.hypot(x,z)<1.5||z>1.6)continue;mesh(sp,['#fff6e0','#f7a8c4','#ffe07a'][i%3],[x,.05,z],[.055,.05,.055])}
+mesh(new T.CylinderGeometry(1.25,1.4,.16,36),'#e6d6b0',[0,-.075,0]);mesh(new T.CylinderGeometry(1.4,1.55,.1,36),'#b8a684',[0,-.12,0]).position.y=-.02;
+{const g=new T.Mesh(new T.CircleGeometry(1,36).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 u;void main(){gl_FragColor=vec4(.22,.14,.10,.42*smoothstep(1.,.25,length(u)));}'}));g.position.set(.12,.012,-.08);g.scale.set(1.0,1,.72);land.add(g)}
+const fit=()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;if(w<h*1.3)cam.setViewOffset(w,h,w*.055,0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()};const ro=new ResizeObserver(fit);ro.observe(cv);fit();
+// small pictures of every choice, taken of his own Lord with that one thing changed, one in each frame
+const N=176,rt=new T.WebGLRenderTarget(N,N,{samples:4}),eye=new T.PerspectiveCamera(20,1,.1,50),buf=new Uint8Array(N*N*4),sky=S.background,paper=new T.Color().setStyle('#bfe0d2',T.LinearSRGBColorSpace);
+const SHOT={face:[.25,.12,2.1],side:[1.1,.10,1.9],chin:[.45,.18,1.9],eyes:[.18,.04,1.4],hair:[.55,.05,2.6],beard:[.4,.20,2.7],lord:[.4,.08,2.8],chest:[.3,.56,3.0],back:[2.6,.45,4.4],body:[.35,.50,5.0]};
+function photo(b){const{k,v}=b.dataset,cv=b.firstChild,c=cv.getContext('2d'),f=cv.dataset.f;if(f==='crest'){LordMaker.crestPic(cv,v,L.cloth);if(v==='wolf'){const g=document.createElement('canvas');g.width=g.height=126;c.drawImage(me.wolf,146,64,124,126,20,18,136,138)}return}
+ const q=change(k,v);if(k==='lord')q.crest=L.crest;else if(f!=='body'&&f!=='chest'&&f!=='back'&&k!=='hat')q.hat='none';if(k==='jaw'&&q.kind==='lord'&&q.beard!=='mustache')q.beard='none';const[y,h,d]=SHOT[f];shoot(q,y,h,d,f,cv)}
+function shoot(q,y,h,d,f,cv){const c=cv.getContext('2d'),tall=q.legs*.94+1.02+.34*(q.head-1),e=.6+.28*q.head;me.look(q);me.step(t,0,y,2.05);land.visible=false;S.background=paper;const at=f==='body'||f==='back'||f==='chest'?tall*h:tall-h*q.head/1.42;eye.position.set(0,at+.05,(f==='body'?6.6:f==='back'?6.2:f==='chest'?4.2:d*e));eye.lookAt(0,at,0);R.setRenderTarget(rt);R.render(S,eye);R.readRenderTargetPixels(rt,0,0,N,N,buf);R.setRenderTarget(null);land.visible=true;S.background=sky;me.look(L);
+ const im=c.createImageData(N,N);for(let r=0;r<N;r++)im.data.set(buf.subarray((N-1-r)*N*4,(N-r)*N*4),r*N*4);c.putImageData(im,0,0)}
+portrait=()=>{const c=document.createElement('canvas');c.width=c.height=N;me.calm();shoot(L,.35,L.hat==='none'?.13:.09,2.45,'lord',c);const w=c.toDataURL('image/webp',.86);return w.length<60000?w:c.toDataURL('image/jpeg',.86)};
+const loop=ms=>{requestAnimationFrame(loop);if(me&&todo.length&&!me.busy()){const o=$('opts').getBoundingClientRect();let i=todo.findIndex(b=>{const r=b.getBoundingClientRect();return r.bottom>o.top&&r.top<o.bottom});if(i>=0){const b=todo.splice(i,1)[0];if(b.isConnected)photo(b)}}const dt=Math.min(.05,(ms-last)/1000||0);last=ms;t+=dt;const k=1-Math.exp(-dt*8);yaw+=(yawTo-yaw)*k;near+=(nearTo-near)*k;if(me)me.step(t,dt,yaw,2.05);const tall=me?L.legs*.94+1.02+.34*(L.head-1):2.1,room=Math.max(1,.86/cam.aspect),m=(a,b)=>a+(b-a)*near;cam.position.set(0,m(1.6,tall*.86+.10),m(6.9*room,3.3*Math.max(1,.74/cam.aspect)*(.6+.28*L.head)));cam.lookAt(0,m(tall*.52+.14,tall*.80+.13),0);R.render(S,cam)};requestAnimationFrame(loop);
+LordMaker.make(S).then(q=>{me=q;$('wait').hidden=true;nearTo=1;zoomText();apply();pics()},e=>{$('wait').textContent='Your Lord could not load. Please open the page again.';console.warn(e)});window.LM={dirty,get L(){return L},set(o){Object.assign(L,o);press();apply()},HERS,MADE,get left(){return todo.length},view(n,y){near=nearTo=n;yaw=yawTo=y}};
+}catch(e){$('wait').textContent='This browser cannot show 3D pictures.';console.warn(e)}
+}</script></body></html>
