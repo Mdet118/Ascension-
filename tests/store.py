@@ -8,7 +8,7 @@ def check(n,ok):
   if not ok:fails.append(n)
 try:
   with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);pg=b.new_context(viewport={'width':390,'height':760},has_touch=True,is_mobile=True).new_page();pg.set_default_timeout(90000);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));E=pg.evaluate
+    b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);pg=b.new_context(viewport={'width':390,'height':760},has_touch=True,is_mobile=True).new_page();pg.set_default_timeout(90000);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));lost=[];pg.on('response',lambda r:lost.append(r.url.split('/game/')[-1]) if r.status==404 and '/game/' in r.url else 0);E=pg.evaluate
     U='http://localhost:'+PORT+'/game/';ready='()=>window.ST&&ST.me&&!ST.left'
     pg.goto(U);pg.tap('#guest');pg.wait_for_selector('.hb-tabs');pg.tap('#hubStore');pg.wait_for_url('**/store/');pg.wait_for_function(ready);check('five sets, priced in crowns',pg.locator('.it').count()==5 and 'crowns' in pg.inner_text('#goods') and '$' not in pg.inner_text('body'))
     fit="()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('#stage button,#row button,#end button')].filter(x=>x.offsetParent).every(x=>{const r=x.getBoundingClientRect();return r.width>=43&&r.height>=43&&r.left>=-1&&r.bottom<=innerHeight+1})&&[...document.querySelectorAll('.it')].every(x=>x.scrollHeight<=x.clientHeight+1)"
@@ -21,6 +21,6 @@ try:
     pg.goto(U+'lord/');pg.wait_for_function('()=>window.LM&&document.querySelector("#wait").hidden');pg.tap('[data-tab=Hair]');check('My Lord offers the hat he bought, and no other',pg.locator('[data-k=hat][data-v=wizard]').count()==1 and pg.locator('[data-k=hat][data-v=horns]').count()==0);pg.tap('#toStore');pg.wait_for_url('**/store/')
     pg.goto(U+'waves/');pg.wait_for_function('()=>window.Waves');check('he leads in Endless Waves, as strong as before',E('()=>[Waves.W.noble,Waves.W.arm]')==['mine','sword']);pg.wait_for_function("()=>WavesCrew.lord('mine')");check('light enough for a phone',E("()=>WavesCrew.lord('mine').tris")<60000)
     pg.goto(U+'store/');pg.wait_for_function(ready);pg.tap('#t-more');pg.tap('#toChamps');pg.wait_for_url('**/champions/')
-    check('no mistakes on the pages %s'%errs[:2],not errs);b.close()
+    check('no mistakes on the pages %s'%errs[:2],not errs);check('no picture is missing %s'%lost[:3],not lost);b.close()
 finally:srv.kill()
 print('\n%d failed'%len(fails));sys.exit(bool(fails))

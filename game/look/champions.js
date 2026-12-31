@@ -18,8 +18,8 @@ const CHAMPIONS=[
   look:{...F,...lady,name:'Wynn Tallow',skin:'#b86c3e',hair:'#b5562a',hairs:'bun',eyes:'#7a4622',face:'joyful',eyeShape:'big',nose:'round',lips:'#a85a3a',jaw:'full',hat:'goggles',cloth:'#b8482a',cape:'#33364a',cloak:'none',armor:'#c98f6a',trim:'#c8784a',leather:'#7a4426',crest:'tower',weapon:'hammer',wear:[],head:1.5,width:1.04,legs:.76}}];
 // arm, boon, ult: what Endless Waves needs (purse.js, waves/rules.js). how: [what is counted, how many, in words]. GUESS: every number here
 const PRICE=500,KINGS=['giant','bones','plague','rider','witch','dragon'],num=v=>Math.max(0,Math.floor(+v||0)),count=(s,k)=>k==='all'?KINGS.filter(q=>num((s||{})[q])).length:num((s||{})[k]);
-// sum: what all games on this device came to (waves/board.js). Whoever had one of them as a noble in the Lord Hall keeps him
-const at=(c,sum)=>c.how?Math.min(c.how[1],count(sum,c.how[0])):0,got=(c,purse,sum)=>!c.how||!!((purse.champs||{})[c.id]||(purse.nobles||{})[c.id])||at(c,sum)>=c.how[1];
+// sum: what all games on this device came to (waves/board.js). Whoever had one of them as a noble in the old Lord Hall keeps him (purse.js, settle)
+const at=(c,sum)=>c.how?Math.min(c.how[1],count(sum,c.how[0])):0,got=(c,purse,sum)=>!c.how||!!(purse.champs||{})[c.id]||at(c,sum)>=c.how[1];
 // weighed with the robots of tests/waves.cjs (2026-12-31): a skilled one reaches night 15 to 17 with each of them
 const tell=(P,b)=>Object.keys(b||{}).map(k=>b[k]<0?P.say(k,-b[k]).replace(/^\+(\S+) /,'$1 less '):P.say(k,b[k])).filter(Boolean);
 Object.assign(CHAMPIONS,{PRICE,tell,at,got,of:id=>CHAMPIONS.find(c=>c.id===id),buy(c,purse,sum){if(got(c,purse,sum))return'You have this champion already';if(purse.crowns<PRICE)return'Not enough crowns';purse.crowns-=PRICE;purse.champs=Object.assign({},purse.champs,{[c.id]:1});return''}});
