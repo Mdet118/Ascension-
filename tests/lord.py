@@ -30,6 +30,8 @@ try:
     pg.tap('#hubWaves');pg.wait_for_function('()=>window.Waves');check('she leads in Endless Waves',E('()=>Waves.W.noble')=='mine' and pg.get_attribute('#n-mine','aria-pressed')=='true')
     pg.wait_for_function("()=>WavesCrew.lord('mine')");check('and is light enough for a phone (%d)'%E("()=>WavesCrew.lord('mine').tris"),E("()=>WavesCrew.lord('mine').tris")<60000)
     pg.tap('#n-ulric');check('Lord Ulric can lead instead',E('()=>Waves.W.noble')=='ulric');bA=E("()=>JSON.stringify([Waves.W.H.max,Waves.W.boon])");pg.tap('#n-mine');check('both are equally strong',E("()=>JSON.stringify([Waves.W.H.max,Waves.W.boon])")==bA)
+    slide=E('''async()=>{const T=THREE,s=new T.Scene(),out=[];for(const[look,v]of[[MyLord.MADE[0],1],[MyLord.HERS[0],1],[MyLord.MADE[1],3.4]]){const l=await LordMaker.make(s,{world:true,look}),V=new T.Vector3(),b=l.lord.children.find(m=>m.isSkinnedMesh).skeleton.bones;let x=0,p0=null,way=0,n=0;for(let i=0;i<200;i++){x+=v/60;l.place(x,0,0,2,Math.PI/2,i/60,1/60,true,0);V.setFromMatrixPosition(b[12].matrixWorld);const p=l.feet.step;if(i>70&&p>.14&&p<.32&&p0!==null){way+=Math.abs(V.x-p0);n++}p0=V.x}out.push(way/n*60/v)}return out}''')
+    check('a foot on the ground stays where it stands (slides %s of the way)'%[round(q,2) for q in slide],all(q<.2 for q in slide))
     E("()=>localStorage.setItem('ascension-my-lord','{\"kind\":\"dragon\",\"name\":\"<img src=x>\",\"hairs\":7}')");pg.goto(U+'lord/');pg.wait_for_function(ready);check('a broken save opens as a usual Lord',E('()=>LM.L.kind+LM.L.hairs')=='lordswept' and '<' not in pg.input_value('#name'))
     check('no mistakes on the pages %s'%errs[:2],not errs);b.close()
 finally:srv.kill()
