@@ -128,6 +128,7 @@ game/look/hall/w-old.webp
 game/look/hall/w-steel.webp
 game/look/hall/w-swift.webp
 game/look/hatch.webp
+game/look/hub/lord.webp
 game/look/hub/multi.webp
 game/look/hub/store.webp
 game/look/hub/waves.webp
@@ -192,6 +193,9 @@ game/look/looks/wings-frost.webp
 game/look/looks/wings-none.webp
 game/look/looks/wings-raven.webp
 game/look/looks/wings-star.webp
+game/look/lord-face.jpg
+game/look/lord-looks.js
+game/look/lord.js
 game/look/lords/admiral-bryce-drake.webp
 game/look/lords/admiral-edmund-calloway.webp
 game/look/lords/agatha-pellam.webp
@@ -361,6 +365,7 @@ game/look/lords/morra-vane.webp
 game/look/lords/morwen.webp
 game/look/lords/moss-adder.webp
 game/look/lords/mother-elsbeth-morrow.webp
+game/look/lords/mylord.webp
 game/look/lords/nadia-saffar.webp
 game/look/lords/ned-pellam.webp
 game/look/lords/nell-drake.webp
@@ -463,10 +468,8 @@ game/look/title.webp
 game/look/titlepen.webp
 game/look/troops.json
 game/look/ui.css
-game/look/ulric-head.jpg
 game/look/ulric-light.bin
 game/look/ulric-tabard.jpg
-game/look/ulric.js
 game/look/undead.json
 game/look/war.css
 game/look/wild/bear.webp
@@ -499,6 +502,7 @@ game/lord-entry.css
 game/lord-entry.js
 game/lord-stage.js
 game/lord-voices.js
+game/lord/index.html
 game/lore.js
 game/market.js
 game/moot.js
