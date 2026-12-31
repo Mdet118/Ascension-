@@ -22,7 +22,7 @@ try:
       E(GO,[home[0],home[1]+4,45])
       try:pg.wait_for_function("()=>World3D.champion&&World3D.champion.shown",timeout=40000);u=E("()=>World3D.champion")
       except Exception:u=None
-      check(L+'Lord Ulric stands near the home castle %s'%u,bool(u) and 4<((u['x']-home[0])**2+(u['y']-home[1])**2)**.5<11 and u['tris']<30000);check(L+'and not among the soldiers',bool(u) and E("()=>{const u=World3D.champion;return slice.S.armies.every(a=>Math.hypot(a.x-u.x,a.y-u.y)>2.5)}"))
+      check(L+'your Lord stands near the home castle %s'%u,bool(u) and 4<((u['x']-home[0])**2+(u['y']-home[1])**2)**.5<11 and u['tris']<60000);check(L+'and not among the soldiers',bool(u) and E("()=>{const u=World3D.champion;return slice.S.armies.every(a=>Math.hypot(a.x-u.x,a.y-u.y)>2.5)}"))
       # screen -> ground -> screen, at several zooms and spots
       worst=E("""go=>{const f=eval(go);let w=0;for(const[dx,dy,d]of[[0,0,24],[12,-9,60],[-20,14,110],[60,-50,60],[0,0,200]]){const h=slice.S.places[0];f([h.x+dx,h.y+dy,d]);for(const u of[.2,.5,.8])for(const v of[.25,.5,.75]){const X=innerWidth*u,Y=innerHeight*v,g=slice.toWorld(X,Y),q=slice.toScreen(g.x+.5,g.y+.5).map(z=>z/devicePixelRatio);w=Math.max(w,Math.hypot(q[0]-X,q[1]-Y))}}return w}""",GO);check(L+'a tap lands where the finger is (off by %.1f px at most)'%worst,worst<6)
       E(GO,home+[45]);pg.wait_for_timeout(200)

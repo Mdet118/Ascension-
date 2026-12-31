@@ -1,4 +1,4 @@
-// The people of Endless Waves in the storybook look: soldiers from look/troops.json, the dead from look/undead.json, and Lord Ulric himself (look/ulric.js).
+// The people of Endless Waves in the storybook look: soldiers from look/troops.json, the dead from look/undead.json, and your own Lord or Lord Ulric (look/lord.js).
 // Until the files are there, and where they cannot come, the plain models of models.js stand in.
 (function(){const T=THREE,HERE='../look/',REL=window.__rel||'',K=.625,made={};
 const by=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
@@ -11,6 +11,7 @@ const BLUE=[.24,.45,.92];
 // done(kind, name, geometry): 'Z' the dead, 'P' the living
 function load(done){get('undead').then(D=>{for(const k in D)done('Z',k,shape(D[k]))}).catch(e=>console.warn('the dead keep their old look',e&&e.message));
  get('troops').then(D=>{done('P','archer',shape(D.archer_blue_hi,BLUE));done('P','guard',shape(D.guard_blue_hi,BLUE))}).catch(e=>console.warn('soldiers keep their old look',e&&e.message))}
-// Lord Ulric: one of him, so he may be drawn finer than the crowd
-let lord=null,asked=0;function ulric(sc){if(asked||!window.Look)return;asked=1;const s=document.createElement('script');s.src=HERE+'ulric.js'+REL;s.onload=()=>window.Ulric.make(sc,new T.MeshBasicMaterial({visible:false})).then(l=>{lord=l},e=>console.warn('Ulric stays away',e&&e.message));document.head.append(s)}
-window.WavesCrew={load,ulric,lord:()=>lord}})();
+// your own Lord, or Ulric: one of him, so he may be drawn finer than the crowd. In a fight he shows his fierce face
+const people={};let file=null;const who=id=>{const L=window.MyLord;return Object.assign({},id==='mine'&&L.load()||L.ULRIC,{face:'fierce'})};
+function hero(sc,id){if(people[id]!==undefined||!window.Look||!window.MyLord)return;people[id]=null;file=file||new Promise((ok,no)=>{const s=document.createElement('script');s.src=HERE+'lord.js'+REL;s.onload=ok;s.onerror=no;document.head.append(s)});file.then(()=>window.LordMaker.make(sc,{world:true,look:who(id)})).then(l=>{l.hide();people[id]=l},e=>console.warn('the Lord stays away',e&&e.message))}
+window.WavesCrew={load,hero,lord:id=>people[id]||null,hide(){for(const k in people)if(people[k])people[k].hide()}}})();
