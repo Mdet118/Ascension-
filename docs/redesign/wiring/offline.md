@@ -129,6 +129,7 @@ game/look/hall/w-old.webp
 game/look/hall/w-steel.webp
 game/look/hall/w-swift.webp
 game/look/hatch.webp
+game/look/hub/champs.webp
 game/look/hub/lord.webp
 game/look/hub/multi.webp
 game/look/hub/store.webp
@@ -223,6 +224,11 @@ game/look/lords/brom-lantern.webp
 game/look/lords/bryn-odric.webp
 game/look/lords/bryony-fernhallow.webp
 game/look/lords/bulrush-sedge.webp
+game/look/lords/c-bjarki.webp
+game/look/lords/c-elin.webp
+game/look/lords/c-leyla.webp
+game/look/lords/c-orm.webp
+game/look/lords/c-wynn.webp
 game/look/lords/cadfael-the-hollow.webp
 game/look/lords/cadoc-corvane.webp
 game/look/lords/cai-ewyn.webp
@@ -448,6 +454,7 @@ game/look/lords/yarrow-murk.webp
 game/look/lords/yasmin-idrani.webp
 game/look/lords/ylva-gorm.webp
 game/look/lords/zahra-saffar.webp
+game/look/meadow.js
 game/look/props.json
 game/look/realms/aldmere.webp
 game/look/realms/aldmerepen.webp
