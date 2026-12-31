@@ -912,8 +912,8 @@ function pose2(){
 }
 let lastDraw=0;
 // the two of them, built when the challenge is called (duelist.js): each with the face and the arms he has in the game
-function cast(){const c=cine;if(!c||c.figs)return;c.figs={};for(const [k,h] of [['me',state.heroes[1-state.foe]],['e',state.heroes[state.foe]]]){let head=null,crest='';try{const P=window.parent.Portraits,id=P.known(h.id)?h.id:P.guest(h.id||h.name,h.name);head=LordHeads[P.pic(id)];crest=window.parent.Banners?.bannerSVG(P.clan(id),200)||'';}catch{}
-  c.figs[k]=new Duelists.Duelist(scene,{head,dress:dressOf(h.team),team:red(h.team),mount:true,crest});c.figs[k].hide();c.figs[k].horse.visible=true;}}
+function cast(){const c=cine;if(!c||c.figs)return;c.figs={};for(const [k,h] of [['me',state.heroes[1-state.foe]],['e',state.heroes[state.foe]]]){let head=null,crest='',look=null;try{const P=window.parent.Portraits,id=P.known(h.id)?h.id:P.guest(h.id||h.name,h.name);head=LordHeads[P.pic(id)];look=k==='me'&&h.id===window.parent.slice?.K?.playerLordId&&MyLord.load()||Folk.look(P.pic(id),head,P.clan(id),h.name);look={...look,face:look.face==='joyful'||look.face==='friendly'?'proud':look.face};crest=window.parent.Banners?.bannerSVG(P.clan(id),200)||'';}catch{}
+  c.figs[k]=new Duelists.Duelist(scene,{head,dress:dressOf(h.team),team:red(h.team),mount:true,crest});c.figs[k].face(look);c.figs[k].hide();c.figs[k].horse.visible=true;}}
 function strike(){for(const k in cine?.figs||{})cine.figs[k].dispose();if(cine)cine.figs=null;}
 function drawDuel(){
  const c=cine,o=pose2();c.o=o;cast();const now=performance.now(),dt=Math.min(.05,(now-lastDraw)/1000)*(now<(c.stop||0)?0:c.speed);lastDraw=now;c.live=(c.live||0)+dt;const S=1.3,U=K.uniforms?.();
