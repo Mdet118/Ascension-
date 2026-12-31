@@ -1416,7 +1416,7 @@ function formBlock(pl,cm,pick){const why=keepBlock(pl);if(why)return why;if(!cm|
 function besidePlace(pl){const spots=[[-5,-2],[4,-3],[-4,3],[-4,-3],[0,5],[0,-5],[5,0],[-5,0],[4,4],[-5,5]];
   for(const[dx,dy]of spots){const x=Math.round(pl.x+dx),y=Math.round(pl.y+dy);if(T.cellSpeed(w,x,y)>0&&!S.armies.some(z=>!z.in&&Math.hypot(z.x-x,z.y-y)<2.2))return{x,y}}
   return T.nearestWalkable(w,{x:pl.x+3,y:pl.y+3})||{x:pl.x+3,y:pl.y+3}}
-function formArmy(pl,cmId,pick){const cm=(K.commanders||[]).find(c=>c.id===cmId),why=formBlock(pl,cm,pick);if(why)return{ok:false,reason:why};
+function formArmy(pl,cmId,pick){Commanders.tidy(K,id=>S.armies.some(a=>a.id===id));let cm=(K.commanders||[]).find(c=>c.id===cmId);if(!cm&&/^captain-/.test(cmId))cm=Commanders.captain(K);const why=formBlock(pl,cm,pick);if(why)return{ok:false,reason:why};Commanders.enlist(K,cm);
   const cap=Commanders.mods(cm).size,troops={infantry:0,archers:0,cavalry:0};let room=cap;
   for(const t of TROOP_TYPES){const p=poolOf(pl),m=Math.min(room,Math.floor(pick[t]||0),Math.floor(p[t]));troops[t]=m;setPool(pl,t,p[t]-m);room-=m}
   const a={id:ids.make('army'),owner:'you',in:pl.id,x:pl.x,y:pl.y,count:troops.infantry+troops.archers+troops.cavalry,troops,path:null,prog:null};S.armies.push(a);K.filled=true;
@@ -1439,8 +1439,8 @@ function keepSection(pl,ti,h){const pool=poolOf(pl),pk=pickOf(pl),here=armiesAt(
     panel.append(go('in','Add picked to '+(cm?cm.name.split(' ')[0]+'\'s':'this')+' army',pk),go('out','Send picked back to the keep',pk),go('out','Send all back (disband)',troopsOf(a)))}
   if(!here.length)h('<small>No army of yours is at '+(isCastle(pl)?'the castle':pl.name)+'. March one here to fill it, or form a new one.</small>');
   const free=(K.commanders||[]).filter(c=>!c.army);
-  h('<b>Form a new army</b> <small>(armies '+myArmies().length+'/'+armyCap()+' · two for your castle and one more per place you hold, up to '+Commanders.ARMY_CAP+')</small>');
-  if(!free.length)h('<small>Every commander already leads an army. Hire one at a Tavern.</small>');
+  h('<b>Form a new army</b> <small>(armies '+myArmies().length+'/'+armyCap()+' · three for your castle and one more per place you hold, up to '+Commanders.ARMY_CAP+')</small>');
+  if(!free.length)free.push(Commanders.captain(K));
   for(const cm of free)panel.append(btn('Form an army with '+cm.name+' (up to '+Commanders.mods(cm).size+')',formBlock(pl,cm,pk),()=>{const r=formArmy(pl,cm.id,pk);info(r.ok?cm.name+' forms an army of '+r.army.count+' inside '+(isCastle(pl)?'your castle':pl.name)+'. It is selected: leave and tap a place to send it.':r.reason);if(r.ok)for(const t of TROOP_TYPES)pk[t]=0;re()}))}
 function addCity(pl){const c=cityOf(pl);if(!c)return;c.id=pl.id;if(!K.cities.includes(c))K.cities.push(c)}
 addCity(S.places[0]);
@@ -1510,7 +1510,7 @@ const isMarching=a=>!!(a.path&&a.prog&&!a.prog.done);
 function armyStatus(a){if(inFight(a))return'In battle';if(a.in){const p=S.places.find(p=>p.id===a.in);if(p&&p.owner!=='you')return'Inside '+p.name}const k=keepOfArmy(a);if(a.in&&k)return'Inside '+(isCastle(k)?'your castle':k.name);if(a.into){const p=S.places.find(p=>p.id===a.into);if(p&&isMarching(a))return'Marching to '+p.name}if(isMarching(a))return'Marching'+(Warbook.tiredWord(a)?', '+Warbook.tiredWord(a):'');if(Warbook.tiredWord(a))return'Resting, still '+Warbook.tiredWord(a);if(k)return'Outside '+(isCastle(k)?'your castle':k.name);return'Standing in the field'}
 function splitArmy(a,cmId){const k=keepOfArmy(a);if(!k)return{ok:false,reason:'Armies are split at a keep: march this one to a place you hold'};
   const plan=ArmyManage.splitPlan(troopsOf(a),FORM_MIN,1);if(!plan.ok)return plan;
-  const cm=(K.commanders||[]).find(c=>!c.army&&!c.guest&&(!cmId||c.id===cmId));if(!cm)return{ok:false,reason:'Every commander already leads an army. Hire one at a Tavern'};
+  const cm=(K.commanders||[]).find(c=>!c.army&&!c.guest&&(!cmId||c.id===cmId))||Commanders.captain(K);
   if(myArmies().length>=armyCap())return{ok:false,reason:'Armies '+myArmies().length+'/'+armyCap()+': take another place to field one more'};
   const out=transfer(k,a,plan.take,'out');if(!out.ok)return out;
   const f=formArmy(k,cm.id,plan.take);if(!f.ok){transfer(k,a,plan.take,'in');return{ok:false,reason:f.reason||'Could not form the new army'}}
