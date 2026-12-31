@@ -37,7 +37,7 @@ function bossOrder(rnd){const L=BOSSES.slice(1);for(let i=4;i>0;i--){const j=Mat
 // the company of the lord: how many at first, one more every so many nights, never more than max
 const HOST={first:4,every:3,max:10,dmg:6};
 const NOBLE={hp:130,sp:4.8,regen:.5,pick:2.3,cry:{cd:16,r:4.2,dmg:22}};
-// ultimates: one for each noble, chosen in the Lord Hall (names and prices: purse.js). The number: seconds until it is ready again
+// ultimates: one for each hero, chosen in the Store (names and prices: purse.js). The number: seconds until it is ready again
 const ULT={cry:16,quake:22,rain:24,rally:26,bless:30,frost:28,pack:32,star:34};
 // what a noble does by himself when his own weapon does not strike what stands before him: axe and crook swing, mages throw a spell. [kind, reach, seconds, harm]
 const BASIC={axes:['swing',1.75,.72,11],hounds:['swing',1.7,.8,9],light:['holy',6.2,.85,9],storm:['spark',6.8,.95,10],trail:['ember',5.8,.8,8.5]};
@@ -118,7 +118,7 @@ const READY=[
  {id:'star',name:'The star fort',text:'Long points, so archers hit from two sides.',items:flat(four([...wallOf([[0,6],[4,7],[11,11],[7,4],[6,0]]),['gate',0,6],['archer',11,11],['archer',7,8],['archer',8,7],['archer',4,7]]))},
  {id:'long',name:'The long way in',text:'One open door. The dead walk past your archers to reach it.',items:build([line(C-8,C-8,C+7,C-8),line(C-8,C-8,C-8,C+6),line(C-8,C+6,C+3,C+6),line(C+7,C-8,C+7,C+10),line(C+7,C+10,C-4,C+10)],[...[-5,-3,-1,1,3].map(i=>['archer',C+i,C+6]),['tower',C+4,C+1],['tower',C+4,C-3],...[-2,-1,0,1,2,3,4,5].map(i=>['spikes',C+i,C+8]),['gate',C-1,C-8],['gate',C,C-8]])},
  {id:'rings',name:'Two rings',text:'When the outer wall falls, a second one waits.',items:flat(four([...wallOf(arc(5,4)),...wallOf(arc(9)),['gate',0,9],['gate',0,5],['archer',4,3],['archer',6,6]]).concat([['tower',C+8,C-1],['tower',C-10,C-1]]))},
- {id:'brave',name:'Swords and towers',text:'Hardly a wall. Guards, towers and a brave noble.',items:flat([...four([['tower',5,5],['archer',3,8],['archer',8,3]]),['guard',C-1,C+5],['guard',C-1,C-7],['guard',C+5,C-1],['guard',C-7,C-1],...four([['spikes',0,10],['spikes',1,10],['spikes',2,10],['spikes',10,0],['spikes',10,1],['spikes',10,2]])])}];
+ {id:'brave',name:'Swords and towers',text:'Hardly a wall. Guards, towers and a brave hero.',items:flat([...four([['tower',5,5],['archer',3,8],['archer',8,3]]),['guard',C-1,C+5],['guard',C-1,C-7],['guard',C+5,C-1],['guard',C-7,C-1],...four([['spikes',0,10],['spikes',1,10],['spikes',2,10],['spikes',10,0],['spikes',10,1],['spikes',10,2]])])}];
 // ---- the world
 function make(o){
  const rnd=o.rnd||Math.random,W={phase:'day',night:0,t:0,left:0,time:0,score:0,kills:0,ev:[],zs:[],shots:[],gems:[],flames:[],pools:[],guards:[],men:[],hounds:[],pieces:[],castle:o.castle||'',noble:o.noble||'gareth',arm:(o.snap||o).arm||'',boon:(o.snap||o).boon||null,look:(o.snap||o).look||null,ult:ULT[(o.snap||o).ult]?(o.snap||o).ult:'cry',fair:o.snap?o.snap.fair!==false:!!o.fair,cards:{},base:{},picks:0,basePick:0,over:null,rerolls:o.rerolls===undefined?3:o.rerolls,slain:{}};

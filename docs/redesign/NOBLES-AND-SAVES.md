@@ -1,6 +1,6 @@
 # What hangs on the nobles, and how every save is carried over
 
-Made on 2026-12-28 for stage 2 of ONE GAME. Only a plan: no code and no save has been touched.
+Made on 2026-12-28 for stage 2 of ONE GAME. The collection part was carried out on 2026-12-31 (`Purse.settle` in `game/purse.js`). Different from the plan: outfits, wings and capes do not fit the new Lord and are paid back in full; five old nobles stay as champions instead of being paid back. Commanders and the Campaign save are still a plan.
 
 ## Three different things are called "noble" or "lord"
 1. **The collection** (Lord Hall, packs, gear, skills, levels). Used by Endless Waves, and its worn gear by the player in Campaign sieges. **This goes.**

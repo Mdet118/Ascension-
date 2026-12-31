@@ -23,10 +23,10 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 - [x] Q5. (2026-12-28: 59 pictures a second on the owner's iPhone; he stands near the home castle) **Ulric for the game:** a light version of his 3D model (a tenth of the size, same look), tried on the real map in a private test. *Done when:* the owner has said yes to him.
 
 ### Stage 2. Your Lord and the champions
-- [ ] Q6. Lord maker: face, hair, beard, body, colours, banner, name. One Lord for both modes.
-- [ ] Q7. Champions: rules, the first one (Ulric), one ability, no gear.
-- [ ] Q8. Carry players over: nobles, gear, skills and seals become crowns or a matching champion. A copy of the old save is kept. *Done when:* tests open old saves of every kind and nothing is lost.
-- [ ] Q9. Store: looks for the Lord, champions one by one, no packs. Then the Lord Hall, packs, gear and skill pages leave; their files go to an archive folder.
+- [x] Q6. (My Lord, live 2026-12-30) Lord maker: face, hair, beard, body, colours, banner, name. One Lord for both modes.
+- [x] Q7. (six champions, live 2026-12-31) Champions: rules, the first one (Ulric), one ability, no gear.
+- [x] Q8. (`Purse.settle`, tests/purse.cjs, 2026-12-31) Carry players over: nobles, gear, skills and seals become crowns or a matching champion. A copy of the old save is kept. *Done when:* tests open old saves of every kind and nothing is lost.
+- [x] Q9. (`game/store/`, 2026-12-31; the old files are in the history of the repository) Store: looks for the Lord, champions one by one, no packs. Then the Lord Hall, packs, gear and skill pages leave; their files go to an archive folder.
 - [x] Q10. (2026-12-28: the owner said weddings go; an oath takes their place, old saves keep theirs) Marriage and heirs leave the Campaign. **Open question for the owner:** uniting kingdoms by marriage is one of the peaceful ways to win. Proposal: alliance, vassalage and the council vote stay, marriage goes.
 
 ### Stage 3. One library
