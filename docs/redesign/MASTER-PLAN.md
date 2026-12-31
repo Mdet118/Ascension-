@@ -35,17 +35,17 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 - [x] Q13. (2026-12-28, on `redesign`) The map: ground, plants, shores, cloud shadows, drawn fog.
 
 ### Stage 4. Armies
-- [ ] Q14. Armies without a noble: generic commander, own name and banner, three from the start (now two and one more for each place held).
-- [ ] Q15. Veteran ranks up to 10%, history of battles, fewer points when troops are replaced, no farming. Build on `siege/veterans.js`.
+- [x] Q14. Armies without a noble: a captain leads, own name and banner, three from the start and one more for each place held (at most 8).
+- [x] Q15. Veteran ranks (weak enemies do not count, recruits water them down; `ArmyManage.vetGain`, `vetMix`). Was: Veteran ranks up to 10%, history of battles, fewer points when troops are replaced, no farming. Build on `siege/veterans.js`.
 
 ### Stage 5. One combat engine (the largest job, so it comes late and in small steps)
 - [ ] Q16. Compare `siege/` and `waves/rules.js`; choose what is shared first (soldiers, then walls, then siege engines).
 - [ ] Q17. Endless Waves with the shared engine: your Lord on the field leading troops, siege waves, repairs and recruits between waves. **Open question for the owner:** Lord and army together, or an army only. Proposal: both together. The leaderboard starts a new season when the rules change.
 
 ### Stage 6. Life, sound, finish
-- [ ] Q18. Wind, birds, smoke, wildlife; music that belongs together in both modes.
+- [ ] Q18. Wind, birds, smoke, fireflies in Endless Waves and weather on the map (`game/weather.js`): done 2026-12-31. Open: music that belongs together in both modes.
 - [ ] Q19. Phones: speed, landscape and upright, a test on a real iPhone, iPad and Android.
-- [ ] Q20. Film, posts and store page tell the same story as the game (they still speak of 192 nobles).
+- [ ] Q20. Store text and posts rewritten 2026-12-31 (`store/listing.md`, `store/posts.md`). Open: the opening film still shows the old figures (`film-3d.js`).
 
 ## Next ten, reviewed 2026-12-23 after the storybook release (owner agreed to start)
 1. [x] Browser tests green on GitHub.
