@@ -14,9 +14,9 @@ Do not say any more: 192 nobles to collect, noble cards, packs, seals, gear, ski
 
 ## Google Play
 
-Title: Ascension
+Title — Ascension
 
-Short: Make your Lord, build your castle, lead armies and hold the night.
+Short — Make your Lord, build your castle, lead armies and hold the night.
 
 Long description
 
@@ -35,11 +35,11 @@ Single player. No account needed. No ads.
 
 ## Apple App Store
 
-Name: Ascension
+Name — Ascension
 
-Subtitle: Build, battle, hold the night
+Subtitle — Build, battle, hold the night
 
-Keywords: castle,army,siege,kingdom,lord,knight,strategy,medieval,fantasy,waves,zombie,tactics,defense
+Keywords — castle,army,siege,kingdom,lord,knight,strategy,medieval,fantasy,waves,zombie,tactics,defense
 
 Description: the same text as above.
 

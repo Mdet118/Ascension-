@@ -9,3 +9,6 @@ for(const [label,max] of Object.entries({Title:30,Short:80,Name:30,Subtitle:30,K
 assert.match(d0,/violence/);
 assert.match(d0,/gambling/);
 
+// the old game must not come back into the texts for players
+const says=d0.split('## Google Play')[1].split('## Both platforms')[0]+fs.readFileSync(path.join(__dirname,'../docs/redesign/store/posts.md'),'utf8');
+assert.doesNotMatch(says,/\b(nobles?|card packs?|seals|marriage|heirs|Lord Hall|192)\b/i);
