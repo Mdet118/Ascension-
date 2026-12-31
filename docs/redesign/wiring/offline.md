@@ -197,6 +197,7 @@ game/look/looks/wings-raven.webp
 game/look/looks/wings-star.webp
 game/look/lord-face.jpg
 game/look/lord-looks.js
+game/look/lord-photo.js
 game/look/lord.js
 game/look/lords/admiral-bryce-drake.webp
 game/look/lords/admiral-edmund-calloway.webp
@@ -480,6 +481,7 @@ game/look/ulric-light.bin
 game/look/ulric-tabard.jpg
 game/look/undead.json
 game/look/war.css
+game/look/wardrobe.js
 game/look/wild/bear.webp
 game/look/wild/beast.webp
 game/look/wild/boar.webp
