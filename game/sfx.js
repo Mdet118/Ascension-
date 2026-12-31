@@ -1,7 +1,7 @@
 // Call start() directly from a tap handler. No audio nodes are built at import.
 // Pitch and timing are musical choices. All mix levels are GUESS values.
 (function(root){
-  const effects=['sword','arrows','charge','horn','march','impact','building','coin','tap','victory','defeat','clash','hooves','thud','crash','patter','loose','shields','shout','flank'];
+  const effects=['sword','arrows','charge','horn','march','impact','building','coin','tap','victory','defeat','clash','hooves','thud','crash','patter','loose','shields','shout','flank','thunder','drizzle'];
   const key='ascension-sound';
   let ctx,master,musicBus,fxBus,music,timer,next,mode,step,random;
   const usual=0.85;                                             // GUESS: loud enough on a phone speaker
@@ -68,6 +68,8 @@
     else if(effect==='hooves') for(let i=0;i<3;i++){const at=t+i*.062+rng()*.015;burst(bus,at,190+rng()*90,1.4,.07,.5,'lowpass',80);note(bus,at,84+rng()*20,.06,.16,'sine',46);}
     else if(effect==='thud'){burst(bus,t,420,.8,.12,.5,'lowpass',90);note(bus,t,110,.16,.3,'sine',42);}
     else if(effect==='crash'){note(bus,t,95,.5,.55,'sine',28);burst(bus,t,900,.6,.35,.6,'lowpass',110);for(let i=0;i<7;i++){const at=t+rng()*.38;burst(bus,at,700+rng()*2600,4,.06,.28);note(bus,at,900+rng()*2200,.18,.03,'sine');}}
+    else if(effect==='thunder'){burst(bus,t,240,.5,2.6,.8,'lowpass',46);note(bus,t,62,2.2,.4,'sine',26);for(let i=0;i<6;i++)burst(bus,t+.1+rng()*1.6,110+rng()*170,.8,.5,.4,'lowpass',50);}
+    else if(effect==='drizzle'){burst(bus,t,5200+rng()*1400,.5,.62,.5,'bandpass',4200);burst(bus,t+.1,1900,.6,.6,.18,'bandpass',1500);}
     else if(effect==='loose'){for(let i=0;i<5;i++){const at=t+i*.035+rng()*.02;note(bus,at,210+rng()*60,.09,.09,'triangle',120);}burst(bus,t+.05,2600,1.2,.75,.16,'bandpass',900);}
     else if(effect==='patter') for(let i=0;i<14;i++) burst(bus,t+rng()*.42,500+rng()*900,2.2,.045,.32);
     else if(effect==='shields') for(let i=0;i<4;i++){const at=t+i*.05+rng()*.03;burst(bus,at,340+rng()*160,2,.09,.5);note(bus,at,170,.08,.15,'triangle',90);}

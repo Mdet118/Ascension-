@@ -97,6 +97,7 @@ game/look/critters.webp
 game/look/critterspen.webp
 game/look/flora.webp
 game/look/florapen.webp
+game/look/folk.js
 game/look/grass.webp
 game/look/hatch.webp
 game/look/hub/champs.webp
@@ -522,6 +523,7 @@ game/waves/play.js
 game/waves/rules.js
 game/waves/skins.js
 game/waves/view.js
+game/weather.js
 game/whats-new.js
 game/wild3d/index.html
 game/wild3d/models.js
