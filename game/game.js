@@ -134,7 +134,9 @@ const gunsOf=a=>a.engines?(a.engines.bolt||0)+(a.engines.stone||0):0,GUN_MAX=4;
 const firstMarch=a=>a.owner==='you'&&a.goal&&S.places.some(p=>p.id===a.goal&&p.fullMax)?1.9:1;   // the way to your very first target is quick (GUESS)
 const bandSpeed=a=>(window.Warband&&a.owner==='you'?Warband.speed(a)*(gunsOf(a)?.9:1):1)*firstMarch(a);   // engines are slow on the road (GUESS)
 // an army that wins learns: 2% harder blows for each victory, up to five (GUESS)
-const VET=.02,VET_MAX=5,VET_NAME=['','Tested','Tested','Veteran','Veteran','Elite'],vetName=a=>VET_NAME[Math.min(VET_MAX,(a&&a.wins)||0)];
+const VET=.02,VET_MAX=5,VET_NAME=['','Tested','Tested','Veteran','Veteran','Elite'],vetName=a=>VET_NAME[Math.floor(Math.min(VET_MAX,(a&&a.wins)||0))];
+// whoever joined since the last look has not fought with them yet
+function vetTick(){for(const a of S.armies){if(a.owner!=='you'||inFight(a))continue;if(a.wins>0&&a.vet>0&&a.count>a.vet+.5){const was=vetName(a);a.wins=ArmyManage.vetMix(a.wins,a.vet,a.count);if(vetName(a)!==was)toast('Recruits join '+armyName(a)+'. It is '+(vetName(a)?'now '+vetName(a).toLowerCase():'untested again'),'\u{1F396}')}a.vet=a.count}}
 // a test attack on a town of yours: the same rules, but nobody is hurt and nothing changes
 function drill(pl,n,side){const CB=window.CampaignBattle;if(!CB||!window.Siege||battle)return null;const d={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0]}[side]||[0,1],k=S.kingdoms.kingdoms.find(k=>!k.kin&&!k.fallen)||S.kingdoms.kingdoms[0],t=defenceTroops(pl),me={id:'drill-me',owner:'you',x:pl.x,y:pl.y,count:TROOP_TYPES.reduce((a,x)=>a+t[x],0),troops:t},foe={id:'drill-foe',owner:'foe',role:'kingdom',kid:k.id,x:pl.x+d[0]*6,y:pl.y+d[1]*6,count:n,troops:Kingdoms.troopsFor(n,'Aggressive')};
   if(!me.count)return{won:false,left:0};const b=Squads.create(lineup(me,'you'),lineup(foe,'foe'),undefined,siegeLayout(pl),{mode:'engage',siege:true,attacker:'foe',auto:['foe','you']});b.me=me;b.foe=foe;b.defend=pl;b.biome=T.NAMES[w.biome[Math.round(pl.y)*N+Math.round(pl.x)]];battle=b;try{const cm=commanderOf(defendersAt(pl).find(a=>commanderOf(a)));if(cm){const m=Commanders.mods(cm);for(const q of b.squads)if(q.side==='you'){q.mult=m.dmg*m.type[q.type];q.armor=m.armor;q.moraleMul=m.morale}}clanHand();bandHand()}finally{battle=null}
@@ -1314,8 +1316,8 @@ function finishBattle(){const b=battle;if(b.defend){finishDefence(b);return}save
   {const fp=b.foe.place;note(Object.assign(Reports.battle(b,won,fp?'at '+fp.name:'over the '+describeFoe(b.foe).replace(/ \(.*/,'').toLowerCase()),{place:{x:(fp||b.me).x,y:(fp||b.me).y}}));if(won&&fp&&fp.kind==='den')K.dens=(K.dens||0)+1;if(b.usedPower)K.powerUsed=true}
   // the winner holds the field; the beaten side's survivors (its routed squads) fall back to their garrison fast
   const lost=won?b.foe:b.me,winner=won?b.me:b.foe,sideKey=won?'foe':'you';
-  winner.count=Math.max(1,Squads.total(b,won?'you':'foe'));winner.rush=false;if(won&&b.me&&b.me.owner==='you'){const was=vetName(b.me);b.me.wins=(b.me.wins||0)+1;if(vetName(b.me)!==was)toast((armyName(b.me)||'Your army')+' is now '+vetName(b.me).toLowerCase()+': +'+Math.round(100*VET*Math.min(VET_MAX,b.me.wins))+'% damage','\u{1F396}')}
-  {const o={infantry:0,archers:0,cavalry:0};for(const q of b.squads)if(q.side==='you'&&!q.dead)o[q.type]+=Math.round(q.count);{const hc=b.me&&commanderOf(b.me)?Commanders.mods(commanderOf(b.me)).heal:0,hl=b.me&&b.me.owner==='you'?hc+Economy.LEARN.Medicine*Economy.techLevel(K,'Medicine'):0;if(hl&&won){let n=0;for(const q of b.squads)if(q.side==='you'){const v=Math.round((q.start-(q.dead?0:q.count))*hl);o[q.type]+=v;n+=v}if(n){b.me.count+=n;toast((hc?commanderOf(b.me).name+' saves ':'Your healers save ')+n+' wounded','\u{1F396}')}}}if(b.me&&b.me.owner==='you')b.me.troops=o}
+  winner.count=Math.max(1,Squads.total(b,won?'you':'foe'));winner.rush=false;if(won&&b.me&&b.me.owner==='you'){const was=vetName(b.me);const st=k=>b.squads.reduce((n,q)=>n+(q.side===k?q.start||0:0),0);b.me.wins=Math.min(VET_MAX,(b.me.wins||0)+ArmyManage.vetGain(st('you'),st('foe')));if(vetName(b.me)!==was)toast((armyName(b.me)||'Your army')+' is now '+vetName(b.me).toLowerCase()+': +'+Math.round(100*VET*Math.min(VET_MAX,b.me.wins))+'% damage','\u{1F396}')}
+  {const o={infantry:0,archers:0,cavalry:0};for(const q of b.squads)if(q.side==='you'&&!q.dead)o[q.type]+=Math.round(q.count);{const hc=b.me&&commanderOf(b.me)?Commanders.mods(commanderOf(b.me)).heal:0,hl=b.me&&b.me.owner==='you'?hc+Economy.LEARN.Medicine*Economy.techLevel(K,'Medicine'):0;if(hl&&won){let n=0;for(const q of b.squads)if(q.side==='you'){const v=Math.round((q.start-(q.dead?0:q.count))*hl);o[q.type]+=v;n+=v}if(n){b.me.count+=n;toast((hc?commanderOf(b.me).name+' saves ':'Your healers save ')+n+' wounded','\u{1F396}')}}}if(b.me&&b.me.owner==='you'){b.me.troops=o;b.me.vet=b.me.count}}
   {const cm=b.me&&commanderOf(b.me);if(cm){const foeLost=b.squads.filter(q=>q.side==='foe').reduce((n,q)=>n+(q.start-q.count),0),lv=cm.level;Commanders.addXp(cm,Math.round(foeLost*(won?3:1.2)+(won?40:10)));if(cm.level>lv)setTimeout(()=>info(cm.name+' reached level '+cm.level+'! The army can hold '+Commanders.mods(cm).size+' soldiers now.'),1600)}} // your army keeps the soldiers that survived, by type
   const left=Math.round(b.squads.filter(q=>q.side===sideKey&&!q.dead).reduce((n,q)=>n+q.count,0)),home=lost.home||(lost.owner==='you'?homeBase(lost):null);
   const pl=b.foe.place;
@@ -1514,11 +1516,12 @@ function splitArmy(a,cmId){const k=keepOfArmy(a);if(!k)return{ok:false,reason:'A
   if(myArmies().length>=armyCap())return{ok:false,reason:'Armies '+myArmies().length+'/'+armyCap()+': take another place to field one more'};
   const out=transfer(k,a,plan.take,'out');if(!out.ok)return out;
   const f=formArmy(k,cm.id,plan.take);if(!f.ok){transfer(k,a,plan.take,'in');return{ok:false,reason:f.reason||'Could not form the new army'}}
+  f.army.wins=a.wins||0;f.army.vet=f.army.count;
   return{ok:true,army:f.army,cm,left:a.count,kept:ArmyManage.sum(plan.take)-f.army.count}}
 function handOverTo(a,b,n){const k=keepOfArmy(a);if(!k||keepOfArmy(b)!==k)return{ok:false,reason:'Both armies must be at the same keep'};
   const cmB=commanderOf(b),cap=cmB?Commanders.mods(cmB).size:b.count,hv=ArmyManage.handOver(troopsOf(a),b.count,cap,n);if(hv.move<=0)return{ok:false,reason:b.count>=cap?armyName(b)+' is full ('+cap+')':'Nothing to hand over'};
-  const out=transfer(k,a,hv.take,'out');if(!out.ok)return out;const inn=transfer(k,b,hv.take,'in');
-  if(!inn.ok){transfer(k,a,hv.take,'in');return inn}return{ok:true,moved:inn.moved,disbanded:!!out.disbanded}}
+  const old=b.count,wa=a.wins||0,out=transfer(k,a,hv.take,'out');if(!out.ok)return out;const inn=transfer(k,b,hv.take,'in');
+  if(!inn.ok){transfer(k,a,hv.take,'in');return inn}if(b.count>0)b.wins=Math.round(((b.wins||0)*old+wa*inn.moved)/b.count*100)/100;b.vet=b.count;return{ok:true,moved:inn.moved,disbanded:!!out.disbanded}}
 // ---- armies inside a town: a.in = the place it is in, a.into = the place it is marching to and will enter.
 // Inside, it is off the map, no patrol can catch it, and it fights with the garrison. Any marching order takes it out again.
 const armiesIn=pl=>myArmies().filter(a=>a.in===pl.id),canHouse=pl=>!!pl&&pl.owner==='you'&&pl.kind!=='camp',friendly=pl=>!!pl&&pl.owner!=='you'&&pl.kind!=='camp'&&pl.kind!=='den'&&!!pl.kingdom&&peaceful(kingOf(pl.kingdom)),canStay=pl=>canHouse(pl)||friendly(pl);   // allies and fellow clans take your army in as a guest
@@ -1527,7 +1530,7 @@ function garrisonIn(a,pl){if(!canStay(pl)||inFight(a)||a.in===pl.id)return false
   if(!isMarching(a)&&!a.in&&Math.hypot(a.x-pl.x,a.y-pl.y)<AT_KEEP){enterTown(a,pl);toast(armyName(a)+' moves into '+pl.name,'\u{1F6E1}');return true}
   order(a,{x:Math.round(pl.x),y:Math.round(pl.y)});if(!isMarching(a))return false;a.into=pl.id;return true}
 function marchOut(a){picked=a.id;const pl=S.places.find(p=>p.id===a.in);if(!pl)return;a.in=null;const at=besidePlace(pl);a.x=at.x;a.y=at.y;a.path=null;a.prog=null}
-function garrisonTick(){for(const a of S.armies){if(a.owner!=='you'||!a.in&&!a.into)continue;
+function garrisonTick(){vetTick();for(const a of S.armies){if(a.owner!=='you'||!a.in&&!a.into)continue;
   if(a.in){const pl=S.places.find(p=>p.id===a.in);if(isMarching(a))a.in=null;else if(!canStay(pl)){marchOut(a);toast(armyName(a)+' has to leave '+pl.name,'\u{1F6E1}')}else{a.x=pl.x;a.y=pl.y}continue}
   const pl=S.places.find(p=>p.id===a.into);if(!canStay(pl)||a.attack){a.into=null;continue}
   if(inFight(a))continue;const d=Math.hypot(a.x-pl.x,a.y-pl.y);if(d<2||!isMarching(a)&&d<AT_KEEP){enterTown(a,pl);toast(armyName(a)+(canHouse(pl)?' moves into '+pl.name+' and guards it':' is a guest in '+pl.name),'\u{1F6E1}')}else if(!isMarching(a))a.into=null}}

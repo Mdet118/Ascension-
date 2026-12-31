@@ -21,4 +21,7 @@ ok(M.sum(M.shareOf({infantry:3.9,archers:'x'},2))===2,'fractions and junk tolera
 // hand-over respects room
 {const h=M.handOver({infantry:50,archers:50,cavalry:0},180,200,100);ok(h.move===20&&M.sum(h.take)===20,'limited by room');
  ok(M.handOver({infantry:10},0,200,50).move===10,'limited by what the giver has');ok(M.handOver({infantry:10},200,200,5).move===0,'full receiver takes none');ok(M.handOver({infantry:10},0,200,-3).move===0,'negative is nothing')}
+// veterans: weak enemies teach little or nothing, recruits water an army down, losses do not
+ok(M.vetGain(100,90)===1&&M.vetGain(100,40)===.5&&M.vetGain(100,10)===0&&M.vetGain(0,5)===1,'a victory counts by how strong the enemy was');
+ok(M.vetMix(4,100,200)===2&&M.vetMix(4,100,60)===4&&M.vetMix(0,1,9)===0&&M.vetMix(5,100,110)<5,'recruits water it down, losses do not');
 console.log('army-manage OK ('+n+' checks)');
