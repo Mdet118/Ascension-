@@ -40,6 +40,7 @@ game/city-plan.js
 game/city-tabs.js
 game/cloud.js
 game/commanders.js
+game/comrades.js
 game/court-ui.js
 game/court.js
 game/crown-dawn.webp
