@@ -35,8 +35,8 @@ try:
         r,c=row;tap(r,c);tap(r,c+2);check(L+'two taps draw the wall between',[T(r,c+k) for k in range(3)]==['Wall']*3);pg.locator('#placepanel button',has_text='Platform').click();E("()=>Town3D.settle()");pg.wait_for_timeout(200);tap(r,c+1);check(L+'a platform replaces a wall piece',T(r,c+1)=='Platform');pg.locator('#placepanel button',has_text='Remove').click();pg.wait_for_timeout(200);tap(r,c);check(L+'Remove takes a piece down',T(r,c)=='')
       if OUT:pg.screenshot(path=os.path.join(OUT,'town3d_%d.png'%vw))
       pg.get_by_role('button',name='Done').click()
-      # losing the 3D picture: the painted town takes over and nothing is lost
-      E("()=>document.getElementById('town3d').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");pg.wait_for_timeout(600);check(L+'if 3D is lost the painted town takes over',E("()=>!slice.D3()&&!!slice.inside&&slice.insideBox().u>0") and pg.locator('#town3d').count()==0)
+      # losing the 3D picture: it is built again, and nothing is lost
+      E("()=>document.getElementById('town3d').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");pg.wait_for_timeout(300);pg.wait_for_function('()=>slice.D3()&&GL3.losses===1');pg.wait_for_timeout(1200);check(L+'if 3D is lost it is built again and you are still in town',E("()=>!!slice.inside&&Town3D.stats().tris>5000") and pg.locator('#town3d').count()==1)
       E("()=>{slice.leavePlace();slice.enterPlace(slice.S.places[0])}");pg.wait_for_function("()=>slice.D3()");check(L+'and 3D comes back when the town is opened again',True);E("()=>slice.leavePlace()");pg.wait_for_timeout(200);check(L+'leaving hides it',E("()=>document.getElementById('town3d').style.display")=='none')
       E("()=>slice.gameMenu()");pg.locator('#tilepanel button',has_text='Town: 3D').click();E("()=>slice.enterPlace(slice.S.places[0])");pg.wait_for_timeout(500);check(L+'the menu switches to the painted town',not E("()=>slice.D3()"));check(L+'no errors %s'%errs[:2],not errs);cx.close()
 finally:srv.kill()
