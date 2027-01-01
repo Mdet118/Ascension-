@@ -30,7 +30,7 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 - [x] Q10. (2026-12-28: the owner said weddings go; an oath takes their place, old saves keep theirs) Marriage and heirs leave the Campaign. **Open question for the owner:** uniting kingdoms by marriage is one of the peaceful ways to win. Proposal: alliance, vassalage and the council vote stay, marriage goes.
 
 ### Stage 3. One library
-- [ ] Q11. (soldiers, plants, ground: map, towns and Campaign battles share them since 2026-12-28; open: castles of the battles, all models of Endless Waves) One set of models and pictures for both modes (soldiers, castles, walls, trees, water, effects, sounds).
+- [ ] Q11. (2026-12-31: houses, towers and castle of the town, the build menu and the opening film are those of the map; soldiers, plants, ground: map, towns and Campaign battles share them since 2026-12-28; open: castles of the battles, all models of Endless Waves) One set of models and pictures for both modes (soldiers, castles, walls, trees, water, effects, sounds).
 - [ ] Q12. (main page and Lord Hall cream since 2026-12-28) One set of buttons, panels, icons and headings; every screen moved over, one at a time.
 - [x] Q13. (2026-12-28, on `redesign`) The map: ground, plants, shores, cloud shadows, drawn fog.
 
@@ -131,7 +131,7 @@ Stop and check before building more.
 - [ ] 51. **Lord ambitions**: turn each lord's written wants into trackable goals (wire `goals.js`); hand-check all 192 lords. **Partly done 2026-12-21:** two ambitions per lord with checkable finish lines, all generated from the lore labels; nobody has hand-checked all 192.
 - [ ] 52. **Rewards**: each goal pays renown, influence or a follower. **Partly done 2026-12-21:** 100 gold per goal, 150 for the gift.
 - [x] 53. **Renown perks work.** The Kingdom tab says rank perks are not active yet. **Done 2026-12-22:** Baron trains 10% faster, Count leads one more army, Duke's envoys do 50% more, King earns 20% more (game/court.js).
-- [ ] 54. **Steady pressure**: all ruler styles threaten a weak or rich neighbour in their own way.
+- [x] 54. **Steady pressure**: all ruler styles threaten a weak or rich neighbour in their own way. **Done 2026-12-31:** `pressure.js`: tribute, deals, claims on villages, complaints about armies near the border, or a gift; the nearest neighbour who is neither friend nor enemy, one about every quarter of an hour.
 - [ ] 55. **Rivals remember and return.** Opinions change with what you do; a beaten rival returns changed. Use our own opinion system, not the patented Nemesis mechanics. **Partly done 2026-12-21:** returns up to 4 times with more men and a line by personality.
 - [x] 56. **Capture, ransom, release or recruit** beaten lords. No endless escapes. **Done 2026-12-22:** a beaten lord may be taken: ransom, free, offer a command or keep in the tower (game/court.js, court-ui.js). While held he leads no army.
 - [ ] 57. **Fellow clans act**: they ask for help, answer yours, and compete for places. **Partly done 2026-12-22:** heads of the other clans ask for grain, men, gold, timber or your word; a clan you help twice puts 80 men on your wall when you are attacked (game/lands.js). They do not yet compete with you for places.
@@ -147,7 +147,7 @@ Stop and check before building more.
 ## G. City and economy with real choices
 - [ ] 66. **Shorter building timers.** Tier 2 to 5 keeps now take 30 min, 3 h, 12 h and 48 h. Early tiers finish within a play session. No paid skips. Use the timings the owner approved on 2026-12-15 (issue #66) as the starting point: early 30 s, middle 2 to 12 min, advanced 20 to 60 min. **Partly done 2026-12-21:** build tiers now take 30 s, 2, 12, 30 and 60 minutes, and research 1 minute to 2 hours (issue #66 ranges). Costs and income are unchanged, so gathering is now the slow part (tasks 67 and 68).
 - [ ] 67. **Clearer city choices**: fewer obvious builds, more either/or decisions. **Partly done 2026-12-21:** good spots (gold, up to +50%), farms and mines outside the walls, free moving, and family posts give real choices. Either/or buildings are still to do.
-- [ ] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000. **Partly done 2026-12-21:** yields are five times higher, tax four times, plus harvests you tap to collect. Needs a check over a long game.
+- [x] 68. **Rebalance income.** In the 30-day test a farm paid for itself in about 8 minutes and unspent gold passed 83,000. **Partly done 2026-12-21:** yields are five times higher, tax four times, plus harvests you tap to collect. Needs a check over a long game. **Done 2026-12-31:** `tools/campaign-sim.js` plays a sensible evening: all three stores stood full 46% of the time because every builder was busy. Now one more builder with every keep tier, and double shifts for material (never money): 8%. With four times as many farms and mines still 51%.
 - [x] 69. **Things worth spending gold on**: mercenaries, gifts, bribes, feasts, grand buildings. **Done 2026-12-22:** feasts, hired companies at rising prices, a three-stage monument, calls to arms.
 - [x] 70. **Taxes and laws that matter**: real consequences for high tax, and a few either/or laws. **Done 2026-12-22:** three laws with two answers each, both with a price; high tax already lowers happiness.
 - [x] 71. **Places specialise**: a mine town, a farm village and a fort should each play a different role. **Done 2026-12-22:** the land decides: mine towns, farm villages, quarries, harbours, forts and hubs each send something in or speed training; shown in the Court panel and on the map.
@@ -161,7 +161,7 @@ Stop and check before building more.
 - [x] 77. **Seasons**: wire `seasons.js` so winter changes marching and food. **Done 2026-12-22:** a year is one hour: harvest, marching and the look of the land change (game/court.js, world3d.js, town3d.js). seasons.js itself is not used.
 - [x] 78. **"While you were away" ends with one decision to make.** **Done 2026-12-22:** after time away, a decision follows the summary. **Gone 2026-12-24 (owner):** no time passes while you are away.
 - [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing. **Partly done 2026-12-22:** captures by other realms, wars and leagues are in the reports. Other rulers write to you about what you did (`game/letters.js`, 2026-12-31).
-- [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam. **Partly done 2026-12-22:** the beast of the den, or the enemy lord's portrait, stands in the battle offer. Dens on the map keep their cave look.
+- [x] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam. **Partly done 2026-12-22:** the beast of the den, or the enemy lord's portrait, stands in the battle offer. Dens on the map keep their cave look. **Done 2026-12-31:** packs of eight kinds of beasts (`look/beasts.js`) roam near dens close to your land; beating one weakens the den.
 - [x] 81. **Trade routes you can protect or raid**, shown on the map. **Done 2026-12-22:** your own routes with wagons, guards, robbers and an alarm (game/trade.js); robbing a realm's merchants costs relations.
 - [x] 82. **The land matters**: volcano, canyons and frozen lakes affect travel or battle, or they are only scenery and say so. **Done 2026-12-22:** the land changes march speed, open battles (GROUND in rules.js) and what villages make; the volcano and canyons are scenery you cannot march through.
 - [ ] 83. **Fog of war decision.** It is off at the owner's request. Test it on again once scouting matters; owner decides.
@@ -178,7 +178,7 @@ Stop and check before building more.
 
 ## TEST 2. Is winning the crown fun?
 - [ ] 92. **Five people play Act 1 to the end** over several days. Record where they stop and why.
-- [ ] 93. **Long-run balance test**: many simulated campaigns, checking no empire always wins and none stalls. **Partly done 2026-12-22:** one run of 6 game hours with nobody playing: largest realm 31 of about 165 places, none wiped out, about 160 changes of hands an hour (tests/long-run.py). More runs with other lords are still to do.
+- [ ] 93. **Long-run balance test**: many simulated campaigns, checking no empire always wins and none stalls. **Partly done 2026-12-22:** one run of 6 game hours with nobody playing: largest realm 31 of about 165 places, none wiped out, about 160 changes of hands an hour (tests/long-run.py). More runs with other lords are still to do. **Partly done 2026-12-31:** browser run of 3 game hours with a simple robot player: no realm above 25 of about 170 places, 380 changes of hands. Nobody attacked the player in that time. A run of 30 hours or more is still open.
 - [ ] 94. **Go or no-go.** If at least four of five want to keep playing, start milestone J. If not, improve milestones B, E and F and test again.
 
 ## J. Act 2: reunite the whole map

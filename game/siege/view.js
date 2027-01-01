@@ -778,7 +778,7 @@ function events(s){
 function show(s){
  backs(s,elapsed);const t=s.time,side=Number(defending),g=s.land,night=dark();fires(s);
  if(g?.river)for(let i=0;i<16;i++){const x=((i*17+elapsed*4.5)%132)-66,z=Land.bed(g,x)+Math.sin(i*2.3)*2.6;put(glints,x,.09,z,1.7,.02,.09,g.sky==='night'?0x5d86b5:0xbfe3f0);}
- if(cine?.phase)chief?.man?.hide();for(const h of s.heroes||[])if(h&&!(cine&&cine.phase))lordOnField(h,t);
+ if(cine?.phase)chiefOff();for(const h of s.heroes||[])if(h&&!(cine&&cine.phase))lordOnField(h,t);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i],a=(elapsed-p.born)/p.span;if(a>=1||a<0){parts.splice(i,1);continue;}const e=1-(1-a)*(1-a),w=p.size*(.55+e*1.5)*(a>.6?(1-a)/.4:1);put(puffs,p.x+p.vx*e*.5,p.y+p.vy*e,p.z+p.vz*e*.5,w*(eye?.55:1),w*(eye?.55:1),1,p.color,eye?eye.p:-pitch,eye?eye.y:yaw);}
  for(let i=stuck.length-1;i>=0;i--){const v=stuck[i];if(t>v.until){stuck.splice(i,1);continue;}const vy=H(v.x,v.z);put(men,v.x,vy+.5,v.z,.07,1.2,.07,0xe8dcc0,.35,v.r);put(men,v.x,vy+1.05,v.z,.2,.26,.05,v.r%1>.5?0xd9d2c4:0xb9b2a4,.35,v.r);}
  // arrows of a volley, all the way through the sky
@@ -832,9 +832,9 @@ function lordRider(h,x,y,z,a,p={}){
 }
 function lordOnField(h,t){
  const own=h.team===Number(defending),y=H(h.x,h.z);
- if(h.hp<=0){if(own)chief?.man?.hide();if(t-h.fell<80){const a=Math.min(1,(t-h.fell)/.7);put(men,h.x,y+.2,h.z,.7,.34,1.6,red(h.team)?0x8c2318:0x1c4384,0,h.angle);put(men,h.x+.9,y+.15,h.z,.12,.1,2.6,0x4d3520,0,.6);put(men,h.x+1.2,y+.14,h.z+.9,1.7,.06,1.1,red(h.team)?0xb3261b:0x114fb4,0,.6);}return;}
+ if(h.hp<=0){chiefs[h.team]?.man?.hide();if(t-h.fell<80){const a=Math.min(1,(t-h.fell)/.7);put(men,h.x,y+.2,h.z,.7,.34,1.6,red(h.team)?0x8c2318:0x1c4384,0,h.angle);put(men,h.x+.9,y+.15,h.z,.12,.1,2.6,0x4d3520,0,.6);put(men,h.x+1.2,y+.14,h.z+.9,1.7,.06,1.1,red(h.team)?0xb3261b:0x114fb4,0,.6);}return;}
  put(marker,h.x,y+.1,h.z,2.2,2.2,1,own?0xffe07a:0xff7a55,-pi/2);
- if(riders){const q=T.MathUtils.clamp(dist/58,1,1.6);riders.size.value=1.02*q;if(!own||!chiefOn(h,y,q))riders.add('knight_blue_hi',h.x,y,h.z,h.angle,0,h.moving?1:0,h.swing>0?1:0,red(h.team)?[214,58,40]:[44,112,220],.95*q);poles3.add(h.x-.8,y,h.z-.4,4.2*q,SIDE[red(h.team)]);if(own&&!lite){const f=t%2.4;put(focus,h.x,y+.08,h.z,8+f*7,8+f*7,1,0xffe07a,-pi/2);}return;}
+ if(riders){const q=T.MathUtils.clamp(dist/58,1,1.6);riders.size.value=1.02*q;if(!chiefOn(h,y,q,own))riders.add('knight_blue_hi',h.x,y,h.z,h.angle,0,h.moving?1:0,h.swing>0?1:0,red(h.team)?[214,58,40]:[44,112,220],.95*q);poles3.add(h.x-.8,y,h.z-.4,4.2*q,SIDE[red(h.team)]);if(own&&!lite){const f=t%2.4;put(focus,h.x,y+.08,h.z,8+f*7,8+f*7,1,0xffe07a,-pi/2);}return;}
  lordRider(h,h.x,y,h.z,h.angle,{arm:h.swing?.2+Math.sin(h.swing*7)*1.6:.5,run:h.moving,size:1.3});
  const w=Math.sin(t*3+h.team)*.2,col=red(h.team)?0xb3261b:0x114fb4;put(men,h.x-.8,y+4.1,h.z-.4,.13,7,.13,0x3b2715);put(men,h.x+.6,y+6.4,h.z-.4,2.7,1.9,.1,col,0,w);put(men,h.x+.6,y+6.4,h.z-.4,2.72,.22,.13,gold,0,w);put(men,h.x+.6,y+6.4,h.z-.4,.5,1.92,.13,gold,0,w);put(men,h.x-.8,y+7.7,h.z-.4,.35,.4,.35,gold);
  const f=t%2.4;if(own&&!lite)put(focus,h.x,y+.08,h.z,8+f*7,8+f*7,1,0xffe07a,-pi/2);
@@ -913,8 +913,8 @@ function pose2(){
 let lastDraw=0;
 // how a lord looks, from his portrait: you as you made yourself, a champion as on his page
 function lookOfLord(h,own){const P=window.parent.Portraits,id=P.known(h.id)?h.id:P.guest(h.id||h.name,h.name),head=LordHeads[P.pic(id)],look=own&&h.id===window.parent.slice?.K?.playerLordId&&MyLord.load()||Folk.look(P.pic(id),head,P.clan(id),h.name);return{id,head,look:{...look,face:look.face==='joyful'||look.face==='friendly'?'proud':look.face}};}
-// who leads your men stands on the field himself, sword, bow or hammer in hand. A rider with a banner keeps his place until he is built, and on slow phones
-let chief=null;function chiefOn(h,y,q){if(!chief){chief={};const M=window.LordMaker;if(M&&!lite)try{M.make(scene,{world:true,look:lookOfLord(h,true).look}).then(l=>{l.hide();l.ground=(x,z)=>H(x,z);chief.man=l;},e=>console.warn(e));}catch(e){console.warn(e);}}
+// the two lords stand on the field themselves, sword, bow or hammer in hand. A rider with a banner keeps their place until they are built, and on slow phones
+const chiefs=[null,null],chiefOff=()=>{for(const c of chiefs)c?.man?.hide();};function chiefOn(h,y,q,own){let chief=chiefs[h.team];if(!chief){chief=chiefs[h.team]={};const M=window.LordMaker;if(M&&!lite)try{M.make(scene,{world:true,look:lookOfLord(h,own).look}).then(l=>{l.hide();l.ground=(x,z)=>H(x,z);chief.man=l;},e=>console.warn(e));}catch(e){console.warn(e);}}
  const m=chief.man;if(!m)return false;if(lite){m.hide();return false;}const dt=Math.min(.05,Math.max(0,elapsed-(chief.t||0)));chief.t=elapsed;m.place(h.x,y,h.z,3.9*q,h.angle,elapsed,dt,!!h.moving,h.swing>0?Math.min(1,Math.max(.01,1-h.swing/.45)):0);return true;}
 // the two of them, built when the challenge is called (duelist.js): each with the face and the arms he has in the game
 function cast(){const c=cine;if(!c||c.figs)return;c.figs={};for(const [k,h] of [['me',state.heroes[1-state.foe]],['e',state.heroes[state.foe]]]){let head=null,crest='',look=null;try{const P=window.parent.Portraits,w=lookOfLord(h,k==='me'),id=w.id;head=w.head;look=w.look;crest=window.parent.Banners?.bannerSVG(P.clan(id),200)||'';}catch{}
@@ -1213,9 +1213,10 @@ $('change').onclick=()=>{clearInterval(timer);
 let aimY=1;
 let yaw=.14,pitch=.52,dist=112,tx=0,tz=4;
 function deployment(){if(state.field){aimY=0;yaw=defending?pi:0;pitch=1;dist=camera.aspect<1?Math.max(92,72/camera.aspect):104;tx=0;tz=defending?-44:44;return;}aimY=1;yaw=defending?pi:0;pitch=defending?1.13:.77;dist=camera.aspect<1?Math.max(118,76/camera.aspect):128;tx=0;tz=defending?-23:camera.aspect<1?58:67;}
+let softer=0;
 function resize(){
  dirty=true;
- renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(1500000/(innerWidth*innerHeight))));
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(1500000/(innerWidth*innerHeight)))*(softer?.78:1));   // a phone that cannot keep up first gets a slightly softer picture, and only then fewer effects
  renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
  camera.fov=camera.aspect<1?64:47;camera.updateProjectionMatrix();if(!started&&auto)deployment();
 }
@@ -1759,7 +1760,7 @@ function frame(s){
 function watch(now,dt){
  if(auto||fingers.size)left=now;else if(now-left>(state.field?9000:12000)){auto=true;aimY=state.field?0:1;}   // sieges too: tapping a card must not leave you looking at an empty field
  $('chase').hidden=auto;
- if(!lite){sluggish+=dt>.055?1:-1.5;sluggish=Math.max(0,sluggish);if(sluggish>110){lite=true;closeAt=0;paintEffects();}}
+ if(!lite){sluggish+=dt>.055?1:-1.5;sluggish=Math.max(0,sluggish);if(sluggish>55&&!softer){softer=1;sluggish=0;resize();}else if(sluggish>110){lite=true;closeAt=0;paintEffects();}}
 }
 function render(now){
  if(meter&&running){
