@@ -48,6 +48,7 @@ game/daily.js
 game/deeds.js
 game/dialogue.js
 game/discoveries.js
+game/ease.js
 game/economy.js
 game/entry-landscape.svg
 game/feedback.js

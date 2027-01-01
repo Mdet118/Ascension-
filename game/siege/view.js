@@ -716,7 +716,7 @@ function soldiers(s){
 }
 // ---- what makes a fight worth looking at: dust, men in the air, arrows that darken the sky, standards, and the enemy's plans drawn on the ground
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let lite=(()=>{try{return localStorage.getItem('ascension-effects')==='light';}catch{return false;}})(),closeAt=lite?0:83;
+let lite=(()=>{try{return localStorage.getItem('ascension-effects')==='light'||!!(window.Ease&&Ease.light);}catch{return false;}})(),closeAt=lite?0:83;
 const puffs=batch(new T.CircleGeometry(.5,9),320,new T.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false})),veil=batch(new T.CircleGeometry(1,28),12,new T.MeshBasicMaterial({transparent:true,opacity:.24,depthWrite:false}));
 const flames=batch(new T.ConeGeometry(.5,1,5),460,lit);flames.castShadow=flames.receiveShadow=false;troops.push(flames,rubble);
 // light in the dark: soft round glows that add up. Burning arrows, embers and the fires on towers use them (only at night)
@@ -748,7 +748,7 @@ const dustColor=()=>DUST[state.field?.biome]||0xc2ab7a;
 function puff(x,z,n,size,speed,color){if(dark())color=new T.Color(color).multiply(new T.Color(.26,.3,.46)).getHex();if(lite)n=Math.ceil(n/3);for(let i=0;i<n&&parts.length<(lite?90:300);i++){const a=i*2.399+x,v=speed*(.45+.55*((i*37)%10)/10);parts.push({x:x+Math.cos(a)*size*.4,y:.5+H(x,z),z:z+Math.sin(a)*size*.4,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:1.1+(i%3)*.7,born:elapsed,span:.8+(i%5)*.22,size:size*(.6+(i%4)*.2),color});}}
 // a moment to feel: the picture holds its breath, then the camera leans in
 function moment(x,z,big){
- shake=Math.max(shake,big?1:.45);if(calm)return;const now=performance.now();if(!big||now-lastPunch<6500||!running)return;
+ if(calm)return;shake=Math.max(shake,big?1:.45);const now=performance.now();if(!big||now-lastPunch<6500||!running)return;
  lastPunch=now;frozen=now+90;slow=Math.max(slow,now+620);if(auto)punch={x,z,until:now+1300};
 }
 function events(s){
@@ -1213,10 +1213,10 @@ $('change').onclick=()=>{clearInterval(timer);
 let aimY=1;
 let yaw=.14,pitch=.52,dist=112,tx=0,tz=4;
 function deployment(){if(state.field){aimY=0;yaw=defending?pi:0;pitch=1;dist=camera.aspect<1?Math.max(92,72/camera.aspect):104;tx=0;tz=defending?-44:44;return;}aimY=1;yaw=defending?pi:0;pitch=defending?1.13:.77;dist=camera.aspect<1?Math.max(118,76/camera.aspect):128;tx=0;tz=defending?-23:camera.aspect<1?58:67;}
-let softer=0;
+let softer=window.Ease?Ease.light?2:Ease.soft:0;const SOFT=[1,.8,.64];
 function resize(){
  dirty=true;
- renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(1500000/(innerWidth*innerHeight)))*(softer?.78:1));   // a phone that cannot keep up first gets a slightly softer picture, and only then fewer effects
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(1500000/(innerWidth*innerHeight)))*SOFT[softer]);   // a phone that cannot keep up first gets a slightly softer picture, and only then fewer effects
  renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;
  camera.fov=camera.aspect<1?64:47;camera.updateProjectionMatrix();if(!started&&auto)deployment();
 }
@@ -1760,7 +1760,7 @@ function frame(s){
 function watch(now,dt){
  if(auto||fingers.size)left=now;else if(now-left>(state.field?9000:12000)){auto=true;aimY=state.field?0:1;}   // sieges too: tapping a card must not leave you looking at an empty field
  $('chase').hidden=auto;
- if(!lite){sluggish+=dt>.055?1:-1.5;sluggish=Math.max(0,sluggish);if(sluggish>55&&!softer){softer=1;sluggish=0;resize();}else if(sluggish>110){lite=true;closeAt=0;paintEffects();}}
+ if(!lite||softer<2){sluggish+=dt>.055?1.6:dt>.037?1:-1.5;sluggish=Math.max(0,sluggish);if(sluggish>45&&softer<2){softer++;sluggish=0;if(window.Ease)Ease.setSoft(softer);resize();}else if(sluggish>110&&!lite){lite=true;closeAt=0;paintEffects();}}
 }
 function render(now){
  if(meter&&running){
