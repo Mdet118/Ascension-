@@ -50,5 +50,5 @@ function court(){panel.innerHTML='';panel.style.display='block';const root=docum
 const biomeOf=p=>G.T.NAMES[G.w.biome[Math.round(p.y)*G.w.N+Math.round(p.x)]]||'plains',myClan=()=>{const l=lord(K.playerLordId);return l&&(window.Lore||L).clans.find(c=>c.id===l.clan)},lands=()=>S.places.filter(p=>p.owner==='you'&&p!==S.places[0]&&p.kind!=='camp');
 function apply(){K.mods=C.mods(K,S.time,G.points());if(window.Lands)Lands.apply(K.mods,myClan(),lands(),biomeOf);const hc=G.cityOf(S.places[0]);K.shut=!!(window.Fort&&hc&&S.places[0].owner==='you'&&!hc.tiles.some(t=>t.building==='Gate')&&Fort.rate(hc).closed);if(K.shut){K.mods.gold=(K.mods.gold||1)*.8;K.mods.happy=(K.mods.happy||0)-.05}}
 apply();seasons();setInterval(()=>{apply();seasons();if(!G.battle)guests();next()},1000);
-window.CourtUI={biomeOf,panel:court,beaten,judge,answer,callable,call,decide,next,guests,CALL};
+window.CourtUI={idle,biomeOf,panel:court,beaten,judge,answer,callable,call,decide,next,guests,CALL};
 })();

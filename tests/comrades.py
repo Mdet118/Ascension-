@@ -17,6 +17,12 @@ try:
     pg.click('[data-champ=elin]');pg.wait_for_selector('[data-do=hire]');ok('Elin Brannagh' in pg.inner_text('#townscreen') and 'Your champion' in pg.inner_text('#townscreen'),'a tap on her picture opens her page')
     pg.click('[data-do=hire]');pg.wait_for_timeout(400);ok(E("()=>slice.K.res.gold<2000&&slice.K.commanders.some(c=>c.champ==='elin')"),'she joins for gold');ok(E("()=>!slice.S.kingdoms.kingdoms.some(k=>(k.lords||[]).some(l=>l.id==='elin-brannagh'))"),'and is nobody\'s rival lord any more')
     E("()=>{TownScreens.close(true);const c=slice.K.commanders.find(c=>c.champ),a=slice.myArmies()[0];slice.kcmds.dispatch({type:'assign',commander:c.id,army:a.id})}");pg.wait_for_function('()=>slice.W3()');a=E("()=>{const a=slice.myArmies()[0];return[a.x,a.y]}");E(GO,[a[0]+.5,a[1]+1,18]);pg.wait_for_function("()=>World3D.heads.elin&&World3D.heads.elin.man&&World3D.heads.elin.man.lord.visible");ok(True,'she stands at the head of her army')
+    # a realm writes when you take a place near it, and your answer counts
+    E("()=>{const S=slice.S;S.coolUntil=0;slice.K.mail={at:-1e9,sent:[],big:9};Letters.tick();const k=S.kingdoms.kingdoms.find(k=>!k.kin),c=S.places.find(p=>p.owner===k.id),v=S.places.filter(p=>p.owner==='neutral'&&p.kind==='village').sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];k.relation=10;window.__rel=()=>S.kingdoms.kingdoms.map(k=>k.relation||0);window.__r0=__rel();slice.Places.capture(v,'you');window.__due=()=>{const x=Letters.due();return x&&x.r.why}}")
+    for _ in range(12):
+      if E("()=>{Letters.tick();return !!document.querySelector('#letter')}"):break
+      pg.wait_for_timeout(500)
+    t=pg.inner_text('#letter');ok('A letter from' in t and pg.locator('#letter button').count()>=2,'a ruler writes about it');pg.screenshot(path=os.getenv('OUT','/tmp')+'/letter.png');pg.locator('#letter button').first.click();pg.wait_for_timeout(300);ok(E("()=>{const r=__rel().map((v,i)=>v-__r0[i]).filter(Boolean);return slice.K.mail.sent.length===1&&r.length===1&&[8,-5].includes(r[0])}"),'the answer moves that realm, and only that one')
     ok(not errs,'no errors %s'%errs[:2]);b.close()
 finally:srv.kill()
 print('FAILS',len(bad));sys.exit(bool(bad))

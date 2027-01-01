@@ -71,6 +71,7 @@ game/keep-safe.js
 game/kingdoms.js
 game/landmarks.js
 game/lands.js
+game/letters.js
 game/life.js
 game/look/alegreya-sans-latin-500-normal.woff2
 game/look/alegreya-sans-latin-700-normal.woff2

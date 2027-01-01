@@ -28,5 +28,5 @@ if(typeof module!=='undefined'&&module.exports){module.exports=API;return}
 root.Comrades=API;const G=root.slice;if(!G||!G.kcmds)return;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},mine=()=>free(G.K,root.Champions,root.Purse?root.Purse.load():{},read('ascension-waves-sum',{}));
 API.mine=mine;API.of=n=>(root.Champions||[]).find(c=>c.look.name===n);
-install(G.kcmds,{free:mine,joined(cm,c){const L=root.RivalLore||root.Lore,q=L&&handOver(G.S,G.K,L,c.lore);if(q)G.note({kind:'letter',icon:'\u2694',title:c.short+' rides with you',text:q.name+' takes the seat of the family while '+c.look.name+' is at your side.'})}});
+install(G.kcmds,{free:mine,joined(cm,c){const L=root.RivalLore||root.Lore,q=L&&handOver(G.S,G.K,L,c.lore);if(q)G.note({kind:'letter',icon:'\u2694',title:c.short+' rides with you',text:q.name+' takes the seat of the family while '+c.look.name+' is at your side.'});if(q&&root.Letters&&root.Letters.champion)root.Letters.champion(c,q)}});
 })(typeof window==='undefined'?globalThis:window);
