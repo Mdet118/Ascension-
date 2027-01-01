@@ -44,6 +44,7 @@ game/comrades.js
 game/court-ui.js
 game/court.js
 game/crown-dawn.webp
+game/daily.js
 game/deeds.js
 game/dialogue.js
 game/discoveries.js
