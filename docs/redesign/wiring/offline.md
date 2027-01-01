@@ -79,6 +79,7 @@ game/look/alegreya-sans-latin-700-normal.woff2
 game/look/alegreya-sans-latin-800-normal.woff2
 game/look/almendra.woff2
 game/look/atlas.webp
+game/look/beasts.js
 game/look/cards/Academy.webp
 game/look/cards/Barracks.webp
 game/look/cards/Farm.webp
