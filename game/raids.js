@@ -7,7 +7,7 @@
 const FIRST=1800,GAP=[1500,900],WARN=150,MIN=50,MAX=340;
 const gap=n=>Math.max(GAP[1],GAP[0]-n*75);
 // how much a ruler wants to hurt you. ks: {style, rel, d (distance to your land)}. 0 or less: he stays at home
-const wants=k=>(k.rel<=-30?60:0)+({Aggressive:45,Expansionist:18,Economic:0,Defensive:-15}[k.style]||0)-k.rel*1.5-Math.max(0,k.d-60)/8;
+const wants=k=>(k.rel<=-30?60:0)+({Aggressive:45,Expansionist:18,Economic:0,Defensive:-15}[k.style]||0)-k.rel*1.5-Math.max(0,k.d-60)/8-(k.again?30:0);   // somebody else's turn, if another one hates you nearly as much
 function who(ks){const l=ks.filter(k=>k.rel<20).map(k=>[wants(k),k]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]||(a[1].id<b[1].id?-1:1));return l.length?l[0][1]:null}
 // how many: a share of what stands behind your walls, more every time, never so many that holding out is hopeless. defence already counts the walls
 function men(defence,n,castle){return Math.round(Math.max(MIN,Math.min(MAX,defence*Math.min(castle?.8:.95,.5+.07*n))))}
@@ -21,7 +21,7 @@ root.Raids=API;const G=root.slice;if(!G||!root.StoryUI)return;const{S,K}=G,Kd=G.
 const box=()=>K.raids=K.raids||{n:0,next:Math.max(FIRST,S.time+300),held:0},mine=()=>S.places.filter(p=>p.owner==='you'&&p.kind!=='camp'),castle=p=>p===S.places[0],lordOf=id=>L.lords.find(l=>l.id===id);
 const defence=p=>Kd.defenceOf(p,castle(p)?Object.values(K.reserve||{}).reduce((n,v)=>n+v,0):0),hasPact=k=>!!(Kd.pactActive&&Kd.pactActive(k));
 function plan(){const b=box(),M=mine(),st=K.story;if(!M.length)return null;const rival=st&&st.rival&&root.Lore&&lordOf(st.rival),rc=rival&&(L.clans||[]).find(c=>c.id===rival.clan);
-  const k=who(S.kingdoms.kingdoms.filter(k=>!k.kin&&!k.fallen&&!hasPact(k)&&!(K.crown&&K.reunion&&root.Reunion&&Reunion.joined(K,k))&&!(rc&&k.empire===rc.empire&&st.raids<4)).map(k=>{let d=1e9;for(const p of S.places)if(p.owner===k.id)for(const q of M)d=Math.min(d,dist(p,q));return{id:k.id,k,style:k.style,rel:k.relation||0,d}}));if(!k)return null;
+  const k=who(S.kingdoms.kingdoms.filter(k=>!k.kin&&!k.fallen&&!hasPact(k)&&!(K.crown&&K.reunion&&root.Reunion&&Reunion.joined(K,k))&&!(rc&&k.empire===rc.empire&&st.raids<4)).map(k=>{let d=1e9;for(const p of S.places)if(p.owner===k.id)for(const q of M)d=Math.min(d,dist(p,q));return{id:k.id,k,style:k.style,rel:k.relation||0,d,again:k.id===b.kid}}));if(!k)return null;
   const t=where(M.map(p=>({p,castle:castle(p),def:defence(p)})),b.n);return t&&{k:k.k,p:t.p,men:men(t.def,b.n,t.castle)}}
 const party=()=>{const b=box();return b.party&&S.armies.find(a=>a.id===b.party)};
 function home(a){a.grudge=false;a.target='home';a.path=null;a.prog=null;a.wait=0}

@@ -25,8 +25,8 @@ function feast(k,t){if(wait(k,'feast',t))return'The cooks need a rest';if(k.res.
 const swordsCost=k=>SWORDS.gold+SWORDS.more*court(k).swords;
 function hireSwords(k,t){if(wait(k,'swords',t))return'No company is free right now';const g=swordsCost(k);if(k.res.gold<g)return'They want '+g+' gold';k.res.gold-=g;const c=court(k);c.swords++;c.used.swords=t+SWORDS.wait;k.reserve=k.reserve||{infantry:0,archers:0,cavalry:0};k.reserve.infantry+=40;k.reserve.archers+=20;return null}
 // great works: what a rich realm does with full stores. One at a time, paid in material, six steps each; every step costs more. They need no builders. GUESS: prices and sizes
-const WORKS=[{id:'roads',icon:'\u{1F6E4}',name:'King\u2019s roads',text:'your armies march 4% faster',mods:{march:.04}},{id:'aqueduct',icon:'\u26F2',name:'Aqueduct',text:'food +6%, mood +1%',mods:{food:.06,happy:.01}},
- {id:'minster',icon:'\u26EA',name:'Minster',text:'mood +3%',mods:{happy:.03}},{id:'harbor',icon:'\u2696',name:'Trade hall',text:'gold +8%',mods:{gold:.08}},
+const WORKS=[{id:'roads',icon:'\u{1F9ED}',name:'King\u2019s roads',text:'your armies march 4% faster',mods:{march:.04}},{id:'aqueduct',icon:'\u{1F30A}',name:'Aqueduct',text:'food +6%, mood +1%',mods:{food:.06,happy:.01}},
+ {id:'minster',icon:'\u{1F56F}',name:'Minster',text:'mood +3%',mods:{happy:.03}},{id:'harbor',icon:'\u2696',name:'Trade hall',text:'gold +8%',mods:{gold:.08}},
  {id:'arsenal',icon:'\u2694',name:'Great arsenal',text:'training 8% faster',mods:{train:.08}},{id:'lodge',icon:'\u{1F528}',name:'Masons\u2019 lodge',text:'building 6% faster',mods:{build:.06}}];
 const WORK={keep:3,steps:6,time:600,base:{wood:9000,stone:9000,iron:4500,food:7000},grow:1.6};
 const workStep=(k,id)=>(court(k).works||{})[id]||0,workCost=(k,id)=>{const o={},g=Math.pow(WORK.grow,workStep(k,id));for(const r in WORK.base)o[r]=Math.round(WORK.base[r]*g/100)*100;return o};
