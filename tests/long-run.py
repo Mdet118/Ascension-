@@ -22,7 +22,7 @@ try:
       if not seen or h-seen[-1][0]>=1:
         c={}
         for o in s['o'].values():c[o]=c.get(o,0)+1
-        seen.append((h,c));print('hour %.1f'%h,{s['n'].get(k,k):v for k,v in sorted(c.items(),key=lambda x:-x[1])},'changes',moves,E("()=>({res:Object.fromEntries(Object.entries(slice.K.res).map(([k,v])=>[k,Math.round(v)])),keep:slice.Economy.keepTier(slice.K),men:Math.round(slice.Economy.soldierCount(slice.K)),built:slice.Economy.allBuildings(slice.K).length,rel:slice.S.kingdoms.kingdoms.map(k=>k.relation|0).join()})") if os.getenv('PLAY') else '',flush=True)
+        seen.append((h,c));print('hour %.1f'%h,{s['n'].get(k,k):v for k,v in sorted(c.items(),key=lambda x:-x[1])},'changes',moves,E("()=>({res:Object.fromEntries(Object.entries(slice.K.res).map(([k,v])=>[k,Math.round(v)])),keep:slice.Economy.keepTier(slice.K),men:Math.round(slice.Economy.soldierCount(slice.K)),built:slice.Economy.allBuildings(slice.K).length,near:slice.S.kingdoms.kingdoms.map(k=>{let d=999;for(const p of slice.S.places)if(p.owner===k.id)for(const q of slice.S.places)if(q.owner==='you'&&q.kind!=='camp')d=Math.min(d,Math.hypot(p.x-q.x,p.y-q.y));return Math.round(d)}).join(),press:JSON.stringify(slice.K.press||0),rel:slice.S.kingdoms.kingdoms.map(k=>k.relation|0).join()})") if os.getenv('PLAY') else '',flush=True)
       if h>=HOURS:break
     c=seen[-1][1];tot=sum(c.values());top=max((v for k,v in c.items() if k not in('neutral','you')),default=0)
     print('largest realm %d%% of %d places, %d changes of hands, errors %s'%(100*top/tot,tot,moves,errs[:3]));ok=h>=HOURS*.9 and top<tot*.5 and moves>10 and not errs;print('ALL PASS' if ok else 'FAILED');sys.exit(0 if ok else 1)
