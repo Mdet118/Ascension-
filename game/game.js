@@ -180,6 +180,7 @@ const{hash,vnoise}=Ground,OWNER_RGB={you:[64,118,232],foe:[218,72,62],bandit:[13
 const GR=Ground.create({T,w,COL,keep:()=>S.places.concat(S.nodes||[],S.sites||[]),places:()=>S.places});
 const{RES,TILT,HGT,HMAX,VOLC,CANY,volcAt,chainPts,elevAt,ROAD,hAt,TR,TGc,TB,TAl}=GR,TGN=N;   // hAt: height above sea at a map position (cells), smooth, used for placing everything on the tilted ground
 // colours for people who mix up red and green: eight that stay apart from each other and from your blue in all common kinds of colour blindness (tests/clear-colors.cjs)
+const BORN=performance.now();
 const CLEAR=[[20,202,254],[228,254,46],[72,46,46],[150,124,20],[150,202,124],[46,20,150],[98,98,124],[176,254,228]];let clearOn=false;try{clearOn=localStorage.getItem('ascension-colors')==='clear'}catch(e){}
 function ownerColors(){S.kingdoms.kingdoms.forEach((k,i)=>{if(clearOn){if(!k.color0)k.color0=k.color;k.color=CLEAR[i%8]}else if(k.color0){k.color=k.color0;delete k.color0}OWNER_RGB[k.id]=k.color})}
 // a place changed hands: move the territory wash. Only the tiles whose colours changed are painted again, a little each frame.
@@ -661,11 +662,11 @@ function squad(a,x,y,u){const col=a.owner==='you'?'#3a73d6':a.role==='caravan'?'
     ctx.strokeStyle='rgba(120,90,50,.55)';ctx.beginPath();ctx.moveTo(0,-u*1.3);ctx.lineTo(0,-u*.55);ctx.moveTo(-u*.5,-u*1.2);ctx.lineTo(-u*.5,-u*.55);ctx.moveTo(u*.5,-u*1.2);ctx.lineTo(u*.5,-u*.55);ctx.stroke();
     ctx.fillStyle='#2e2016';for(const wx of[-u*.6,u*.6]){ctx.beginPath();ctx.arc(wx,u*.12,u*.3,0,7);ctx.fill();ctx.fillStyle='#a9824f';ctx.beginPath();ctx.arc(wx,u*.12,u*.12,0,7);ctx.fill();ctx.fillStyle='#2e2016'}
     ctx.restore()}
-  const soon3=!flatMap&&(window.World3D?World3D.state()!=='no':S.time<30);   // the 3D map is on its way: do not fetch the painted men (400 KB) for two seconds
+  const soon3=!flatMap&&(window.World3D?World3D.state()!=='no':performance.now()-BORN<20000);   // the 3D map is on its way: do not fetch the painted men (400 KB) for that short time
   let drew=true;
   // back row first so front soldiers overlap them
   for(let i=n-1;i>=0;i--){const c=i%cols,r=Math.floor(i/cols),fx=x+(c-(cols-1)/2)*u*.62+(r?u*.3:0),fy=y+(r-.5)*u*.75;
-    drew=!(soon3&&!Sprites.ready)&&Sprites.draw(ctx,'infantry',team,hd.x,hd.y,moving?'run':'idle',S.time+i*.37,fx,fy,size,1)&&drew}
+    drew=!soon3&&Sprites.draw(ctx,'infantry',team,hd.x,hd.y,moving?'run':'idle',S.time+i*.37,fx,fy,size,1)&&drew}
   if(!drew){ctx.fillStyle=col;for(let i=0;i<n;i++){ctx.beginPath();ctx.arc(x+(i%cols-2)*u*.5,y+(Math.floor(i/cols)-.5)*u*.5,u*.18,0,7);ctx.fill()}}
   ctx.beginPath();ctx.arc(x,y-u*1.9,u*.62,0,7);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
   ctx.fillStyle='#fff';ctx.font='bold '+(u*.6)+'px AscIcons,system-ui';ctx.textAlign='center';ctx.fillText(a.count,x,y-u*1.7);

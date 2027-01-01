@@ -1,17 +1,18 @@
 # Ascension terms of play
 
-**Rewrite before a store release:** it says that no purchase exists; crowns change that (see `crowns.md`, step 7).
+Draft for owner review, rewritten 2026-12-31. Not legal advice. Lines marked (app) are only true once the apps sell crowns.
 
-Draft for owner review. Not legal advice. Proposed offline mobile release.
+Effective [date] · [publisher legal name] · [contact address]
 
-Effective [date] · [publisher legal name] · [support contact]
+1. **The game.** You may play Ascension for your own fun. It belongs to [publisher legal name], with its art, story and music. Please do not copy it, sell it or pass it off as yours. Parts by others keep their own licences (list: [credits page]).
+2. **Be decent.** The leaderboard name and messages are yours. Names that insult, threaten or pretend to be somebody else can be removed. So can scores that were not played.
+3. **Your game is on your device.** If the device or its storage is lost, so is the game, unless you saved a file. We cannot bring back what we never had.
+4. **Crowns.** Crowns are earned by playing. They buy looks and champions. Every champion can also be earned by playing, and looks give no strength. Crowns have no value outside the game and cannot be turned into money.
+5. (app) **Buying crowns.** Purchases go through Apple or Google, with their prices and their rules for refunds. If money is refunded, the crowns go back too. Nothing random is sold. Ask a parent first if you are not grown up.
+6. **Changes.** The game grows and changes; strengths and prices in crowns may change too. What you bought stays yours as long as the game runs.
+7. **No promise of perfection.** We do our best, but the game comes as it is. Your rights as a consumer in your country always stay.
+8. **Questions:** [contact address].
 
-You may install and play Ascension for personal entertainment under the terms of the store where you obtained it. The publisher and applicable rights holders retain their rights to the game, artwork and writing. Please do not sell unauthorised copies or claim the game as your own. Nothing here restricts rights granted by applicable law or separate open-source licences.
+---
 
-The game depicts fictional battles. Check the store age rating before playing. A parent or guardian should review these terms when required.
-
-Your campaign is stored locally. Removing the app, changing devices or resetting storage can erase progress. Updates may change balance or save compatibility. We cannot recover a local save we never received. See the privacy notice before sending support material.
-
-Store rules apply to downloads, purchases and refund requests. No purchase is required inside this proposed build. Nothing in these terms removes mandatory consumer protections. Send problems to [support contact]. Review material changes before installing updates.
-
-Owner note — Confirm publisher identity, governing jurisdiction, age disclosures, support process, third-party notices and store compatibility. Remove this note before publication. This is not a replacement for the [Apple standard licence](https://developer.apple.com/help/app-store-connect/manage-app-information/provide-a-custom-license-agreement/).
+Owner's list before publishing (delete this part): publisher and country whose law applies; the age rating; Apple's standard licence can be used in place of this page for the App Store.
