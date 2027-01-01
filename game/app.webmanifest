@@ -2,7 +2,7 @@
  "id": "./",
  "name": "Ascension",
  "short_name": "Ascension",
- "description": "A single-player medieval fantasy strategy game.",
+ "description": "Make your own Lord, build castles, lead armies and hold the night.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

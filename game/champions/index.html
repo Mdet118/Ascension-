@@ -46,7 +46,7 @@ dialog{border:3px solid var(--line);border-radius:20px;background:var(--cream);c
 <section id="panel"><div id="row" role="group" aria-label="All champions"></div><div id="about" aria-live="polite"></div><div id="end"></div></section>
 </main>
 <dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p id="askP"></p><button id="yes">Yes</button><button id="no">Not now</button></dialog>
-<script src="../mouse.js?r=20261231e"></script><script src="../siege/three.min.js"></script><script src="../purse.js?v=6"></script><script src="../look/lord-looks.js?v=2"></script><script src="../look/champions.js?v=2"></script><script src="../look/lord.js?v=5"></script><script src="../look/meadow.js?v=1"></script>
+<script src="../mouse.js?r=20261231f"></script><script src="../siege/three.min.js"></script><script src="../purse.js?v=6"></script><script src="../look/lord-looks.js?v=3"></script><script src="../look/champions.js?v=2"></script><script src="../look/lord.js?v=6"></script><script src="../look/meadow.js?v=1"></script>
 <script>{
 const T=THREE,$=i=>document.getElementById(i),A=Champions,get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},SET='ascension-waves-set',comma=n=>String(n).replace(/\B(?=(\d{3})+$)/g,',');
 const sum=get('ascension-waves-sum',{});let purse=Purse.load(),me=null,yaw=.3,yawTo=.3,near=0,nearTo=0,t=0,last=0;

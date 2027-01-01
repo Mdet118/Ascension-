@@ -26,7 +26,7 @@ const LINES=[
   Q('order','Use your lord\u2019s order in battle','The button with the crown, once per battle, for example Rally.','map',x=>x.K.powerUsed?1:0,1,{gold:100}),
   Q('scout','Send a scout','Tap your army, then Scout, then a far spot.','map',x=>x.K.scouted?1:0,1,{food:100}),
   Q('tavern','Build a Tavern','Commanders come here to be hired.','build:Tavern',x=>blds(x.E,x.K,'Tavern').length,1,{gold:250}),
-  Q('hire','Hire a second commander','Tap the Tavern. A second commander can lead a second army.','tavern',x=>(x.K.commanders||[]).length,2,{gold:150}),
+  Q('hire','Hire a second commander','Tap the Tavern. A second commander can lead a second army.','tavern',x=>(x.K.commanders||[]).filter(c=>!c.captain).length,2,{gold:150}),
   Q('army2','Raise a second army','Bring your army home and share its soldiers, or train 20 new ones. Then one army guards and the other marches.','armies',x=>(x.S.armies||[]).filter(a=>a.owner==='you'&&!a.ally).length,2,{food:250,gold:100}),
   Q('study','Start research','Build an Academy and pick a subject.','academy',x=>Object.keys(x.K.tech||{}).length+(x.K.researching||[]).length,1,{gold:100,iron:40}),
   Q('envoy','Send an envoy','The white flag at the top. Friends trade with you and leave you alone.','realms',x=>x.K.envoys||0,1,{gold:60}),
