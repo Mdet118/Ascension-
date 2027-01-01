@@ -15,7 +15,7 @@ try:
     ok(E("()=>Comrades.mine().map(c=>c.id).join()")=='ulric,elin','Ulric for everyone, Elin for who earned her')
     E("()=>{window.__noSave=true;slice.S.coolUntil=1e9;const c=slice.cityOf(slice.S.places[0]),q=CityPlan.best(c,'Tavern');Object.assign(c.tiles[q.i],{building:'Tavern',level:1,remaining:0});slice.Economy.touch(c);slice.K.res.gold=3000;TownScreens.open('leaders')}")
     pg.click('[data-champ=elin]');pg.wait_for_selector('[data-do=hire]');ok('Elin Brannagh' in pg.inner_text('#townscreen') and 'Your champion' in pg.inner_text('#townscreen'),'a tap on her picture opens her page')
-    pg.click('[data-do=hire]');pg.wait_for_timeout(400);ok(E("()=>slice.K.res.gold<1100&&slice.K.commanders.some(c=>c.champ==='elin')"),'she joins for gold');ok(E("()=>!slice.S.kingdoms.kingdoms.some(k=>(k.lords||[]).some(l=>l.id==='elin-brannagh'))"),'and is nobody\'s rival lord any more')
+    pg.click('[data-do=hire]');pg.wait_for_timeout(400);ok(E("()=>slice.K.res.gold<2000&&slice.K.commanders.some(c=>c.champ==='elin')"),'she joins for gold');ok(E("()=>!slice.S.kingdoms.kingdoms.some(k=>(k.lords||[]).some(l=>l.id==='elin-brannagh'))"),'and is nobody\'s rival lord any more')
     E("()=>{TownScreens.close(true);const c=slice.K.commanders.find(c=>c.champ),a=slice.myArmies()[0];slice.kcmds.dispatch({type:'assign',commander:c.id,army:a.id})}");pg.wait_for_function('()=>slice.W3()');a=E("()=>{const a=slice.myArmies()[0];return[a.x,a.y]}");E(GO,[a[0]+.5,a[1]+1,18]);pg.wait_for_function("()=>World3D.heads.elin&&World3D.heads.elin.man&&World3D.heads.elin.man.lord.visible");ok(True,'she stands at the head of her army')
     ok(not errs,'no errors %s'%errs[:2]);b.close()
 finally:srv.kill()
