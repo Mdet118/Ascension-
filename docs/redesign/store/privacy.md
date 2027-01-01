@@ -1,28 +1,47 @@
 # Ascension privacy notice
 
-**Out of date, do not publish.** The game now has a leaderboard, support messages, counted visits and a purchase code, all stored at Supabase, so "we receive nothing" below is no longer true. The short text in the game (`game/support.js`, Privacy) is right. This page must be rewritten with the final list before a store release (see `crowns.md`, step 7).
+Draft for owner review, rewritten 2026-12-31 from what the game really stores. Not legal advice. Fill in the brackets and check it against the final app before it is published. Lines marked (app) are only true once the apps sell crowns.
 
-Draft for owner review. Not legal advice. For the proposed offline mobile build only. Replace bracketed details and verify the final app before publication.
+Effective [date] · [publisher legal name] · [contact address]
 
-Effective [date] · [publisher legal name] · [privacy contact]
+## In short
+
+- No account, no ads, no tracking across other apps or websites. We do not sell data.
+- Your game stays on your device.
+- A few things go to our database, so that the leaderboard, help and support work. They carry no name except the one you type yourself.
 
 ## What stays on your device
 
-Ascension is a single-player game. You can play without an account. The game saves campaign progress, preferences and sound settings on your device. We do not receive these records. We do not collect or sell personal data, track you across apps, use advertising identifiers or send analytics to a server.
+Your campaign, your Lord or Lady, champions, castles, crowns, looks and settings. If you delete the app or clear the browser's storage, they are gone. You can save a campaign to a file yourself.
 
-If you enable a playtest log, it holds game events and counts in memory during the session. Exporting creates a local file. You choose whether to share it. Check the contents before sharing. If you email us, your address and message reach us outside the game. We use them to answer your request and delete them when no longer needed, subject to legal obligations.
+## What is sent to our database
 
-## Control and retention
+| What | When | Why |
+|---|---|---|
+| Name for the leaderboard (you choose it), score, nights, castle and hero, a random number for your device | When a game of Endless Waves ends with your best score | The leaderboard. Everyone can see name and score |
+| Your message, the page you were on, kind of device and version, a random number for your device | When you send a problem or an idea | To read it and answer you |
+| Counts for the whole day: visits, minutes, games, kind of device. No random number, nothing about one person | While you play | To see whether the game works and is liked |
+| The text of an error in the game | When something breaks | To repair it |
+| (app) A random player number, which crowns were bought, when, at what price, whether refunded, and a copy of your purse | When you buy crowns | So that a purchase is never lost and can move to a new phone. The store handles the payment; we never see your card, name or mail address |
 
-Local saves remain until replaced or removed. Clearing app storage or deleting the app can permanently remove progress. Exported files must be deleted separately. Device backups and store services operate under your platform settings and policies. There is no publisher cloud copy to restore. This notice does not cover web hosting or the private development hub.
+Our database runs at Supabase. The web version is served by GitHub Pages; both see your internet address for a moment, as every website does. (app) Purchases go through Apple or Google and RevenueCat.
 
-We do not knowingly collect children's information through the game. Contact [privacy contact] with concerns. We will revise this notice before introducing network services or changing how information is handled.
+If you choose "Log in" on the first page, the company you log in with tells us [check at release: what the login button does by then].
 
-## Owner checklist · remove from published notice
+## How long, and how to have it deleted
 
-Conditional on a final binary and SDK audit confirming zero off-device collection by the app or partners. Inspect permissions, web requests, crash tools, backups, external links and diagnostics on both platforms. Include a public privacy URL and an in-app copy. Reassess if optional uploads, support forms, cloud services or tracking are added.
+Scores stay until the leaderboard starts anew. Messages stay until they are answered and no longer needed. (app) Purchases are kept as long as the law asks for.
 
-- Google Play Data safety draft — no user data collected or shared. No account creation. Complete the form for the actual release and verify any security questions independently.
-- Apple App Privacy draft — Data Not Collected. No linked data, tracking or partner data collection. Check required-reason APIs and privacy manifests separately.
+You can delete your messages and scores yourself at any time: Help and support, Privacy, "Delete my messages and scores". There you can also stop the counting of your visits. Or write to [contact address].
 
-[Google user data](https://support.google.com/googleplay/android-developer/answer/10144311) · [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) · [Apple privacy](https://developer.apple.com/app-store/app-privacy-details/)
+## Children
+
+The game does not ask for age, name or address. Please do not write personal things into messages or the leaderboard name. Parents can write to [contact address] and we delete what was sent.
+
+## Changes
+
+If the game starts to store something new, this page changes first.
+
+---
+
+Owner's list before publishing (delete this part): a public address for this page and a link to it in the app; Google Play "Data safety" and Apple "App Privacy" filled in from the table above (user content: messages and the chosen name; identifiers: the random number; diagnostics: errors; purchases, if on); check where the Supabase project stands (region) and name it; GDPR and US state rules with somebody who knows them.

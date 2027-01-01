@@ -40,6 +40,7 @@ game/city-plan.js
 game/city-tabs.js
 game/cloud.js
 game/commanders.js
+game/comrades.js
 game/court-ui.js
 game/court.js
 game/crown-dawn.webp
@@ -70,6 +71,7 @@ game/keep-safe.js
 game/kingdoms.js
 game/landmarks.js
 game/lands.js
+game/letters.js
 game/life.js
 game/look/alegreya-sans-latin-500-normal.woff2
 game/look/alegreya-sans-latin-700-normal.woff2

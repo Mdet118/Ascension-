@@ -14,4 +14,4 @@ function load(done){get('undead').then(D=>{for(const k in D)done('Z',k,shape(D[k
 // your own Lord, or Ulric: one of him, so he may be drawn finer than the crowd. In a fight he shows his fierce face
 const people={};let file=null;const who=id=>{const L=window.MyLord;const c=window.Champions&&Champions.of(id);return Object.assign({},id==='mine'&&L.load()||c&&c.look||L.ULRIC,{face:'fierce'})};
 function hero(sc,id){if(people[id]!==undefined||!window.Look||!window.MyLord)return;people[id]=null;file=file||new Promise((ok,no)=>{const s=document.createElement('script');s.src=HERE+'lord.js'+REL;s.onload=ok;s.onerror=no;document.head.append(s)});file.then(()=>window.LordMaker.make(sc,{world:true,look:who(id)})).then(l=>{l.hide();people[id]=l},e=>console.warn('the Lord stays away',e&&e.message))}
-window.WavesCrew={load,hero,lord:id=>people[id]||null,hide(){for(const k in people)if(people[k])people[k].hide()}}})();
+window.WavesCrew={shape,load,hero,lord:id=>people[id]||null,hide(){for(const k in people)if(people[k])people[k].hide()}}})();

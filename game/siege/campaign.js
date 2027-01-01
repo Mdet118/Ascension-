@@ -84,7 +84,8 @@ function keepGuns(game,b,left){const now={...left};for(const a of gunners(game,b
 function arm(s,list){if(!list)return;for(const e of s.engines)if(s.field||!e.team)e.removed=true;
  list.forEach((o,team)=>{for(const type of ['bolt','stone'])for(let i=0;i<(o?.[type]||0);i++){const sg=type==='bolt'?-1:1,rock=type==='stone',x=s.field?sg*(11+i*11)*(team?-1:1):team?sg*(6+i*4):sg*(13+i*10),z=s.field?(team?-1:1)*70:team?-20-i*4:48;s.engines.push({id:s.engines.length,type,team,x,z,y:rock?2:1.6,hp:100,cool:2+s.engines.length*.3,period:rock?8:5,range:rock?64:50,angle:team?0:Math.PI,shots:0,mobile:true});}});}
 const groundOf=(game,b,x,y)=>b.siege||!Land?null:Land.make(b.biome||'plains',(Math.imul(x+1,4457)^Math.imul(y+1,76543)^Math.imul(1+Math.floor((game.S?.time||0)/420),9176))>>>0);
-const skyOf=(game,g)=>Land?Land.sky(g,game.S?.time):'clear';
+// the weather of the map (weather.js) is the weather of the battle; night, sand and mist keep to the land
+const skyOf=(game,g)=>{if(!Land)return'clear';const s=Land.sky(g,game.S?.time),W=root.Weather||root.parent?.Weather,C=root.Court||root.parent?.Court;if(!W||!C||!['clear','rain','snow'].includes(s))return s;const w=W.at(game.S?.time||0,C.seasonAt(game.S?.time||0));return w.kind==='dry'||w.k<.3?s==='rain'?'clear':s:w.kind==='rain'&&s==='clear'?'rain':s};
 // your men do not storm a side without a gate when there is one round the corner
 function approach(F,city,side){const ok=s=>{const f=F.front(city,s);return !f.solid};return [side,(side+1)%4,(side+3)%4,(side+2)%4].find(ok)??side}
 function encounter(game,b){

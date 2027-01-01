@@ -179,7 +179,10 @@ const COL={ocean:[40,92,126],coast:[196,184,132],plains:[116,154,84],forest:[64,
 const{hash,vnoise}=Ground,OWNER_RGB={you:[64,118,232],foe:[218,72,62],bandit:[130,70,70]};
 const GR=Ground.create({T,w,COL,keep:()=>S.places.concat(S.nodes||[],S.sites||[]),places:()=>S.places});
 const{RES,TILT,HGT,HMAX,VOLC,CANY,volcAt,chainPts,elevAt,ROAD,hAt,TR,TGc,TB,TAl}=GR,TGN=N;   // hAt: height above sea at a map position (cells), smooth, used for placing everything on the tilted ground
-function ownerColors(){for(const k of S.kingdoms.kingdoms)OWNER_RGB[k.id]=k.color}
+// colours for people who mix up red and green: eight that stay apart from each other and from your blue in all common kinds of colour blindness (tests/clear-colors.cjs)
+const BORN=performance.now();
+const CLEAR=[[20,202,254],[228,254,46],[72,46,46],[150,124,20],[150,202,124],[46,20,150],[98,98,124],[176,254,228]];let clearOn=false;try{clearOn=localStorage.getItem('ascension-colors')==='clear'}catch(e){}
+function ownerColors(){S.kingdoms.kingdoms.forEach((k,i)=>{if(clearOn){if(!k.color0)k.color0=k.color;k.color=CLEAR[i%8]}else if(k.color0){k.color=k.color0;delete k.color0}OWNER_RGB[k.id]=k.color})}
 // a place changed hands: move the territory wash. Only the tiles whose colours changed are painted again, a little each frame.
 function rebake(){ownerColors();GR.retint(OWNER_RGB,Places.KINDS)}
 rebake();
@@ -465,7 +468,7 @@ function drawMap3(){const now=performance.now(),marching=S.armies.some(a=>a.owne
   const ok=now-(drawMap3.own||-1e9)>200?(drawMap3.own=now,S.places.map(p=>p.owner).join()+S.kingdoms.kingdoms.map(k=>k.id+k.color).join()):map3Own;if(ok!==map3Own){map3Own=ok;World3D.owners(atlasOwners(),o=>o==='bandit'||o==='foe'?null:OWNER_RGB[o])}
   if(fogOn!==drawMap3.fog){drawMap3.fog=fogOn;World3D.mist(FAs,fogOn)}
   let P=drawMap3.P;if(!P||now-drawMap3.at>200||drawMap3.f2!==fogOn){drawMap3.at=now;drawMap3.f2=fogOn;P=drawMap3.P=[];const add=(o,kind)=>P.push({x:o.x+.5,y:o.y+.5,kind,big:!!(o.capitalOf||o===S.places[0]),col:kind==='camp'?[122,48,48]:colOf(o.owner==='you'?'you':o.kingdom||o.owner||'neutral')});for(const p of S.places)if(seePlace(p))add(p,p.kind);for(const r of S.sites||[])if(known(r.x,r.y))add(r,'ruin');for(const r of S.nodes||[])if(known(r.x,r.y))add(r,r.kind);drawMap3.key=P.map(p=>p.kind[0]+p.x+','+p.y+p.col).join('|')}
-  const A=[];for(const a of S.armies){if(a.in||a.owner==='foe'&&!seeFoe(a))continue;const h=a.heading||{x:a.owner==='you'?.6:-.6,y:.8},tot=a.troops?Object.values(a.troops).reduce((n,v)=>n+v,0):0;A.push({id:a.id,wild:a.owner!=='you'&&(a.role!=='kingdom'||WILD_EMP[(kingOf(a.kid)||{}).empire]),fight:contact&&(contact.me===a||contact.foe===a)||offer&&(offer.me===a||offer.foe===a),x:a.x+.5,y:a.y+.5,n:a.count,kind:a.role==='caravan'?'caravan':'army',cav:tot?(a.troops.cavalry||0)/tot:.2,hx:h.x,hy:h.y,moving:!!(a.path&&a.prog&&!a.prog.done),col:a.owner==='you'?OWNER_RGB.you:a.role==='caravan'?[200,150,60]:a.role==='kingdom'?colOf(a.kid):[150,52,48]})}
+  const A=[];for(const a of S.armies){if(a.in||a.owner==='foe'&&!seeFoe(a))continue;const h=a.heading||{x:a.owner==='you'?.6:-.6,y:.8},tot=a.troops?Object.values(a.troops).reduce((n,v)=>n+v,0):0;A.push({id:a.id,wild:a.owner!=='you'&&(a.role!=='kingdom'||WILD_EMP[(kingOf(a.kid)||{}).empire]),fight:contact&&(contact.me===a||contact.foe===a)||offer&&(offer.me===a||offer.foe===a),x:a.x+.5,y:a.y+.5,n:a.count,kind:a.role==='caravan'?'caravan':'army',cav:tot?(a.troops.cavalry||0)/tot:.2,hx:h.x,hy:h.y,moving:!!(a.path&&a.prog&&!a.prog.done),hero:a.owner==='you'&&a.role!=='caravan'?(cm=>cm?cm.champ||(cm.id===K.playerLordId?'me':''):'')(commanderOf(a)):'',col:a.owner==='you'?OWNER_RGB.you:a.role==='caravan'?[200,150,60]:a.role==='kingdom'?colOf(a.kid):[150,52,48]})}
   for(const sc of S.scouts.list)A.push({id:'scout'+sc.id,x:sc.x+.5,y:sc.y+.5,n:2,kind:'scout',cav:1,hx:(sc.to&&sc.phase==='out'?sc.to.x-sc.x:-1),hy:(sc.to&&sc.phase==='out'?sc.to.y-sc.y:.5),moving:true,col:OWNER_RGB.you});
   const me=S.armies.find(a=>a.id===S.selected);if(!World3D.draw({...looks3(),part:window.Court?Court.seasonAt(S.time):.3,home:S.places[0]&&S.places[0].owner==='you'?S.places[0]:null,cam,W:cv.width,H:cv.height,time:S.time,places:P,placeKey:drawMap3.key,armies:A,sel:me&&{x:me.x+.5,y:me.y+.5},live:now-map3Touch<2000}))return false;
   ctx.clearRect(0,0,cv.width,cv.height);labels3();return true}
@@ -659,10 +662,11 @@ function squad(a,x,y,u){const col=a.owner==='you'?'#3a73d6':a.role==='caravan'?'
     ctx.strokeStyle='rgba(120,90,50,.55)';ctx.beginPath();ctx.moveTo(0,-u*1.3);ctx.lineTo(0,-u*.55);ctx.moveTo(-u*.5,-u*1.2);ctx.lineTo(-u*.5,-u*.55);ctx.moveTo(u*.5,-u*1.2);ctx.lineTo(u*.5,-u*.55);ctx.stroke();
     ctx.fillStyle='#2e2016';for(const wx of[-u*.6,u*.6]){ctx.beginPath();ctx.arc(wx,u*.12,u*.3,0,7);ctx.fill();ctx.fillStyle='#a9824f';ctx.beginPath();ctx.arc(wx,u*.12,u*.12,0,7);ctx.fill();ctx.fillStyle='#2e2016'}
     ctx.restore()}
+  const soon3=!flatMap&&(window.World3D?World3D.state()!=='no':performance.now()-BORN<20000);   // the 3D map is on its way: do not fetch the painted men (400 KB) for that short time
   let drew=true;
   // back row first so front soldiers overlap them
   for(let i=n-1;i>=0;i--){const c=i%cols,r=Math.floor(i/cols),fx=x+(c-(cols-1)/2)*u*.62+(r?u*.3:0),fy=y+(r-.5)*u*.75;
-    drew=Sprites.draw(ctx,'infantry',team,hd.x,hd.y,moving?'run':'idle',S.time+i*.37,fx,fy,size,1)&&drew}
+    drew=!soon3&&Sprites.draw(ctx,'infantry',team,hd.x,hd.y,moving?'run':'idle',S.time+i*.37,fx,fy,size,1)&&drew}
   if(!drew){ctx.fillStyle=col;for(let i=0;i<n;i++){ctx.beginPath();ctx.arc(x+(i%cols-2)*u*.5,y+(Math.floor(i/cols)-.5)*u*.5,u*.18,0,7);ctx.fill()}}
   ctx.beginPath();ctx.arc(x,y-u*1.9,u*.62,0,7);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
   ctx.fillStyle='#fff';ctx.font='bold '+(u*.6)+'px AscIcons,system-ui';ctx.textAlign='center';ctx.fillText(a.count,x,y-u*1.7);
@@ -1086,7 +1090,7 @@ function model3(){const pl=inside.pl,c=cityOf(pl),key=pl.id+'|'+(burning(pl)?'b'
 function spotAt(i,B,h,fwd){const k=devicePixelRatio;if(D3()){const q=Town3D.screen(cityOf(inside.pl),i,h||0,fwd||0);return[q[0]*k,q[1]*k]}const q=City.tileCenter(cityOf(inside.pl),i,{upright:upright()});return[B.ox+q.x*B.u,B.oy+q.y*B.u]}
 let touched=0;function drawTown3(){const k=devicePixelRatio,now=performance.now(),pl=inside.pl;if(now-touched>4000&&(drawTown3.odd=!drawTown3.odd))return;   // half the pictures while nobody touches it: a cooler phone and a longer battery
   if(inside.intro){inside.intro=null;inside.cam=inside.cam||fitTown()}
-  const B0=window.Builder&&Builder.mode;if(B0)touched=now;Town3D.draw(B0?Builder.model(model3()):model3(),{...looks3(inside.pl.y),time:B0==='shop'?S.time*0+260:S.time,sel:B0?null:sel,spots:B0?Builder.marks():place&&place.spots,still:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches});
+  const B0=window.Builder&&Builder.mode;if(B0)touched=now;Town3D.draw(B0?Builder.model(model3()):model3(),{...looks3(inside.pl.y),part:window.Court&&!B0?Court.seasonAt(S.time):null,time:B0==='shop'?S.time*0+260:S.time,sel:B0?null:sel,spots:B0?Builder.marks():place&&place.spots,still:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches});
   ctx.clearRect(0,0,cv.width,cv.height);if(B0){if(B0==='clear')drawAxes(insideBox());return}drawMarks(insideBox(),now/1000);ctx.fillStyle='rgba(251,240,212,.94)';ctx.fillRect(0,barY()*k,cv.width,30*k);ctx.fillStyle='#8a3b16';ctx.font='bold '+17*k+'px Almendra,AscIcons,system-ui';ctx.textAlign='left';ctx.fillText(pl.name+' \u00b7 '+Places.KINDS[pl.kind].label+' \u00b7 garrison '+Math.round(pl.garrison)+(insideCount(pl)?' \u00b7 \u2694 '+insideCount(pl)+' inside':'')+(pl.unrest>0?' \u00b7 unrest':''),14*k,(barY()+22)*k)}
 let place=null,marks={at:-1,list:[]},floats=[];const TALL=v=>v.t==='keep'?(v.lvl>1?2.4+.4*(v.lvl-2):1.4):v.t==='farm'||v.t==='garden'?.35:.55+.13*((v.lvl||1)-1)+.4;
 function cityMarks(){const now=performance.now();if(marks.pl===inside.pl.id&&now-marks.at<400)return marks.list;const c=cityOf(inside.pl),o=[];marks={at:now,pl:inside.pl.id,list:o};if(!c||inside.pl.owner!=='you')return o;
@@ -1741,6 +1745,7 @@ function gameMenu(){sel=null;panel.innerHTML='';panel.style.display='block';let 
   part('sound','Sound');if(window.SFX&&SFX.setPart)for(const[k,t]of[['music','Music'],['effects','Effects']]){const l=document.createElement('label'),r=document.createElement('input');l.className='setrow';l.textContent=t;r.type='range';r.min=0;r.max=100;r.value=Math.round(100*SFX.settings()[k]);r.setAttribute('aria-label',t+' volume');r.oninput=()=>SFX.setPart(k,r.value/100);r.onchange=()=>{if(k==='effects')SFX.play('coin')};l.append(r);at.append(l)}
   part('look','Picture and text');
   add('Text: '+(document.body.classList.contains('bigtext')?'large':'normal'),null,()=>{const big=!document.body.classList.contains('bigtext');keepSet('ascension-text',big?'big':'normal');document.body.classList.toggle('bigtext',big);gameMenu()},'text');
+  add('Colors of the realms: '+(clearOn?'easy to tell apart':'normal'),null,()=>{clearOn=!clearOn;keepSet('ascension-colors',clearOn?'clear':'normal');rebake();if(typeof miniKey!=='undefined')miniKey='';gameMenu()},'colors');
   add('Unexplored land: '+(fogOn?'a sketch':'shown'),null,()=>{fogOn=!fogOn;fogDirty=true;fogSnap=true;keepSet('ascension-sketch',fogOn?'1':'0');if(typeof miniKey!=='undefined')miniKey='';gameMenu()});
   add('Small map in the corner: '+(miniOpen?'on':'off'),null,()=>{setMini(!miniOpen);gameMenu()},'minimap');
   if(window.Town3D&&Town3D.state()!=='no')add('Town: '+(flatTown?'painted':'3D'),null,()=>{flatTown=!flatTown;keepSet('ascension-town',flatTown?'flat':'3d');if(flatTown){if(W3())Town3D.drop();else Town3D.release()}else Town3D.start();gameMenu()});

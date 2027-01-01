@@ -9,5 +9,8 @@ for(const draft of [d0,d1]){
  assert.match(draft,/Not legal advice/);
 }
 assert.match(d0,/Data safety/);
-assert.match(d0,/Data Not Collected/);
+// the game stores scores, messages and counts online since December 2026: the page may not say that nothing is collected
+assert.doesNotMatch(d0,/Data Not Collected|do not receive/i);
+for(const w of [/Supabase/,/leaderboard/i,/message/i,/Delete my messages and scores/])assert.match(d0,w);
+assert.ok(fs.readFileSync(path.join(__dirname,'../game/support.js'),'utf8').includes('Delete my messages and scores'));
 

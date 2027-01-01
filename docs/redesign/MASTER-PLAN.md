@@ -35,6 +35,7 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 - [x] Q13. (2026-12-28, on `redesign`) The map: ground, plants, shores, cloud shadows, drawn fog.
 
 ### Stage 4. Armies
+- [x] Champions in the Campaign (2026-12-31, `game/comrades.js`): called at the Tavern for 2,000 gold, as good as an uncommon commander; a relative takes over the seat (owner said yes); they stand at the head of their army on the map and in battle.
 - [x] Q14. Armies without a noble: a captain leads, own name and banner, three from the start and one more for each place held (at most 8).
 - [x] Q15. Veteran ranks (weak enemies do not count, recruits water them down; `ArmyManage.vetGain`, `vetMix`). Was: Veteran ranks up to 10%, history of battles, fewer points when troops are replaced, no farming. Build on `siege/veterans.js`.
 
@@ -45,7 +46,7 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 ### Stage 6. Life, sound, finish
 - [ ] Q18. Wind, birds, smoke, fireflies in Endless Waves and weather on the map (`game/weather.js`): done 2026-12-31. Open: music that belongs together in both modes.
 - [ ] Q19. Phones: speed, landscape and upright, a test on a real iPhone, iPad and Android.
-- [ ] Q20. Store text and posts rewritten 2026-12-31 (`store/listing.md`, `store/posts.md`). Open: the opening film still shows the old figures (`film-3d.js`).
+- [x] Q20. Store text and posts rewritten 2026-12-31 (`store/listing.md`, `store/posts.md`). The opening film has the storybook figures too (2026-12-31). Open: the film's houses.
 
 ## Next ten, reviewed 2026-12-23 after the storybook release (owner agreed to start)
 1. [x] Browser tests green on GitHub.
@@ -110,7 +111,7 @@ Make it readable before strangers test it.
 - [x] 38. **Plain icons, not emoji**, using the finished `icons.js`, so they look the same on every phone. **Done 2026-12-22:** a small colour font with 77 drawings of our own; icons.js itself is not used. To be seen on a real iPhone.
 - [x] 39. **Landscape layout**: put panels at the side so they do not cover half the city. **Done 2026-12-22:** on a phone held sideways, panels stand at the right side instead of covering the map.
 - [x] 40. **Hints that match the screen.** In the review the city hint was still showing on the world map after leaving by script; check the Leave button too. **Done 2026-12-22:** town hints disappear when you leave the town.
-- [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion. **Partly done 2026-12-22:** larger text (game menu), and rain respects reduced motion. Colour-blind patterns on the map are still to do.
+- [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion. **Partly done 2026-12-22:** larger text (game menu), and rain respects reduced motion. Colours of the realms that are easy to tell apart: under Game, Picture and text (2026-12-31).
 - [ ] 42. **Owner check: drag and pinch on a real iPhone** (old issue #67). All four drag directions and pinch worked in emulated touch on 2026-12-21.
 
 ## E. A rival with a face
@@ -159,7 +160,7 @@ Stop and check before building more.
 - [x] 76. **Quest chains**: wire the 7 in `quests.js`, one at a time, each playable to its end. **Done 2026-12-22:** the seven mysteries arrive by letter from the 15th minute, nearest first; steps need an army near a place; two endings each (game/deeds.js).
 - [x] 77. **Seasons**: wire `seasons.js` so winter changes marching and food. **Done 2026-12-22:** a year is one hour: harvest, marching and the look of the land change (game/court.js, world3d.js, town3d.js). seasons.js itself is not used.
 - [x] 78. **"While you were away" ends with one decision to make.** **Done 2026-12-22:** after time away, a decision follows the summary. **Gone 2026-12-24 (owner):** no time passes while you are away.
-- [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing. **Partly done 2026-12-22:** captures by other realms, wars and leagues are in the reports. Personal letters between lords are still to do.
+- [ ] 79. **News and letters**: wire `news.js` so you hear what other lords are doing. **Partly done 2026-12-22:** captures by other realms, wars and leagues are in the reports. Other rulers write to you about what you did (`game/letters.js`, 2026-12-31).
 - [ ] 80. **Monsters that look like monsters**: use the finished `art-monsters.js` in dens; let packs roam. **Partly done 2026-12-22:** the beast of the den, or the enemy lord's portrait, stands in the battle offer. Dens on the map keep their cave look.
 - [x] 81. **Trade routes you can protect or raid**, shown on the map. **Done 2026-12-22:** your own routes with wagons, guards, robbers and an alarm (game/trade.js); robbing a realm's merchants costs relations.
 - [x] 82. **The land matters**: volcano, canyons and frozen lakes affect travel or battle, or they are only scenery and say so. **Done 2026-12-22:** the land changes march speed, open battles (GROUND in rules.js) and what villages make; the volcano and canyons are scenery you cannot march through.
@@ -173,7 +174,7 @@ Stop and check before building more.
 - [x] 88. **Each empire looks different**: buildings, banners and soldiers. **Partly done 2026-12-22:** each empire's town has its own walls, roofs and tower tops in 3D. Soldiers and the battles do not yet. battles now use the stone, plaster, roofs and towers of the empire whose place it is. Soldiers still look alike. **Done 2026-12-22:** each empire's soldiers have their own helmets, shields, weapons, capes and horses in battle (DRESS in siege/view.js).
 - [x] 89. **Map polish**: tree and rock sprites, flowing rivers, less grain up close. **Done 2026-12-22:** answered by the 3D map: trees, rocks, moving water, no grain up close.
 - [ ] 90. **Damage shows**: buildings break and burn in sieges. **Partly done 2026-12-22:** a stormed town shows black houses and smoke for ten minutes. Buildings do not break during the battle itself.
-- [ ] 91. **Weather and season looks**: wire `atmosphere.js`. **Partly done 2026-12-22:** autumn leaves and winter snow on the 3D map and town; no rain or storms yet. rain in spring and autumn. Storms are still to do.
+- [x] 91. **Weather and season looks**: wire `atmosphere.js`. **Partly done 2026-12-22:** autumn leaves and winter snow on the 3D map and town; Rain, storms and snow since 2026-12-31 (`game/weather.js`), on the map, in towns, in battles and in Endless Waves.
 
 ## TEST 2. Is winning the crown fun?
 - [ ] 92. **Five people play Act 1 to the end** over several days. Record where they stop and why.
