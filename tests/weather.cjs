@@ -4,5 +4,5 @@ for(let t=0;t<3600*30;t+=3){const p=(t%3600)/3600,a=W.at(t,p),b=W.at(t,p);ok.dee
 for(const k in seen)ok(seen[k]>0,k);ok(seen.dry>seen.rain+seen.snow,'mostly dry');
 for(let i=1;i<200;i++)ok(W.at(i*W.SPELL,.3).k<.01,'a spell starts softly');
 const S=require('../game/sfx.js');for(const e of ['thunder','drizzle'])ok(S.effects.includes(e));
-ok(/'weather','storymap'/.test(fs.readFileSync(__dirname+'/../game/lord-entry.js','utf8')),'loaded before the map');
+ok(/'weather',('look\/beasts',)?'storymap'/.test(fs.readFileSync(__dirname+'/../game/lord-entry.js','utf8')),'loaded before the map');
 ok(!/S\.(armies|K|time)\s*[+\-]?=/.test(fs.readFileSync(__dirname+'/../game/weather.js','utf8')),'changes no rule');console.log('weather OK',n,seen);
