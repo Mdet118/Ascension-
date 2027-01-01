@@ -72,9 +72,11 @@ const buildTime=(k,name,tier)=>BUILDINGS[name]&&BUILDINGS[name].defense&&tier===
 const costOf=(name,tier)=>{const o={},m=TIER_COST[tier-1];for(const r in BUILDINGS[name].cost)o[r]=Math.round(BUILDINGS[name].cost[r]*m);return o};
 function canPay(k,cost){for(const r in cost)if(k.res[r]<cost[r])return'Not enough '+r;return null}
 function pay(k,cost){for(const r in cost)k.res[r]-=cost[r]}
-function builders(k){return 1+Math.floor(keepTier(k)/2)+1}                       // GUESS: 2 builders at keep tier 1, 3 at 2-3, 4 at 4-5
+function builders(k){return 1+keepTier(k)}   // GUESS: 2 builders at keep tier 1, one more with every tier (campaign-sim: stores ran over while everybody was busy)
 const busyBuilders=k=>allBuildings(k).filter(b=>b.remaining>0&&!b.quick).length;   // walls and towers go up in seconds and need no builder, so you can draw a whole line
 const QUICK=4;
+// double shifts: once per step a building that is going up can take as much material again, and the work left shrinks to a quarter. Materials only, never money. GUESS
+const SHIFT={from:60,left:.25};
 const mod=(k,n)=>k.mods&&k.mods[n]!=null?k.mods[n]:n==='happy'?0:1;   // seasons, laws, monuments and rank (court.js)
 function morale(k){let m=.8+Gov(k)+mod(k,'happy');for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].morale)m+=BUILDINGS[b.building].morale*bTier(b);for(const x of k.moraleMods)m+=x.amount*Math.max(0,Math.min(1,(x.until-k.t)/x.span));
   m-=Math.max(0,k.tax-.2)*(0.9-.06*techLevel(k,'Civics'))*1.0;return Math.max(0,Math.min(1.2,m))}
@@ -102,7 +104,7 @@ function tick(k,dt){clearTick(k,dt); // dt in real seconds; the caller passes wh
   if(k.pop!=null){const top=housing(k)+10;k.pop=k.pop<top?Math.min(top,k.pop+dt/MOVE_IN*mod(k,'food')):top}          // families move in one after the other
   k.t+=dt;const rt=rates(k),cap=storage(k);
   for(const r of RES){const old=k.res[r],v=old+rt[r]*dt/HOUR;k.res[r]=Math.max(0,r==='gold'||v<=old?v:old>=cap?old:Math.min(cap,v))} // storage caps gains (never destroys what you hold); gold is uncapped
-  for(const b of allBuildings(k))if(b.remaining>0){b.remaining=Math.max(0,b.remaining-dt*(1+.05*techLevel(k,'Engineering')+post(k,'steward'))*mod(k,'build'));if(!(b.remaining>0)){b.remaining=0;if(b.pending){b.level=b.pending;b.pending=0}k.built++}}
+  for(const b of allBuildings(k))if(b.remaining>0){b.remaining=Math.max(0,b.remaining-dt*(1+.05*techLevel(k,'Engineering')+post(k,'steward'))*mod(k,'build'));if(!(b.remaining>0)){b.remaining=0;delete b.hurried;if(b.pending){b.level=b.pending;b.pending=0}k.built++}}
   for(const b of allBuildings(k))if(ready(b)&&BUILDINGS[b.building].makes)b.basket=Math.min(BASKET,(b.basket||0)+dt);
   for(const q of k.researching){q.remaining=Math.max(0,q.remaining-dt);if(q.remaining<=0){k.tech[q.tech]=q.level}}
   k.researching=k.researching.filter(q=>q.remaining>0);forgeTick(k,dt);
@@ -140,6 +142,8 @@ function install(cmds){
     if(!BUILDINGS[t.building].keep){const why=tierAllowed(k,next);if(why)return why}else if(next>=4&&techLevel(k,'Engineering')<next)return'Needs Engineering level '+next;
     if(busyBuilders(k)>=builders(k))return'All builders are busy';return canPay(k,costOf(t.building,next))},
     apply(k,c){const t=tileOf(k,c),next=bTier(t)+1;pay(k,costOf(t.building,next));delete t.quick;t.pending=next;t.remaining=buildTime(k,t.building,next);if(next===2)k.lifted=(k.lifted||0)+1;return t}});
+  cmds.register('hurry',{check(k,c){const t=tileOf(k,c);if(!t||!(t.remaining>0))return'Nothing is being built here';if(t.hurried)return'They work double shifts already';if(t.remaining<SHIFT.from)return'Almost done';return canPay(k,costOf(t.building,t.pending||bTier(t)))},
+    apply(k,c){const t=tileOf(k,c);pay(k,costOf(t.building,t.pending||bTier(t)));t.remaining*=SHIFT.left;t.hurried=true;k.hurried=(k.hurried||0)+1;return t}});
   cmds.register('research',{check(k,c){if(!TECHS[c.tech])return'Unknown tech';const lv=techLevel(k,c.tech)+1;if(lv>5)return'Fully researched';if(k.researching.some(q=>q.tech===c.tech))return'Already researching';if(k.researching.length>=slots(k))return slots(k)?'All research slots are busy':'Build an Academy first';
     const cost={};for(const r in TECH_BASE)cost[r]=TECH_BASE[r]*TECH_COST[lv-1];return canPay(k,cost)},
     apply(k,c){const lv=techLevel(k,c.tech)+1,cost={};for(const r in TECH_BASE)cost[r]=TECH_BASE[r]*TECH_COST[lv-1];pay(k,cost);k.researching.push({tech:c.tech,level:lv,remaining:TECH_TIME_H[lv-1]*HOUR});return lv}});
@@ -156,6 +160,6 @@ function install(cmds){
   cmds.register('clearStop',{check(k){return k.clearing&&k.clearing.length?null:'Nobody is clearing land'},apply(k){const n=k.clearing.length;k.clearing=[];k.clearT=0;return n}});
   cmds.register('setTax',{check(k,c){return typeof c.value==='number'&&c.value>=0&&c.value<=1?null:'Tax must be between 0 and 1'},apply(k,c){k.tax=c.value;k.taxSet=true;return k.tax}});
 }
-const Economy={WORKS,LEARN,TECH_DOES,techCost,techLevel,learned,ENGINES,forgeTier,forgeSpeed,forgeCap,limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
+const Economy={SHIFT,WORKS,LEARN,TECH_DOES,techCost,techLevel,learned,ENGINES,forgeTier,forgeSpeed,forgeCap,limitOf,countIn,limitWhy,buildTime,EARLY,CLEAR,clearLeft,built,touch,busyBuilders,PACE,BASKET,harvest,TROOPS,barracksTier,trainSpeed,queueCap,queued,trainCost,soldierCount,RES,TIERS,TIER_COST,TIER_TIME_H,TIER_OUT,BUILDINGS,TECHS,TECH_TIME_H,newKingdom,keepTier,tierAllowed,costOf,builders,morale,moraleMult,housing,storage,rates,tick,catchUp,slots,install,allBuildings};
 if(typeof module!=='undefined'&&module.exports)module.exports=Economy;else root.Economy=Economy;
 })(typeof globalThis!=='undefined'?globalThis:this);

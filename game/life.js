@@ -10,6 +10,8 @@ const CARAVAN_SPEED=.7,PATROL_SPEED=.85;                 // share of the base wa
 const CARAVAN_MAX_TRIP=110,   // GUESS: about two minutes at speed 1; on a big world merchants trade with their region, not the far coast
   CARAVAN_MIN_TRIP=12,STOP_SECONDS=8;                // routes are at least 12 cells; a caravan rests 8 s at each stop
 const PATROL_MAX=2,PATROL_EVERY=100,FIRST_PATROL=35,PATROL_RANGE=16,PATROL_PAUSE=[4,12]; // GUESS: 2 per camp, wander up to 16 cells out
+// packs of beasts leave the dens near your land and roam close by. Beating a pack weakens its den
+const PACK_EVERY=170,PACK_MAX=6,PACK_NEAR=70,PACK_RANGE=9,FIRST_PACK=420,BEAST=[[/wolf/i,'wolf','Wolves'],[/bear/i,'bear','Bears'],[/troll/i,'troll','Trolls'],[/bog/i,'bog','Bog beasts'],[/scorpion/i,'scorpion','Scorpions'],[/boar/i,'boar','Boars'],[/drake/i,'drake','Drakes'],[/frost/i,'frost','Frost beasts']],beastOf=name=>BEAST.find(b=>b[0].test(name||''))||BEAST[0];   // GUESS
 const HOME_PEACE=24,HELD_PEACE=12;                         // GUESS: patrols keep this many cells away from your castle, and from the other places you hold
 const TRADE_FEE=.4;                                      // GUESS: a caravan arriving at your place pays 40% of its gold as a fee
 const TRADE_KINDS=['village','town','hub','fort'];
@@ -42,11 +44,12 @@ function spawnPatrol(env,camp,L,seed){const r=rngFor(seed,L)(env),c=30+Math.floo
   const a={id:env.makeId('army'),owner:'foe',role:'patrol',x:camp.x,y:camp.y,count:c,path:null,prog:null,home:{x:camp.x,y:camp.y,id:camp.id},campId:camp.id,
     speed:PATROL_SPEED,wait:2};env.armies.push(a);return a}
 
+function spawnPack(env,den,L,seed){const r=rngFor(seed,L)(env),b=beastOf(den.name),n=Math.max(8,Math.round(den.garrison*(.3+r()*.15))),a={id:env.makeId('army'),owner:'foe',role:'patrol',beast:b[1],x:den.x,y:den.y,count:n,path:null,prog:null,home:{x:den.x,y:den.y,id:den.id},campId:den.id,speed:.7,wait:2};env.armies.push(a);return a}
 // where a patrol goes next: a walkable cell within range of its camp, preferring a trade road when it can see one
 // your own land is safe: bandits do not walk there. How deep a spot lies inside it (0: outside)
 function inYours(env,x,y){let d=0;if(env.isHeld)env.places.forEach((p,i)=>{if(p.kind==='camp'||!env.isHeld(p))return;d=Math.max(d,(i?HELD_PEACE:HOME_PEACE)-Math.hypot(p.x-x,p.y-y))});return d}
 function patrolTarget(env,a,r){const h=a.home,near=inYours(env,h.x,h.y)>0;           // a camp that lies on your land keeps its men close to its own fire
-  for(let i=0;i<30;i++){const ang=r()*Math.PI*2,d=near?2+r()*3:4+r()*(PATROL_RANGE-4),x=Math.round(h.x+Math.cos(ang)*d),y=Math.round(h.y+Math.sin(ang)*d);
+  for(let i=0;i<30;i++){const ang=r()*Math.PI*2,d=near?2+r()*3:4+r()*((a.beast?PACK_RANGE:PATROL_RANGE)-4),x=Math.round(h.x+Math.cos(ang)*d),y=Math.round(h.y+Math.sin(ang)*d);
     if(x<2||y<2||x>env.w.N-3||y>env.w.N-3)continue;if(inYours(env,x,y)>(near?inYours(env,h.x,h.y)+.5:0))continue;if(env.T.cellSpeed(env.w,x,y)>0)return{x,y}}
   return{x:h.x,y:h.y}}
 
@@ -64,8 +67,11 @@ function tick(env,L,dt,fight){
   const camps=env.places.filter(p=>p.kind==='camp'&&p.owner==='bandit');
   for(const c of camps){const mine=patrols(env.armies).filter(a=>a.campId===c.id);if(L.nextPatrol[c.id]==null)L.nextPatrol[c.id]=FIRST_PATROL;
     if(mine.length<(inYours(env,c.x,c.y)>0?1:PATROL_MAX)&&env.time>=L.nextPatrol[c.id]){spawnPatrol(env,c,L,seed);L.nextPatrol[c.id]=env.time+PATROL_EVERY}}
-  // a destroyed camp disbands its patrols
-  for(let i=env.armies.length-1;i>=0;i--){const a=env.armies[i];if(a.role==='patrol'&&!a.trade&&!camps.some(c=>c.id===a.campId))env.armies.splice(i,1)}
+  // packs: only from dens that lie near what you hold, one for each den, and never many at once
+  const dens=env.places.filter(p=>p.kind==='den'&&p.garrison>=8);
+  if(env.isHeld&&env.time>=(L.nextPack==null?L.nextPack=Math.max(FIRST_PACK,env.time+30):L.nextPack)){L.nextPack=env.time+PACK_EVERY;const own=env.places.filter(p=>env.isHeld(p)&&p.kind!=='camp'),out=env.armies.filter(a=>a.beast);if(out.length<PACK_MAX){const c=dens.filter(d=>!out.some(a=>a.campId===d.id)&&own.some(p=>Math.hypot(p.x-d.x,p.y-d.y)<PACK_NEAR)&&!inYours(env,d.x,d.y));if(c.length)spawnPack(env,c[Math.floor(rngFor(seed,L)(env)()*c.length)],L,seed)}}
+  // a destroyed camp disbands its patrols, an empty den its pack
+  for(let i=env.armies.length-1;i>=0;i--){const a=env.armies[i];if(a.role==='patrol'&&!a.trade&&!(a.beast?dens:camps).some(c=>c.id===a.campId))env.armies.splice(i,1)}
   if(fight)return;                                               // nobody takes a new route while a fight or an offer is open
   for(const a of env.armies){
     if(a.role!=='caravan'&&a.role!=='patrol'||a.trade)continue;                     // wagons and robbers of a trade route: trade.js
@@ -83,9 +89,9 @@ function tick(env,L,dt,fight){
         else a.to=here.id}
       else{const to=env.places.find(p=>p.id===a.to)||tradePlaces(env.places)[0];if(!to||!setPath(env,a,{x:to.x,y:to.y}))a.wait=5}}}
 }
-const describe=a=>a.trade?a.role==='caravan'?'Your trade wagon ('+a.count+' guards)':'Robbers ('+a.count+')':a.role==='caravan'?'Merchant caravan ('+a.count+' guards)':a.role==='patrol'?'Bandit patrol ('+a.count+')':'Enemy army ('+a.count+')';
-const lootOf=a=>a.role==='caravan'?Object.assign({},a.cargo):a.role==='patrol'?{gold:15+Math.round(a.count*.6)+(a.loot?a.loot.gold:0)}:null;
+const describe=a=>a.trade?a.role==='caravan'?'Your trade wagon ('+a.count+' guards)':'Robbers ('+a.count+')':a.role==='caravan'?'Merchant caravan ('+a.count+' guards)':a.beast?(BEAST.find(b=>b[1]===a.beast)||BEAST[0])[2]+' ('+a.count+')':a.role==='patrol'?'Bandit patrol ('+a.count+')':'Enemy army ('+a.count+')';
+const lootOf=a=>a.role==='caravan'?Object.assign({},a.cargo):a.beast?{food:25+Math.round(a.count*1.2),gold:5+Math.round(a.count*.4)}:a.role==='patrol'?{gold:15+Math.round(a.count*.6)+(a.loot?a.loot.gold:0)}:null;
 
-const Life={CARAVAN_MAX,CARAVAN_EVERY,PATROL_MAX,PATROL_EVERY,PATROL_RANGE,HOME_PEACE,HELD_PEACE,inYours,patrolTarget,TRADE_FEE,CARAVAN_SPEED,PATROL_SPEED,TRADE_KINDS,state,tick,spawnCaravan,spawnPatrol,pickRoute,cargoFor,guardsFor,describe,lootOf,caravans,patrols,isTrade,tradePlaces};
+const Life={CARAVAN_MAX,CARAVAN_EVERY,PATROL_MAX,PACK_MAX,PACK_RANGE,PATROL_EVERY,BEAST,beastOf,spawnPack,PATROL_RANGE,HOME_PEACE,HELD_PEACE,inYours,patrolTarget,TRADE_FEE,CARAVAN_SPEED,PATROL_SPEED,TRADE_KINDS,state,tick,spawnCaravan,spawnPatrol,pickRoute,cargoFor,guardsFor,describe,lootOf,caravans,patrols,isTrade,tradePlaces};
 if(typeof module!=='undefined'&&module.exports)module.exports=Life;else root.Life=Life;
 })(typeof globalThis!=='undefined'?globalThis:this);

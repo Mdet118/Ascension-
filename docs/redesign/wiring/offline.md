@@ -44,6 +44,7 @@ game/comrades.js
 game/court-ui.js
 game/court.js
 game/crown-dawn.webp
+game/daily.js
 game/deeds.js
 game/dialogue.js
 game/discoveries.js
@@ -78,6 +79,7 @@ game/look/alegreya-sans-latin-700-normal.woff2
 game/look/alegreya-sans-latin-800-normal.woff2
 game/look/almendra.woff2
 game/look/atlas.webp
+game/look/beasts.js
 game/look/cards/Academy.webp
 game/look/cards/Barracks.webp
 game/look/cards/Farm.webp
@@ -471,6 +473,7 @@ game/opinions.js
 game/owner/index.html
 game/owner/owner.js
 game/portraits.js
+game/pressure.js
 game/purse.js
 game/quest-lines.js
 game/quest-ui.js

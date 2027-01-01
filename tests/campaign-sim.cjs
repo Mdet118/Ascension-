@@ -1,0 +1,7 @@
+// a sensible player over a long evening: every keep tier comes, none at once, and the stores do not stand full most of the time
+const ok=require('node:assert/strict'),R=require('../tools/campaign-sim').run(12),slow=require('../tools/campaign-sim').run(12,{slow:true}),E=require('../game/economy');
+ok(R.first[3]>.3&&R.first[3]<1.5,'tier 3 in the first hour or so: '+R.first[3]);ok(R.first[5]>4&&R.first[5]<10,'tier 5 in an evening or two: '+R.first[5]);ok(R.full<.2,'stores full '+R.full);ok(slow.full>R.full,'double shifts are what helps');
+for(const r of R.rows)for(const k of E.RES)ok(r[k]>=0);
+// double shifts: once a step, for materials, not in the last minute, and gone with the next step
+const Sim=require('../sim-core.js'),City=require('../slice/city.js'),k=E.newKingdom(),c=City.create('castle',7);c.id='h';k.cities.push(c);for(const t of c.tiles)if(t.building)t.level=3;const d=Sim.createCommands(()=>k);E.install(d);const go=q=>d.dispatch({city:'h',...q});k.raised=99;k.lifted=9;Object.assign(k.res,{wood:9e3,stone:9e3,iron:9e3,gold:9e3});
+const i=c.tiles.findIndex(t=>!t.building&&t.terrain==='grass');go({type:'build',name:'Farm',tile:i});const t=c.tiles[i];E.tick(k,31);ok(t.level===1||!t.remaining);ok(go({type:'upgrade',tile:i}).ok);const w=k.res.wood,left=t.remaining;ok(go({type:'hurry',tile:i}).ok);ok.equal(k.res.wood,w-E.costOf('Farm',2).wood);ok.equal(t.remaining,left*E.SHIFT.left);ok(!go({type:'hurry',tile:i}).ok,'once');E.tick(k,200);ok(t.level===2&&!t.hurried);ok(!go({type:'hurry',tile:i}).ok,'nothing to hurry');console.log('campaign-sim OK')
