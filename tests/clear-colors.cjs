@@ -1,0 +1,5 @@
+// the colours "easy to tell apart" stay apart from each other and from your blue, for normal eyes and with red or green blindness
+const ok=require('node:assert/strict'),s=require('fs').readFileSync(__dirname+'/../game/game.js','utf8'),P=JSON.parse(/const CLEAR=(\[\[.*?\]\])/.exec(s)[1]).concat([[64,118,232]]);ok.equal(P.length,9);
+const M=[[[1,0,0],[0,1,0],[0,0,1]],[[.367322,.860646,-.227968],[.280085,.672501,.047413],[-.01182,.04294,.968881]],[[.152286,1.052583,-.204868],[.114503,.786281,.099216],[-.003882,-.048116,1.051998]]];   // Machado 2009
+const lin=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}),lab=([r,g,b])=>{const l=Math.cbrt(.4122*r+.5363*g+.0515*b),m=Math.cbrt(.2119*r+.6807*g+.1074*b),q=Math.cbrt(.0883*r+.2817*g+.63*b);return[.2105*l+.7936*m-.0041*q,1.978*l-2.4286*m+.4506*q,.0259*l+.7828*m-.8087*q]};
+let min=99;for(const m of M){const L=P.map(c=>{const q=lin(c);return lab(m.map(r=>Math.max(0,r.reduce((a,v,i)=>a+v*q[i],0))))});for(let i=0;i<9;i++)for(let j=0;j<i;j++)min=Math.min(min,100*Math.hypot(...L[i].map((v,k)=>v-L[j][k])))}ok(min>15,'closest pair '+min);console.log('clear colors OK, closest pair',min.toFixed(1));

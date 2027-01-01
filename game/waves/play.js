@@ -128,6 +128,7 @@ let then=0,slowN=0,gemsWas=0;function step(dt,quiet){if(W&&(mode==='night'||mode
   if(mode==='night'&&tipT>=0){tipT+=dt;const t=TIPS.filter(q=>tipT>=q[0]).pop();if(t){hint(t[1]);if(!t[1])tipT=-1}}}
  hud(dt);if(fl>0){fl=Math.max(0,fl-dt*3);const f=$('#flash');if(f)f.style.opacity=still?fl*.3:fl}
  if(W&&mode!=='design'&&!quiet)Vw.draw(W,mode==='pause'?wasP:mode==='level'||mode==='base'||mode==='dawn'||mode==='over'?'day0'.slice(0,mode==='base'?3:0)||'night':mode,mode==='level'||mode==='pause'||mode==='base'?dt*.06:dt)}
+Vw.noise=(n,v)=>{if(n==='thunder'){hiss(2.4,.5*v,300,50);tone(62,2,.28*v,{to:28,type:'sine'})}else hiss(.6,.28*v,5600,4600)};
 // the place itself: an owl now and then by night, birds by day
 let nextCall=0;function around(t){if(t<nextCall)return;nextCall=t+7000+Math.random()*11000;if(mode==='menu'||!W||!AC)return;if(W.phase==='night'){tone(392,.26,.028,{to:349,type:'sine'});tone(370,.5,.032,{to:311,type:'sine',at:.42})}else for(let i=0,f=2300+Math.random()*900;i<3+Math.random()*3;i++)tone(f*(1+Math.random()*.2),.08,.018,{to:f*1.35,type:'sine',at:i*.13})}
 let acc=[];function loop(t){requestAnimationFrame(loop);if(window.WavesHold)return;around(t);const real=then?(t-then)/1000:.016;then=t;step(Math.min(.05,real));if(real<1){acc.push(real);if(acc.length>=90){const m=acc.sort((a,b)=>a-b)[45];acc=[];if(m>.030&&++slowN>=2&&!document.hidden){slowN=0;Vw.lower()}}}}

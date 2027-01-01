@@ -154,6 +154,6 @@ const store={},one=(k,fn,l)=>store[k]=store[k]||bake(fn,l);
 // how a castle is built and painted: before anything of it is baked (or keep() a second store for a picture)
 function style(k,a,b){const s=STYLES[k]||{};STY=s;ST=s.st||'#d9c8a2';ST2=s.st2||'#a8987e';ST3=s.st3||'#ecdfbf';WIN=s.win||'#ffc861';BLUE=a||s.blue||'#3f74dc';RED=b||s.red||'#ea6428';for(const q in store)if(q.startsWith('c_'))delete store[q]}
 const STYLES={},decked=k=>()=>{CASTLE[k]();if(STY[k])STY[k]()};
-window.WavesModels={style,STYLES,SKINS,BACKS,kit:{E,B,C,K,rod,flat,add,orbs,tower,teeth,window_,flag,jit},sun,wind,stone,flesh,bake,WALLH,RED,BLUE,DEADS,PEOPLE,
+window.WavesModels={style,STYLES,SKINS,BACKS,kit:{E,B,C,K,rod,flat,add,orbs,tower,teeth,window_,flag,hat,jit},sun,wind,stone,flesh,bake,WALLH,RED,BLUE,DEADS,PEOPLE,
  hero:o=>one('h_'+JSON.stringify(o),()=>hero(o),1),dead:k=>one('d_'+k,DEADS[k],1),man:k=>one('m_'+k,PEOPLE[k],1),land:k=>one('l_'+k,LAND[k]),
  castle:k=>one('c_'+k,k==='link'?()=>{CASTLE.link(1)();if(STY.link)STY.link()}:k==='diag'?CASTLE.link(1.4142):k==='tower'?()=>{CASTLE.tower(RED,.5)();if(STY.tower)STY.tower()}:k==='tower2'?()=>{CASTLE.tower(BLUE,2.6)();if(STY.tower)STY.tower()}:decked(k))}})();
