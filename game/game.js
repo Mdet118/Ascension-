@@ -179,7 +179,9 @@ const COL={ocean:[40,92,126],coast:[196,184,132],plains:[116,154,84],forest:[64,
 const{hash,vnoise}=Ground,OWNER_RGB={you:[64,118,232],foe:[218,72,62],bandit:[130,70,70]};
 const GR=Ground.create({T,w,COL,keep:()=>S.places.concat(S.nodes||[],S.sites||[]),places:()=>S.places});
 const{RES,TILT,HGT,HMAX,VOLC,CANY,volcAt,chainPts,elevAt,ROAD,hAt,TR,TGc,TB,TAl}=GR,TGN=N;   // hAt: height above sea at a map position (cells), smooth, used for placing everything on the tilted ground
-function ownerColors(){for(const k of S.kingdoms.kingdoms)OWNER_RGB[k.id]=k.color}
+// colours for people who mix up red and green: eight that stay apart from each other and from your blue in all common kinds of colour blindness (tests/clear-colors.cjs)
+const CLEAR=[[20,202,254],[228,254,46],[72,46,46],[150,124,20],[150,202,124],[46,20,150],[98,98,124],[176,254,228]];let clearOn=false;try{clearOn=localStorage.getItem('ascension-colors')==='clear'}catch(e){}
+function ownerColors(){S.kingdoms.kingdoms.forEach((k,i)=>{if(clearOn){if(!k.color0)k.color0=k.color;k.color=CLEAR[i%8]}else if(k.color0){k.color=k.color0;delete k.color0}OWNER_RGB[k.id]=k.color})}
 // a place changed hands: move the territory wash. Only the tiles whose colours changed are painted again, a little each frame.
 function rebake(){ownerColors();GR.retint(OWNER_RGB,Places.KINDS)}
 rebake();
@@ -1741,6 +1743,7 @@ function gameMenu(){sel=null;panel.innerHTML='';panel.style.display='block';let 
   part('sound','Sound');if(window.SFX&&SFX.setPart)for(const[k,t]of[['music','Music'],['effects','Effects']]){const l=document.createElement('label'),r=document.createElement('input');l.className='setrow';l.textContent=t;r.type='range';r.min=0;r.max=100;r.value=Math.round(100*SFX.settings()[k]);r.setAttribute('aria-label',t+' volume');r.oninput=()=>SFX.setPart(k,r.value/100);r.onchange=()=>{if(k==='effects')SFX.play('coin')};l.append(r);at.append(l)}
   part('look','Picture and text');
   add('Text: '+(document.body.classList.contains('bigtext')?'large':'normal'),null,()=>{const big=!document.body.classList.contains('bigtext');keepSet('ascension-text',big?'big':'normal');document.body.classList.toggle('bigtext',big);gameMenu()},'text');
+  add('Colors of the realms: '+(clearOn?'easy to tell apart':'normal'),null,()=>{clearOn=!clearOn;keepSet('ascension-colors',clearOn?'clear':'normal');rebake();if(typeof miniKey!=='undefined')miniKey='';gameMenu()},'colors');
   add('Unexplored land: '+(fogOn?'a sketch':'shown'),null,()=>{fogOn=!fogOn;fogDirty=true;fogSnap=true;keepSet('ascension-sketch',fogOn?'1':'0');if(typeof miniKey!=='undefined')miniKey='';gameMenu()});
   add('Small map in the corner: '+(miniOpen?'on':'off'),null,()=>{setMini(!miniOpen);gameMenu()},'minimap');
   if(window.Town3D&&Town3D.state()!=='no')add('Town: '+(flatTown?'painted':'3D'),null,()=>{flatTown=!flatTown;keepSet('ascension-town',flatTown?'flat':'3d');if(flatTown){if(W3())Town3D.drop();else Town3D.release()}else Town3D.start();gameMenu()});
