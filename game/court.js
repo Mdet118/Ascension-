@@ -13,9 +13,10 @@ const LAW_COST=150,LAW_WAIT=600,FEAST={gold:250,food:200,happy:.14,span:720,wait
 const PERKS={Baron:{text:'Training +10%',mods:{train:1.1}},Count:{text:'One more army',armies:1},Duke:{text:'Envoys bring 50% more goodwill',envoy:1.5},King:{text:'Tax +20%',mods:{gold:1.2}}},RANKS=[[60,'Baron'],[180,'Count'],[400,'Duke'],[800,'King']];
 const court=k=>k.court=k.court||{laws:{},lawAt:{},monument:0,swords:0,used:{},waiting:[]};
 const perks=points=>RANKS.filter(r=>points>=r[0]).map(r=>Object.assign({rank:r[1]},PERKS[r[1]]));
-function mods(k,t,points){const c=court(k),m={food:1,wood:1,stone:1,iron:1,gold:1,train:1,build:1,happy:0},add=o=>{for(const x in o||{})if(x==='happy')m.happy+=o[x];else m[x]*=o[x]};
+function mods(k,t,points){const c=court(k),m={food:1,wood:1,stone:1,iron:1,gold:1,train:1,build:1,march:1,happy:0},add=o=>{for(const x in o||{})if(x==='happy')m.happy+=o[x];else m[x]*=o[x]};
   m.food*=season(t).food;for(const L of LAWS){const v=c.laws[L.id];add(v===L.a.id?L.a.mods:v===L.b.id?L.b.mods:null)}
-  const u=1+.03*c.monument;for(const x of['food','wood','stone','iron','gold'])m[x]*=u;m.happy+=.02*c.monument;for(const p of perks(points||0))add(p.mods);return m}
+  const u=1+.03*c.monument;for(const x of['food','wood','stone','iron','gold'])m[x]*=u;m.happy+=.02*c.monument;for(const p of perks(points||0))add(p.mods);
+  for(const w of WORKS){const n=(c.works||{})[w.id]||0;if(n)for(const x in w.mods)if(x==='happy')m.happy+=w.mods[x]*n;else m[x]*=1+w.mods[x]*n}return m}
 const extraArmies=points=>perks(points||0).reduce((n,p)=>n+(p.armies||0),0),envoyBonus=points=>perks(points||0).reduce((n,p)=>p.envoy||n,1);
 const wait=(k,key,t)=>Math.max(0,(court(k).used[key]??-1e9)-t);
 function setLaw(k,id,choice,t){const c=court(k),L=LAWS.find(l=>l.id===id);if(!L||![L.a.id,L.b.id].includes(choice))return'No such law';if(c.laws[id]===choice)return'That is the law already';const first=!c.laws[id];if(!first&&(c.lawAt[id]??-1e9)+LAW_WAIT>t)return'People need time to get used to a new law';if(!first&&k.res.gold<LAW_COST)return'Changing a law costs '+LAW_COST+' gold';if(!first)k.res.gold-=LAW_COST;c.laws[id]=choice;c.lawAt[id]=t;return null}
@@ -23,6 +24,15 @@ function mood(k,amount,span){k.moraleMods=k.moraleMods||[];k.moraleMods.push({am
 function feast(k,t){if(wait(k,'feast',t))return'The cooks need a rest';if(k.res.gold<FEAST.gold||k.res.food<FEAST.food)return'A feast costs '+FEAST.gold+' gold and '+FEAST.food+' food';k.res.gold-=FEAST.gold;k.res.food-=FEAST.food;mood(k,FEAST.happy,FEAST.span);court(k).used.feast=t+FEAST.wait;return null}
 const swordsCost=k=>SWORDS.gold+SWORDS.more*court(k).swords;
 function hireSwords(k,t){if(wait(k,'swords',t))return'No company is free right now';const g=swordsCost(k);if(k.res.gold<g)return'They want '+g+' gold';k.res.gold-=g;const c=court(k);c.swords++;c.used.swords=t+SWORDS.wait;k.reserve=k.reserve||{infantry:0,archers:0,cavalry:0};k.reserve.infantry+=40;k.reserve.archers+=20;return null}
+// great works: what a rich realm does with full stores. One at a time, paid in material, six steps each; every step costs more. They need no builders. GUESS: prices and sizes
+const WORKS=[{id:'roads',icon:'\u{1F9ED}',name:'King\u2019s roads',text:'your armies march 4% faster',mods:{march:.04}},{id:'aqueduct',icon:'\u{1F30A}',name:'Aqueduct',text:'food +6%, mood +1%',mods:{food:.06,happy:.01}},
+ {id:'minster',icon:'\u{1F56F}',name:'Minster',text:'mood +3%',mods:{happy:.03}},{id:'harbor',icon:'\u2696',name:'Trade hall',text:'gold +8%',mods:{gold:.08}},
+ {id:'arsenal',icon:'\u2694',name:'Great arsenal',text:'training 8% faster',mods:{train:.08}},{id:'lodge',icon:'\u{1F528}',name:'Masons\u2019 lodge',text:'building 6% faster',mods:{build:.06}}];
+const WORK={keep:3,steps:6,time:600,base:{wood:9000,stone:9000,iron:4500,food:7000},grow:1.6};
+const workStep=(k,id)=>(court(k).works||{})[id]||0,workCost=(k,id)=>{const o={},g=Math.pow(WORK.grow,workStep(k,id));for(const r in WORK.base)o[r]=Math.round(WORK.base[r]*g/100)*100;return o};
+function startWork(k,id,t,keep){const c=court(k),w=WORKS.find(w=>w.id===id);if(!w)return'No such work';if(keep<WORK.keep)return'Your keep must reach tier '+WORK.keep+' first';if(c.raising)return'Your masons are busy with another great work';if(workStep(k,id)>=WORK.steps)return'It is finished';const o=workCost(k,id);for(const r in o)if(!(k.res[r]>=o[r]))return'You need '+o[r]+' '+r;for(const r in o)k.res[r]-=o[r];c.raising={id,until:t+WORK.time};return null}
+// returns the work that has just been finished, or null
+function workTick(k,t){const c=court(k),w=c.raising;if(!w||t<w.until)return null;c.raising=null;c.works=c.works||{};c.works[w.id]=Math.min(WORK.steps,(c.works[w.id]||0)+1);return WORKS.find(x=>x.id===w.id)||null}
 function monument(k){const c=court(k),g=MONUMENT[c.monument];if(!g)return'It is finished';if(k.res.gold<g)return'The next stage costs '+g+' gold';k.res.gold-=g;c.monument++;return null}
 // ---- captured lords
 const CATCH=.35,roll=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
@@ -94,6 +104,6 @@ function choose(k,e,i,t,host){const o=e.options[i],risky=o.chance!=null,win=!ris
   if(fx.later)court(k).waiting.push({id:fx.later,at:t+420});return{say:risky?(win?o.goodSay||o.say:o.badSay):o.say,gain}}
 // a risky option is written {chance, fx, say, bad, badSay}: fx and say are the good outcome
 for(const e of TABLE)for(const o of e.options)if(o.chance!=null){o.good=o.fx;o.fx={};o.goodSay=o.say}
-const API={YEAR,SEASONS,season,seasonAt,LAWS,LAW_COST,FEAST,MONUMENT,SWORDS,PERKS,RANKS,court,perks,mods,extraArmies,envoyBonus,wait,setLaw,feast,swordsCost,hireSwords,monument,caught,ransom,swayChance,captive,release,roll,TABLE,draw,block,choose,scale};
+const API={WORKS,WORK,workStep,workCost,startWork,workTick,YEAR,SEASONS,season,seasonAt,LAWS,LAW_COST,FEAST,MONUMENT,SWORDS,PERKS,RANKS,court,perks,mods,extraArmies,envoyBonus,wait,setLaw,feast,swordsCost,hireSwords,monument,caught,ransom,swayChance,captive,release,roll,TABLE,draw,block,choose,scale};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.Court=API;
 })(typeof globalThis!=='undefined'?globalThis:this);

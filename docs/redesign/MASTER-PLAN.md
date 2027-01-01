@@ -98,7 +98,7 @@ A new player knows who they are and what they want.
 - [x] 28. **The Varnholt opening** for Aldmere lords: Ulric Varn asks for help, you march, you fight the Ravenhost. This needs Varnholt held by the Ravenhost, as in the lore; the review found it neutral. **Done 2026-12-21:** works for all 192 lords; Aldmere lords near it get Varnholt from the Ravenhost. Gap: the defenders are not drawn as the Ravenhost.
 - [x] 29. **The first big choice**: return Varnholt to House Varn or keep it. Ulric remembers, and it changes what he does later. **Done 2026-12-21:** give it or keep it; it changes relations, gold and that clan's council vote.
 - [ ] 30. **Teach by doing.** Wire `tutorial-script.js` and `adapt-tutorial.js`: move, fight, build, train, one step at a time, skippable. **Partly done 2026-12-21:** the "Learn to rule" quest line (game/quest-lines.js, 20 steps) teaches every part of the game with real actions and stays on the screen. Orders inside the 3D battle are only named, not shown step by step.
-- [ ] 31. **Tune the first fight**: winnable, but careless play costs real losses (the review won 195 of 200 with no orders). **Partly done 2026-12-21:** first garrison is 70: with no orders 133 of 200 lived in the test; still needs real players.
+- [ ] 31. **Tune the first fight**: winnable, but careless play costs real losses (the review won 195 of 200 with no orders). **Partly done 2026-12-21:** first garrison is 70: with no orders 133 of 200 lived in the test; still needs real players. **Partly done 2027-01-01:** measured again without orders: 50 defenders cost about 22 of 200 men, 70 about 36, 90 about 47, all won. Left at 50, because a beginner who led badly lost up to 147 against 70.
 - [x] 32. **A shared fallback opening** for any lord without a personal one: win back a named lost place of your clan. **Done 2026-12-21:** nearest free place of the lord's own empire.
 
 ## D. Clear menus and touch controls
@@ -111,12 +111,12 @@ Make it readable before strangers test it.
 - [x] 38. **Plain icons, not emoji**, using the finished `icons.js`, so they look the same on every phone. **Done 2026-12-22:** a small colour font with 77 drawings of our own; icons.js itself is not used. To be seen on a real iPhone.
 - [x] 39. **Landscape layout**: put panels at the side so they do not cover half the city. **Done 2026-12-22:** on a phone held sideways, panels stand at the right side instead of covering the map.
 - [x] 40. **Hints that match the screen.** In the review the city hint was still showing on the world map after leaving by script; check the Leave button too. **Done 2026-12-22:** town hints disappear when you leave the town.
-- [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion. **Partly done 2026-12-22:** larger text (game menu), and rain respects reduced motion. Colours of the realms that are easy to tell apart: under Game, Picture and text (2026-12-31).
+- [ ] 41. **Accessibility**: wire `a11y.js` for larger text, colour-blind patterns and reduced motion. **Partly done 2026-12-22:** larger text (game menu), and rain respects reduced motion. Colours of the realms that are easy to tell apart: under Game, Picture and text (2026-12-31). **Partly done 2027-01-01:** calm motion and a light picture in the game menu (`ease.js`), for every page with 3D but the lord, store and hunting pages.
 - [ ] 42. **Owner check: drag and pinch on a real iPhone** (old issue #67). All four drag directions and pinch worked in emulated touch on 2026-12-21.
 
 ## E. A rival with a face
 - [x] 43. **Pick your rival** from the chosen lord's written enemies in `lore.js` bonds, with a fallback. **Done 2026-12-21:** lore enemy or rival from another empire, else the hardest neighbour.
-- [ ] 44. **The rival introduces themselves** early, with portrait and their own lines (wire `dialogue.js`). **Partly done 2026-12-21:** a letter with his own line; situation lines from dialogue.js are not used yet.
+- [x] 44. **The rival introduces themselves** early, with portrait and their own lines (wire `dialogue.js`). **Partly done 2026-12-21:** a letter with his own line; situation lines from dialogue.js are not used yet. **Done 2027-01-01:** lords shout a line by temper when they stand at your gate (`raids.js`, `dialogue.js`).
 - [x] 45. **A first attack within about 10 minutes**, with warning and time to prepare. Now there is a 15-minute grace period, and after it only Aggressive rulers or realms at war march on you. **Done 2026-12-21:** first attack about 8 to 9 minutes in, with a 75 second warning.
 - [x] 46. **Idle test.** *Done when:* a player who does nothing for 20 game minutes has been contacted and attacked. **Done 2026-12-22:** a player who did nothing for 20 real minutes got decisions, a letter and a mystery, and was attacked about every three minutes from minute 1.4 (tests/idle.py, run by hand).
 
@@ -178,7 +178,7 @@ Stop and check before building more.
 
 ## TEST 2. Is winning the crown fun?
 - [ ] 92. **Five people play Act 1 to the end** over several days. Record where they stop and why.
-- [ ] 93. **Long-run balance test**: many simulated campaigns, checking no empire always wins and none stalls. **Partly done 2026-12-22:** one run of 6 game hours with nobody playing: largest realm 31 of about 165 places, none wiped out, about 160 changes of hands an hour (tests/long-run.py). More runs with other lords are still to do. **Partly done 2026-12-31:** browser run of 3 game hours with a simple robot player: no realm above 25 of about 170 places, 380 changes of hands. Nobody attacked the player in that time. A run of 30 hours or more is still open.
+- [ ] 93. **Long-run balance test**: many simulated campaigns, checking no empire always wins and none stalls. **Partly done 2026-12-22:** one run of 6 game hours with nobody playing: largest realm 31 of about 165 places, none wiped out, about 160 changes of hands an hour (tests/long-run.py). More runs with other lords are still to do. **Partly done 2026-12-31:** browser run of 3 game hours with a simple robot player: no realm above 25 of about 170 places, 380 changes of hands. Nobody attacked the player in that time. A run of 30 hours or more is still open. **Partly done 2027-01-01:** 3.1 game hours with a robot player: 8 raids on him, his castle never fell, largest realm 33 of about 175 places.
 - [ ] 94. **Go or no-go.** If at least four of five want to keep playing, start milestone J. If not, improve milestones B, E and F and test again.
 
 ## J. Act 2: reunite the whole map

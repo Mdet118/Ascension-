@@ -14,7 +14,7 @@ const U={mist:{value:null},hatch:{value:null},blade:{value:null},mistOn:{value:0
 function uniforms(){const T=root.THREE;if(!U.day.value){U.day.value=new T.Vector3(1,1,1);U.seas.value=new T.Vector2()}U.hatch.value=tex.hatch;U.blade.value=tex.grass;return U}
 // wash(place): x 0 drawing .. 1 colour, y the darker rim where the wet paint stopped, z how far out of sight the place is now
 const GLSL=`uniform sampler2D mist,hatch,blade;uniform float mistOn,N,tm,px,night;uniform vec3 day;uniform vec2 seas;
-vec3 wash(vec2 w){if(mistOn<.5)return vec3(1.,0.,0.);float a=texture2D(mist,w/N).r,m=clamp((.94-a)/.47,0.,1.),n=texture2D(hatch,w*.084).b*.62+texture2D(hatch,w*.328).b*.38,f=m-.12-n*.62;return vec3(smoothstep(0.,.05,f),exp(-pow((f-.06)/.055,2.))*step(0.,f)*step(m,.985),clamp(a/.45,0.,1.));}
+vec3 wash(vec2 w){if(mistOn<.5)return vec3(1.,0.,0.);float a=texture2D(mist,w/N).r,m=clamp((.94-a)/.47,0.,1.);if(m>.985)return vec3(1.,0.,clamp(a/.45,0.,1.));if(m<=.12)return vec3(0.,0.,clamp(a/.45,0.,1.));float n=texture2D(hatch,w*.084).b*.62+texture2D(hatch,w*.328).b*.38,f=m-.12-n*.62;return vec3(smoothstep(0.,.05,f),exp(-pow((f-.06)/.055,2.))*step(0.,f)*step(m,.985),clamp(a/.45,0.,1.));}
 vec3 lit(vec3 c){float l=dot(c,vec3(.3,.59,.11));vec3 n=mix(c,vec3(l),.35)*vec3(.44,.52,.86);return mix(c*day,n,night);}
 vec3 join(vec3 pen,vec3 c,vec3 w){float l=dot(c,vec3(.3,.59,.11));c=mix(c,mix(c,vec3(l),.30)*.86,w.z);return mix(pen,c*(1.-.34*w.y*vec3(.6,.85,.75)),w.x);}
 vec3 paper(){return vec3(.965,.95,.905)*(.96+.05*texture2D(hatch,gl_FragCoord.xy/(px*230.)).a)*mix(1.,.74,night);}

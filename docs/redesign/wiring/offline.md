@@ -48,6 +48,7 @@ game/daily.js
 game/deeds.js
 game/dialogue.js
 game/discoveries.js
+game/ease.js
 game/economy.js
 game/entry-landscape.svg
 game/feedback.js
@@ -478,6 +479,7 @@ game/purse.js
 game/quest-lines.js
 game/quest-ui.js
 game/quests.js
+game/raids.js
 game/realm-book.js
 game/realm-life.js
 game/renown.js

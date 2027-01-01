@@ -510,7 +510,7 @@
     if(!returning&&!(navigator.webdriver&&!window.ASCENSION_FILM)) film().then(reign,reign);
     else reign();
     function film(){
-      const part=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+'?r=20270101a';s.onload=ok;s.onerror=no;document.head.append(s);});
+      const part=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+'?r=20270101b';s.onload=ok;s.onerror=no;document.head.append(s);});
       return Promise.all([part('film-lines.js'),part('opening.js')]).then(()=>{
         window.ASCENSION_FILMED=true;
         return Opening.play({lord:selected,clan:family(selected),empire:realm(selected)});
@@ -520,13 +520,13 @@
     const finishOpening=opening();
     window.ASCENSION_LORD=selected.id;   // decides the starting place of a new game; a saved game keeps its own
     const script=document.createElement('script');
-    const release='?r=20270101a';   // change with every release: browsers keep files for ten minutes
+    const release='?r=20270101b';   // change with every release: browsers keep files for ten minutes
     window.__rel=release;
     script.src='game.js'+release;
     script.onload=()=>{
       if(!window.slice){fail();return;}
       if(window.Daily)Daily.watch(slice);
-      for(const file of ['siege/rules','siege/field','siege/hero','siege/veterans','siege/skills','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','grudge','story-ui','quest-lines','quest-ui','gl3','look/look','town3d','weather','look/beasts','storymap','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','moot','realm-life','units','art-units','warband','army-sheet','fort','builder','trade','trade-ui','feedback','firebrand','letters','pressure','comrades','town-screens','army-screen','dialogue','alliance','alliance-talk','alliance-screen','realm-book','send-army','keep-safe','wilds-ui','fresh']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
+      for(const file of ['siege/rules','siege/field','siege/hero','siege/veterans','siege/skills','siege/defense','siege/settlement','siege/siege','siege/campaign','goals','story','grudge','story-ui','quest-lines','quest-ui','gl3','look/look','town3d','weather','look/beasts','storymap','court','court-ui','reunion','reunion-ui','quests','deeds','lands','art-monsters','moot','realm-life','units','art-units','warband','army-sheet','fort','builder','trade','trade-ui','feedback','firebrand','letters','pressure','comrades','town-screens','army-screen','dialogue','alliance','alliance-talk','alliance-screen','realm-book','raids','send-army','keep-safe','wilds-ui','fresh']){const part=document.createElement('script');part.async=false;part.src=file+'.js'+release;document.head.append(part);}
       if(slice.K.playerLordId!==selected.id){
         LordCues.bind(slice,selected,returning);
         if(!slice.saveGame('lord selection')) slice.toast('Progress could not be saved on this device.');
