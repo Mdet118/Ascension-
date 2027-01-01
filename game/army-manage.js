@@ -25,6 +25,9 @@ function splitPlan(troops,minNew,minStay){const total=sum(troops),leave=Math.flo
   return{ok:true,leave,take:shareOf(troops,leave)}}
 // A hand-over from one army to another: n soldiers (or fewer when the receiver has less room). Returns how many move.
 function handOver(fromTroops,toCount,toCap,n){const room=Math.max(0,toCap-toCount),m=Math.min(sum(fromTroops),room,Math.max(0,Math.floor(n)||0));return{move:m,take:shareOf(fromTroops,m)}}
-const ArmyManage={TYPES,NAME_MAX,cleanName,nameOf,given,sum,shareOf,splitPlan,handOver};
+// Veterans. A victory counts by how strong the enemy was, so nobody grows great on bandits; and recruits know nothing yet, so whoever fills up an army waters it down. GUESS: numbers
+function vetGain(mine,foe){const q=foe/Math.max(1,mine);return q>=.6?1:q>=.3?.5:0}
+const vetMix=(wins,had,now)=>!(wins>0)?0:now>had?Math.round(wins*Math.max(0,had)/now*100)/100:wins;
+const ArmyManage={vetGain,vetMix,TYPES,NAME_MAX,cleanName,nameOf,given,sum,shareOf,splitPlan,handOver};
 if(typeof module!=='undefined'&&module.exports)module.exports=ArmyManage;else root.ArmyManage=ArmyManage;
 })(typeof globalThis!=='undefined'?globalThis:this);

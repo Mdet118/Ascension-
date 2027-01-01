@@ -21,7 +21,7 @@ const POOL=[['Aldric Vane','Common',['Guard Master']],['Brenna Ashford','Common'
 const hash=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>13))*1274126177|0;return((h^(h>>16))>>>0)/4294967296};
 // experience: 100 for level 2, each level about 30 percent more (design doc)
 const xpFor=lvl=>lvl<=1?0:Math.round(100*Math.pow(1.3,lvl-2));
-function addXp(c,xp){c.xp=(c.xp||0)+xp;while(c.level<MAX_LEVEL&&c.xp>=xpFor(c.level+1)){c.xp-=xpFor(c.level+1);c.level++}return c}
+function addXp(c,xp){c.xp=(c.xp||0)+xp;while(c.level<(c.captain?CAPTAIN_MAX:MAX_LEVEL)&&c.xp>=xpFor(c.level+1)){c.xp-=xpFor(c.level+1);c.level++}return c}
 function make(entry){const[name,rarity,skills,unique]=entry;return{id:name.toLowerCase().replace(/[^a-z]+/g,'-'),name,rarity,skills:skills.slice(),unique:unique||null,level:1,xp:0,army:null}}
 function tavernTier(k){let m=0;for(const c of k.cities||[])for(const t of c.tiles)if(t.building==='Tavern'&&!(t.remaining>0))m=Math.max(m,t.level||1);return m}
 // one set of candidates per 2-hour slot, the same for everyone who looks during that slot (seeded), Tavern tier = more and rarer
@@ -43,7 +43,11 @@ function mods(c){const m={size:200,dmg:1,armor:1,morale:1,speed:1,upkeep:1,type:
   if(c.name==='Aurelian the Unbroken')m.moraleFloor=.5;if(c.name==='Khaldun Swiftblade')m.charges=2;if(c.name==='Isolde of the Pass')m.wall=1.25;
   return m}
 const UNIQUE_ACTIVE={'Aurelian the Unbroken':true,'Khaldun Swiftblade':true,'Isolde of the Pass':true};
-function armiesAllowed(holdings){return Math.min(ARMY_CAP,2+holdings)}
+function armiesAllowed(holdings){return Math.min(ARMY_CAP,3+holdings)}
+// nobody free to lead? A captain from the ranks takes the army: no skills and no wages, and he learns up to level CAPTAIN_MAX. He steps back when his army is no more
+const CAPTAINS=['Alban','Berta','Conrad','Dagna','Eadric','Frida','Godwin','Hesta','Ingram','Jorike','Kerrin','Lambert'],CAPTAIN_MAX=8;
+function captain(k){const used=new Set((k.commanders||[]).filter(c=>c.captain).map(c=>c.name)),n=CAPTAINS.map(q=>'Captain '+q).find(q=>!used.has(q))||'Captain '+CAPTAINS[0]+' '+(used.size+1);return{id:n.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:n,rarity:'Common',skills:[],unique:null,captain:true,level:1,xp:0,army:null}}
+const enlist=(k,c)=>{k.commanders=k.commanders||[];if(!k.commanders.includes(c))k.commanders.push(c);return c},tidy=(k,has)=>{if(k.commanders)k.commanders=k.commanders.filter(c=>!c.captain||has(c.army))};
 function install(cmds){
   cmds.register('hire',{check(k,c){if(!tavernTier(k))return'Build a Tavern first';const e=entryOf(c.name);if(!e)return'Unknown commander';if(!offers(k).some(s=>s.names.includes(c.name)))return'Not on offer at the Tavern now';
     const cost=RARITY[e[1]].cost;return k.res.gold<cost?'Not enough gold ('+cost+' needed)':null},
@@ -51,6 +55,6 @@ function install(cmds){
   cmds.register('assign',{check(k,c){const cm=(k.commanders||[]).find(x=>x.id===c.commander);if(!cm)return'Unknown commander';if(!c.army)return'No army';return null},
     apply(k,c){for(const x of k.commanders)if(x.army===c.army)x.army=null;const cm=k.commanders.find(x=>x.id===c.commander);cm.army=c.army;return cm}});
 }
-const Commanders={UNIQUE_ACTIVE,SLOT,KEEP_SETS,MAX_LEVEL,ARMY_CAP,RARITY,ORDER,SKILLS,POOL,xpFor,addXp,make,tavernTier,setFor,offers,nextSetIn,entryOf,mods,armiesAllowed,install};
+const Commanders={UNIQUE_ACTIVE,SLOT,KEEP_SETS,MAX_LEVEL,ARMY_CAP,RARITY,ORDER,SKILLS,POOL,xpFor,addXp,make,tavernTier,setFor,offers,nextSetIn,entryOf,mods,armiesAllowed,captain,enlist,tidy,CAPTAIN_MAX,install};
 if(typeof module!=='undefined'&&module.exports)module.exports=Commanders;else root.Commanders=Commanders;
 })(typeof globalThis!=='undefined'?globalThis:this);
