@@ -48,6 +48,14 @@ const LINES=[
   Q('p5','Hold 5 places','','map',x=>held(x.S),5,{gold:800}),
   Q('burn','Burn an enemy\u2019s stores','At war, stand an army beside one of their places. The red button appears. Night is safer.','map',x=>x.K.burnt||0,1,{gold:250}),
   Q('engine','Build a siege engine','The Siege Workshop builds catapults and ballistas. Take them along from the army screen.','build:Workshop',x=>x.K.forged||0,1,{wood:200,iron:40})]},
+ {id:'hold',name:'Hold your land',icon:'\u{1F6E1}',about:'Beasts, raiders, and what a rich realm builds.',quests:[
+  Q('pack','Beat a pack of beasts','Wolves, bears and worse roam near their dens. March an army at them.','map',x=>x.K.packs||0,1,{food:200,gold:80}),
+  Q('hurry','Order double shifts','Tap a building that is going up. Pay the material again and it is done sooner.','home',x=>x.K.hurried||0,1,{wood:250}),
+  Q('raid1','Beat off raiders','They come by themselves. A red line tells you where. Stand an army there.','map',x=>(x.K.raids||{}).held||0,1,{gold:250,iron:80}),
+  Q('back1','Answer a raid','After a raid, take any place of the realm that sent it.','map',x=>(x.K.raids||{}).paid||0,1,{gold:400}),
+  Q('work1','Raise a great work','From keep tier 3 on: tap the keep, then Court.','hall',x=>Object.values((x.K.court||{}).works||{}).reduce((a,b)=>a+b,0),1,{gold:400}),
+  Q('raid5','Beat off 5 raids','','map',x=>(x.K.raids||{}).held||0,5,{gold:900}),
+  Q('work6','Raise 6 steps of great works','','hall',x=>Object.values((x.K.court||{}).works||{}).reduce((a,b)=>a+b,0),6,{gold:1500})]},
  {id:'explore',name:'Pathfinder',icon:'\u{1F9ED}',about:'See what the Long Winter left behind.',quests:[
   Q('r1','Search a ruin','Stop an army beside one.','map',x=>(x.S.sites||[]).filter(s=>s.searched).length,1,{gold:100}),
   Q('den','Clear a monster den','','map',x=>x.K.dens||0,1,{gold:200}),

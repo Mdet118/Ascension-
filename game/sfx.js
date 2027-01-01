@@ -18,12 +18,14 @@
   }
   function setVolume(n){if(Number.isFinite(n)){volume=Math.max(0,Math.min(1,n));apply();}}
   // music and effects each have their own knob, under the one for everything
-  function setPart(k,n){if(!(k in parts)||!Number.isFinite(n)) return;parts[k]=Math.max(0,Math.min(1,n));const b=k==='music'?musicBus:fxBus;if(b) b.gain.setTargetAtTime(parts[k],ctx.currentTime,0.03);apply();}
+  function setPart(k,n){if(!(k in parts)||!Number.isFinite(n)) return;parts[k]=Math.max(0,Math.min(1,n));const b=k==='music'?musicBus:fxBus;if(b) b.gain.setTargetAtTime(k==='music'?bed():parts[k],ctx.currentTime,0.03);apply();}
+  const bed=()=>parts.music*api.under;                            // a page with many small sounds keeps its music further back
   function mute(on=true){muted=!!on;apply();}
   async function start(){
     const Audio=root.AudioContext||root.webkitAudioContext;
     if(!Audio||!ctx&&root.navigator?.userActivation?.isActive===false) return false;
     try{
+      if(ctx&&stuck) forget();
       if(!ctx){
         // iPhones treat game sound like a ringtone, so the silent switch mutes it. This plays it like music instead. Other browsers ignore it.
         try{if(root.navigator?.audioSession) root.navigator.audioSession.type='playback';}catch{}
@@ -31,11 +33,26 @@
         master=ctx.createGain();
         master.gain.value=muted?0:volume;
         master.connect(ctx.destination);
-        musicBus=ctx.createGain();musicBus.gain.value=parts.music;musicBus.connect(master);fxBus=ctx.createGain();fxBus.gain.value=parts.effects;fxBus.connect(master);
+        musicBus=ctx.createGain();musicBus.gain.value=bed();musicBus.connect(master);fxBus=ctx.createGain();fxBus.gain.value=parts.effects;fxBus.connect(master);
       }
-      if(ctx.state!=='running') await ctx.resume();
+      // after a call an iPhone may never answer this, so do not wait for ever: the next touch asks again
+      if(ctx.state!=='running') await Promise.race([ctx.resume(),new Promise(ok=>root.setTimeout(ok,1200))]);
+      watch();
       return ctx.state==='running';
     }catch{return false;}
+  }
+  // Now and then an iPhone says the sound runs after a call or the lock screen, but its clock stands still and nothing is heard.
+  // Then the whole desk is thrown away, and the next touch builds a new one.
+  let stuck=false,watching=false;
+  function watch(){
+    if(watching||!ctx||ctx.state!=='running') return;
+    watching=true;const c=ctx,was=c.currentTime;
+    root.setTimeout(()=>{watching=false;if(c===ctx&&c.state==='running'&&!root.document?.hidden&&c.currentTime===was) stuck=true;},700);
+  }
+  function forget(){
+    const old=ctx;stuck=false;try{stop();}catch{}
+    ctx=null;player=undefined;master=musicBus=fxBus=null;hiss=null;halls.clear();decoded=[];talk=null;
+    try{old.close();}catch{}
   }
   function seeded(seed){
     return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -238,7 +255,8 @@
     return {stop,select,tick,playing:()=>current?.name||null};
   }
   let player;
-  const NAMES=Object.keys(TRACKS),fileOf=name=>new URL('audio/'+name+'.mp3?v=road1',root.location.href).href;
+  const HOME=root.document?.currentScript?.src||root.location?.href||'';     // the music lies beside this file, whichever page asks
+  const NAMES=Object.keys(TRACKS),fileOf=name=>new URL('audio/'+name+'.mp3?v=road1',HOME).href;
   let decoded=[],fetched=false;                                    // only the last two pieces stay unpacked: each takes about 25 MB of memory
   async function fileBytes(name){
     const url=fileOf(name);
@@ -271,7 +289,7 @@
     }
     return halls.get(clan);
   }
-  function duck(on){if(musicBus) musicBus.gain.setTargetAtTime(parts.music*(on?.35:1),ctx.currentTime,on?.08:.5);}
+  function duck(on){if(musicBus) musicBus.gain.setTargetAtTime(bed()*(on?.35:1),ctx.currentTime,on?.08:.5);}
   function hush(){
     if(!talk) return;
     const t=talk;talk=null;duck(false);
@@ -307,10 +325,10 @@
     if(!ctx||muted) return false;
     if(!player) player=soundtrack(ctx,musicBus,loadTrack);
     player.select(name);
-    if(name!=='menu') setTimeout(fetchAll,20000);                 // the map and the town come first
+    if(name!=='menu'&&!api.lean) setTimeout(fetchAll,20000);                 // the map and the town come first
     return true;
   }
-  const api={speak,quiet,scene,soundtrack,cue,tick:()=>player?.tick(),ready:()=>!!ctx,running:()=>ctx?.state==="running",effects,start,play,loop,stop,setVolume,setPart,mute,settings:()=>({volume,muted,...parts,mode,playing:player?.playing()||null})};
+  const api={under:1,lean:false,desk:()=>ctx&&{ctx,out:fxBus},speak,quiet,scene,soundtrack,cue,tick:()=>player?.tick(),ready:()=>!!ctx,running:()=>ctx?.state==="running"&&!stuck,effects,start,play,loop,stop,setVolume,setPart,mute,settings:()=>({volume,muted,...parts,mode,playing:player?.playing()||null})};
   if(typeof window!=='undefined') window.SFX=api;
   if(typeof module!=='undefined') module.exports=api;
 })(globalThis);

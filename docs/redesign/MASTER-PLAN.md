@@ -44,7 +44,7 @@ One game, one world, one art style, one combat engine, two ways to play. Full te
 - [ ] Q17. Endless Waves with the shared engine: your Lord on the field leading troops, siege waves, repairs and recruits between waves. **Open question for the owner:** Lord and army together, or an army only. Proposal: both together. The leaderboard starts a new season when the rules change.
 
 ### Stage 6. Life, sound, finish
-- [ ] Q18. Wind, birds, smoke, fireflies in Endless Waves and weather on the map (`game/weather.js`): done 2026-12-31. Open: music that belongs together in both modes.
+- [ ] Q18. Wind, birds, smoke, fireflies in Endless Waves and weather on the map (`game/weather.js`): done 2026-12-31. Open: music that belongs together in both modes. (2027-01-01: both modes play the same pieces through one sound desk, `sfx.js`.)
 - [ ] Q19. Phones: speed, landscape and upright, a test on a real iPhone, iPad and Android.
 - [x] Q20. Store text and posts rewritten 2026-12-31 (`store/listing.md`, `store/posts.md`). The opening film has the storybook figures too (2026-12-31). Open: the film's houses.
 
@@ -141,7 +141,7 @@ Stop and check before building more.
 - [x] 61. **Losing is a story too**: a proper ending screen, and a comeback path if you still have an army or ally. **Done 2026-12-22:** when everything is lost, a relative finds you and a village takes you in with a small band (game/realm-life.js).
 - [x] 62. **Heirs**: wire `dynasty.js` so a dead lord's heir carries on. **Done 2026-12-22:** when everything is lost, your lord dies and a relative leads on; the name, portrait and family follow. Old age is not used.
 - [x] 63. **An opening for each of the other seven empires**, built on the same pattern from its own lore. **Done 2026-12-22:** the story is built from each empire's own lore, for all eight (friend, rival, first target, ambitions; tests/story.cjs). A hand-written opening per empire can still come later.
-- [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today. **Partly done 2026-12-22:** your empire and allies at 40 relations or better answer a call to arms: one of their lords brings men who obey you for 15 minutes. Allies do not yet come unasked, and there are no joint hosts.
+- [ ] 64. **Your realm fights with you**: allies send armies, and several lords can join into one host. Alliances give no military help today. **Partly done 2026-12-22:** your empire and allies at 40 relations or better answer a call to arms: one of their lords brings men who obey you for 15 minutes. Allies do not yet come unasked, and there are no joint hosts. **Partly done 2027-01-01:** the raid letter can ask an ally for guards, for one favour (`raids.js`).
 - [ ] 65. **Lords have homes, purses and followings.** Rival armies all spawn at the capital from one treasury today. **Partly done 2026-12-22:** each lord now sets out from his own castle or town. Purses and followings of their own are still to do.
 
 ## G. City and economy with real choices

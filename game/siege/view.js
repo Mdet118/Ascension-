@@ -1733,7 +1733,9 @@ $('chase').onclick=()=>{auto=true;aimY=state.field?0:1;fond=1;dirty=true;};
 const paintEffects=()=>{$('effects').textContent='Effects: '+(lite?'light':'full');};paintEffects();$('effects').onclick=()=>{lite=!lite;closeAt=lite?0:83;sluggish=-9999;try{localStorage.setItem('ascension-effects',lite?'light':'full');}catch{}paintEffects();};
 function setPace(n){pace=n;for(const b of $('pace').querySelectorAll('[data-pace]'))b.setAttribute('aria-pressed',String(+b.dataset.pace===n));dirty=true;refresh();}
 for(const b of $('pace').querySelectorAll('[data-pace]'))b.onclick=()=>setPace(+b.dataset.pace);
-function horn(){try{const p=JSON.parse(localStorage.getItem('ascension-sound')||'{}');if(p.muted)return;const A=window.AudioContext||window.webkitAudioContext,c=horn.c||(horn.c=new A()),t=c.currentTime,g=c.createGain();g.connect(c.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.12);g.gain.setValueAtTime(.16,t+.8);g.gain.linearRampToValueAtTime(0,t+1.3);for(const[f,k]of[[147,'sawtooth'],[220,'triangle']]){const o=c.createOscillator();o.type=k;o.frequency.setValueAtTime(f*.94,t);o.frequency.linearRampToValueAtTime(f,t+.15);o.connect(g);o.start(t);o.stop(t+1.35)}}catch{}}
+function horn(){noise('horn',.9);}
+// the sound lives on the page around this one: a touch in here wakes it after a call or the lock screen
+for(const g of ['pointerdown','touchend'])addEventListener(g,()=>{try{const d=desk();if(d&&!d.settings().muted&&!d.running())d.start();}catch{}},true);
 let lastClose=false,last=0,acc=0,ui=0,elapsed=0;
 const meter=params.has('perf')?document.createElement('output'):null;
 let prevFrame=0;
