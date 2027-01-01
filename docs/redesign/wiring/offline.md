@@ -478,6 +478,7 @@ game/purse.js
 game/quest-lines.js
 game/quest-ui.js
 game/quests.js
+game/raids.js
 game/realm-book.js
 game/realm-life.js
 game/renown.js

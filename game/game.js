@@ -90,7 +90,7 @@ function defenceTroops(pl){const o={infantry:0,archers:0,cavalry:0},g=Math.max(0
   for(const a of defendersAt(pl))add(troopsOf(a));return o}
 function offerDefence(army,pl){const k=kingOf(army.kid),t=defenceTroops(pl),n=TROOP_TYPES.reduce((m,x)=>m+t[x],0);
   offer={defend:pl,me:{id:'def-'+pl.id,owner:'you',count:n,troops:t,x:pl.x,y:pl.y},foe:army,left:led()<3?30:15};
-  const el=$('contact');el.style.display='block';$('cmsg').textContent=(k?k.name:'A rival')+' ('+army.count+') attacks '+pl.name+'!';adviceLine(offer.me,army,pl);
+  const el=$('contact');el.style.display='block';$('cmsg').textContent=(k?k.name:'A rival')+' ('+army.count+') attacks '+pl.name+'!';{const t=window.Raids&&Raids.word&&Raids.word(army,pl);if(t){const e=document.createElement('div');e.id='hesays';e.style.cssText='margin-top:6px;font-style:italic';e.textContent=(army.lordName?army.lordName+': ':'')+'\u201c'+t+'\u201d';$('cmsg').append(e)}}adviceLine(offer.me,army,pl);
   $('ctime').textContent='';el.querySelectorAll('button').forEach(b=>{b.style.display=b.dataset.c==='enter'||b.dataset.c==='auto'?'':'none'});
   if(!el.querySelector('[data-c=enter]')){const b=document.createElement('button');b.dataset.c='enter';el.append(b)}
   if(!el.querySelector('[data-c=auto]')){const b=document.createElement('button');b.dataset.c='auto';el.append(b)}
@@ -134,7 +134,7 @@ function bandHand(){const W=window.Warband;if(!W||!battle)return;const L=(battle
   for(const q of battle.squads)if(q.side==='you'){for(const a of L){const bc=commanderOf(a);W.sync(a,bc?Commanders.mods(bc).size:a.count);const m=W.mods(a,q.type,kin),sh=Math.min(1,(troopsOf(a)[q.type]||0)/Math.max(1,all[q.type]||0)),f=v=>1+sh*(v-1);q.mult=(q.mult||1)*f(m.dmg);q.armor=(q.armor||1)*f(m.armor);{const S0=a.squads.filter(z=>z.type===q.type&&z.n>0),n0=S0.reduce((x,z)=>x+z.n,0);if(n0)(battle.ranks=battle.ranks||{})[q.type]=Math.max(battle.ranks[q.type]||1,Math.floor(S0.reduce((x,z)=>x+(z.tier||1)*z.n,0)/n0+.001))}q.moraleMul=(q.moraleMul||1)*f(m.morale);if(q.type==='archers')q.rangeMul=(q.rangeMul||1)*f(m.range);if(q.type==='cavalry')q.chargeMul=(q.chargeMul||1)*f(m.charge)}}}
 const gunsOf=a=>a.engines?(a.engines.bolt||0)+(a.engines.stone||0):0,GUN_MAX=4;
 const firstMarch=a=>a.owner==='you'&&a.goal&&S.places.some(p=>p.id===a.goal&&p.fullMax)?1.9:1;   // the way to your very first target is quick (GUESS)
-const bandSpeed=a=>(window.Warband&&a.owner==='you'?Warband.speed(a)*(gunsOf(a)?.9:1):1)*firstMarch(a);   // engines are slow on the road (GUESS)
+const bandSpeed=a=>(window.Warband&&a.owner==='you'?Warband.speed(a)*(gunsOf(a)?.9:1):1)*(a.owner==='you'&&K.mods&&K.mods.march||1)*firstMarch(a);   // engines are slow on the road (GUESS)
 // an army that wins learns: 2% harder blows for each victory, up to five (GUESS)
 const VET=.02,VET_MAX=5,VET_NAME=['','Tested','Tested','Veteran','Veteran','Elite'],vetName=a=>VET_NAME[Math.floor(Math.min(VET_MAX,(a&&a.wins)||0))];
 // whoever joined since the last look has not fought with them yet
