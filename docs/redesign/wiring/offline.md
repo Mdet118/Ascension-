@@ -473,6 +473,7 @@ game/opinions.js
 game/owner/index.html
 game/owner/owner.js
 game/portraits.js
+game/pressure.js
 game/purse.js
 game/quest-lines.js
 game/quest-ui.js

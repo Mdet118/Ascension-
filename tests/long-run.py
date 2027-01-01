@@ -12,6 +12,8 @@ try:
     pg.wait_for_function('()=>window.slice&&window.RealmLife&&!document.querySelector("#hall")')
     # nobody plays: letters are closed at once, fights are left to the garrison
     E("()=>{setInterval(()=>{const b=[...document.querySelectorAll('#letter button')].pop();if(b)b.click();if(!b&&slice.S.speed===1)slice.S.speed=20;if(slice.contact)slice.contact.left=0;if(slice.offer)slice.endOffer(false)},150);slice.S.speed=20}")
+    # PLAY=1: a simple player who collects, builds, improves and trains whatever he can pay, and answers letters with the first answer
+    if os.getenv('PLAY'):E("()=>{window.__letters=window.__pressure=1;setInterval(()=>{const G=slice,K=G.K,c=G.cityOf(G.S.places[0]),E=G.Economy,d=q=>G.kcmds.dispatch({city:c.id,...q});c.tiles.forEach((t,i)=>{if(t.building&&t.basket>=60)d({type:'collect',tile:i})});if(Math.random()<.5){const L=E.built(c).filter(i=>!(c.tiles[i].remaining>0)).sort(()=>Math.random()-.5);for(const i of L.slice(0,6))if(d({type:'upgrade',tile:i}).ok)break}else{const n=['Farm','Lumbermill','Quarry','Mine','House','House','Warehouse','Barracks','Tavern','Academy','Well','Garden','Watchtower'][Math.random()*13|0],q=CityPlan.best(c,n);if(q)d({type:'build',name:n,tile:q.i})}if(K.res.gold>400&&Math.random()<.2)d({type:'train',troop:['infantry','archers','cavalry'][Math.random()*3|0],count:20});const b=document.querySelector('#letter button');if(b)b.click();if(window.Letters)Letters.tick();if(window.Pressure)Pressure.tick()},400)}")
     seen=[];owner0=None;moves=0;t0=time.time()
     while time.time()-t0<3000:
       pg.wait_for_timeout(5000);s=E("()=>({t:slice.S.time,o:Object.fromEntries(slice.S.places.filter(p=>p.kind!=='camp'&&p.kind!=='den').map(p=>[p.id,p.owner])),n:Object.fromEntries(slice.S.kingdoms.kingdoms.map(k=>[k.id,k.name+(k.fallen?' (fallen)':'')]))})")
@@ -20,7 +22,7 @@ try:
       if not seen or h-seen[-1][0]>=1:
         c={}
         for o in s['o'].values():c[o]=c.get(o,0)+1
-        seen.append((h,c));print('hour %.1f'%h,{s['n'].get(k,k):v for k,v in sorted(c.items(),key=lambda x:-x[1])},'changes',moves,flush=True)
+        seen.append((h,c));print('hour %.1f'%h,{s['n'].get(k,k):v for k,v in sorted(c.items(),key=lambda x:-x[1])},'changes',moves,E("()=>({res:Object.fromEntries(Object.entries(slice.K.res).map(([k,v])=>[k,Math.round(v)])),keep:slice.Economy.keepTier(slice.K),men:Math.round(slice.Economy.soldierCount(slice.K)),built:slice.Economy.allBuildings(slice.K).length,rel:slice.S.kingdoms.kingdoms.map(k=>k.relation|0).join()})") if os.getenv('PLAY') else '',flush=True)
       if h>=HOURS:break
     c=seen[-1][1];tot=sum(c.values());top=max((v for k,v in c.items() if k not in('neutral','you')),default=0)
     print('largest realm %d%% of %d places, %d changes of hands, errors %s'%(100*top/tot,tot,moves,errs[:3]));ok=h>=HOURS*.9 and top<tot*.5 and moves>10 and not errs;print('ALL PASS' if ok else 'FAILED');sys.exit(0 if ok else 1)
